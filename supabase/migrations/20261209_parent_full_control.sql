@@ -66,10 +66,13 @@ create trigger wish_hides_to_copy after update on public.items for each row exec
 -- Dec 9 review, family-list spoilers ------------------------------------------------
 -- A parent who is also someone the list shops for (their person row is linked to them, as setup does for "you")
 -- must not see that entry or the presents other people add for it, even when they made the entry themselves.
--- Presents they added themselves still show to them. Children and friends lists are unchanged.
+-- Presents they added themselves still show to them.
+-- Dec 9 review, linked person: this holds for everyone linked to an entry, child or parent, and doesn't rest on
+-- a hide, so no one can "unhide" a person from themselves. A child still sees their own name in list_names, to
+-- add wishes, and the wishes they add.
 create or replace function private.my_entry(hid uuid, f jsonb) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select private.is_parent(hid) and exists (
+  select exists (
     select 1 from public.people p
     where p.household_id = hid and p.data->>'member' = (select auth.uid())::text
       and p.id in (select jsonb_array_elements_text(case when jsonb_typeof(f) = 'array' then f else '[]' end)));
@@ -84,4 +87,4 @@ $$;
 drop policy if exists people_select on public.people;
 create policy people_select on public.people for select using (
   (select private.can_see(household_id, created_by, is_private, hidden_from))
-  and not ((select private.is_parent(household_id)) and data->>'member' = (select auth.uid())::text));
+  and not coalesce(data->>'member' = (select auth.uid())::text, false));
