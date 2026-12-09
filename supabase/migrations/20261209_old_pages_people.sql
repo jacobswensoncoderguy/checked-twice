@@ -1,3 +1,4 @@
+-- Applied Dec 9, 2026 about 05:59 UTC, on Jake's yes. Checked live as Abbie (rolled back): old save refused, current save fine.
 -- A page opened before the people table (Dec 9, 05:28 UTC deploy) still saves people inside households.profile.
 -- households_guard already strips them, so those edits vanished without a word. Now a save that carries any
 -- people is refused with a plain message, so the old page shows an error and the person reopens the app.
