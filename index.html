@@ -377,8 +377,24 @@ function toLocal(why){if(MODE==='local')return;for(const u of UNSUB)try{u()}catc
 const UNDO=[];let tT=0;
 function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#undo').hidden=!canUndo||!UNDO.length;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>$('#toast').hidden=true,8000)}
 function mutate(fn,msg,undoable=true){if(!READY)return false;const before=JSON.stringify(S);fn(S);if(JSON.stringify(S)===before)return false;
- if(undoable){UNDO.push(before);if(UNDO.length>30)UNDO.shift()}persist();render();if(msg)toast(msg,undoable);return true}
-$('#undo').addEventListener('click',()=>{const b=UNDO.pop();if(!b)return;S=JSON.parse(b);persist();render();$('#toast').hidden=true});
+ if(undoable){UNDO.push(diffOf(JSON.parse(before),S));if(UNDO.length>30)UNDO.shift()}persist();render();if(msg)toast(msg,undoable);return true}
+/* Dec 9: Undo puts back only what your own last change touched. A present or person someone else changed or deleted since stays as they left it, so a deleted present can't come back by Undo. */
+const SJ=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort((m,n)=>m[0]<n[0]?-1:1)):x);
+function diffOf(b,a){const c=[],cp=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+ for(const id of new Set([...Object.keys(b.items),...Object.keys(a.items)]))if(SJ(b.items[id])!==SJ(a.items[id]))c.push({k:'i',id,b:cp(b.items[id]),a:cp(a.items[id])});
+ const bp=Object.fromEntries(b.people.map((p,i)=>[p.id,[p,i]])),ap=Object.fromEntries(a.people.map(p=>[p.id,p]));
+ for(const id of new Set([...Object.keys(bp),...Object.keys(ap)]))if(SJ(bp[id]?.[0])!==SJ(ap[id]))c.push({k:'p',id,b:cp(bp[id]?.[0]),a:cp(ap[id]),at:bp[id]?.[1]??0});
+ const bo=b.people.map(p=>p.id).join(),ao=a.people.map(p=>p.id).join();if(bo!==ao)c.push({k:'o',b:bo,a:ao});
+ if(SJ(b.tax)!==SJ(a.tax))c.push({k:'t',b:b.tax,a:a.tax});return c}
+function undoLast(){const c=UNDO.pop();if(!c)return;let kept=0;
+ for(const x of c){
+  if(x.k==='i'){if(SJ(S.items[x.id])!==SJ(x.a)){kept++;continue}if(x.b===undefined)delete S.items[x.id];else S.items[x.id]=x.b}
+  else if(x.k==='p'){const i=S.people.findIndex(p=>p.id===x.id);if(SJ(i<0?undefined:S.people[i])!==SJ(x.a)){kept++;continue}
+   if(x.b===undefined)S.people.splice(i,1);else if(i<0)S.people.splice(Math.min(x.at,S.people.length),0,x.b);else S.people[i]=x.b}
+  else if(x.k==='o'){if(S.people.map(p=>p.id).join()===x.a){const o=x.b.split(',');S.people.sort((m,n)=>o.indexOf(m.id)-o.indexOf(n.id))}}
+  else if(x.k==='t'){if(SJ(S.tax)!==SJ(x.a)){kept++;continue}S.tax=x.b}}
+ persist();render();if(kept)toast(`Undone. ${kept} change${kept===1?'':'s'} someone else made since then stayed as they are.`,false);else $('#toast').hidden=true}
+$('#undo').addEventListener('click',undoLast);
 
 /* ---------- model ---------- */
 const PM=()=>Object.fromEntries(S.people.map(p=>[p.id,p]));
