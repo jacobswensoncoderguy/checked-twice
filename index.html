@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="ct-build" content="2026-12-09.3">
+<meta name="ct-build" content="2026-12-09.4">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checked Twice</title>
 <meta name="description" content="Checked Twice: a shared Christmas gift checklist for your household.">
@@ -309,7 +309,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button type="button" class="x" id="dlgX" aria-label="Close">&#10005;</button></div><div id="dlgB"></div></div></div>
 
 <script src="supabase.js"></script>
-<script src="ct.js?v=10"></script>
+<script src="ct.js?v=11"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -362,7 +362,10 @@ async function run(ref,q){q.busy=true;setSave('busy');
   const go=()=>d===null?ref.delete():ref.set(d);
   try{await go()}catch(e){const c=e&&e.code;
    if(c==='invalid_argument'||c==='not_granted'||c==='revoked'){q.busy=false;toLocal('nowrite');return}
-   if(c==='unavailable'){await sleep(700+Math.random()*900);try{await go()}catch(e2){setSave('err')}}
+   /* Dec 9 review: retry a save that failed on the network, and say plainly when the list refused a change, then show what is really saved. */
+   if(c==='unavailable'){let ok=false;for(const ms of [800,2000,5000,10000]){await sleep(ms+Math.random()*500);try{await go();ok=true;break}catch(e2){if(e2&&e2.code!=='unavailable')break}}
+    if(!ok){setSave('err');toast('Couldn\'t save your last change. Check your connection. It will try again in a moment.',false);if(q.next===undefined)q.next=d;q.busy=false;setTimeout(()=>{if(!q.busy&&q.next!==undefined)run(ref,q)},15000);return}}
+   else if(c==='refused'){setSave('ok');toast('That change wasn\'t saved: this list doesn\'t let you change that. Showing what is saved.',false);if(window.CT&&CT.hidChanged)CT.hidChanged().catch(()=>{})}
    else setSave(c==='quota_exceeded'?'quota':'err')}}
  q.busy=false;if(!Object.values(Q).some(x=>x.busy)&&saveState==='busy')setSave('ok')}
 function toLocal(why){if(MODE==='local')return;for(const u of UNSUB)try{u()}catch(e){}UNSUB.length=0;MODE='local';WHY=why;
@@ -414,7 +417,7 @@ function editForm(it,key){return dk('ed|'+it.id+'|'+key,'Edit details',`<form cl
 <label class="full">Link<input name="url" type="url" inputmode="url" value="${esc(it.url)}" placeholder="https://" autocomplete="off"></label>
 <label class="full">Notes<input name="note" maxlength="400" value="${esc(it.note)}" autocomplete="off"></label>
 <fieldset class="full tagset"><legend>Tags</legend>${TAGS.map(t=>`<label><input type="checkbox" name="tag" value="${t[0]}"${it.tags.includes(t[0])?' checked':''}>${t[1]}</label>`).join('')}</fieldset>
-${MODE==='cloud'&&it.mine&&window.CT?`<label class="full">Who can see this present<select name="who"><option value="all">Everyone on this list</option>${CT.mem().map(m=>`<option value="x:${esc(m.id)}"${!it.pv&&it.hx.includes(m.id)?' selected':''}>Hidden from ${esc(CT.memberName(m.id))}</option>`).join('')}<option value="me"${it.pv?' selected':''}>Only me</option></select></label>`:''}
+${MODE==='cloud'&&it.mine&&window.CT?`<label class="full">Who can see this present<select name="who"><option value="all">Everyone on this list</option>${CT.mem().map(m=>`<option value="x:${esc(m.id)}"${!it.pv&&it.hx.includes(m.id)?' selected':''}>Hidden from ${esc(CT.memberName(m.id))}</option>`).join('')}${CT.kid&&CT.kid()?'':`<option value="me"${it.pv?' selected':''}>Only me</option>`}</select>${CT.kid&&CT.kid()?'<span class="m">Parents on this list can see everything you add. To keep a present a surprise for one parent, pick Hidden from them.</span>':''}</label>`:''}
 <div class="full"><button class="btn" type="submit">Save</button> <span class="err" role="alert"></span></div></form>`,'lp')}
 const aLink=(u,t)=>https(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:`<span>${esc(t)}</span>`;
 const shopQ=it=>`https://www.google.com/search?tbm=shop&q=${encodeURIComponent([it.brand,it.name,it.color].filter(Boolean).join(' '))}`;
@@ -597,6 +600,14 @@ async function showRc(id,k){openDlg('Receipt','<p class="m"><span class="spin"><
 
 /* ---------- dialogs ---------- */
 let lastFocus=null,ctl=null;
+/* Start over (Dec 9 review): never a one-tap wipe. It soft-deletes only the presents you added (each can be restored
+   from Deleted presents, and Undo works), names the list and the count first, and leaves people, sizes, settings and
+   every other member's presents alone. */
+function clearDlg(){const all=Object.entries(S.items).filter(([,i])=>!i.gone),ids=all.filter(([id,i])=>MODE==='cloud'&&window.CT&&CT.mayClear?CT.mayClear(id):i.mine!==false).map(([id])=>id),others=all.length-ids.length;
+ const nm=(MODE==='cloud'&&window.CT&&CT.listName&&CT.listName())||'this list',n=ids.length,pl=k=>k===1?'present':'presents';
+ if(!n){toast(others?'You haven\'t added any presents here, so there\'s nothing of yours to remove. Presents other people added stay.':'There are no presents to remove.',false);return}
+ openDlg('Start over?',`<p class="m">This removes the <b>${n} ${pl(n)}</b> you added to <b>${esc(nm)}</b>.${others?` The ${others} ${pl(others)} other people added stay.`:''} People, sizes and settings stay too. You can bring any of them back from Deleted presents.</p><div class="bar"><button type="button" class="btn" id="clrGo" style="background:var(--bad)">Remove ${n} ${pl(n)}</button><button type="button" class="btn ghost" id="clrNo">Keep everything</button></div>`);
+ $('#clrNo').onclick=closeDlg;$('#clrGo').onclick=()=>{closeDlg();const t=Date.now();mutate(x=>{for(const id of ids)if(x.items[id]&&!x.items[id].gone)x.items[id].gone=t},`Removed ${n} ${pl(n)}. Restore any from Deleted presents.`)}}
 function openDlg(title,html){lastFocus=document.activeElement;$('#dlgT').textContent=title;$('#dlgB').innerHTML=html;$('#ov').hidden=false;setTimeout(()=>{const f=$('#dlgB').querySelector('input,textarea,button');(f||$('#dlgX')).focus()},30)}
 function closeDlg(){if(ctl){ctl.abort();ctl=null}$('#ov').hidden=true;$('#dlgB').innerHTML='';lastFocus&&lastFocus.focus&&lastFocus.focus()}
 $('#dlgX').addEventListener('click',closeDlg);$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeDlg()});
@@ -646,7 +657,9 @@ async function linkUI(p){const f=$('#pf');if(!f)return;const sel=f.elements.memb
  /* Hides other members set stay unless you own the list, and only the member who added a person can make them Only for my eyes. */
  const oth=p?CT.othersOf(p.id):[],mine0=(p?.hf||[]).find(u=>!oth.includes(u));if(mine0&&mem.some(m=>m.id===mine0))hm.value=mine0;
  if(p?.by&&p.by!==CT.me())f.querySelector('[name=vis][value=eyes]').disabled=true;
- const othNote=oth.length?'Also hidden from '+oth.map(CT.memberName).join(', ')+' by another member. Only they can change that, or the list owner once they have left the list.':'';if(othNote){vn.textContent=othNote;vn.hidden=false;if(!mine0){f.querySelector('[name=vis][value=all]').checked=true}}
+ /* Dec 9 review: a child can't make anything Only for my eyes (parents see everything), so say so instead of switching it off silently. Hidden from one parent still works. */
+ if(CT.kid&&CT.kid()){const e=f.querySelector('[name=vis][value=eyes]');e.closest('label').hidden=true;if(e.checked)f.querySelector('[name=vis][value=all]').checked=true;vn.textContent='Parents on this list can see everything you add. To keep someone a surprise for one parent, pick Hidden from them.';vn.hidden=false}
+ const othNote=oth.length?'Also hidden from '+oth.map(CT.memberName).join(', ')+' by another member. Only they can change that, or the list owner once they have left the list.':'';if(othNote){vn.textContent=(vn.hidden?'':vn.textContent+' ')+othNote;vn.hidden=false;if(!mine0){f.querySelector('[name=vis][value=all]').checked=true}}
  if(!mem.length){f.querySelector('.plk').hidden=true;f.querySelector('#vhide').hidden=true;return}
  sel.insertAdjacentHTML('beforeend',mem.map(m=>`<option value="${esc(m.id)}">Yes: ${esc(m.email)}</option>`).join(''));
  if(p?.member&&mem.some(m=>m.id===p.member))sel.value=p.member;
@@ -823,7 +836,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-go]'
  else if(g==='review'){if(!S.people.length&&!live().length){toast('Nothing to review yet. Start with Edit recipients and sizes.',false);return}jump('review',null)}
  else if(g==='copy'){const pm=PM(),txt=sectionsList(pm).map(s=>{const rs=rowsFor(s,pm),p=pm[s];return secName(s,pm)+':'+(p&&sizeLine(p)?'\n('+sizeLine(p)+')':'')+'\n'+rs.map(({it,key})=>{const g=it.got[key],pr=g?paid(it,key):it.price;return'- '+(g?'[bought] ':'')+(it.d==='wont'&&!g?'[won\'t buy] ':'')+[it.brand,it.name].filter(Boolean).join(' ')+(it.color?', '+it.color:'')+(it.size?' size '+it.size:'')+(pr!=null?' '+money(pr):'')+(it.store?' ('+it.store+')':'')+(https(it.url)?' '+it.url:'')}).join('\n')}).join('\n\n');
   try{await navigator.clipboard.writeText(txt);$('#copyMsg').textContent='Copied.'}catch(x){openDlg('Your list as text','<p class="m">Copying was blocked. Select all of this and copy it.</p><textarea readonly id="cpt"></textarea>');$('#cpt').value=txt}}
- else if(g==='clear'){mutate(s=>{s.people=[];s.items={};s.tax=null},'Cleared your list')}}
+ else if(g==='clear')clearDlg()}
  const j=e.target.closest('[data-jump]');if(j){e.preventDefault();jump(j.dataset.jump==='review'?'review':'sec-'+j.dataset.jump,j.dataset.jump)}
  const ji=e.target.closest('[data-jumpitem]');if(ji)jumpItem(ji.dataset.jumpitem);
  const mine=e.target.closest('details.info');for(const d of document.querySelectorAll('details.info[open]'))if(d!==mine)d.open=false});

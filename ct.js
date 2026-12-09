@@ -71,7 +71,7 @@ async function pickHousehold(){
 function note(t){const n=document.createElement('div');n.className='ctn';n.setAttribute('role','status');n.textContent=t;document.body.append(n);setTimeout(()=>n.remove(),9000)}
 
 /* ---------- data: profile (people and tax) ---------- */
-const errOf=e=>{const m=String(e&&(e.message||e.msg)||e||'');const x=new Error(m);x.code=/fetch|network|Failed to|timeout|ECONN|5\d\d/i.test(m)?'unavailable':/JWT|token|session/i.test(m)?'session_expired':'failed';return x};
+const errOf=e=>{const m=String(e&&(e.message||e.msg)||e||'');const x=new Error(m);x.code=/fetch|network|Failed to|timeout|ECONN|5\d\d/i.test(m)?'unavailable':/JWT|token|session/i.test(m)?'session_expired':/row-level security|permission denied|archived|not allowed|only for me|unhide/i.test(m)?'refused':'failed';return x};
 const cache={tax:null,ex:null,people:[],names:[],items:new Map(),mine:new Set()};
 let MEM=[],MEMOK=false;/* other members of this list: {id,email,phones[]}; MEMOK once loaded */
 const busy={prof:0,items:0};
@@ -131,13 +131,15 @@ function memberName(uid){const p=cache.people.find(x=>x.member===uid);if(p)retur
 async function fetchItems(){
  const {data,error}=await sb.from('items').select('id,data,is_private,created_by,hides,hidden_from').eq('household_id',HID);
  if(error)throw errOf(error);
- cache.items=new Map();cache.mine=new Set();
- for(const r of data||[]){cache.items.set(r.id,{...(r.data||{}),pv:!!r.is_private,hx:r.hidden_from||[],hs:r.hides||{},mine:r.created_by===USER.id});if(r.created_by===USER.id)cache.mine.add(r.id)}
+ cache.items=new Map();cache.mine=new Set();cache.nobody=new Set();
+ for(const r of data||[]){cache.items.set(r.id,{...(r.data||{}),pv:!!r.is_private,hx:r.hidden_from||[],hs:r.hides||{},mine:r.created_by===USER.id});if(r.created_by===USER.id)cache.mine.add(r.id);else if(!r.created_by)cache.nobody.add(r.id)}
  return cache.items}
 async function writeItem(id,d){
  busy.items++;
  try{
-  if(d===null){const {error}=await sb.from('items').delete().eq('household_id',HID).eq('id',id);if(error)throw errOf(error);cache.items.delete(id);return}
+  if(d===null){const {data:gone,error}=await sb.from('items').delete().eq('household_id',HID).eq('id',id).select('id');if(error)throw errOf(error);
+   /* Dec 9 review: a delete the database refuses removes nothing and returns no error, so say so instead of looking saved. */
+   if(!gone||!gone.length){if(cache.items.has(id))throw Object.assign(new Error('refused'),{code:'refused'})}cache.items.delete(id);return}
   const {pv,mine,hx,hs,...data}=d,old=cache.items.get(id);
   const exists=!!old,isMine=!exists||cache.mine.has(id);
   const row={household_id:HID,id,data};
@@ -369,6 +371,10 @@ let ok;const ready=new Promise(r=>ok=r);
 window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,memberName,
  othersOf:pid=>locked(cache.people.find(p=>p.id===pid)?.hs),
  hidChanged:async()=>{await fetchItems();emitItems()},
+ listName:()=>cur().name||'',
+ kid:()=>{const h=cur();return h.lk==='family'&&h.me==='child'},
+ /* Start over may remove: presents you added, plus, for the list's owner, early presents saved before creators were recorded. */
+ mayClear:id=>cache.mine.has(id)||(ROLE==='owner'&&!!cache.nobody?.has(id)),
  where:()=>{const hh=cur(),n=hh.name||'your list';
   if(hh.arch)return{h:'Archived list: '+n,m:'Kept for review. Nothing on it can be changed. Its owner can bring it back from Your lists.'};
   return{h:(hh.lk==='friends'?'Friends list: ':'Family list: ')+n,m:hh.lk==='friends'?'Saved online. Everyone on this list sees only their own wish list and the presents they add, you included.':hh.me==='child'?'Saved online. You see your own wish list and the presents you add. Parents on this list see them too.':'Saved online, so it\'s on any device you sign in on. Parents see everything on this list, except anything another parent hid from them or marked Only for my eyes.'}},
