@@ -274,7 +274,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button type="button" class="x" id="dlgX" aria-label="Close">&#10005;</button></div><div id="dlgB"></div></div></div>
 
 <script src="supabase.js"></script>
-<script src="ct.js?v=3"></script>
+<script src="ct.js?v=4"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -799,9 +799,12 @@ render();
 const b=document.getElementById('a2hs'),how=document.getElementById('a2how'),sh=document.getElementById('shs'),msg=document.getElementById('shMsg'),ua=navigator.userAgent||'',ipad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),ios=/iPhone|iPod/.test(ua)||ipad,and=/Android/i.test(ua);
 const SH='<svg class="a2sh" viewBox="0 0 24 24" width="18" height="18" role="img" aria-label="Share icon"><path d="M12 3v12M8 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const fin=' scroll down and tap <b>Add to Home Screen</b>, name it Checked Twice, then tap <b>Add</b>.';
-const txt=()=>ios?(/CriOS/.test(ua)?'In Chrome, tap <b>Share</b> '+SH+' at the top right, then'+fin:/FxiOS|EdgiOS/.test(ua)?'Open your browser\'s menu, tap <b>Share</b> '+SH+', then'+fin:/Safari\//.test(ua)?'In Safari, tap <b>Share</b> '+SH+(ipad?' at the top':' at the bottom of the screen')+', then'+fin:'Open this page in Safari or Chrome first, then tap <b>Share</b> '+SH+' and choose <b>Add to Home Screen</b>.'):and?'Open your browser\'s menu <b>&#8942;</b>, choose <b>Add to Home screen</b> or <b>Install app</b>, and name it Checked Twice.':'On your phone, open this page in Safari or Chrome, then choose <b>Add to Home Screen</b> from the browser\'s Share or &#8942; menu.';
+const solo=(()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}catch(e){return false}})();
+const chromeI='In <b>Chrome</b>, tap <b>Share</b> '+SH+' in the address bar (or tap <b>&#8943;</b>, then <b>Share</b>), then'+fin;
+const safariI='In <b>Safari</b>, tap <b>Share</b> '+SH+(ipad?' at the top':' at the bottom of the screen')+', then'+fin;
+const txt=()=>solo?'Checked Twice is already on your Home Screen. To add it on another phone, open the page there in Safari or Chrome and use <b>Share</b> '+SH+', then <b>Add to Home Screen</b>.':ios?(/CriOS/.test(ua)?chromeI:/FxiOS|EdgiOS/.test(ua)?'Open your browser\'s menu, tap <b>Share</b> '+SH+', then'+fin:/Safari\//.test(ua)?safariI:chromeI+'<br>'+safariI):and?'In <b>Chrome</b>, tap the menu <b>&#8942;</b>, choose <b>Add to Home screen</b> or <b>Install app</b>, and name it Checked Twice.':'On your phone, open this page in Safari or Chrome, then choose <b>Add to Home Screen</b> from the browser\'s Share or &#8942; menu.';
 const show=()=>{how.innerHTML=txt();b.hidden=false};let off=false;try{off=localStorage.getItem(C.k)==='1'}catch(e){}
-if((ios||and)&&!off)show();
+if((ios||and)&&!off&&!solo)show();
 b.querySelector('.a2x').addEventListener('click',()=>{b.hidden=true;try{localStorage.setItem(C.k,'1')}catch(e){}});
 const body=C.text+' '+C.url,canNative=()=>{try{return !!(navigator.share&&(!navigator.canShare||navigator.canShare({title:C.title,text:C.text,url:C.url})))}catch(e){return false}};
 let last=null;const open=()=>{last=document.activeElement;document.getElementById('shU').value=C.url;document.getElementById('shN').textContent=C.note;
