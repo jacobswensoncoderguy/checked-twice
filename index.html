@@ -806,14 +806,15 @@ function score(a,x){const A=new Set(a),one=t=>{const B=[...new Set(toks(t))];if(
 const until=(f,ms)=>new Promise(r=>{const t0=Date.now();(function p(){if(f())return r(true);if(Date.now()-t0>ms)return r(false);setTimeout(p,200)})()});
 /* box: where one product sits in the picture, as fractions {left,top,right,bottom}. Cut it out with a little margin; a missing or odd box keeps the whole picture. */
 const bx=b=>{const v=Array.isArray(b)?b:b&&typeof b==='object'?[b.left,b.top,b.right,b.bottom]:[];const[l,t,r,d]=v.map(Number);return [l,t,r,d].every(n=>isFinite(n)&&n>=0&&n<=1)&&r-l>.03&&d-t>.03?[l,t,r,d]:null};
-function crop(f,b){return new Promise(res=>{if(!b)return res(f);setTimeout(()=>res(f),4000);const u=URL.createObjectURL(f),im=new Image();
+function crop(f,b,z){return new Promise(res=>{if(!b)return res(z);setTimeout(()=>res(z),4000);const u=URL.createObjectURL(f),im=new Image();
  im.onload=()=>{try{const W=im.naturalWidth,H=im.naturalHeight,m=.02,x=Math.max(0,b[0]-m)*W,y=Math.max(0,b[1]-m)*H,w=Math.min(1,b[2]+m)*W-x,h=Math.min(1,b[3]+m)*H-y,s=Math.min(1,1200/Math.max(w,h,1)),c=document.createElement('canvas');
   c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));c.getContext('2d').drawImage(im,x,y,w,h,0,0,c.width,c.height);
-  c.toBlob(bl=>res(bl?new File([bl],'item.jpg',{type:'image/jpeg'}):f),'image/jpeg',.85)}catch(e){res(f)}URL.revokeObjectURL(u)};im.onerror=()=>{URL.revokeObjectURL(u);res(f)};im.src=u})}
+  c.toBlob(bl=>res(bl?new File([bl],'item.jpg',{type:'image/jpeg'}):z),'image/jpeg',.85)}catch(e){res(z)}URL.revokeObjectURL(u)};im.onerror=()=>{URL.revokeObjectURL(u);res(z)};im.src=u})}
 const money=v=>{const n=typeof v==='number'?v:parseFloat(String(v??'').replace(/[$,\s]/g,''));return isFinite(n)&&n>=0?Math.round(n*100)/100:null};
 function thumb(f){return new Promise(res=>{setTimeout(()=>res(''),4000);const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{try{const s=96/Math.max(im.naturalWidth,im.naturalHeight,1),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.7))}catch(e){res('')}URL.revokeObjectURL(u)};im.onerror=()=>{URL.revokeObjectURL(u);res('')};im.src=u})}
 /* Your own wishes (My wishes) are never offered: everyone on the list sees them, so a photo of a present bought for someone could show on a wish they can see (reviewer, Dec 9). */
-const MYW='My wishes',cands=()=>EVERY.filter(x=>x.up&&!x.wish&&x.sec!==MYW),padd=()=>adders().filter(y=>y.n!==MYW);
+/* "Assign to a person" (no one picked yet) shows to every member, so a new present from a photo never goes there, and a bought item is never paired there (reviewer, Dec 9). */
+const MYW='My wishes',NONE='sec-_none',cands=bt=>EVERY.filter(x=>x.up&&!x.wish&&x.sec!==MYW&&!(bt&&x.sid===NONE)),padd=()=>adders().filter(y=>y.n!==MYW&&y.id!==NONE);
 function pickPhotos(){if(!pin){pin=document.createElement('input');pin.type='file';pin.accept='image/*';pin.multiple=true;pin.hidden=true;pin.setAttribute('aria-label','Pick photos to match');document.body.append(pin);
   pin.addEventListener('change',()=>{const fs=[...pin.files].filter(f=>/^image\//.test(f.type||'image/'));pin.value='';if(fs.length)openPair(fs)})}pin.click()}
 async function openPair(fs){const over=fs.length>20;fs=fs.slice(0,20);
@@ -825,33 +826,33 @@ async function openPair(fs){const over=fs.length>20;fs=fs.slice(0,20);
  const see=typeof window.ctSee==='function'?window.ctSee:null,used=new Map();
  for(const r0 of PR.rows.slice()){const P0=PR;let got=null;if(see){try{got=await see(r0.f)}catch(e){got=null}}if(PR!==P0)return;
   const its=(got&&Array.isArray(got.items)?got.items:got&&typeof got==='object'?[got]:[]).filter(g=>g&&typeof g==='object').slice(0,12),many=its.length>1,parts=[];
-  for(const[j,g]of(its.length?its:[{}]).entries()){const b=bx(g.box);parts.push({...r0,g,lb:many?r0.lb+', item '+(j+1):r0.lb,f:b&&(many||(b[2]-b[0])*(b[3]-b[1])<.6)?await crop(r0.f,b):r0.f})}
+  for(const[j,g]of(its.length?its:[{}]).entries()){const b=bx(g.box);parts.push({...r0,g,lb:many?r0.lb+', item '+(j+1):r0.lb,f:many?await crop(r0.f,b,null):b&&(b[2]-b[0])*(b[3]-b[1])<.6?await crop(r0.f,b,r0.f):r0.f})}
   if(PR!==P0)return;PR.rows.splice(PR.rows.indexOf(r0),1,...parts);PR.done++;drawPair();
-  for(const r of parts){r.t=await thumb(r.f);if(PR!==P0)return;const g=r.g;delete r.g;const a=toks([g.name,g.brand,g.color].join(' '));r.nm=String(g.name||'').trim().slice(0,120);
+  for(const r of parts){r.t=r.f?await thumb(r.f):'';if(PR!==P0)return;const g=r.g;delete r.g;const a=toks([g.name,g.brand,g.color].join(' '));r.nm=String(g.name||'').trim().slice(0,120);
   r.pr=money(g.price);r.so=String(g.store||'').trim().slice(0,80);r.bt=g.bought===true;
-  const sc=cands().map(x=>({x,s:score(a,x)})).filter(o=>o.s>0).sort((p,q)=>q.s-p.s),b=sc[0],c=sc[1];
+  const sc=cands(r.bt).map(x=>({x,s:score(a,x)})).filter(o=>o.s>0).sort((p,q)=>q.s-p.s),b=sc[0],c=sc[1];
   r.alt=sc.filter(o=>o.s>=.34).slice(0,2).map(o=>o.x.k);
   if(b&&b.s>=.6&&(!c||b.s-c.s>=.2)&&!(used.get(b.x.k)>=b.s)){if(used.has(b.x.k)){const o=PR.rows.find(y=>y.k===b.x.k&&y.st==='sure');if(o)o.st='unsure',o.k=''}used.set(b.x.k,b.s);r.st='sure';r.k=b.x.k}else r.st='unsure'}
   drawPair()}}
 function closePair(){if(!cbp||cbp.hidden)return;cbp.hidden=true;PR=null;const f=cbp.__f;cbp.__f=null;if(f&&f.isConnected&&f.focus)f.focus()}
-const xOf=k=>EVERY.find(x=>x.k===k);
-const buyTx=r=>r.bt?(' Will be saved as bought'+(r.pr!=null?' for $'+r.pr.toFixed(2):'')+(r.so?' at '+r.so:'')).replace(/\.?$/,'.'):'';
+const xOf=k=>EVERY.find(x=>x.k===k),NOPH=' No photo: I couldn\'t cut this item out of the picture.';
+const buyTx=(r,x)=>r.bt&&!(x&&x.got)?(' Will be saved as bought'+(r.pr!=null?' for $'+r.pr.toFixed(2):'')+(r.so?' at '+r.so:'')).replace(/\.?$/,'.'):'';
 function pLine(r,i){const x=r.k&&xOf(r.k),btn=(d,l,c)=>`<button type="button" data-${d}="${i}"${c?' class="'+c+'"':''}>${l}</button>`;
  if(r.st==='read')return{b:'Reading…',d:'',a:''};
  if(r.st==='skip')return{b:'Skipped',d:'This photo won\'t be saved.',a:btn('cpun','Undo')};
- if(r.st==='new'){const w=padd().find(y=>y.id===r.sid);return{b:'New present for '+(w?w.n:'')+': '+r.nm,d:r.bt?buyTx(r).trim():'Added as a present to get.',a:btn('cpas','Change')+btn('cpsk','Skip')}}
- if(r.st==='sure'&&x)return{b:x.sec+': '+x.name,d:(x.ph?'Matched. Replaces its photo.':'Matched.')+buyTx(r),a:btn('cpas','Change')+btn('cpsk','Skip')};
+ if(r.st==='new'){const w=padd().find(y=>y.id===r.sid);return{b:'New present for '+(w?w.n:'')+': '+r.nm,d:(r.bt?buyTx(r).trim():'Added as a present to get.')+(r.f?'':NOPH),a:btn('cpas','Change')+btn('cpsk','Skip')}}
+ if(r.st==='sure'&&x)return{b:x.sec+': '+x.name,d:(r.f?(x.ph?'Matched. Replaces its photo.':'Matched.'):'Matched.'+NOPH)+buyTx(r,x)+(r.bt&&x.got?' Already bought, so its purchase stays as it is.':''),a:btn('cpas','Change')+btn('cpsk','Skip')};
  const alt=r.alt.map(xOf).filter(Boolean);
- return{b:'Not sure which present',d:(r.nm?'Looks like: '+r.nm+(r.pr!=null?', $'+r.pr.toFixed(2):''):'I couldn\'t read this one.')+(r.bt?' Bought.':''),a:alt.map(y=>`<button type="button" data-cpk="${i}" data-k="${esc(y.k)}">${esc(y.sec+': '+y.name)}</button>`).join('')+btn('cpnw','Add as new present')+btn('cpas','Assign to…')+btn('cpsk','Skip')}}
+ return{b:'Not sure which present',d:(r.nm?'Looks like: '+r.nm+(r.pr!=null?', $'+r.pr.toFixed(2):''):'I couldn\'t read this one.')+(r.bt?' Bought.':'')+(r.f?'':NOPH),a:alt.map(y=>`<button type="button" data-cpk="${i}" data-k="${esc(y.k)}">${esc(y.sec+': '+y.name)}</button>`).join('')+btn('cpnw','Add as new present')+btn('cpas','Assign to…')+btn('cpsk','Skip')}}
 function pPick(i){const p=PR.pick;if(!p||p.i!==i)return'';
  if(p.m==='new'){const a=padd();return`<div class="cpp"><p class="cal">Add as a new present for</p><div class="cafor">${a.map(y=>`<button type="button" class="${y.pp}" data-cpsid="${esc(y.id)}" aria-pressed="${y.id===p.sid}">${esc(y.n)}</button>`).join('')}</div>
 <label class="cpnl">What is it?<input data-cpnm maxlength="120" value="${esc(p.nm)}"></label><div class="cpb"><button type="button" class="cpy" data-cpnew="${i}"${p.sid?'':' disabled'}>${p.sid?'Add for '+esc((a.find(y=>y.id===p.sid)||{}).n||''):'Pick who it\'s for'}</button><button type="button" data-cpcl>Cancel</button></div></div>`}
- const cs=cands(),secs=[];for(const x of cs)if(!secs.some(s=>s.id===x.sid))secs.push({id:x.sid,n:x.sec,pp:x.pp});
+ const cs=cands(PR.rows[i]&&PR.rows[i].bt),secs=[];for(const x of cs)if(!secs.some(s=>s.id===x.sid))secs.push({id:x.sid,n:x.sec,pp:x.pp});
  return`<div class="cpp"><p class="cal">Assign to</p><div class="cafor">${secs.map(s=>`<button type="button" class="${s.pp}" data-cpsid="${esc(s.id)}" aria-pressed="${s.id===p.sid}">${esc(s.n)}</button>`).join('')}</div>
 ${p.sid?`<div class="cpls">${cs.filter(x=>x.sid===p.sid).map(x=>`<button type="button" data-cpk="${i}" data-k="${esc(x.k)}">${esc(x.name)}${x.ph?'<small>Has a photo</small>':''}</button>`).join('')}</div>`:''}<div class="cpb"><button type="button" data-cpcl>Cancel</button></div></div>`}
 function drawPair(fx){if(!cbp||!PR)return;const rs=PR.rows,rd=rs.filter(r=>r.st==='read').length,sure=rs.filter(r=>r.st==='sure').length,un=rs.filter(r=>r.st==='unsure').length;
  const st=rd?`Reading photo ${Math.min(PR.done+1,PR.n)} of ${PR.n}…`:PR.busy?PR.busy:`${sure} matched${un?`, ${un} need${un===1?'s':''} you`:''}.`+(PR.over?' I took the first 20 photos.':'');
- const plan=rs.map(r=>{const x=r.k&&xOf(r.k),bt=esc(buyTx(r).replace(/^ Will be saved as bought/,', bought').replace(/\.$/,''));return r.st==='sure'&&x?`<li>${esc(r.lb)} goes on ${esc(x.sec+': '+x.name)}${x.ph?' (replaces its photo)':''}${bt}</li>`:r.st==='new'?`<li>${esc(r.lb)} becomes a new present for ${esc((padd().find(y=>y.id===r.sid)||{}).n||'')}: ${esc(r.nm)}${bt}</li>`:`<li>${esc(r.lb)} is not saved</li>`}).join('');
+ const plan=rs.map(r=>{const x=r.k&&xOf(r.k),bt=esc(buyTx(r,x).replace(/^ Will be saved as bought/,', bought').replace(/\.$/,''));return r.st==='sure'&&x?`<li>${esc(r.lb)} goes on ${esc(x.sec+': '+x.name)}${r.f?(x.ph?' (replaces its photo)':''):' (no photo)'}${bt}</li>`:r.st==='new'?`<li>${esc(r.lb)} becomes a new present for ${esc((padd().find(y=>y.id===r.sid)||{}).n||'')}: ${esc(r.nm)}${r.f?'':' (no photo)'}${bt}</li>`:`<li>${esc(r.lb)} is not saved</li>`}).join('');
  cbp.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="cbpH"><div class="cah"><h2 id="cbpH">${PR.conf?'Confirm pairing':'Match photos'}</h2>${PR.busy?'':`<button type="button" data-cpx aria-label="Close">${IC.x}</button>`}</div>
 ${PR.conf?`<p>Nothing is saved until you confirm.</p><ul class="cpc">${plan}</ul><div class="cpb cpf"><button type="button" class="cpy" data-cpok>Confirm pairing</button><button type="button" data-cpbk>Go back</button></div>`:
 `<p class="cpn" role="status">${esc(st)}</p><ul class="cpl">${rs.map((r,i)=>{const l=pLine(r,i);return`<li class="cpr cp-${r.st}">${r.t?`<img alt="${esc(r.lb)}" src="${esc(r.t)}">`:`<span class="cpi">${i+1}</span>`}<div><b>${esc(l.b)}</b>${l.d?`<span>${esc(l.d)}</span>`:''}${PR.busy?'':`<div class="cpb">${l.a}</div>${pPick(i)}`}</div></li>`}).join('')}</ul>
@@ -889,8 +890,9 @@ async function applyPair(){const P0=PR,todo=PR.rows.filter(r=>r.st==='sure'||r.s
    if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
    let nk='';await until(()=>{const x=rows().find(y=>!before.has(y.k)&&(y.s.id||'')===r.sid);if(x)nk=x.k;return!!nk},15000);
    if(!nk){bad++;continue}add++;r.k=nk;if(r.bt)got++}
-  if(await attach(r.k,r.f))ok++;else bad++;PEND=null;
-  if(r.st==='sure'&&r.bt){if(await paid(r.k,r))got++;else nb++}}
+  const e0=r.st==='sure'&&find(r.k),had=!!e0&&e0.matches('.bought,.done');
+  if(r.f){if(await attach(r.k,r.f))ok++;else bad++}PEND=null;
+  if(r.st==='sure'&&r.bt&&!had){if(await paid(r.k,r))got++;else nb++}}
  if(PR!==P0)return;closePair();tick();say(`Saved ${ok} photo${ok===1?'':'s'}`+(add?`, added ${add} present${add===1?'':'s'}`:'')+(got?`, marked ${got} bought`:'')+(bad?`. ${bad} didn't save; add ${bad===1?'it':'them'} from the card.`:'.')+(nb?` ${nb} couldn't be marked bought; use Log purchase on ${nb===1?'it':'them'}.`:''))}
 
 const pick=l=>{for(const s of l){const e=$(s);if(e&&e.getClientRects().length)return e}for(const s of l){const e=$(s);if(e)return e}return null};
