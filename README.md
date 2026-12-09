@@ -1,6 +1,6 @@
 # Checked Twice
 
-A shared Christmas gift checklist for a household. Sign in with a 6-digit email code, add the people you shop for, and track every present: will buy, bought, price paid and receipts. Co-managers see and edit the same list; anything marked **Only me** stays private to the person who added it.
+A shared Christmas gift checklist for a household. Sign in with your email and a password, add the people you shop for, and track every present: will buy, bought, price paid and receipts. Co-managers see and edit the same list; anything marked **Only me** stays private to the person who added it.
 
 - **App:** static files served by GitHub Pages (`index.html`, `ct.js`, vendored `supabase.js` 2.120.0, `sw.js`, `manifest.webmanifest`, `icons/`).
 - **Backend:** Supabase project `checked-twice`. Row level security on every table keeps each household's list to its members, and private presents to the person who added them.

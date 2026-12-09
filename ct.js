@@ -22,33 +22,29 @@ const clearInvite=()=>{try{sessionStorage.removeItem(IK);localStorage.removeItem
 /* ---------- sign-in screen ---------- */
 function gate(html){let g=$('#ctg');if(!g){g=document.createElement('div');g.id='ctg';g.className='ctg';document.body.append(g)}g.innerHTML=`<div class="ctp"><span class="logo ctl" aria-hidden="true"></span>${html}</div>`;g.hidden=false;return g}
 function ungate(){const g=$('#ctg');if(g)g.hidden=true}
-function signInScreen(msg){
- const inv=pendingInvite();
- const g=gate(`<h1>Checked Twice</h1><p class="m">${inv?'You were invited to help with a gift list. ':''}Sign in with your email. We'll send you a 6-digit code. No password.</p>
- <form id="ctE" novalidate><label>Email<input id="ctEm" type="email" inputmode="email" autocomplete="email" required maxlength="200"></label>
- <button class="btn" type="submit">Send my code</button><p class="err" role="alert" id="ctEr">${esc(msg||'')}</p></form>`);
- const f=g.querySelector('#ctE'),em=g.querySelector('#ctEm');let last='';try{last=localStorage.getItem('ct-email')||''}catch(e){}em.value=last;
- f.addEventListener('submit',async e=>{e.preventDefault();const v=em.value.trim().toLowerCase(),er=g.querySelector('#ctEr');
+function signInScreen(msg,mode){
+ const inv=pendingInvite();mode=mode||(inv?'up':'in');const up=mode==='up';
+ const g=gate(`<h1>Checked Twice</h1><p class="m">${inv?'You were invited to help with a gift list. ':''}${up?'Make an account with your email and a password.':'Sign in with your email and password.'}</p>
+ <form id="ctE" novalidate><label>Email<input id="ctEm" type="email" inputmode="email" autocomplete="${up?'username':'email'}" required maxlength="200"></label>
+ <label>Password<input id="ctPw" type="password" autocomplete="${up?'new-password':'current-password'}" required minlength="8" maxlength="72"></label>
+ <button class="btn" type="submit">${up?'Make my account':'Sign in'}</button><p class="err" role="alert" id="ctEr">${esc(msg||'')}</p></form>
+ <p class="m">${up?'Already have an account?':'New here?'} <button type="button" class="lnk" id="ctSw">${up?'Sign in':'Make an account'}</button></p>
+ ${up?'':'<p class="m">Forgot your password? Ask whoever runs your list to remove you, then make a new account from a fresh invite link.</p>'}`);
+ const f=g.querySelector('#ctE'),em=g.querySelector('#ctEm'),pw=g.querySelector('#ctPw');let last='';try{last=localStorage.getItem('ct-email')||''}catch(e){}em.value=last;
+ g.querySelector('#ctSw').onclick=()=>signInScreen('',up?'in':'up');
+ f.addEventListener('submit',async e=>{e.preventDefault();const v=em.value.trim().toLowerCase(),p=pw.value,er=g.querySelector('#ctEr');
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){er.textContent='Enter your email address.';return}
-  const b=f.querySelector('button');b.disabled=true;er.textContent='';
-  const {error}=await sb.auth.signInWithOtp({email:v,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
-  b.disabled=false;
-  if(error){er.textContent=/rate|too many|seconds/i.test(error.message)?'Too many codes were asked for just now. Wait a minute, then try again.':'Couldn\'t send the code: '+error.message;return}
+  if(p.length<8){er.textContent='Use a password of at least 8 characters.';return}
+  const b=f.querySelector('button[type=submit]');b.disabled=true;er.textContent='';
   try{localStorage.setItem('ct-email',v)}catch(e){}
-  codeScreen(v)})}
-function codeScreen(email){
- const g=gate(`<h1>Check your email</h1><p class="m">We sent a 6-digit code to <b>${esc(email)}</b>. It can take a minute, and it may land in spam.</p>
- <form id="ctC" novalidate><label>Code<input id="ctCo" inputmode="numeric" autocomplete="one-time-code" maxlength="10" pattern="[0-9]*" required></label>
- <button class="btn" type="submit">Sign in</button><p class="err" role="alert" id="ctCr"></p></form>
- <p class="m"><button type="button" class="lnk" id="ctBack">Use a different email</button> · <button type="button" class="lnk" id="ctAgain">Send a new code</button></p>`);
- const co=g.querySelector('#ctCo');co.focus();
- g.querySelector('#ctBack').onclick=()=>signInScreen();
- g.querySelector('#ctAgain').onclick=async()=>{const er=g.querySelector('#ctCr');const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});er.textContent=error?'Couldn\'t send a new code yet. Wait a minute and try again.':'A new code is on its way.'};
- g.querySelector('#ctC').addEventListener('submit',async e=>{e.preventDefault();const t=co.value.replace(/\D/g,''),er=g.querySelector('#ctCr');
-  if(t.length<6){er.textContent='Enter the 6-digit code from the email.';return}
-  const b=e.target.querySelector('button');b.disabled=true;er.textContent='';
-  const {error}=await sb.auth.verifyOtp({email,token:t,type:'email'});b.disabled=false;
-  if(error){er.textContent=/expired|invalid/i.test(error.message)?'That code didn\'t work or has expired. Check it, or send a new one.':'Couldn\'t sign in: '+error.message;return}
+  if(up){
+   const {data,error}=await sb.auth.signUp({email:v,password:p});b.disabled=false;
+   if(error){er.textContent=/registered|exists/i.test(error.message)?'That email already has an account. Tap Sign in below.':/password/i.test(error.message)?'That password won\'t work: '+error.message:'Couldn\'t make the account: '+error.message;return}
+   if(!data.session){er.textContent='Your account was made, but this list still needs email confirmation switched off before you can get in. Ask whoever runs it.';return}
+  }else{
+   const {error}=await sb.auth.signInWithPassword({email:v,password:p});b.disabled=false;
+   if(error){er.textContent=/invalid/i.test(error.message)?'That email and password don\'t match. Check them, or make an account.':/confirm/i.test(error.message)?'This account still needs email confirmation switched off. Ask whoever runs the list.':'Couldn\'t sign in: '+error.message;return}
+  }
   /* onAuthStateChange carries on from here */})}
 
 /* ---------- households ---------- */
@@ -182,7 +178,7 @@ async function household(){
  <h2 id="cthT">${esc(hh.name)}</h2>
  <form id="ctRn" class="ctrow"><input id="ctRnI" maxlength="60" value="${esc(hh.name)}" aria-label="List name"><button class="shc" type="submit">Rename</button></form>
  <h3>Who can see and edit this list</h3><ul class="ctul">${mem}${pend}</ul>
- <h3>Invite someone to help</h3><p class="m">They sign in with their email and see the same list. Presents and people you mark Only me stay hidden from them.</p>
+ <h3>Invite someone to help</h3><p class="m">They open the link, make an account with their email and a password, and see the same list. Presents and people you mark Only me stay hidden from them.</p>
  <form id="ctIv" class="ctrow"><input id="ctIvE" type="email" inputmode="email" maxlength="200" placeholder="Their email (optional)" aria-label="Their email"><button class="shc" type="submit">Make invite link</button></form>
  <div id="ctIvOut"></div>
  ${ppl?`<h3>Private people</h3><p class="m">Turn on Only me for anyone the rest of the household shouldn't see, like a present list for your partner. Presents you add for them stay private too.</p><ul class="ctul">${ppl}</ul>`:''}
@@ -195,7 +191,7 @@ async function household(){
   if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){out.innerHTML='<p class="err">That email doesn\'t look right.</p>';return}
   const {data,error}=await sb.from('invites').insert({household_id:HID,email:em||null,role:'manager',created_by:USER.id}).select('token').single();
   if(error){out.innerHTML='<p class="err">Couldn\'t make the invite. Try again.</p>';return}
-  const link=shareUrl()+'?invite='+data.token,msg='Help me keep our Christmas gift list on Checked Twice: '+link;
+  const link=shareUrl()+'?invite='+data.token,msg='Help me keep our Christmas gift list on Checked Twice. Open this link and make an account with your email and a password: '+link;
   out.innerHTML=`<div class="shu"><input readonly value="${esc(link)}" aria-label="Invite link"><button type="button" class="shc" id="ctCp">Copy</button></div>
   <div class="shr"><button type="button" id="ctSh">More…</button><a href="sms:${/iPhone|iPad|Macintosh/.test(navigator.userAgent)?'&':'?'}body=${encodeURIComponent(msg)}">Text</a><a href="mailto:${esc(em)}?subject=${encodeURIComponent('Our gift list')}&body=${encodeURIComponent(msg)}">Email</a></div>
   <p class="m">The link works once and ends in 14 days.${em?' Only '+esc(em)+' can use it.':' Anyone who has it can join, so send it only to the person you mean.'}</p>`;
