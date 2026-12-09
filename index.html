@@ -206,6 +206,7 @@ header .logo{margin-right:8px}.ttl{display:flex;flex-direction:column;gap:2px}.t
 table.rvt{width:100%;border-collapse:collapse;font-size:13px}table.rvt th,table.rvt td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}table.rvt .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .review h2{font-size:22px;color:var(--head);margin-bottom:8px}
 .load{padding:30px max(3vw,12px);color:var(--mute)}
+.item.wish{grid-template-columns:minmax(0,1fr)}.mywish p{margin:4px 0}.mywish .hintbox{margin-top:8px}.phb{float:right;margin:0 0 6px 8px;border:0;padding:0;background:none;cursor:pointer}.phb img{display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;background:var(--line)}
 .hintbox{background:var(--card);border-left:4px solid var(--gold);border-radius:8px;padding:10px 12px;font-size:13px}
 footer{color:var(--mute);font-size:12px}
 body.wiz .stick,body.wiz #main,body.wiz #review,body.wiz #deleted,body.wiz footer,body.wiz header .top{display:none}
@@ -331,7 +332,7 @@ const norm=t=>String(t||'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-
 let S={people:[],tax:null,items:{}};
 let MODE=null,UID='anon',PREF=null,SAMPLE=null,PHOTO=null,READY=false,WHY='';
 let BASE={prof:'',items:{}};const UNSUB=[];
-const LK=()=>'giftlist-share-v1:'+UID, RK=(id,k)=>'giftlist-share-rc:'+UID+':'+id+':'+k, CK=()=>'giftlist-share-col:'+UID;
+const LK=()=>'giftlist-share-v1:'+UID, RK=(id,k)=>'giftlist-share-rc:'+UID+':'+id+':'+k, PK=id=>'giftlist-share-ph:'+UID+':'+id, CK=()=>'giftlist-share-col:'+UID;
 
 const GRPS=['family','friends','other'],GRPN={family:'Family',friends:'Friends',other:'Other'},gi=p=>Math.max(0,GRPS.indexOf(p&&p.grp));
 const UUIDRE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -339,7 +340,7 @@ const fixP=p=>p&&typeof p==='object'&&typeof p.id==='string'&&typeof p.name==='s
 const fnum=v=>typeof v==='number'&&isFinite(v)&&v>=0?v:null;
 const fixI=(id,o)=>{if(!o||typeof o!=='object'||typeof o.name!=='string')return null;const got={};
  if(o.got&&typeof o.got==='object')for(const k of Object.keys(o.got)){const g=o.got[k];if(g&&typeof g==='object')got[k]={price:fnum(g.price),store:str(g.store,80),what:str(g.what,140),at:typeof g.at==='number'?g.at:0,rc:!!g.rc}}
- return{id,name:o.name.slice(0,140),brand:str(o.brand,60),color:str(o.color,40),price:fnum(o.price),store:str(o.store,80),url:https(o.url)?str(o.url,500):'',note:str(o.note,400),size:str(o.size,40),for:Array.isArray(o.for)?o.for.filter(x=>typeof x==='string').slice(0,30):[],mode:o.mode==='each'?'each':'shared',d:o.d==='wont'?'wont':'will',got,t:typeof o.t==='number'?o.t:0,gone:typeof o.gone==='number'?o.gone:0,gb:typeof o.gb==='string'?o.gb.slice(0,40):'',bp:fixBp(o.bp),pv:o.pv===true,hx:Array.isArray(o.hx)?o.hx.filter(x=>typeof x==='string'&&UUIDRE.test(x)).slice(0,20):[],mine:o.mine!==false,star:o.star===true,tags:Array.isArray(o.tags)?TAGS.filter(t=>o.tags.includes(t[0])).map(t=>t[0]):[],found:fixFound(o.found)}};
+ return{id,name:o.name.slice(0,140),brand:str(o.brand,60),color:str(o.color,40),price:fnum(o.price),store:str(o.store,80),url:https(o.url)?str(o.url,500):'',note:str(o.note,400),size:str(o.size,40),for:Array.isArray(o.for)?o.for.filter(x=>typeof x==='string').slice(0,30):[],mode:o.mode==='each'?'each':'shared',d:o.d==='wont'?'wont':'will',got,t:typeof o.t==='number'?o.t:0,gone:typeof o.gone==='number'?o.gone:0,gb:typeof o.gb==='string'?o.gb.slice(0,40):'',bp:fixBp(o.bp),pv:o.pv===true,hx:Array.isArray(o.hx)?o.hx.filter(x=>typeof x==='string'&&UUIDRE.test(x)).slice(0,20):[],mine:o.mine!==false,star:o.star===true,ph:typeof o.ph==='number'&&o.ph>0?o.ph:0,tags:Array.isArray(o.tags)?TAGS.filter(t=>o.tags.includes(t[0])).map(t=>t[0]):[],found:fixFound(o.found)}};
 const fixFound=f=>f&&typeof f==='object'&&typeof f.price==='number'&&f.price>=0?{price:f.price,store:str(f.store,80),url:https(f.url)?str(f.url,500):'',at:typeof f.at==='number'?f.at:0}:null;
 /* Jake (Dec 9): star any present, and tag it Santa Gift, White Elephant or Favorite Things. Both live on the present, so they follow its visibility. */
 const TAGS=[['santa','Santa Gift'],['white','White Elephant'],['fav','Favorite Things']];let FILT='';
@@ -370,7 +371,7 @@ async function run(ref,q){q.busy=true;setSave('busy');
    /* Dec 9 review: retry a save that failed on the network, and say plainly when the list refused a change, then show what is really saved. */
    if(c==='unavailable'){let ok=false;for(const ms of [800,2000,5000,10000]){await sleep(ms+Math.random()*500);try{await go();ok=true;break}catch(e2){if(e2&&e2.code!=='unavailable')break}}
     if(!ok){setSave('err');toast('Couldn\'t save your last change. Check your connection. It will try again in a moment.',false);if(q.next===undefined)q.next=d;q.busy=false;setTimeout(()=>{if(!q.busy&&q.next!==undefined)run(ref,q)},15000);return}}
-   else if(c==='refused'){setSave('ok');toast('That change wasn\'t saved: this list doesn\'t let you change that. Showing what is saved.',false);if(window.CT&&CT.hidChanged)CT.hidChanged().catch(()=>{})}
+   else if(c==='refused'){setSave('ok');toast(e.why||'That change wasn\'t saved: this list doesn\'t let you change that. Showing what is saved.',false);if(window.CT&&CT.hidChanged)CT.hidChanged().catch(()=>{})}
    else setSave(c==='quota_exceeded'?'quota':'err')}}
  q.busy=false;if(!Object.values(Q).some(x=>x.busy)&&saveState==='busy')setSave('ok')}
 function toLocal(why){if(MODE==='local')return;for(const u of UNSUB)try{u()}catch(e){}UNSUB.length=0;MODE='local';WHY=why;
@@ -416,11 +417,13 @@ const paid=(it,key)=>{const g=it.got[key];return g?(g.price??it.price??0):0};
 function tally(rows){let spent=0,plan=0,will=0,got=0;for(const{it,key}of rows){if(it.got[key]){spent+=paid(it,key);got++;will++}else if(it.d==='will'){plan+=it.price||0;will++}}return{spent,plan,will,got}}
 const ageSizes=p=>[p.age?'Age '+p.age:'',sizeLine(p)].filter(Boolean).join(' · ');
 const sizeLine=p=>{const z=p.sizes,b=[];if(z.shirt)b.push('shirt '+z.shirt);if(z.pants)b.push('pants '+z.pants);if(z.shoe)b.push('shoes '+z.shoe);if(z.other)b.push(z.other);return b.length?'Sizes: '+b.join(' · '):''};
-const secName=(s,pm)=>s==='_shared'?'Shared presents':s==='_none'?'Assign to a person':(pm[s]?.name||'Someone');
+/* My wishes (Dec 9): on a shared list, the person linked to this account. Their section comes first and is called My wishes. */
+const MYP=()=>{if(!SHARED())return'';const u=ME(),p=u&&S.people.find(x=>x.member===u);return p?p.id:''};
+const secName=(s,pm)=>s===MYP()?'My wishes':s==='_shared'?'Shared presents':s==='_none'?'Assign to a person':(pm[s]?.name||'Someone');
 const whoLabel=(f,mode,pm)=>{if(!f.length)return'Not set';const n=f.map(id=>pm[id].name).join(' + ');return f.length>1?n+(mode==='each'?' (each gets one)':' (shared)'):n};
 
 /* ---------- rendering ---------- */
-const OPEN=new Set();let OPN={};
+const OPEN=new Set();let OPN={},MEOPEN='';
 const dk=(k,summary,inner,cls)=>`<details class="${cls}" data-k="${esc(k)}"${OPEN.has(k)?' open':''}><summary>${summary}</summary>${inner}</details>`;
 function forPick(it,key,pm,sfx=''){const f=vf(it,pm),nm=`fpm-${esc(it.id)}-${esc(key)}${sfx}`;
  return dk('for|'+it.id+'|'+key+sfx,f.length?`<span class="forchip">For: ${esc(whoLabel(f,it.mode,pm))} <span aria-hidden="true">&#9662;</span></span>`:'<span class="pickfor">Pick who it\'s for <span aria-hidden="true">&#9662;</span></span>',`<div class="fpp"><span class="fpb">${S.people.map(p=>`<label><input type="checkbox" data-act="for" value="${esc(p.id)}"${f.includes(p.id)?' checked':''}>${esc(p.name)}</label>`).join('')}<button type="button" class="lnk" data-act="addfor">+ Add someone</button></span>${f.length>1?`<span class="fpm"><label><input type="radio" name="${nm}" data-act="mode" value="shared"${it.mode!=='each'?' checked':''}>Shared: one, counted once</label><label><input type="radio" name="${nm}" data-act="mode" value="each"${it.mode==='each'?' checked':''}>Each gets one</label></span>`:''}</div>`,f.length?'fp':'fp need')}
@@ -437,6 +440,7 @@ function editForm(it,key){return dk('ed|'+it.id+'|'+key,'Edit details',`<form cl
 <label>Price ($)<input name="price" inputmode="decimal" value="${it.price??''}" placeholder="0.00" autocomplete="off"></label>
 <label>Store<input name="store" maxlength="80" value="${esc(it.store)}" autocomplete="off"></label>
 <label class="full">Link<input name="url" type="url" inputmode="url" value="${esc(it.url)}" placeholder="https://" autocomplete="off"></label>
+<label class="full">${it.ph?'New photo':'Photo'} (optional)<input name="ph" type="file" accept="image/*"></label>${it.ph?'<label class="full"><span><input type="checkbox" name="phx"> Remove the photo</span></label>':''}
 <label class="full">Notes<input name="note" maxlength="400" value="${esc(it.note)}" autocomplete="off"></label>
 <fieldset class="full tagset"><legend>Tags</legend>${TAGS.map(t=>`<label><input type="checkbox" name="tag" value="${t[0]}"${it.tags.includes(t[0])?' checked':''}>${t[1]}</label>`).join('')}</fieldset>
 ${MODE==='cloud'&&it.mine&&window.CT?`<label class="full">Who can see this present<select name="who"><option value="all">Everyone on this list</option>${[...new Set([...CT.mem().map(m=>m.id),...it.hx])].map(u=>`<option value="x:${esc(u)}"${!it.pv&&it.hx[0]===u?' selected':''}>Hidden from ${esc(CT.memberName(u))}</option>`).join('')}${CT.kid&&CT.kid()?'':`<option value="me"${it.pv?' selected':''}>Only me</option>`}</select>${CT.kid&&CT.kid()?'<span class="m">Parents on this list can see everything you add. To keep a present a surprise for one parent, pick Hidden from them.</span>':''}</label>`:''}
@@ -486,7 +490,7 @@ async function bestPrice(id,fresh){const it=S.items[id];if(!it||!bpOn()||BPQ.has
   toast({no_credits:'Claude is out of credits for this app. The app owner needs to add credits.',key_invalid:'The app\'s Claude key isn\'t working. The app owner needs to replace it.',not_granted:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',sampling_disabled:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',rate_limited:'You\'ve reached today\'s limit for Claude in this app, or it\'s busy. Try again later.',price_limit:`You've used all ${PRICE_CAP} of today's price checks. They start again at midnight. ${OWNP}`,busy_today:`The app has used all of today's price checks. They start again at midnight. ${OWNP}`,session_expired:'Sign in again, then retry.',web_search_off:'Web search isn\'t switched on for this app\'s Claude account yet. The app owner needs to turn it on.'}[c]||'Couldn\'t find that item just now. Try again.',false)}}
 function card(it,key,pm){const id=it.id,cid=`c-${id}-${key}`,f=vf(it,pm),own=key!=='_'?pm[key]:(f.length===1?pm[f[0]]:null),ph=own?sizeLine(own).replace('Sizes: ',''):'';
  const sub=[it.brand,it.color].filter(Boolean).join(' · ');
- return `<div class="item${it.d==='wont'?' wont':''}" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"><input type="checkbox" id="${esc(cid)}" data-act="got" aria-label="Mark bought: ${esc(it.name)}"><div>
+ return `<div class="item${it.d==='wont'?' wont':''}" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"><input type="checkbox" id="${esc(cid)}" data-act="got" aria-label="Mark bought: ${esc(it.name)}"><div>${it.ph?`<button type="button" class="phb" data-act="ph" aria-label="Photo of ${esc(it.name)}"><img alt="" data-ph="${esc(id)}" data-v="${it.ph}"></button>`:''}
  <div class="row1"><h3><button type="button" class="star${it.star?' on':''}" data-act="star" aria-pressed="${it.star}" aria-label="Star ${esc(it.name)}">${it.star?'&#9733;':'&#9734;'}</button><label for="${esc(cid)}">${esc(it.name)}</label></h3><span class="price">${priceTxt(it.price)}</span></div>${it.tags.length?`<div class="tags">${TAGS.filter(t=>it.tags.includes(t[0])).map(t=>`<span class="tag t-${t[0]}">${t[1]}</span>`).join('')}</div>`:''}
  <div class="row2"><span class="seg"><label><input type="radio" name="d-${esc(id)}-${esc(key)}" data-act="d" value="will"${it.d!=='wont'?' checked':''}>Will buy</label><label class="no"><input type="radio" name="d-${esc(id)}-${esc(key)}" data-act="d" value="wont"${it.d==='wont'?' checked':''}>Won't</label></span>${sub?`<span>${esc(sub)}</span>`:''}${it.pv?'<span class="tag">Only for my eyes</span>':''}<span class="size"><label for="s-${esc(id)}-${esc(key)}">Size</label><input id="s-${esc(id)}-${esc(key)}" data-act="size" value="${esc(it.size)}" placeholder="${esc(ph?ph.slice(0,40):'fill in')}" maxlength="40"></span>${forPick(it,key,pm)}</div>
  ${lpForm(it,key,null)}
@@ -494,11 +498,19 @@ function card(it,key,pm){const id=it.id,cid=`c-${id}-${key}`,f=vf(it,pm),own=key
  ${it.store||it.url?`<div class="opt"><span class="lbl">Store</span>${aLink(it.url,it.store||'Link')} <span class="price">${it.price!=null?money(it.price):''}</span></div>`:''}
  ${dk('more|'+id+'|'+key,'Details',`${it.note?`<div class="note">${esc(it.note)}</div>`:''}${bpOn()?'':`<div class="note"><a href="${esc(shopQ(it))}" target="_blank" rel="noopener">Compare prices</a></div>`}${editForm(it,key)}`,'more')}
  </div><button type="button" class="del" data-act="del" aria-label="Delete ${esc(it.name)}" title="Delete">&#10005;</button></div>`}
+/* My wishes (Dec 9): your own wish shows only what you'd change on it. Buying it is for everyone else, so no Bought box, Will buy or purchase form. */
+function wishCard(it,key){const id=it.id,sub=[it.brand,it.color].filter(Boolean).join(' · ');
+ return `<div class="item wish" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"><div>${it.ph?`<button type="button" class="phb" data-act="ph" aria-label="Photo of ${esc(it.name)}"><img alt="" data-ph="${esc(id)}" data-v="${it.ph}"></button>`:''}
+ <div class="row1"><h3><button type="button" class="star${it.star?' on':''}" data-act="star" aria-pressed="${it.star}" aria-label="Star ${esc(it.name)}">${it.star?'&#9733;':'&#9734;'}</button><span>${esc(it.name)}</span></h3><span class="price">${priceTxt(it.price)}</span></div>
+ <div class="row2">${sub?`<span>${esc(sub)}</span>`:''}${it.pv?'<span class="tag">Only for my eyes</span>':''}<span class="size"><label for="s-${esc(id)}-${esc(key)}">Size</label><input id="s-${esc(id)}-${esc(key)}" data-act="size" value="${esc(it.size)}" placeholder="fill in" maxlength="40"></span></div>
+ ${it.store||it.url?`<div class="opt"><span class="lbl">Store</span>${aLink(it.url,it.store||'Link')}</div>`:''}
+ ${dk('more|'+id+'|'+key,'Details',`${it.note?`<div class="note">${esc(it.note)}</div>`:''}${editForm(it,key)}`,'more')}
+ </div><button type="button" class="del" data-act="del" aria-label="Delete ${esc(it.name)}" title="Delete">&#10005;</button></div>`}
 function mini(it,key,pm){const g=it.got[key],id=it.id,p=paid(it,key),nm=g.what||it.name;
  return `<div class="item mini bought" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"><input type="checkbox" data-act="got" checked aria-label="Bought: ${esc(nm)} (untick to undo)"><div class="mwrap">${dk('mr|'+id+'|'+key,`<span class="mname">${esc(nm)}</span><span class="price">${money(p)}</span>`,`
  <div class="row2"><span class="tag got">Bought</span>${g.store?`<span>${esc(g.store)}</span>`:''}${https(it.url)?aLink(it.url,'link'):''}${g.what&&g.what!==it.name?`<span class="note">listed as ${esc(it.name)}</span>`:''}${g.rc?`<button type="button" class="lnk" data-act="rc">Receipt</button>`:''}</div>${lpForm(it,key,g,pm)}`,'mrow')}${vf(it,pm).length?'':`<div class="mfor">${forPick(it,key,pm,'o')}</div>`}</div><button type="button" class="del" data-act="del" aria-label="Delete ${esc(nm)}" title="Delete">&#10005;</button></div>`}
 function addForm(sec,pm){const who=sec==='_shared'?' everyone shares':sec==='_none'?' with no one picked yet':' for '+esc(pm[sec]?.name||''),tk='type|'+sec,typing=OPEN.has(tk);
- return dk('add|'+sec,`+ Add a present${who}`,`<div class="addopts" role="group" aria-label="How to add"><button type="button" class="btn ghost sm" data-go="photo" data-sec="${esc(sec)}"${PHOTO?'':' aria-disabled="true"'}>Photo / screenshot</button><button type="button" class="btn ghost sm" data-go="receipt" data-sec="${esc(sec)}"${PHOTO?'':' aria-disabled="true"'}>Receipt</button><button type="button" class="btn ghost sm" data-go="notes" data-sec="${esc(sec)}">Paste a list</button><button type="button" class="btn ghost sm${typing?' on':''}" data-act="type" data-sec="${esc(sec)}" aria-expanded="${typing}">Type it in</button></div>
+ return dk('add|'+sec,sec===MYP()?'+ Add a wish':`+ Add a present${who}`,`<div class="addopts" role="group" aria-label="How to add"><button type="button" class="btn ghost sm" data-go="photo" data-sec="${esc(sec)}"${PHOTO?'':' aria-disabled="true"'}>Photo / screenshot</button><button type="button" class="btn ghost sm" data-go="receipt" data-sec="${esc(sec)}"${PHOTO?'':' aria-disabled="true"'}>Receipt</button><button type="button" class="btn ghost sm" data-go="notes" data-sec="${esc(sec)}">Paste a list</button><button type="button" class="btn ghost sm${typing?' on':''}" data-act="type" data-sec="${esc(sec)}" aria-expanded="${typing}">Type it in</button></div>
 ${PHOTO?'':'<p class="note">Photo needs Claude, which isn\'t available here.</p>'}<form class="af" data-form="add" data-sec="${esc(sec)}" novalidate${typing?'':' hidden'}>
 <label class="full">Present<input name="name" maxlength="140" autocomplete="off"></label>
 <label>Price ($)<input name="price" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>
@@ -508,21 +520,25 @@ ${PHOTO?'':'<p class="note">Photo needs Claude, which isn\'t available here.</p>
 <div class="full"><button class="btn" type="submit">Add present</button> <span class="err" role="alert"></span></div></form>`,'add')}
 function personInfo(p){return `<details class="info"><summary aria-label="About ${esc(p.name)}">i</summary><div>${p.note?`<p>${esc(p.note)}</p>`:'<p>No note yet.</p>'}<button type="button" class="lnk" data-act="person" data-pid="${esc(p.id)}">Edit name, sizes and note</button></div></details>`}
 const secInfo={_shared:'<details class="info"><summary aria-label="About Shared presents">i</summary><div>One present for two or more people, counted once. Use For on any present to pick people, then Shared or Each gets one.</div></details>',_none:'<details class="info"><summary aria-label="About Assign to a person">i</summary><div>Presents saved before a person was picked. Tap Pick who it\'s for on each one and it moves into that person\'s section and subtotal. New presents always need a person before they\'re saved.</div></details>'};
-function section(sec,pm){const all=rowsFor(sec,pm),rows=all.filter(r=>fits(r.it)),open=rows.filter(r=>!r.it.got[r.key]),done=rows.filter(r=>r.it.got[r.key]),p=pm[sec],pop=!p;
+function wishTop(n){
+ return `<div class="mywish"><p><b>Who can see my wishes:</b> everyone on this list.</p><p class="m">They see these under your name and can mark them bought. You never see what anyone buys or adds for you, so surprises stay surprises.</p>
+ <p><button type="button" class="btn sm" data-act="share">Share my list</button></p>
+ ${n?'':`<div class="hintbox"><b>Start here:</b> tap <b>+ Add a wish</b> below and type the first thing you'd like, with a link if you have one. Then tap <b>Share my list</b> to invite the people you want to see it.</div>`}</div>`}
+function section(sec,pm){const all=rowsFor(sec,pm),rows=all.filter(r=>fits(r.it)),open=rows.filter(r=>!r.it.got[r.key]),done=rows.filter(r=>r.it.got[r.key]),p=pm[sec],pop=!p,mw=sec===MYP();
  let got=0,wb=0;for(const{it,key}of all){if(it.got[key])/* Dec 9: totals count every present, whatever filter is on */got+=paid(it,key);else if(it.d==='will')wb+=it.price||0}
  const hint=pop?(!OPN[sec]?`${all.length} present${all.length===1?'':'s'} · ${money(got+wb)} · Open`:'Close'):(!OPN[sec]?'Show':'Hide');
  return `${pop&&OPN[sec]?`<div class="scrim" data-act="col" data-sec="${esc(sec)}"></div>`:''}<section class="band wrap boy${pop?' pop':''}${!OPN[sec]?' col':pop?' popsheet':''}" id="sec-${esc(sec)}" data-sec="${esc(sec)}">
- <h2><button type="button" class="tog" data-act="col" aria-expanded="${!OPN[sec]?'false':'true'}"><span class="chev" aria-hidden="true">&#9660;</span><span>${esc(secName(sec,pm))}</span>${p?`<span class="gtag">${GRPN[p.grp]||'Family'}${p.pv&&MODE==='cloud'?' · Only for my eyes':''}${!p.pv&&p.hf&&p.hf.length&&MODE==='cloud'?' · Hidden from '+esc(window.CT&&CT.memberName?CT.memberName(p.hf[0]):'a member'):''}</span>`:''}<span class="hint">${hint}</span></button>${p?personInfo(p):secInfo[sec]}</h2>
- ${p?`<p class="sub">${esc(ageSizes(p)||'No sizes yet')} · <button type="button" class="lnk" data-act="person" data-pid="${esc(sec)}">Edit</button></p>`:''}
- <p class="sum">${sec==='_none'?`Not yet assigned: ${money(got+wb)}`:`Bought ${money(got)} · Will buy ${money(wb)} · Total ${money(got+wb)} (before tax)`}</p>${p&&p.lim!=null?limLine(p.lim,got,wb):''}
- <div>${done.map(r=>mini(r.it,r.key,pm)).join('')}${open.map(r=>card(r.it,r.key,pm)).join('')}${rows.length<all.length?`<p class="note">Showing ${rows.length} of ${all.length}. The totals count all of them.</p>`:''}${all.length?'':'<p class="note">No presents yet.</p>'}</div>
+ <h2><button type="button" class="tog" data-act="col" aria-expanded="${!OPN[sec]?'false':'true'}"><span class="chev" aria-hidden="true">&#9660;</span><span>${esc(secName(sec,pm))}</span>${mw?`<span class="gtag">${esc(p.name)}</span>`:p?`<span class="gtag">${GRPN[p.grp]||'Family'}${p.pv&&MODE==='cloud'?' · Only for my eyes':''}${!p.pv&&p.hf&&p.hf.length&&MODE==='cloud'?' · Hidden from '+esc(window.CT&&CT.memberName?CT.memberName(p.hf[0]):'a member'):''}</span>`:''}<span class="hint">${hint}</span></button>${mw?'':p?personInfo(p):secInfo[sec]}</h2>
+ ${mw?wishTop(all.length):p?`<p class="sub">${esc(ageSizes(p)||'No sizes yet')} · <button type="button" class="lnk" data-act="person" data-pid="${esc(sec)}">Edit</button></p>`:''}
+ ${mw?(all.length?`<p class="sum">${all.length} wish${all.length===1?'':'es'} · ${money(all.reduce((a,r)=>a+(r.it.price||0),0))}</p>`:''):`<p class="sum">${sec==='_none'?`Not yet assigned: ${money(got+wb)}`:`Bought ${money(got)} · Will buy ${money(wb)} · Total ${money(got+wb)} (before tax)`}</p>${p&&p.lim!=null?limLine(p.lim,got,wb):''}`}
+ <div>${mw?rows.map(r=>wishCard(r.it,r.key)).join(''):done.map(r=>mini(r.it,r.key,pm)).join('')+open.map(r=>card(r.it,r.key,pm)).join('')}${rows.length<all.length?`<p class="note">Showing ${rows.length} of ${all.length}. The totals count all of them.</p>`:''}${all.length||mw?'':'<p class="note">No presents yet.</p>'}</div>
  ${sec==='_none'?'':addForm(sec,pm)}
  </section>`}
 /* Spending limit: bought plus still to buy, against the person's limit. Shared presents don't count toward it. */
 function limLeft(lim,t){return t>lim?money(t-lim)+' over':money(lim-t)+' left'}
 function limLine(lim,got,wb){const t=got+wb,over=t>lim;return `<p class="lim${over?' over':''}">Spent ${money(got)} of ${money(lim)} limit · ${limLeft(lim,t)}${wb?' after what you plan to buy':''}</p><div class="limb${over?' over':''}" aria-hidden="true"><i style="width:${lim>0?Math.min(100,t/lim*100):100}%"></i></div>`}
-function secsHtml(secs,pm){const used=new Set(S.people.map(gi));let last=-1;if(FILT)secs=secs.filter(s=>rowsFor(s,pm).some(r=>fits(r.it)));return secs.map(s=>{const p=pm[s];let h='';if(p&&used.size>1&&gi(p)!==last){last=gi(p);h=`<h2 class="wrap grpt">${GRPN[GRPS[last]]}</h2>`}return h+section(s,pm)}).join('')}
-function sectionsList(pm){const s=S.people.map((p,i)=>[gi(p),i,p.id]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);if(S.people.length>1||rowsFor('_shared',pm).length)s.push('_shared');s.push('_none');return s}
+function secsHtml(secs,pm){const used=new Set(S.people.map(gi)),me=MYP();let last=-1;if(FILT)secs=secs.filter(s=>s===me||rowsFor(s,pm).some(r=>fits(r.it)));return secs.map(s=>{const p=pm[s];let h='';if(p&&s!==me&&used.size>1&&gi(p)!==last){last=gi(p);h=`<h2 class="wrap grpt">${GRPN[GRPS[last]]}</h2>`}return h+section(s,pm)}).join('')}
+function sectionsList(pm){const me=MYP(),s=S.people.filter(p=>p.id!==me).map((p,i)=>[gi(p),i,p.id]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);if(me)s.unshift(me);if(S.people.length>1||rowsFor('_shared',pm).length)s.push('_shared');s.push('_none');return s}
 function showWhere(){const el=$('#where');if(!el)return;let h='',m='';
  if(MODE==='cloud'){const w=window.CT?CT.where():{h:'Shared list',m:''};h=w.h;m=w.m}
  else if(MODE==='local'){h='Saved in this browser only';m=(WHY==='nowrite'?'Your account can\'t save to this list, so ':'')+'your list stays in this browser on this device. Other people who open the link start their own empty list. To move it, use Copy list as text under Review, then Import from Notes on the other device.'}
@@ -533,7 +549,9 @@ function showWhere(){const el=$('#where');if(!el)return;let h='',m='';
  el.innerHTML=`${esc(m)}${MODE==='cloud'?'<div><button type="button" class="cthb" data-ct="lists">Switch list or start a new one</button> <button type="button" class="cthb" data-ct="hh">Household and sharing</button> <button type="button" class="cthb" data-ct="who">Who sees what</button></div>':''}${MODE==='cloud'&&!READY&&WHY==='slow'?'<div style="margin-top:6px"><button type="button" class="btn ghost sm" data-go="uselocal" style="color:#fff">Use this browser only</button></div>':''}`}
 function render(){const pm=PM();showWhere();
  if(!READY){$('#main').innerHTML=`<div class="load wrap">${WHY==='slow'?'Your saved list hasn\'t answered yet. It may still be loading.':'Opening your list…'}</div>`;return}
- const all=allRows(pm),t=tally(all),total=t.spent+t.plan,rate=(S.tax||0)/100;
+ /* Your own wishes aren't presents you're buying, so they stay out of your totals. */
+ const me=MYP(),all=allRows(pm).filter(r=>!me||vf(r.it,pm).join()!==me),t=tally(all),total=t.spent+t.plan,rate=(S.tax||0)/100;
+ if(me&&MEOPEN!==me){MEOPEN=me;OPN[me]=1}
  $('#tot').textContent=money(total);$('#spent').textContent=money(t.spent);$('#plan').textContent=money(t.plan);$('#plantax').textContent=money(t.plan*(1+rate));$('#cnt').textContent=t.got+' of '+t.will;
  $('#bar').style.width=(total>0?t.spent/total*100:0)+'%';
  const tx=$('#tax');if(document.activeElement!==tx)tx.value=S.tax!=null?S.tax:'';
@@ -550,15 +568,17 @@ function render(){const pm=PM();showWhere();
  {const x=MODE==='cloud'&&window.CT&&CT.exchange?CT.exchange():null,k=[x?.ss&&'Secret Santa',x?.we&&'White Elephant'].filter(Boolean);
   if(x&&(k.length||x.budget||x.date)){const dt=x.date?new Date(x.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}):'';
    $('#main').insertAdjacentHTML('afterbegin',`<div class="band wrap"><p class="xbar"><b>Gift exchange${k.length?': '+esc(k.join(' and ')):''}</b>${x.budget?` · ${money(x.budget)} per gift`:''}${dt?` · ${esc(dt)}`:''}</p></div>`)}}
+ if(SHARED()&&!RO()&&!me&&!FILT&&CT.addMe)$('#main').insertAdjacentHTML('afterbegin',`<div class="band wrap"><div class="hintbox mywish"><b>Make your own wish list.</b> Add yourself to this list, then add what you'd like. Everyone else on the list sees your wishes under your name, and you never see what they buy for you.
+ <form class="ctrow" data-form="addme" novalidate style="margin-top:8px;flex-wrap:wrap"><input name="name" maxlength="40" placeholder="Your name" aria-label="Your name" autocomplete="given-name"><button class="btn sm" type="submit">Add me</button><span class="err" role="alert" style="flex-basis:100%"></span></form></div></div>`);
  if(RO()){document.body.classList.add('ro');$('#main').insertAdjacentHTML('afterbegin','<div class="band wrap"><p class="robar"><b>This list is archived.</b> You can look through it, but nothing can be changed. Its owner can bring it back from Your lists.</p></div>');$('#main').querySelectorAll('input,select,textarea').forEach(e=>e.disabled=true)}else document.body.classList.remove('ro');
- renderReview(pm,all,t);
+ renderReview(pm,all,t);loadPhotos();
  const gone=Object.values(S.items).filter(it=>it.gone).sort((a,b)=>b.gone-a.gone);
  $('#deleted').hidden=!gone.length;
  const np=gone.filter(byMe).length;
  $('#gone').innerHTML=(np>1?`<li class="gall"><button type="button" data-purge="*">${SHARED()?'Empty what I deleted':'Empty deleted'} (${np})</button></li>`:'')+gone.map(it=>`<li><span>${esc(it.name)} <span class="note">(${esc(whoLabel(vf(it,pm),it.mode,pm))})</span></span><span class="gb"><button type="button" data-restore="${esc(it.id)}">Restore</button><button type="button" data-purge="${esc(it.id)}">Delete forever</button></span></li>`).join('')}
 function renderReview(pm,all,t){const el=$('#review');if(!live().length&&!S.people.length){el.innerHTML='';return}
  const hasLim=S.people.some(p=>p.lim!=null),limC=s=>{if(!hasLim)return'';const p=pm[s],x=tally(rowsFor(s,pm)),t=x.spent+x.plan;return `<td class="n"${p&&p.lim!=null&&t>p.lim?' style="color:var(--cran);font-weight:600"':''}>${p&&p.lim!=null?limLeft(p.lim,t):''}</td>`};
- const rows=sectionsList(pm).map(s=>{const x=tally(rowsFor(s,pm));return`<tr><td>${esc(secName(s,pm))}</td><td class="n">${x.will}</td><td class="n">${x.got}</td><td class="n">${money(x.plan)}</td><td class="n">${money(x.spent)}</td>${limC(s)}</tr>`}).join('');
+ const rows=sectionsList(pm).filter(s=>s!==MYP()).map(s=>{const x=tally(rowsFor(s,pm));return`<tr><td>${esc(secName(s,pm))}</td><td class="n">${x.will}</td><td class="n">${x.got}</td><td class="n">${money(x.plan)}</td><td class="n">${money(x.spent)}</td>${limC(s)}</tr>`}).join('');
  const noPrice=all.filter(r=>!r.it.got[r.key]&&r.it.d==='will'&&r.it.price==null);
  el.innerHTML=`<h2>Review my list</h2>
  <div style="overflow-x:auto"><table class="rvt"><thead><tr><th>Who</th><th class="n">Will buy</th><th class="n">Bought</th><th class="n">Still to buy</th><th class="n">Spent</th>${hasLim?'<th class="n">Limit</th>':''}</tr></thead><tbody>${rows}<tr><td><b>Everyone</b></td><td class="n"><b>${t.will}</b></td><td class="n"><b>${t.got}</b></td><td class="n"><b>${money(t.plan)}</b></td><td class="n"><b>${money(t.spent)}</b></td>${hasLim?'<td></td>':''}</tr></tbody></table></div>
@@ -583,7 +603,9 @@ $('#main').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='col'){const sec=b.dataset.sec||b.closest('section').dataset.sec;OPN[sec]?delete OPN[sec]:OPN[sec]=1;render();return}
  if(a==='person'){personDlg(b.dataset.pid||null);return}
  if(a==='type'){const k='type|'+b.dataset.sec;OPEN.has(k)?OPEN.delete(k):OPEN.add(k);render();if(OPEN.has(k))setTimeout(()=>{const n=document.querySelector(`form[data-sec="${b.dataset.sec.replace(/"/g,'')}"] input[name=name]`);n&&n.focus()},30);return}
+ if(a==='share'){shareMine();return}
  const c=ctx(b);if(!c||!S.items[c.id])return;
+ if(a==='ph'){const d=PHC.get(c.id+':'+S.items[c.id].ph);openDlg('Photo',d?`<img alt="Photo of ${esc(S.items[c.id].name)}" src="${d}" style="max-width:100%;border-radius:8px">`:'<p>This photo hasn\'t loaded yet. Try again in a moment.</p>');return}
  if(a==='del'){const it=S.items[c.id],nm=it.got[c.key]?.what||it.name;
   mutate(s=>{const x=s.items[c.id];if(x.mode==='each'&&c.key!=='_'&&vf(x,PM()).length>1){x.for=x.for.filter(y=>y!==c.key);delete x.got[c.key]}else{x.gone=Date.now();x.gb=ME()}},'Deleted: '+nm)}
  if(a==='rc')showRc(c.id,c.key);
@@ -601,8 +623,11 @@ function purgeDlg(which){const ids=Object.values(S.items).filter(it=>it.gone&&(w
  const sh=SHARED(),what=n===1?`<b>${esc(S.items[ids[0]].name)}</b>`:sh?`the <b>${n} presents you deleted</b>`:`these <b>${n} deleted presents</b>`,all=sh?' for everyone on this list':'',keep=sh&&which==='*'?' Presents other people deleted stay.':'';
  openDlg(n===1?'Delete forever?':'Empty deleted presents?',`<p class="m">This removes ${what}${all}, with any receipt photos.${keep} It can't be undone.</p><div class="bar"><button type="button" class="btn" id="pgGo" style="background:var(--bad)">Delete forever</button><button type="button" class="btn ghost" id="pgNo">Keep</button></div>`);
  $('#pgNo').onclick=closeDlg;$('#pgGo').onclick=async()=>{closeDlg();
-  for(const id of ids){const g=S.items[id]?.got||{};for(const k of Object.keys(g))if(g[k]&&g[k].rc){try{if(MODE==='cloud')await PREF.collection('rc').doc(id+'.'+k).delete();else localStorage.removeItem(RK(id,k))}catch(e){}}}
+  /* Dec 9: the present goes first, then its receipts and photo, so a refused delete never leaves a present without them.
+     On a shared list the app removes them once the list confirms the present is gone. */
+  const files=ids.map(id=>[id,Object.keys(S.items[id]?.got||{}).filter(k=>S.items[id].got[k]?.rc),!!S.items[id]?.ph]);
   mutate(x=>{for(const id of ids)if(x.items[id]&&x.items[id].gone)delete x.items[id]},n===1?'Deleted forever':`Deleted ${n} presents forever`,false);
+  if(!SHARED())for(const [id,ks,ph] of files){for(const k of ks){try{if(MODE==='cloud')await PREF.collection('rc').doc(id+'.'+k).delete();else localStorage.removeItem(RK(id,k))}catch(e){}}if(ph)await dropPh(id)}
   /* Undo can't bring these back, so drop them from Undo instead of reporting someone else's change. */
   for(let j=UNDO.length-1;j>=0;j--){UNDO[j]=UNDO[j].filter(x=>!(x.k==='i'&&ids.includes(x.id)));if(!UNDO[j].length)UNDO.splice(j,1)}}}
 $('#main').addEventListener('submit',async e=>{const f=e.target;e.preventDefault();const er=f.querySelector('.err'),g=n=>(f.elements[n]?.value||'').trim();er.textContent='';
@@ -611,9 +636,16 @@ $('#main').addEventListener('submit',async e=>{const f=e.target;e.preventDefault
  if(f.dataset.form==='add'){if(!g('name')){er.textContent='Give the present a name.';return}const sec=f.dataset.sec,status=g('status');
   mutate(s=>{const id=nid('i');const it=fixI(id,{name:g('name'),price,store:g('store'),url,for:sec==='_shared'?s.people.map(p=>p.id):sec.startsWith('_')?[]:[sec],mode:'shared',d:status==='wont'?'wont':'will',t:Date.now()});if(status==='bought')it.got._={price,store:g('store'),what:'',at:Date.now(),rc:false};s.items[id]=it},'Added '+g('name'));
   OPEN.add('add|'+sec);OPEN.add('type|'+sec);render();setTimeout(()=>{const n=document.querySelector(`form[data-sec="${sec.replace(/"/g,'')}"] input[name=name]`);n&&n.focus()},30);return}
+ if(f.dataset.form==='addme'){const nm=g('name');if(!nm){er.textContent='Type your name first.';return}const b=f.querySelector('button');b.disabled=true;
+  try{await CT.addMe(nm);toast('Added you. Now add your first wish under My wishes.',false)}catch(x){b.disabled=false;er.textContent='Couldn\'t add you. Try again.'}return}
  const c=ctx(f);if(!c||!S.items[c.id])return;
- if(f.dataset.form==='ed'){if(!g('name')){er.textContent='Give the present a name.';return}OPEN.delete('ed|'+c.id+'|'+c.key);
-  mutate(s=>{Object.assign(s.items[c.id],{name:g('name').slice(0,140),brand:g('brand').slice(0,60),color:g('color').slice(0,40),price,store:g('store').slice(0,80),url,note:g('note').slice(0,400),tags:[...f.querySelectorAll('input[name=tag]:checked')].map(x=>x.value)});const w=f.elements.who?.value;if(w){s.items[c.id].pv=w==='me';s.items[c.id].hx=w.startsWith('x:')?[w.slice(2)]:[]}},'Saved');return}
+ if(f.dataset.form==='ed'){if(!g('name')){er.textContent='Give the present a name.';return}
+  /* One photo per present (Dec 9), shrunk on this device before it's saved. */
+  const pf=f.elements.ph?.files?.[0];let ph=S.items[c.id].ph||0;
+  if(pf){const btn=f.querySelector('button[type=submit]');btn.disabled=true;er.textContent='Saving photo…';try{const d=await shrink(pf);await savePh(c.id,d);ph=Date.now();PHC.set(c.id+':'+ph,d);er.textContent=''}catch(x){btn.disabled=false;er.textContent=x&&x.code==='refused'?'Only the person who added this present can change its photo.':'Couldn\'t save that photo. Try a JPEG or PNG, or save without it.';return}}
+  else if(f.elements.phx?.checked&&ph){if(!await dropPh(c.id)){er.textContent='Couldn\'t remove the photo. Try again.';return}ph=0}
+  OPEN.delete('ed|'+c.id+'|'+c.key);
+  mutate(s=>{Object.assign(s.items[c.id],{ph,name:g('name').slice(0,140),brand:g('brand').slice(0,60),color:g('color').slice(0,40),price,store:g('store').slice(0,80),url,note:g('note').slice(0,400),tags:[...f.querySelectorAll('input[name=tag]:checked')].map(x=>x.value)});const w=f.elements.who?.value;if(w){s.items[c.id].pv=w==='me';s.items[c.id].hx=w.startsWith('x:')?[w.slice(2)]:[]}},'Saved');return}
  if(f.dataset.form==='mp'){const file=f.elements.shot?.files?.[0];
   if(file){const btn=f.querySelector('button[type=submit]');btn.disabled=true;er.textContent='Reading the screenshot…';
    try{const r=await SAMPLE.read({images:[file],people:[],hint:'This is a screenshot of a price for '+S.items[c.id].name+'. Give one row with its price, store and link.'});const x=(r?.items||[])[0];
@@ -633,6 +665,17 @@ async function shrink(file){const u=URL.createObjectURL(file);try{const img=awai
  const s=Math.min(1,1100/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*s));c.height=Math.max(1,Math.round(img.naturalHeight*s));
  c.getContext('2d').drawImage(img,0,0,c.width,c.height);let d=c.toDataURL('image/jpeg',.65);if(d.length>200000)d=c.toDataURL('image/jpeg',.45);if(d.length>240000)throw new Error('big');return d}finally{URL.revokeObjectURL(u)}}
 async function saveRc(id,k,d,own){if(MODE==='cloud')await PREF.collection('rc').doc(id+'.'+k).set({img:d,at:Date.now(),own:!!own});else localStorage.setItem(RK(id,k),d)}
+/* ---------- present photos ---------- */
+const PHC=new Map(),phRef=id=>PREF.collection('ph').doc(id),PHRE=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+async function savePh(id,d){if(MODE==='cloud')await phRef(id).set({img:d,at:Date.now()});else localStorage.setItem(PK(id),d)}
+async function dropPh(id){try{if(MODE==='cloud')await phRef(id).delete();else localStorage.removeItem(PK(id));return true}catch(e){return false}}
+async function getPh(id){let d=null;if(MODE==='cloud'){const s=await phRef(id).get();d=s.exists?s.data()?.img:null}else d=localStorage.getItem(PK(id));return typeof d==='string'&&PHRE.test(d)?d:''}
+function loadPhotos(){for(const im of document.querySelectorAll('img[data-ph]')){const id=im.dataset.ph,k=id+':'+im.dataset.v;
+ if(PHC.has(k)){const v=PHC.get(k);if(v)im.src=v;continue}
+ PHC.set(k,'');getPh(id).then(d=>{PHC.set(k,d);if(d)document.querySelectorAll('img[data-ph]').forEach(x=>{if(x.dataset.ph===id&&x.dataset.v===im.dataset.v)x.src=d})}).catch(()=>PHC.delete(k))}}
+/* Share my list (Dec 9): whoever runs the list gets the invite form (Text, Email or Share; nothing is sent until they tap). */
+async function shareMine(){if(!SHARED())return;let ok=false;try{ok=await CT.invite()}catch(e){}
+ if(!ok){const o=CT.owner&&CT.owner();toast(`${o||'The list owner'} runs this list, so ask them to invite the people you'd like. Everyone already on it sees your wishes.`,false)}}
 async function showRc(id,k){openDlg('Receipt','<p class="m"><span class="spin"></span>Loading…</p>');let d=null;
  try{if(MODE==='cloud'){const s=await PREF.collection('rc').doc(id+'.'+k).get();d=s.exists?s.data().img:null}else d=localStorage.getItem(RK(id,k))}catch(e){}
  $('#dlgB').innerHTML=typeof d==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d)?`<img alt="Receipt photo" src="${d}" style="max-width:100%;border-radius:8px">`:'<p>This receipt photo couldn\'t be found on this device.</p>'}
@@ -707,7 +750,7 @@ async function linkUI(p){const f=$('#pf');if(!f)return;const sel=f.elements.memb
  function upd(){const m=sel.value,all=f.querySelector('[name=vis][value=all]'),hr=f.querySelector('[name=vis][value=hide]');
   /* Linked to an account: always hidden from that account. */
   all.disabled=!!m;if(m){hm.value=m;if(all.checked)hr.checked=true}hm.disabled=!!m;
-  const t=m?(f.elements.name.value.trim()||'This person')+' uses this list, so they never see themselves or their presents.':'';vn.textContent=[t,othNote].filter(Boolean).join(' ');vn.hidden=!vn.textContent}
+  const t=m?(f.elements.name.value.trim()||'This person')+' uses this list. They see their own wishes under My wishes, never the presents other people add for them.':'';vn.textContent=[t,othNote].filter(Boolean).join(' ');vn.hidden=!vn.textContent}
  function ask(){if(sel.value){q.hidden=true;return}const nm=f.elements.name.value.trim(),c=memberMatches(nm,f.elements.contact.value,mem).filter(m=>!no.has(m.id)&&!S.people.some(x=>x.id!==p?.id&&x.member===m.id));
   if(!c.length||!nm){q.hidden=true;return}const m=c[0];
   q.innerHTML=`<b>Is this the same ${esc(nm)} who's on your list?</b> <span class="m">${esc(m.email)}</span><span class="bar"><button type="button" class="btn sm" data-y="${esc(m.id)}">Yes, same person</button><button type="button" class="btn ghost sm" data-n="${esc(m.id)}">No</button></span>`;q.hidden=false}

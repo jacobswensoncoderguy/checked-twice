@@ -83,9 +83,9 @@ async function fetchProfile(){
  if(h.error)throw errOf(h.error);if(p.error)throw errOf(p.error);
  cache.tax=h.data.profile?.tax??null;cache.ex=h.data.profile?.exchange||null;cache.people=(p.data||[]).map(rowP).sort((a,b)=>(a.ord??0)-(b.ord??0));
  const hh=HH.find(x=>x.id===HID);if(hh){hh.name=h.data.name||hh.name;if(h.data.kind)hh.lk=h.data.kind;hh.arch=!!h.data.archived}
- /* A Child, or anyone on a Friends list, sees no one else's people rows. They pick who a present is for
-    from names only (list_names: no sizes, notes or presents). Those names can't be changed from here. */
- cache.names=[];const hx=cur();if(hx.lk==='friends'||hx.me==='child'){const {data}=await sb.rpc('list_names',{p_household:HID});
+ /* Names the people rows don't show: for a Child, or anyone on a Friends list, everyone else; for everyone, their own
+    entry (My wishes, Dec 9). Names only (list_names: no sizes, notes or presents), and they can't be changed from here. */
+ cache.names=[];const hx=cur();{const {data}=await sb.rpc('list_names',{p_household:HID});
   const have=new Set(cache.people.map(p=>p.id));cache.names=(data||[]).filter(n=>!have.has(n.id)).map(n=>({id:n.id,name:n.name,grp:hx.lk==='friends'?'friends':'family',...(n.me?{member:USER.id}:{})}))}
  return merged()}
 function merged(){return{v:2,people:[...cache.people.map(({hs,ord,...p})=>p),...cache.names],tax:cache.tax}}
@@ -128,8 +128,8 @@ async function loadMembers(){
 function memberName(uid){const p=cache.people.find(x=>x.member===uid);if(p)return p.name;const m=MEM.find(x=>x.id===uid);return m?(m.email.split('@')[0]||'a member'):'a member'}
 
 /* ---------- data: items ---------- */
-/* A parent's buy on a child's wish goes on the parent's own copy (id "w~" + the wish's id), so the child never
-   sees it was bought or set to won't buy. The server hides the copy from anyone the wish is hidden from. */
+/* Bought and won't buy on someone else's wish (Dec 9: any member's, not only a child's) go on a copy (id "w~" + the
+   wish's id), so the wisher never sees them. The server shows the copy to everyone who sees the wish, except the wisher. */
 const WP='w~',isPar=()=>{const h=cur();return h.lk==='family'&&h.me==='parent'};let KIDS=new Set();
 async function fetchItems(){
  const [{data,error},k]=await Promise.all([sb.from('items').select('id,data,is_private,created_by,hides,hidden_from').eq('household_id',HID),
@@ -137,28 +137,37 @@ async function fetchItems(){
  if(error)throw errOf(error);
  KIDS=new Set((k.data||[]).map(r=>r.user_id));
  cache.items=new Map();cache.mine=new Set();cache.nobody=new Set();
- for(const r of data||[]){cache.items.set(r.id,{...(r.data||{}),pv:!!r.is_private,hx:r.hidden_from||[],hs:r.hides||{},mine:r.created_by===USER.id,kid:KIDS.has(r.created_by)});if(r.created_by===USER.id)cache.mine.add(r.id);else if(!r.created_by)cache.nobody.add(r.id)}
+ for(const r of data||[]){cache.items.set(r.id,{...(r.data||{}),pv:!!r.is_private,hx:r.hidden_from||[],hs:r.hides||{},mine:r.created_by===USER.id,cb:r.created_by||''});if(r.created_by===USER.id)cache.mine.add(r.id);else if(!r.created_by)cache.nobody.add(r.id)}
  return cache.items}
 /* What the page sees: a child's wish shows bought or won't buy from its copy, and the copy itself stays out of sight
    while the wish is there. A copy whose wish was removed shows on its own, so the purchase isn't lost. */
-function viewItem(id){const d=cache.items.get(id);if(!d)return;const c=d.kid&&cache.items.get(WP+id);if(!c)return d;const {kid,...v}=d;return{...v,got:c.got||{},d:c.d||'will'}}
+/* Someone else's wish: added by a child (for a parent), or by anyone for the entry linked to them. On a Friends list, or
+   for a child, anything not yours that the list shows you is a wish. Checked when shown and saved, so it is never
+   decided before the people have loaded. */
+function wishy(d){if(!d||d.mine||!d.cb)return false;if(!isPar())return true;if(KIDS.has(d.cb))return true;
+ return (Array.isArray(d.for)?d.for:[]).some(f=>[...cache.people,...cache.names].some(p=>p.id===f&&p.member===d.cb))}
+function viewItem(id){const d=cache.items.get(id);if(!d)return;const c=!id.startsWith(WP)&&wishy(d)&&cache.items.get(WP+id);if(!c)return d;return{...d,got:c.got||{},d:c.d||'will'}}
 const viewIds=()=>[...cache.items.keys()].filter(id=>!(id.startsWith(WP)&&cache.items.has(id.slice(WP.length))));
 /* True when nothing the page shows changed on the wish itself (empty and missing count as the same). */
 const blank=v=>v==null||v===''||v===0||v===false||(Array.isArray(v)?!v.length:typeof v==='object'&&!Object.keys(v).length);
-const sameWish=(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].every(k=>['id','pv','mine','hx','hs','kid','got','d'].includes(k)||(blank(a[k])&&blank(b[k]))||canon(a[k])===canon(b[k]));
+const sameWish=(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].every(k=>['id','pv','mine','hx','hs','kid','cb','got','d'].includes(k)||(blank(a[k])&&blank(b[k]))||canon(a[k])===canon(b[k]));
 async function writeItem(id,d){
  busy.items++;
  try{
-  if(d===null){const ids=cache.items.has(WP+id)?[id,WP+id]:[id],{data:gone,error}=await sb.from('items').delete().eq('household_id',HID).in('id',ids).select('id');if(error)throw errOf(error);
+  if(d===null){const ids=cache.items.has(WP+id)?[id,WP+id]:[id],was=cache.items.get(id),{data:gone,error}=await sb.from('items').delete().eq('household_id',HID).in('id',ids).select('id');if(error)throw errOf(error);
    /* Dec 9 review: a delete the database refuses removes nothing and returns no error, so say so instead of looking saved. */
-   if(!gone?.some(r=>r.id===id)&&cache.items.has(id))throw Object.assign(new Error('refused'),{code:'refused'});for(const r of gone||[])cache.items.delete(r.id);cache.items.delete(id);return}
-  const {pv,mine,hx,hs,kid,...data}=d,old=cache.items.get(id);
-  if(old?.kid&&isPar()&&!id.startsWith(WP)){
+   if(!gone?.some(r=>r.id===id)&&cache.items.has(id))throw Object.assign(new Error('refused'),{code:'refused'});for(const r of gone||[])cache.items.delete(r.id);cache.items.delete(id);
+   /* Dec 9: the present is gone first, then its photo and its shared receipts (the list allows that once it is gone). */
+   if(was)filesGone(id,was);return}
+  const {pv,mine,hx,hs,kid,cb,...data}=d,old=cache.items.get(id);
+  if(wishy(old)&&!id.startsWith(WP)){
    /* Bought and won't buy go on the copy; anything else (name, price, link) goes on the wish itself. */
    const v=viewItem(id),secret=x=>JSON.stringify([x.got||{},x.d||'will']);
-   if(secret(data)!==secret(v)){const c=cache.items.get(WP+id),{pv:_a,mine:_b,hx:_c,hs:_d,kid:_e,...base}=old;
-    const cd={...base,...data,wish:id};const {error}=await sb.from('items').upsert({household_id:HID,id:WP+id,data:cd},{onConflict:'household_id,id'});if(error)throw errOf(error);
-    cache.items.set(WP+id,{...cd,pv:false,hx:c?.hx||old.hx||[],hs:c?.hs||{},mine:!c||!!c.mine});if(!c)cache.mine.add(WP+id)}
+   if(secret(data)!==secret(v)){const c=cache.items.get(WP+id),{pv:_a,mine:_b,hx:_c,hs:_d,kid:_e,cb:_f,...base}=old;
+    const cd={...base,...data,wish:id};const {data:up,error}=await sb.from('items').upsert({household_id:HID,id:WP+id,data:cd},{onConflict:'household_id,id'}).select('id');
+    /* Someone else already marked this wish, and only they (or a parent) can change their mark. */
+    if(error||!up?.length){const e=error?errOf(error):Object.assign(new Error('refused'),{code:'refused'});if(e.code==='refused')e.why='Someone else on this list already marked that wish, so only they can change it.';throw e}
+    cache.items.set(WP+id,{...cd,pv:false,hx:c?.hx||old.hx||[],hs:c?.hs||{},mine:!c||!!c.mine,cb:c?.cb||USER.id});if(!c)cache.mine.add(WP+id)}
    data.got=old.got||{};data.d=old.d||'will';
    if(sameWish(data,old))return}
   const exists=!!old,isMine=!exists||cache.mine.has(id);
@@ -168,7 +177,7 @@ async function writeItem(id,d){
   if(JSON.stringify(data).length>190000)throw Object.assign(new Error('too big'),{code:'quota_exceeded'});
   const {error}=await sb.from('items').upsert(row,{onConflict:'household_id,id'});
   if(error)throw errOf(error);
-  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:isMine?Object.keys(row.hides):old?.hx||[],hs:old?.hs||{},mine:isMine,kid:!!old?.kid});if(!exists)cache.mine.add(id)
+  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:isMine?Object.keys(row.hides):old?.hx||[],hs:old?.hs||{},mine:isMine,cb:old?old.cb:USER.id});if(!exists)cache.mine.add(id)
  }finally{busy.items--}}
 
 /* ---------- live updates ---------- */
@@ -194,12 +203,25 @@ const rcName=key=>key.replace(/[^\w.-]/g,'_')+'.jpg';
 async function rcSet(key,d){const id=key.split('.')[0],it=cache.items.get(id),folder=(it&&it.pv)||d.own?USER.id:'shared';
  const blob=await (await fetch(d.img)).blob();
  const {error}=await sb.storage.from('receipts').upload(`${HID}/${folder}/${rcName(key)}`,blob,{upsert:true,contentType:blob.type||'image/jpeg'});if(error)throw errOf(error)}
+const asData=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
 async function rcGet(key){for(const folder of ['shared',USER.id]){const {data,error}=await sb.storage.from('receipts').download(`${HID}/${folder}/${rcName(key)}`);
-  if(!error&&data){const img=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(data)});return{exists:true,data:()=>({img})}}}
+  if(!error&&data){const img=await asData(data);return{exists:true,data:()=>({img})}}}
  return{exists:false,data:()=>null}}
+
+/* ---------- present photos (Dec 9): bucket "photos", one per present at <list>/<present id>.jpg, shrunk on the phone first.
+   Whoever sees the present sees its photo; whoever may change the present may change or remove it. ---------- */
+const phPath=id=>`${HID}/${String(id).replace(/[^\w.~-]/g,'_')}.jpg`;
+async function phSet(id,d){const blob=await (await fetch(d.img)).blob();
+ const {error}=await sb.storage.from('photos').upload(phPath(id),blob,{upsert:true,contentType:'image/jpeg'});if(error)throw errOf(error)}
+async function phGet(id){const {data,error}=await sb.storage.from('photos').download(phPath(id));
+ if(error||!data)return{exists:false,data:()=>null};const img=await asData(data);return{exists:true,data:()=>({img})}}
+/* After a present is deleted for good: its photo and receipts. A receipt in another member's own folder stays (only they can reach it). */
+function filesGone(id,was){const k=Object.keys(was.got||{});sb.storage.from('photos').remove([phPath(id)]).catch(()=>{});
+ if(k.length)sb.storage.from('receipts').remove(k.flatMap(x=>['shared',USER.id].map(f=>`${HID}/${f}/${rcName(id+'.'+x)}`))).catch(()=>{})}
 
 /* ---------- the db object the page expects ---------- */
 function docRef(path){
+ if(/\/ph\/[^/]+$/.test(path)){const id=path.split('/').pop();return{path,set:d=>phSet(id,d),get:()=>phGet(id),delete:async()=>{const {error}=await sb.storage.from('photos').remove([phPath(id)]);if(error)throw errOf(error)}}}
  if(/\/rc\/[^/]+$/.test(path)){const key=path.split('/').pop();return{path,set:d=>rcSet(key,d),get:()=>rcGet(key),delete:()=>sb.storage.from('receipts').remove(['shared',USER.id].map(f=>`${HID}/${f}/${rcName(key)}`))}}
  if(/\/items\/[^/]+$/.test(path)){const id=path.split('/').pop();return{path,set:d=>writeItem(id,d),delete:()=>writeItem(id,null),get:async()=>({exists:cache.items.has(id),data:()=>viewItem(id)})}}
  return{path,set:d=>writeProfile(d),delete:async()=>{},get:async()=>({exists:true,data:()=>merged()}),
@@ -247,10 +269,10 @@ function setupList(first){return new Promise(done=>{
  const W={st:1,lk:'',name:'',me:'',rows:[{name:'',to:'',k:'child'}],ex:{ss:false,we:false,budget:'',date:''}};
  const s=sheet('',first);
  const draw=()=>{const fam=W.lk!=='friends',who=r=>esc(r.name||'this person');let h=`<p class="m">Step ${W.st} of 4</p>`;
-  if(W.st===1)h+=`<h2 id="cthT">${first?'Welcome to Checked Twice. ':''}Who's this list for?</h2><div class="wopts"><button type="button" class="tile" data-k="family"><b>A family</b><span>Parents see everything. Each child sees only their own wish list and the presents they add.</span></button><button type="button" class="tile" data-k="friends"><b>A group of friends</b><span>Everyone sees only their own wish list and the presents they add, the organizer too.</span></button></div>`;
+  if(W.st===1)h+=`<h2 id="cthT">${first?'Welcome to Checked Twice. ':''}Who's this list for?</h2><div class="wopts"><button type="button" class="tile" data-k="family"><b>A family</b><span>Parents and children. Parents see every present. Children see everyone's wishes and only the presents they add.</span></button><button type="button" class="tile" data-k="friends"><b>A group of friends</b><span>Everyone is equal, with no parents or children. You each see everyone's wishes and only the presents you add.</span></button></div>`;
   if(W.st===2)h+=`<h2 id="cthT">Name this list</h2><form id="stF" class="ctrow"><input id="stN" data-s="name" maxlength="60" value="${esc(W.name)}" placeholder="e.g. Xmas 2026, New Year 2026, Anniversary 2027" aria-label="List name" autocomplete="off"></form>`;
   if(W.st===3)h+=`<h2 id="cthT">Who's on it?</h2><p class="m">Add each person with their mobile number or email. Each one gets their own invite link.${fam?' Parents see everything. Children see only their own.':''}</p>
-   <div class="strow"><input data-s="me" maxlength="40" value="${esc(W.me)}" placeholder="Your name" aria-label="Your name" autocomplete="given-name"><span class="m">You, ${fam?'Parent':'organizer'}</span></div>
+   <div class="strow"><input data-s="me" maxlength="40" value="${esc(W.me)}" placeholder="Your name" aria-label="Your name" autocomplete="given-name"><span class="m">You, ${fam?'Parent':'owner'}</span></div>
    ${W.rows.map((r,i)=>`<div class="strow" data-i="${i}"><input data-s="rn" maxlength="40" value="${esc(r.name)}" placeholder="Name" aria-label="Name" autocomplete="off"><input data-s="to" maxlength="200" value="${esc(r.to)}" placeholder="Mobile or email" aria-label="Mobile number or email for ${who(r)}" autocomplete="off">${fam?`<select data-s="k" aria-label="Role for ${who(r)}"><option value="child"${r.k==='child'?' selected':''}>Child (sees only their own)</option><option value="parent"${r.k==='parent'?' selected':''}>Parent (sees everything)</option></select>`:''}<button type="button" class="lnk" data-s="rm" aria-label="Remove ${who(r)}">Remove</button></div>`).join('')}
    <p><button type="button" class="lnk" data-s="add">+ Add another person</button></p>`;
   if(W.st===4)h+=`<h2 id="cthT">Gift exchange (optional)</h2><p class="m">Everyone on the list sees these. Skip this if you're not doing one.</p>
@@ -309,7 +331,7 @@ async function household(){
  const s=sheet('<h2 id="cthT">Household</h2><p class="m">Loading…</p>');
  const [m,inv]=await Promise.all([sb.from('household_members').select('user_id,role,display_name,kind').eq('household_id',HID),sb.from('invites').select('id,email,phone,expires_at,accepted_at').eq('household_id',HID).is('accepted_at',null)]);
  const hh=cur(),owner=ROLE==='owner',people=merged().people,fam=hh.lk!=='friends',run=runs()&&!hh.arch;
- const kindOf=r=>!fam?(r.role==='owner'?'organizer':'member'):owner&&r.role!=='owner'?`<select class="ctvs" data-mk="${esc(r.user_id)}" aria-label="Role for ${esc(r.display_name||'this member')}"><option value="parent"${r.kind!=='child'?' selected':''}>Parent (sees everything)</option><option value="child"${r.kind==='child'?' selected':''}>Child (sees only their own)</option></select>`:(r.role==='owner'?'owner, Parent':r.kind==='child'?'Child':'Parent');
+ const kindOf=r=>!fam?(r.role==='owner'?'owner':'co-manager'):owner&&r.role!=='owner'?`<select class="ctvs" data-mk="${esc(r.user_id)}" aria-label="Role for ${esc(r.display_name||'this member')}"><option value="parent"${r.kind!=='child'?' selected':''}>Parent (sees everything)</option><option value="child"${r.kind==='child'?' selected':''}>Child (sees only their own)</option></select>`:(r.role==='owner'?'owner, Parent':r.kind==='child'?'Child':'Parent');
  const lk=uid=>{const p=people.find(x=>x.member===uid);return p?' <span class="m">is '+esc(p.name)+' on this list</span>':''};
  const mem=(m.data||[]).map(r=>`<li><span>${esc(r.display_name||'Someone')}${r.user_id===USER.id?' (you)':lk(r.user_id)} <span class="m">${kindOf(r)}</span></span>${owner&&r.user_id!==USER.id?`<button type="button" class="lnk" data-rm="${esc(r.user_id)}">Remove</button>`:''}</li>`).join('');
  const pend=(inv.data||[]).filter(i=>new Date(i.expires_at)>new Date()).map(i=>`<li><span>Invite ${i.email?'for '+esc(i.email):i.phone?'for '+esc(i.phone):'link'} <span class="m">unused, ends ${esc(new Date(i.expires_at).toLocaleDateString())}</span></span><button type="button" class="lnk" data-cancel="${esc(i.id)}">Cancel</button></li>`).join('');
@@ -317,7 +339,10 @@ async function household(){
  s.querySelector('.shp').innerHTML=`<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button>
  <h2 id="cthT">${esc(hh.name)}</h2>
  ${hh.arch?'<p class="m"><b>This list is archived.</b> Everything stays as it was, and nothing can be changed. Its owner can bring it back from Your lists.</p>':''}
- <h3>Who's on this list</h3><p class="m">${fam?'Parents see everything except what another parent hid from them. Children see only their own wish list and the presents they add.':'Everyone sees only their own wish list and the presents they add. The organizer runs the list and sees no one else\'s presents.'}</p><ul class="ctul">${mem}${run?pend:''}</ul>
+ <h3>List type: ${fam?'Family':'Friends'}</h3><p class="m">${fam?'For parents and children. Parents see every present, except what another parent hid from them. Children see everyone\'s wishes and only the presents they add.':'For friends or grown-ups. Everyone is equal, with no parents or children: you each see everyone\'s wishes and only the presents you add. The owner runs the list.'} No one ever sees the presents other people add for them.</p>
+ ${owner&&fam&&!hh.arch?`<p class="m">Is this really a group of friends or grown-ups? Switch it so everyone is equal and no one sees the presents other people add.</p><div class="shr"><span></span><span></span><button type="button" id="ctKind">Switch to a Friends list</button></div>`:''}
+ ${owner&&!fam&&!hh.arch?'<p class="m">To have parents and children instead, start a new Family list from Your lists.</p>':''}
+ <h3>Who's on this list</h3><ul class="ctul">${mem}${run?pend:''}</ul>
  ${run?`<h3>Invite someone</h3><p class="m">They open the link and make an account with their email and a password. Adding their mobile number or email helps the app tell you when someone you add to the list is them.</p>
  <form id="ctIv" class="ctrow" style="flex-wrap:wrap"><input id="ctIvP" type="tel" inputmode="tel" maxlength="20" placeholder="Their mobile number (optional)" aria-label="Their mobile number" autocomplete="off"><input id="ctIvE" type="email" inputmode="email" maxlength="200" placeholder="Their email (optional)" aria-label="Their email">${fam?'<select id="ctIvK" aria-label="Their role"><option value="parent">Parent (sees everything)</option><option value="child">Child (sees only their own)</option></select>':''}<button class="shc" type="submit">Make invite link</button></form>
  <div id="ctIvOut"></div>`:''}
@@ -325,6 +350,9 @@ async function household(){
  <h3>Account</h3><p class="m">Signed in as ${esc(USER.email||'')}</p>
  <div class="shr"><button type="button" id="ctOut">Sign out</button></div>
  ${!owner?'<p class="m"><button type="button" class="lnk" id="ctLeave">Leave this list</button></p>':''}`;
+
+ const kb=s.querySelector('#ctKind');if(kb)kb.onclick=async()=>{if(!confirm(`Switch "${hh.name}" to a Friends list? Everyone on it becomes equal: parents stop seeing the presents other people add, and the Parent and Child roles go away. Wishes stay visible to everyone. This can't be switched back.`))return;
+  const {error}=await sb.from('households').update({kind:'friends'}).eq('id',HID);if(error){note('Couldn\'t switch it. Try again.');return}location.reload()};
  s.querySelectorAll('[data-mk]').forEach(c=>c.onchange=async()=>{const {error}=await sb.rpc('set_member_kind',{p_household:HID,p_user:c.dataset.mk,p_kind:c.value});note(error?'Couldn\'t change that role.':'Role changed. They see the list that way the next time it loads.');household()});
  const ivf=s.querySelector('#ctIv');if(ivf)ivf.onsubmit=async e=>{e.preventDefault();const em=s.querySelector('#ctIvE').value.trim().toLowerCase(),out=s.querySelector('#ctIvOut');
   if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){out.innerHTML='<p class="err">That email doesn\'t look right.</p>';return}
@@ -366,7 +394,7 @@ async function whoSees(){const s=sheet('<h2 id="cthT">Who sees what</h2><p class
  const pm=Object.fromEntries(people.map(p=>[p.id,p.name])),its=[...cache.items.values()].filter(it=>it.mine&&!it.gone&&(it.pv||(it.hx||[]).length));
  const itl=its.map(it=>`<li><span>${esc(it.name)} <span class="m">for ${esc((it.for||[]).map(x=>pm[x]).filter(Boolean).join(', ')||'no one yet')}</span></span><span class="m">${it.pv?'Only me':'Hidden from '+esc(it.hx.map(memberName).join(', '))}</span></li>`).join('');
  s.querySelector('.shp').innerHTML=`<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button><h2 id="cthT">Who sees what</h2>
- <p class="m">Everyone on this list sees each person and present unless it says otherwise here. A person you link to someone's account is always hidden from that account. Only the member who hid something, or the list owner, can unhide it, and the people it's hidden from never see it, its presents, its receipts or its cost in any total.</p>
+ <p class="m">Your wishes (the presents you add for yourself) show to everyone on this list under your name, and you never see what anyone buys or adds for you. Everyone on this list sees each person and present unless it says otherwise here. A person you link to someone's account is always hidden from that account. Only the member who hid something, or the list owner, can unhide it, and the people it's hidden from never see it, its presents, its receipts or its cost in any total.</p>
  <h3>People</h3>${ppl?`<ul class="ctul">${ppl}</ul>`:'<p class="m">No people yet.</p>'}
  <h3>Presents you hid</h3>${itl?`<ul class="ctul">${itl}</ul>`:'<p class="m">None. To hide one present, open Edit details on it and use Who can see this present.</p>'}`;
  s.querySelectorAll('[data-vis]').forEach(c=>c.onchange=()=>setVis(c.dataset.vis,pick(c.value)).then(()=>whoSees()))}
@@ -407,8 +435,15 @@ window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,
  uid:()=>USER?.id||'',
  where:()=>{const hh=cur(),n=hh.name||'your list';
   if(hh.arch)return{h:'Archived list: '+n,m:'Kept for review. Nothing on it can be changed. Its owner can bring it back from Your lists.'};
-  return{h:(hh.lk==='friends'?'Friends list: ':'Family list: ')+n,m:hh.lk==='friends'?'Saved online. Everyone on this list sees only their own wish list and the presents they add, you included.':hh.me==='child'?'Saved online. You see your own wish list and the presents you add. Parents on this list see them too.':'Saved online, so it\'s on any device you sign in on. Parents see everything on this list, except anything another parent hid from them or marked Only for my eyes.'}},
- list:()=>{const h=cur();return{kind:h.lk,me:h.me,archived:h.arch,runs:runs()}}};
+  return{h:(hh.lk==='friends'?'Friends list: ':'Family list: ')+n,m:hh.lk==='friends'?'Saved online. Everyone on this list is equal: you each see everyone\'s wishes and only the presents you add.':hh.me==='child'?'Saved online. You see everyone\'s wishes and the presents you add. Parents on this list see your presents too.':'Saved online, so it\'s on any device you sign in on. Parents see everything on this list, except anything another parent hid from them or marked Only for my eyes, and presents other people add for them.'}},
+ list:()=>{const h=cur();return{kind:h.lk,me:h.me,archived:h.arch,runs:runs()}},
+ /* My wishes (Dec 9): add the entry linked to this account when the list has none, and invite people to the list. */
+ addMe:async name=>{const n=String(name||'').trim().slice(0,40);if(!n)throw Object.assign(new Error('name'),{code:'failed'});
+  const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  const {error}=await sb.from('people').insert({household_id:HID,id,data:{name:n,grp:cur().lk==='friends'?'friends':'family',member:USER.id,ord:999}});if(error)throw errOf(error);
+  await fetchProfile();emitProf();return id},
+ invite:async()=>{if(!runs()||cur().arch)return false;await household();const i=document.querySelector('#ctIvP');if(i){i.scrollIntoView({block:'center'});i.focus()}return true},
+ owner:()=>{const o=MEM.find(m=>m.role==='owner');return o?memberName(o.id):''}};
 window.claude={use:async k=>{await ready;
  if(k==='user')return{id:async()=>USER.id+'.'+HID,can:async()=>true};
  if(k==='db')return DB;
