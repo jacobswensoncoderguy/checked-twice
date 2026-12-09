@@ -403,8 +403,8 @@ window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,
  kid:()=>{const h=cur();return h.lk==='family'&&h.me==='child'},
  /* Start over may remove: presents you added, plus, for the list's owner, early presents saved before creators were recorded. */
  mayClear:id=>cache.mine.has(id)||(ROLE==='owner'&&!!cache.nobody?.has(id)),
- /* Delete forever: a child only removes presents they added; everyone else may try, and the server decides (it refuses a parent on a child's own wish). */
- mayPurge:id=>cache.mine.has(id)||!(cur().lk==='family'&&cur().me==='child'),
+ /* Who is signed in, so a deleted present records who deleted it. Delete forever needs no check here: the list's rules decide (a child sees and removes only their own presents; parents may remove anything they see, a child's wish included). */
+ uid:()=>USER?.id||'',
  where:()=>{const hh=cur(),n=hh.name||'your list';
   if(hh.arch)return{h:'Archived list: '+n,m:'Kept for review. Nothing on it can be changed. Its owner can bring it back from Your lists.'};
   return{h:(hh.lk==='friends'?'Friends list: ':'Family list: ')+n,m:hh.lk==='friends'?'Saved online. Everyone on this list sees only their own wish list and the presents they add, you included.':hh.me==='child'?'Saved online. You see your own wish list and the presents you add. Parents on this list see them too.':'Saved online, so it\'s on any device you sign in on. Parents see everything on this list, except anything another parent hid from them or marked Only for my eyes.'}},

@@ -339,7 +339,7 @@ const fixP=p=>p&&typeof p==='object'&&typeof p.id==='string'&&typeof p.name==='s
 const fnum=v=>typeof v==='number'&&isFinite(v)&&v>=0?v:null;
 const fixI=(id,o)=>{if(!o||typeof o!=='object'||typeof o.name!=='string')return null;const got={};
  if(o.got&&typeof o.got==='object')for(const k of Object.keys(o.got)){const g=o.got[k];if(g&&typeof g==='object')got[k]={price:fnum(g.price),store:str(g.store,80),what:str(g.what,140),at:typeof g.at==='number'?g.at:0,rc:!!g.rc}}
- return{id,name:o.name.slice(0,140),brand:str(o.brand,60),color:str(o.color,40),price:fnum(o.price),store:str(o.store,80),url:https(o.url)?str(o.url,500):'',note:str(o.note,400),size:str(o.size,40),for:Array.isArray(o.for)?o.for.filter(x=>typeof x==='string').slice(0,30):[],mode:o.mode==='each'?'each':'shared',d:o.d==='wont'?'wont':'will',got,t:typeof o.t==='number'?o.t:0,gone:typeof o.gone==='number'?o.gone:0,bp:fixBp(o.bp),pv:o.pv===true,hx:Array.isArray(o.hx)?o.hx.filter(x=>typeof x==='string'&&UUIDRE.test(x)).slice(0,20):[],mine:o.mine!==false,star:o.star===true,tags:Array.isArray(o.tags)?TAGS.filter(t=>o.tags.includes(t[0])).map(t=>t[0]):[],found:fixFound(o.found)}};
+ return{id,name:o.name.slice(0,140),brand:str(o.brand,60),color:str(o.color,40),price:fnum(o.price),store:str(o.store,80),url:https(o.url)?str(o.url,500):'',note:str(o.note,400),size:str(o.size,40),for:Array.isArray(o.for)?o.for.filter(x=>typeof x==='string').slice(0,30):[],mode:o.mode==='each'?'each':'shared',d:o.d==='wont'?'wont':'will',got,t:typeof o.t==='number'?o.t:0,gone:typeof o.gone==='number'?o.gone:0,gb:typeof o.gb==='string'?o.gb.slice(0,40):'',bp:fixBp(o.bp),pv:o.pv===true,hx:Array.isArray(o.hx)?o.hx.filter(x=>typeof x==='string'&&UUIDRE.test(x)).slice(0,20):[],mine:o.mine!==false,star:o.star===true,tags:Array.isArray(o.tags)?TAGS.filter(t=>o.tags.includes(t[0])).map(t=>t[0]):[],found:fixFound(o.found)}};
 const fixFound=f=>f&&typeof f==='object'&&typeof f.price==='number'&&f.price>=0?{price:f.price,store:str(f.store,80),url:https(f.url)?str(f.url,500):'',at:typeof f.at==='number'?f.at:0}:null;
 /* Jake (Dec 9): star any present, and tag it Santa Gift, White Elephant or Favorite Things. Both live on the present, so they follow its visibility. */
 const TAGS=[['santa','Santa Gift'],['white','White Elephant'],['fav','Favorite Things']];let FILT='';
@@ -554,8 +554,8 @@ function render(){const pm=PM();showWhere();
  renderReview(pm,all,t);
  const gone=Object.values(S.items).filter(it=>it.gone).sort((a,b)=>b.gone-a.gone);
  $('#deleted').hidden=!gone.length;
- const np=gone.filter(it=>mayPurge(it.id)).length;
- $('#gone').innerHTML=(np>1?`<li class="gall"><button type="button" data-purge="*">Empty deleted (${np})</button></li>`:'')+gone.map(it=>`<li><span>${esc(it.name)} <span class="note">(${esc(whoLabel(vf(it,pm),it.mode,pm))})</span></span><span class="gb"><button type="button" data-restore="${esc(it.id)}">Restore</button>${mayPurge(it.id)?`<button type="button" data-purge="${esc(it.id)}">Delete forever</button>`:''}</span></li>`).join('')}
+ const np=gone.filter(byMe).length;
+ $('#gone').innerHTML=(np>1?`<li class="gall"><button type="button" data-purge="*">${SHARED()?'Empty what I deleted':'Empty deleted'} (${np})</button></li>`:'')+gone.map(it=>`<li><span>${esc(it.name)} <span class="note">(${esc(whoLabel(vf(it,pm),it.mode,pm))})</span></span><span class="gb"><button type="button" data-restore="${esc(it.id)}">Restore</button><button type="button" data-purge="${esc(it.id)}">Delete forever</button></span></li>`).join('')}
 function renderReview(pm,all,t){const el=$('#review');if(!live().length&&!S.people.length){el.innerHTML='';return}
  const hasLim=S.people.some(p=>p.lim!=null),limC=s=>{if(!hasLim)return'';const p=pm[s],x=tally(rowsFor(s,pm)),t=x.spent+x.plan;return `<td class="n"${p&&p.lim!=null&&t>p.lim?' style="color:var(--cran);font-weight:600"':''}>${p&&p.lim!=null?limLeft(p.lim,t):''}</td>`};
  const rows=sectionsList(pm).map(s=>{const x=tally(rowsFor(s,pm));return`<tr><td>${esc(secName(s,pm))}</td><td class="n">${x.will}</td><td class="n">${x.got}</td><td class="n">${money(x.plan)}</td><td class="n">${money(x.spent)}</td>${limC(s)}</tr>`}).join('');
@@ -585,23 +585,26 @@ $('#main').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='type'){const k='type|'+b.dataset.sec;OPEN.has(k)?OPEN.delete(k):OPEN.add(k);render();if(OPEN.has(k))setTimeout(()=>{const n=document.querySelector(`form[data-sec="${b.dataset.sec.replace(/"/g,'')}"] input[name=name]`);n&&n.focus()},30);return}
  const c=ctx(b);if(!c||!S.items[c.id])return;
  if(a==='del'){const it=S.items[c.id],nm=it.got[c.key]?.what||it.name;
-  mutate(s=>{const x=s.items[c.id];if(x.mode==='each'&&c.key!=='_'&&vf(x,PM()).length>1){x.for=x.for.filter(y=>y!==c.key);delete x.got[c.key]}else x.gone=Date.now()},'Deleted: '+nm)}
+  mutate(s=>{const x=s.items[c.id];if(x.mode==='each'&&c.key!=='_'&&vf(x,PM()).length>1){x.for=x.for.filter(y=>y!==c.key);delete x.got[c.key]}else{x.gone=Date.now();x.gb=ME()}},'Deleted: '+nm)}
  if(a==='rc')showRc(c.id,c.key);
  if(a==='addfor'){personDlg(null,{assign:c.id});return}
  if(a==='bp')bestPrice(c.id,b.dataset.fresh==='1');
  if(a==='mpx'){OPEN.delete('mp|'+c.id);mutate(s=>{s.items[c.id].found=null},'Price removed')}
  if(a==='star')mutate(s=>{s.items[c.id].star=!s.items[c.id].star})});
 document.addEventListener('click',e=>{const f=e.target.closest('[data-flt]');if(!f)return;FILT=f.dataset.flt;if(FILT)for(const s of S.people)OPN[s.id]=1;render()});
-document.addEventListener('click',e=>{const r=e.target.closest('[data-restore]');if(r)mutate(s=>{const it=s.items[r.dataset.restore];if(it)it.gone=0},'Restored');const p=e.target.closest('[data-purge]');if(p)purgeDlg(p.dataset.purge)});
+document.addEventListener('click',e=>{const r=e.target.closest('[data-restore]');if(r)mutate(s=>{const it=s.items[r.dataset.restore];if(it){it.gone=0;it.gb=''}},'Restored');const p=e.target.closest('[data-purge]');if(p)purgeDlg(p.dataset.purge)});
 /* Delete forever (Dec 9, Jake): only from Deleted presents, always confirmed, can't be undone. The list itself decides who may:
    whoever could delete the present can remove it for good. Its receipt photos go with it. */
-const mayPurge=id=>!(MODE==='cloud'&&window.CT&&CT.mayPurge)||CT.mayPurge(id);
-function purgeDlg(which){const ids=Object.values(S.items).filter(it=>it.gone&&(which==='*'||it.id===which)&&mayPurge(it.id)).map(it=>it.id),n=ids.length;if(!n)return;
- const what=n===1?`<b>${esc(S.items[ids[0]].name)}</b>`:`these <b>${n} deleted presents</b>`,all=MODE==='cloud'&&window.CT?' for everyone on this list':'';
- openDlg(n===1?'Delete forever?':'Empty deleted presents?',`<p class="m">This removes ${what}${all}, with any receipt photos. It can't be undone.</p><div class="bar"><button type="button" class="btn" id="pgGo" style="background:var(--bad)">Delete forever</button><button type="button" class="btn ghost" id="pgNo">Keep</button></div>`);
+/* On a shared list, Empty only removes presents you deleted yourself (Jake, Dec 9); each row's Delete forever works on any present you can see, and the list decides. */
+const SHARED=()=>MODE==='cloud'&&!!window.CT,ME=()=>SHARED()&&CT.uid?CT.uid():'',byMe=it=>(it.gb||'')===ME();
+function purgeDlg(which){const ids=Object.values(S.items).filter(it=>it.gone&&(which==='*'?byMe(it):it.id===which)).map(it=>it.id),n=ids.length;if(!n)return;
+ const sh=SHARED(),what=n===1?`<b>${esc(S.items[ids[0]].name)}</b>`:sh?`the <b>${n} presents you deleted</b>`:`these <b>${n} deleted presents</b>`,all=sh?' for everyone on this list':'',keep=sh&&which==='*'?' Presents other people deleted stay.':'';
+ openDlg(n===1?'Delete forever?':'Empty deleted presents?',`<p class="m">This removes ${what}${all}, with any receipt photos.${keep} It can't be undone.</p><div class="bar"><button type="button" class="btn" id="pgGo" style="background:var(--bad)">Delete forever</button><button type="button" class="btn ghost" id="pgNo">Keep</button></div>`);
  $('#pgNo').onclick=closeDlg;$('#pgGo').onclick=async()=>{closeDlg();
   for(const id of ids){const g=S.items[id]?.got||{};for(const k of Object.keys(g))if(g[k]&&g[k].rc){try{if(MODE==='cloud')await PREF.collection('rc').doc(id+'.'+k).delete();else localStorage.removeItem(RK(id,k))}catch(e){}}}
-  mutate(x=>{for(const id of ids)if(x.items[id]&&x.items[id].gone)delete x.items[id]},n===1?'Deleted forever':`Deleted ${n} presents forever`,false)}}
+  mutate(x=>{for(const id of ids)if(x.items[id]&&x.items[id].gone)delete x.items[id]},n===1?'Deleted forever':`Deleted ${n} presents forever`,false);
+  /* Undo can't bring these back, so drop them from Undo instead of reporting someone else's change. */
+  for(let j=UNDO.length-1;j>=0;j--){UNDO[j]=UNDO[j].filter(x=>!(x.k==='i'&&ids.includes(x.id)));if(!UNDO[j].length)UNDO.splice(j,1)}}}
 $('#main').addEventListener('submit',async e=>{const f=e.target;e.preventDefault();const er=f.querySelector('.err'),g=n=>(f.elements[n]?.value||'').trim();er.textContent='';
  const price=num(g('price'));if(Number.isNaN(price)){er.textContent='Price must be a number, like 24.99.';return}
  const url=g('url');if(url&&!https(url)){er.textContent='Link must start with https://';return}
@@ -643,7 +646,7 @@ function clearDlg(){const all=Object.entries(S.items).filter(([,i])=>!i.gone),id
  const nm=(MODE==='cloud'&&window.CT&&CT.listName&&CT.listName())||'this list',n=ids.length,pl=k=>k===1?'present':'presents';
  if(!n){toast(others?'You haven\'t added any presents here, so there\'s nothing of yours to remove. Presents other people added stay.':'There are no presents to remove.',false);return}
  openDlg('Start over?',`<p class="m">This removes the <b>${n} ${pl(n)}</b> you added to <b>${esc(nm)}</b>.${others?` The ${others} ${pl(others)} other people added stay.`:''} People, sizes and settings stay too. You can bring any of them back from Deleted presents.</p><div class="bar"><button type="button" class="btn" id="clrGo" style="background:var(--bad)">Remove ${n} ${pl(n)}</button><button type="button" class="btn ghost" id="clrNo">Keep everything</button></div>`);
- $('#clrNo').onclick=closeDlg;$('#clrGo').onclick=()=>{closeDlg();const t=Date.now();mutate(x=>{for(const id of ids)if(x.items[id]&&!x.items[id].gone)x.items[id].gone=t},`Removed ${n} ${pl(n)}. Restore any from Deleted presents.`)}}
+ $('#clrNo').onclick=closeDlg;$('#clrGo').onclick=()=>{closeDlg();const t=Date.now();mutate(x=>{for(const id of ids)if(x.items[id]&&!x.items[id].gone){x.items[id].gone=t;x.items[id].gb=ME()}},`Removed ${n} ${pl(n)}. Restore any from Deleted presents.`)}}
 function openDlg(title,html){lastFocus=document.activeElement;$('#dlgT').textContent=title;$('#dlgB').innerHTML=html;$('#ov').hidden=false;setTimeout(()=>{const f=$('#dlgB').querySelector('input,textarea,button');(f||$('#dlgX')).focus()},30)}
 function closeDlg(){if(ctl){ctl.abort();ctl=null}$('#ov').hidden=true;$('#dlgB').innerHTML='';lastFocus&&lastFocus.focus&&lastFocus.focus()}
 $('#dlgX').addEventListener('click',closeDlg);$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeDlg()});
