@@ -69,36 +69,40 @@ function note(t){const n=document.createElement('div');n.className='ctn';n.setAt
 
 /* ---------- data: profile (people and tax) ---------- */
 const errOf=e=>{const m=String(e&&(e.message||e.msg)||e||'');const x=new Error(m);x.code=/fetch|network|Failed to|timeout|ECONN|5\d\d/i.test(m)?'unavailable':/JWT|token|session/i.test(m)?'session_expired':'failed';return x};
-const cache={shared:null,priv:null,hid:[],items:new Map(),mine:new Set()};
+const cache={tax:null,people:[],items:new Map(),mine:new Set()};
 let MEM=[];/* other members of this list: {id,email,phones[]} */
 const busy={prof:0,items:0};
+/* One row per person. The server sends only the people this account may see:
+   ones it added, and ones that are neither "only for me" nor hidden from it. */
+const rowP=r=>({...(r.data||{}),id:r.id,pv:!!r.is_private,hf:r.hidden_from||[],hs:r.hides||{},by:r.created_by});
 async function fetchProfile(){
- const [h,p,x]=await Promise.all([sb.from('households').select('profile,name').eq('id',HID).single(),sb.from('private_profiles').select('profile').eq('household_id',HID).eq('user_id',USER.id).maybeSingle(),sb.from('hidden_people').select('id,data,hidden_from').eq('household_id',HID)]);
+ const [h,p]=await Promise.all([sb.from('households').select('profile,name').eq('id',HID).single(),sb.from('people').select('id,data,is_private,hides,hidden_from,created_by').eq('household_id',HID)]);
  if(h.error)throw errOf(h.error);if(p.error)throw errOf(p.error);
- /* People hidden from someone: the server sends only the rows this account may see. */
- cache.hid=x.error?[]:(x.data||[]).map(r=>({...(r.data||{}),id:r.id,hf:Array.isArray(r.hidden_from)?r.hidden_from:[]}));
- cache.shared=h.data.profile||{};cache.priv=p.data?.profile||{};const hh=HH.find(x=>x.id===HID);if(hh)hh.name=h.data.name||hh.name;
+ cache.tax=h.data.profile?.tax??null;cache.people=(p.data||[]).map(rowP).sort((a,b)=>(a.ord??0)-(b.ord??0));
+ const hh=HH.find(x=>x.id===HID);if(hh)hh.name=h.data.name||hh.name;
  return merged()}
-function merged(){const sp=Array.isArray(cache.shared?.people)?cache.shared.people:[],pp=Array.isArray(cache.priv?.people)?cache.priv.people:[],hp=cache.hid||[],hi=new Set(hp.map(p=>p.id));
- return{v:2,people:[...sp.filter(p=>!hi.has(p.id)).map(p=>({...p,pv:false,hf:[]})),...hp.map(p=>({...p,pv:false})),...pp.map(p=>({...p,pv:true,hf:[]}))],tax:cache.shared?.tax??null}}
-const privIds=()=>new Set((cache.priv?.people||[]).map(p=>p.id));
+function merged(){return{v:2,people:cache.people.map(({hs,ord,...p})=>p),tax:cache.tax}}
+/* Hides to send: the ones picked, plus ones other members set (only they or the owner can take those off). */
+function hideMap(hf,hs){const o={};for(const u of hf||[])o[u]=true;if(ROLE!=='owner')for(const [u,by] of Object.entries(hs||{}))if(by!==USER.id)o[u]=true;return o}
+const others=hs=>Object.entries(hs||{}).filter(([u,by])=>by!==USER.id).map(([u])=>u);
 /* Key order differs between what was sent and what the database hands back, so compare with sorted keys. */
 const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v);
-const isHid=p=>!p.pv&&Array.isArray(p.hf)&&p.hf.length>0;
+const pdata=({id,pv,hf,hs,by,...r},i)=>({...r,ord:i});
 async function writeProfile(d){
- const people=Array.isArray(d?.people)?d.people:[];
- const shared={v:2,people:people.filter(p=>!p.pv&&!isHid(p)).map(({pv,hf,...r})=>r),tax:d?.tax??null},priv={people:people.filter(p=>p.pv).map(({pv,hf,...r})=>r)};
- const hid=people.filter(isHid),keep=new Set(hid.map(p=>p.id)),was=new Map((cache.hid||[]).map(p=>[p.id,p]));
+ const people=Array.isArray(d?.people)?d.people:[],was=new Map(cache.people.map(p=>[p.id,p]));
  busy.prof++;
  try{
-  /* Hidden people first, so a person never sits in the shared list after being hidden. */
-  for(const p of hid){const {pv,hf,id,...data}=p,o=was.get(id);
-   if(o){const {hf:ohf,id:oid,pv:opv,...od}=o;if(canon(od)===canon(data)&&canon(ohf)===canon(hf))continue}
-   const {error}=await sb.from('hidden_people').upsert({household_id:HID,id,data,hidden_from:hf},{onConflict:'household_id,id'});if(error)throw errOf(error)}
-  if(JSON.stringify(shared)!==JSON.stringify(cache.shared)){const {error}=await sb.from('households').update({profile:shared}).eq('id',HID);if(error)throw errOf(error);cache.shared=shared}
-  if(JSON.stringify(priv.people)!==JSON.stringify(cache.priv?.people||[])){const {error}=await sb.from('private_profiles').upsert({household_id:HID,user_id:USER.id,profile:priv},{onConflict:'household_id,user_id'});if(error)throw errOf(error);cache.priv=priv}
-  for(const id of was.keys())if(!keep.has(id)){const {error}=await sb.from('hidden_people').delete().eq('household_id',HID).eq('id',id);if(error)throw errOf(error)}
-  cache.hid=hid.map(p=>({...p}));
+  for(const [i,p] of people.entries()){const o=was.get(p.id),data=pdata(p,i),hf=[...new Set(p.hf||[])];
+   if(!o){const {error}=await sb.from('people').insert({household_id:HID,id:p.id,data,is_private:!!p.pv,hides:hideMap(hf,{})});if(error)throw errOf(error);continue}
+   const ch={};if(canon(pdata(o,o.ord??i))!==canon(data))ch.data=data;
+   if(!!o.pv!==!!p.pv&&o.by===USER.id)ch.is_private=!!p.pv;
+   if(canon([...o.hf].sort())!==canon([...hf].sort()))ch.hides=hideMap(hf,o.hs);
+   if(Object.keys(ch).length){const {error}=await sb.from('people').update(ch).eq('household_id',HID).eq('id',p.id);if(error)throw errOf(error)}}
+  const keep=new Set(people.map(p=>p.id));
+  for(const id of was.keys())if(!keep.has(id)){const {data:gone,error}=await sb.from('people').delete().eq('household_id',HID).eq('id',id).select('id');if(error)throw errOf(error);
+   if(!gone?.length)note('Someone else hid '+(was.get(id).name||'that person')+', so only they or the list owner can remove them.')}
+  if((d?.tax??null)!==cache.tax){const {error}=await sb.from('households').update({profile:{v:2,tax:d?.tax??null}}).eq('id',HID);if(error)throw errOf(error)}
+  await fetchProfile();
  }finally{busy.prof--}}
 
 /* ---------- members, for linking a person on the list to someone's account ---------- */
@@ -109,28 +113,28 @@ async function loadMembers(){
  MEM=(m.data||[]).filter(r=>r.user_id!==USER.id).map(r=>({id:r.user_id,email:String(r.display_name||''),role:r.role,phones:ph[r.user_id]||[]}));
  return MEM}
 /* A short name for a member: the person linked to them on this list, or the start of their email. */
-function memberName(uid){const p=merged().people.find(x=>x.member===uid);if(p)return p.name;const m=MEM.find(x=>x.id===uid);return m?(m.email.split('@')[0]||'a member'):'a member'}
+function memberName(uid){const p=cache.people.find(x=>x.member===uid);if(p)return p.name;const m=MEM.find(x=>x.id===uid);return m?(m.email.split('@')[0]||'a member'):'a member'}
 
 /* ---------- data: items ---------- */
 async function fetchItems(){
- const {data,error}=await sb.from('items').select('id,data,is_private,created_by').eq('household_id',HID);
+ const {data,error}=await sb.from('items').select('id,data,is_private,created_by,hides,hidden_from').eq('household_id',HID);
  if(error)throw errOf(error);
  cache.items=new Map();cache.mine=new Set();
- for(const r of data||[]){cache.items.set(r.id,{...(r.data||{}),pv:!!r.is_private,mine:r.created_by===USER.id});if(r.created_by===USER.id)cache.mine.add(r.id)}
+ for(const r of data||[]){cache.items.set(r.id,{...(r.data||{}),pv:!!r.is_private,hx:r.hidden_from||[],hs:r.hides||{},mine:r.created_by===USER.id});if(r.created_by===USER.id)cache.mine.add(r.id)}
  return cache.items}
 async function writeItem(id,d){
  busy.items++;
  try{
   if(d===null){const {error}=await sb.from('items').delete().eq('household_id',HID).eq('id',id);if(error)throw errOf(error);cache.items.delete(id);return}
-  const {pv,mine,...data}=d,pi=privIds();
-  const forPriv=Array.isArray(data.for)&&data.for.some(x=>pi.has(x));
-  const exists=cache.items.has(id),isMine=!exists||cache.mine.has(id);
+  const {pv,mine,hx,hs,...data}=d,old=cache.items.get(id);
+  const exists=!!old,isMine=!exists||cache.mine.has(id);
   const row={household_id:HID,id,data};
-  if(isMine)row.is_private=!!pv||forPriv;
+  /* Only the member who added a present chooses who sees it; the server refuses anyone else. */
+  if(isMine){row.is_private=!!pv;row.hides=hideMap(Array.isArray(hx)?hx:[],old?.hs)}
   if(JSON.stringify(data).length>190000)throw Object.assign(new Error('too big'),{code:'quota_exceeded'});
   const {error}=await sb.from('items').upsert(row,{onConflict:'household_id,id'});
   if(error)throw errOf(error);
-  cache.items.set(id,{...data,pv:isMine?row.is_private:!!cache.items.get(id)?.pv,mine:isMine});if(!exists)cache.mine.add(id)
+  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:isMine?Object.keys(row.hides):old?.hx||[],hs:old?.hs||{},mine:isMine});if(!exists)cache.mine.add(id)
  }finally{busy.items--}}
 
 /* ---------- live updates ---------- */
@@ -144,14 +148,16 @@ function live(){if(chan)return;
  chan=sb.channel('hh-'+HID)
   .on('postgres_changes',{event:'*',schema:'public',table:'items',filter:'household_id=eq.'+HID},refetchItems)
   .on('postgres_changes',{event:'*',schema:'public',table:'households',filter:'id=eq.'+HID},()=>{refetchProf();refetchItems()})
-  .on('postgres_changes',{event:'*',schema:'public',table:'private_profiles',filter:'household_id=eq.'+HID},refetchProf)
-  .on('postgres_changes',{event:'*',schema:'public',table:'hidden_people',filter:'household_id=eq.'+HID},()=>{refetchProf();refetchItems()})
+  /* A change to a person can change which presents this account sees. */
+  .on('postgres_changes',{event:'*',schema:'public',table:'people',filter:'household_id=eq.'+HID},()=>{refetchProf();refetchItems()})
   .subscribe();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refetchProf();refetchItems()}})}
 
 /* ---------- receipts (storage bucket "receipts", one folder per household) ---------- */
 const rcName=key=>key.replace(/[^\w.-]/g,'_')+'.jpg';
-async function rcSet(key,d){const id=key.split('.')[0],it=cache.items.get(id),folder=it&&it.pv?USER.id:'shared';
+/* A receipt for one present opens for whoever can see that present. A receipt that lists several presents
+   could show one someone isn't meant to see, so it stays in the uploader's own folder. */
+async function rcSet(key,d){const id=key.split('.')[0],it=cache.items.get(id),folder=(it&&it.pv)||d.own?USER.id:'shared';
  const blob=await (await fetch(d.img)).blob();
  const {error}=await sb.storage.from('receipts').upload(`${HID}/${folder}/${rcName(key)}`,blob,{upsert:true,contentType:blob.type||'image/jpeg'});if(error)throw errOf(error)}
 async function rcGet(key){for(const folder of ['shared',USER.id]){const {data,error}=await sb.storage.from('receipts').download(`${HID}/${folder}/${rcName(key)}`);
@@ -199,22 +205,16 @@ async function household(){
  const mem=(m.data||[]).map(r=>`<li><span>${esc(r.display_name||'Someone')}${r.user_id===USER.id?' (you)':lk(r.user_id)} <span class="m">${r.role==='owner'?'owner':'can edit'}</span></span>${owner&&r.user_id!==USER.id?`<button type="button" class="lnk" data-rm="${esc(r.user_id)}">Remove</button>`:''}</li>`).join('');
  const pend=(inv.data||[]).filter(i=>new Date(i.expires_at)>new Date()).map(i=>`<li><span>Invite ${i.email?'for '+esc(i.email):i.phone?'for '+esc(i.phone):'link'} <span class="m">unused, ends ${esc(new Date(i.expires_at).toLocaleDateString())}</span></span><button type="button" class="lnk" data-cancel="${esc(i.id)}">Cancel</button></li>`).join('');
  await loadMembers();
- const visOf=p=>p.pv?'eyes':(p.hf&&p.hf.length?'hide:'+p.hf[0]:'all');
- const ppl=people.map(p=>`<li><span>${esc(p.name)}</span><select class="ctvs" data-vis="${esc(p.id)}" aria-label="Who can see ${esc(p.name)}"><option value="all"${visOf(p)==='all'?' selected':''}>Everyone on this list</option>${MEM.map(m=>`<option value="hide:${esc(m.id)}"${visOf(p)==='hide:'+m.id?' selected':''}>Hidden from ${esc(memberName(m.id))}</option>`).join('')}<option value="eyes"${visOf(p)==='eyes'?' selected':''}>Only for my eyes</option></select></li>`).join('');
- const others=HH.filter(h=>h.id!==HID).map(h=>`<li><span>${esc(h.name)}</span><button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button></li>`).join('');
  s.querySelector('.shp').innerHTML=`<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button>
  <h2 id="cthT">${esc(hh.name)}</h2>
- <form id="ctRn" class="ctrow"><input id="ctRnI" maxlength="60" value="${esc(hh.name)}" aria-label="List name"><button class="shc" type="submit">Rename</button></form>
  <h3>Who can see and edit this list</h3><ul class="ctul">${mem}${pend}</ul>
  <h3>Invite someone to help</h3><p class="m">They open the link, make an account with their email and a password, and see the same list. Presents and people you mark Only for my eyes stay hidden from them. Adding their mobile number or email helps the app tell you when someone you add to the list is them.</p>
  <form id="ctIv" class="ctrow" style="flex-wrap:wrap"><input id="ctIvP" type="tel" inputmode="tel" maxlength="20" placeholder="Their mobile number (optional)" aria-label="Their mobile number" autocomplete="off"><input id="ctIvE" type="email" inputmode="email" maxlength="200" placeholder="Their email (optional)" aria-label="Their email"><button class="shc" type="submit">Make invite link</button></form>
  <div id="ctIvOut"></div>
- ${ppl?`<h3>Private people</h3><p class="m">Turn on Only for my eyes for anyone the rest of the household shouldn't see, like a present list for your partner. Presents you add for them stay private too.</p><ul class="ctul">${ppl}</ul>`:''}
- ${others?`<h3>Your other lists</h3><ul class="ctul">${others}</ul>`:''}
+ <p class="m"><button type="button" class="lnk" data-ct="who">Who sees what</button> · <button type="button" class="lnk" data-ct="lists">Your lists</button></p>
  <h3>Account</h3><p class="m">Signed in as ${esc(USER.email||'')}</p>
- <div class="shr" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button type="button" id="ctNew">Start another list</button><button type="button" id="ctOut">Sign out</button></div>
+ <div class="shr"><button type="button" id="ctOut">Sign out</button></div>
  ${!owner?'<p class="m"><button type="button" class="lnk" id="ctLeave">Leave this list</button></p>':''}`;
- s.querySelector('#ctRn').onsubmit=async e=>{e.preventDefault();const n=s.querySelector('#ctRnI').value.trim().slice(0,60);if(!n)return;const {error}=await sb.from('households').update({name:n}).eq('id',HID);if(error){note('Couldn\'t rename it.');return}hh.name=n;note('Renamed.');household()};
  s.querySelector('#ctIv').onsubmit=async e=>{e.preventDefault();const em=s.querySelector('#ctIvE').value.trim().toLowerCase(),out=s.querySelector('#ctIvOut');
   if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){out.innerHTML='<p class="err">That email doesn\'t look right.</p>';return}
   const pr=s.querySelector('#ctIvP').value.trim(),ph=pr?(pr.startsWith('+')?'+':'')+pr.replace(/\D/g,''):'';
@@ -229,32 +229,60 @@ async function household(){
   out.querySelector('#ctSh').hidden=!navigator.share;out.querySelector('#ctSh').onclick=()=>navigator.share({title:'Our gift list',text:msg}).catch(()=>{})};
  s.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this person from the list? They will no longer see it.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',b.dataset.rm);note(error?'Couldn\'t remove them.':'Removed.');household()});
  s.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{await sb.from('invites').delete().eq('id',b.dataset.cancel);household()});
- s.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{try{localStorage.setItem(HK,b.dataset.sw)}catch(e){}location.reload()});
- s.querySelectorAll('[data-vis]').forEach(c=>c.onchange=()=>{const v=c.value;setVis(c.dataset.vis,v==='eyes'?{pv:true,hf:[]}:v.startsWith('hide:')?{pv:false,hf:[v.slice(5)]}:{pv:false,hf:[]}).then(()=>household())});
- s.querySelector('#ctNew').onclick=async()=>{const n=prompt('Name for the new list','Our family');if(n===null)return;const {data,error}=await sb.rpc('create_household',{p_name:n.trim()||'Our family'});if(error){note('Couldn\'t start a new list.');return}try{localStorage.setItem(HK,data)}catch(e){}location.reload()};
  s.querySelector('#ctOut').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(HK)}catch(e){}location.reload()};
  const lv=s.querySelector('#ctLeave');if(lv)lv.onclick=async()=>{if(!confirm('Leave this list? You will need a new invite to come back.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',USER.id);if(error){note('Couldn\'t leave it.');return}try{localStorage.removeItem(HK)}catch(e){}location.reload()}}
-async function flipItems(pid,on){let skipped=0;
- for(const [id,it] of cache.items){if(!Array.isArray(it.for)||!it.for.includes(pid))continue;
-  if(!it.mine){if(on)skipped++;continue}
-  if(!!it.pv===on)continue;
-  const {error}=await sb.from('items').update({is_private:on}).eq('household_id',HID).eq('id',id);if(error)skipped++}
- await fetchItems();emitItems();return skipped}
-async function privItems(pid,on,name){const skipped=await flipItems(pid,on);
- note(on?(skipped?`${name} is now private. ${skipped} present${skipped>1?'s':''} someone else added for ${name} can still be seen by them.`:`${name} and their presents are now only for your eyes.`):`${name} is now shared with the household.`)}
+
+/* Lists: each has its own members, invites, people and presents. An invite opens only its own list. */
+function lists(){const cur=HH.find(h=>h.id===HID)||{name:'Gift list'};
+ const s=sheet(`<h2 id="cthT">Your lists</h2>
+ <ul class="ctul">${HH.map(h=>`<li><span>${esc(h.name)}${h.id===HID?' <span class="m">open now</span>':''}</span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`).join('')}</ul>
+ <h3>Rename "${esc(cur.name)}"</h3><form id="ctRn" class="ctrow"><input id="ctRnI" maxlength="60" value="${esc(cur.name)}" aria-label="List name"><button class="shc" type="submit">Rename</button></form>
+ <h3>+ New list</h3><p class="m">A new list starts empty, with only you on it. Invite people to it from Household and sharing.</p>
+ <form id="ctNw" class="ctrow"><input id="ctNwI" maxlength="60" placeholder="e.g. Extended family" aria-label="New list name"><button class="shc" type="submit">Start it</button></form><p class="err" id="ctLe" role="alert"></p>`);
+ s.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{try{localStorage.setItem(HK,b.dataset.sw)}catch(e){}location.reload()});
+ s.querySelector('#ctRn').onsubmit=async e=>{e.preventDefault();const n=s.querySelector('#ctRnI').value.trim().slice(0,60);if(!n)return;const {error}=await sb.from('households').update({name:n}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent='Couldn\'t rename it.';return}cur.name=n;note('Renamed.');lists();emitProf()};
+ s.querySelector('#ctNw').onsubmit=async e=>{e.preventDefault();const n=s.querySelector('#ctNwI').value.trim().slice(0,60);if(!n){s.querySelector('#ctNwI').focus();return}
+  const {data,error}=await sb.rpc('create_household',{p_name:n});if(error){s.querySelector('#ctLe').textContent=/10|limit/i.test(error.message||'')?'You can have up to 10 lists.':'Couldn\'t start a new list. Try again.';return}try{localStorage.setItem(HK,data)}catch(e){}location.reload()}}
+
+/* Who sees what on this list, from this account's view. Hides other members set from you never reach this device. */
+async function whoSees(){const s=sheet('<h2 id="cthT">Who sees what</h2><p class="m">Loading…</p>');await loadMembers();await fetchProfile();
+ const people=cache.people;
+ const ppl=people.map(p=>`<li><span>${esc(p.name)}${hideLine(p)}</span>${picker(p,'data-vis="'+esc(p.id)+'"')}</li>`).join('');
+ const pm=Object.fromEntries(people.map(p=>[p.id,p.name])),its=[...cache.items.values()].filter(it=>it.mine&&!it.gone&&(it.pv||(it.hx||[]).length));
+ const itl=its.map(it=>`<li><span>${esc(it.name)} <span class="m">for ${esc((it.for||[]).map(x=>pm[x]).filter(Boolean).join(', ')||'no one yet')}</span></span><span class="m">${it.pv?'Only me':'Hidden from '+esc(it.hx.map(memberName).join(', '))}</span></li>`).join('');
+ s.querySelector('.shp').innerHTML=`<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button><h2 id="cthT">Who sees what</h2>
+ <p class="m">Everyone on this list sees each person and present unless it says otherwise here. A person you link to someone's account is always hidden from that account. Only the member who hid something, or the list owner, can unhide it, and the people it's hidden from never see it, its presents, its receipts or its cost in any total.</p>
+ <h3>People</h3>${ppl?`<ul class="ctul">${ppl}</ul>`:'<p class="m">No people yet.</p>'}
+ <h3>Presents you hid</h3>${itl?`<ul class="ctul">${itl}</ul>`:'<p class="m">None. To hide one present, open Edit details on it and use Who can see this present.</p>'}`;
+ s.querySelectorAll('[data-vis]').forEach(c=>c.onchange=()=>setVis(c.dataset.vis,pick(c.value)).then(()=>whoSees()))}
+/* The one hide picker, used here and in the person form: Everyone / Hidden from [member] / Only me.
+   "Only me" is for the member who added the row. Hides other members set stay unless you own the list. */
+const visOf=p=>p.pv?'eyes':(p.hf||[]).filter(u=>!others(p.hs).includes(u)||ROLE==='owner')[0]?'hide:'+(p.hf||[]).filter(u=>!others(p.hs).includes(u)||ROLE==='owner')[0]:'all';
+const pick=v=>v==='eyes'?{pv:true,hf:[]}:v.startsWith('hide:')?{pv:false,hf:[v.slice(5)]}:{pv:false,hf:[]};
+function picker(p,attr){const v=visOf(p),mine=!p.by||p.by===USER.id,o=(val,t,dis)=>`<option value="${val}"${v===val?' selected':''}${dis?' disabled':''}>${t}</option>`;
+ return`<select class="ctvs" ${attr} aria-label="Who can see ${esc(p.name||'this')}">${o('all',others(p.hs).length&&ROLE!=='owner'?'Everyone else':'Everyone')}${MEM.map(m=>o('hide:'+m.id,'Hidden from '+esc(memberName(m.id)))).join('')}${o('eyes','Only me',!mine)}</select>`}
+function hideLine(p){const o=ROLE==='owner'?[]:others(p.hs);return o.length?` <span class="m">also hidden from ${esc(o.map(memberName).join(', '))} by another member</span>`:''}
+
+/* A new version of the app: reload when nothing is being edited, otherwise say so. */
+const BUILD=document.querySelector('meta[name="ct-build"]')?.content||'';let NEWV=false;
+async function checkBuild(){if(!BUILD||NEWV)return;try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/<meta name="ct-build" content="([^"]+)"/);
+ if(!m||m[1]===BUILD)return;NEWV=true;const editing=busy.items||busy.prof||!$('#ov')?.hidden||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'');
+ if(!editing)location.reload();else note('A new version of Checked Twice is ready. It loads the next time you open the app.')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkBuild();else if(NEWV&&!busy.items&&!busy.prof)location.reload()});setTimeout(checkBuild,4000);
 async function setVis(pid,v){
  await fetchProfile();const d=merged(),p=d.people.find(x=>x.id===pid);if(!p)return;
- const pvWas=!!p.pv,same=pvWas===v.pv&&JSON.stringify(p.hf||[])===JSON.stringify(v.hf);if(same)return;
+ if(!!p.pv===v.pv&&canon(p.hf||[])===canon(v.hf))return;
  p.pv=v.pv;p.hf=v.hf;
- try{await writeProfile(d)}catch(e){note('Couldn\'t change that. Try again.');return}
- let skipped=0;if(pvWas!==v.pv)skipped=await flipItems(pid,v.pv);else{await fetchItems();emitItems()}emitProf();
- note(v.pv?(skipped?`${p.name} is now private. ${skipped} present${skipped>1?'s':''} someone else added for ${p.name} can still be seen by them.`:`${p.name} and their presents are now only for your eyes.`):v.hf.length?`${p.name} and their presents are now hidden from ${memberName(v.hf[0])}. Everyone else on the list still sees them.`:`${p.name} is now shared with the household.`)}
+ try{await writeProfile(d)}catch(e){note(/unhide|only for me/i.test(e.message)?e.message:'Couldn\'t change that. Try again.');await fetchProfile();emitProf();return}
+ await fetchItems();emitItems();emitProf();
+ note(v.pv?`${p.name} and their presents are now only for your eyes.`:v.hf.length?`${p.name} and their presents are now hidden from ${memberName(v.hf[0])}. Everyone else on the list still sees them.`:`${p.name} is shared with the list.`)}
 
 /* ---------- public surface for the page ---------- */
 let ok;const ready=new Promise(r=>ok=r);
-window.CT={ready,household,privItems,me:()=>USER&&USER.id,members:loadMembers,memberName,
+window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,memberName,
+ othersOf:pid=>ROLE==='owner'?[]:others(cache.people.find(p=>p.id===pid)?.hs),
  hidChanged:async()=>{await fetchItems();emitItems()},
- where:()=>{const hh=HH.find(h=>h.id===HID),n=(hh&&hh.name)||'your list';return{h:'Shared list: '+n,m:'Saved online, so it\'s on any device you sign in on. Everyone in this household sees and edits the shared presents. Anything marked Only for my eyes stays private to you.'}}};
+ where:()=>{const hh=HH.find(h=>h.id===HID),n=(hh&&hh.name)||'your list';return{h:'Shared list: '+n,m:'Saved online, so it\'s on any device you sign in on. Everyone on this list sees and edits the presents, except anything hidden from them or marked Only for my eyes.'}}};
 window.claude={use:async k=>{await ready;
  if(k==='user')return{id:async()=>USER.id+'.'+HID,can:async()=>true};
  if(k==='db')return DB;
@@ -272,6 +300,6 @@ sb.auth.onAuthStateChange((ev,session)=>{
  if(session&&!started){started=true;setTimeout(()=>start(session),0)}
  else if(!session&&started&&ev==='SIGNED_OUT'){location.reload()}});
 sb.auth.getSession().then(({data})=>{if(!data.session&&!started)signInScreen()});
-document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ct="hh"]');if(t){e.preventDefault();household()}});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ct]');if(!t)return;e.preventDefault();({hh:household,lists,who:whoSees})[t.dataset.ct]?.()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
