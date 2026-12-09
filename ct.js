@@ -266,17 +266,23 @@ function setupList(first){return new Promise(done=>{
   const pe=await sb.from('people').insert([{household_id:hid,id:id(),data:{name:W.me.trim().slice(0,40),grp,member:USER.id,ord:0}},...rows.map((r,i)=>({household_id:hid,id:r.pid,data:{name:r.name.trim().slice(0,40),grp,ord:i+1}}))]);
   const bud=parseFloat(String(W.ex.budget).replace(/[^0-9.]/g,'')),ex=W.ex.ss||W.ex.we||bud>0||W.ex.date?{ss:!!W.ex.ss,we:!!W.ex.we,budget:bud>0?Math.round(bud*100)/100:null,date:/^\d{4}-\d{2}-\d{2}$/.test(W.ex.date)?W.ex.date:null}:null;
   const xe=ex?(await sb.from('households').update({profile:{v:2,tax:null,exchange:ex}}).eq('id',hid)).error:null;
-  const inv=[];for(const r of rows){const c=contact(r.to);const {data,error}=await sb.from('invites').insert({household_id:hid,email:c.email,phone:c.phone,role:'manager',kind:W.lk==='family'?r.k:'parent',person_id:r.pid,created_by:USER.id}).select('token').single();inv.push({r,c,link:error?'':shareUrl()+'?invite='+data.token})}
+  /* Dec 9 review: an invite is made only when you tap Text, Email or Share for that person, so a child with no phone, or anyone you never send to, has no open invite. */
+  const inv=rows.map(r=>({r,c:contact(r.to),link:''}));
+  const mk=async x=>{if(x.link)return x.link;const {data,error}=await sb.from('invites').insert({household_id:hid,email:x.c.email,phone:x.c.phone,role:'manager',kind:W.lk==='family'?x.r.k:'parent',person_id:x.r.pid,created_by:USER.id}).select('token').single();if(error)throw error;return x.link=shareUrl()+'?invite='+data.token};
   try{localStorage.setItem(HK,hid)}catch(e){}
-  sendInvites(s,W.name,inv,(pe.error||xe)?'Some details didn\'t save. Check the people and settings once the list opens.':'',()=>{s.dataset.lock='';s.hidden=true;done(hid);if(!first)location.reload()})}
+  sendInvites(s,W.name,inv,(pe.error||xe)?'Some details didn\'t save. Check the people and settings once the list opens.':'',()=>{s.dataset.lock='';s.hidden=true;done(hid);if(!first)location.reload()},mk)}
  draw()})}
 /* One row per person: Text, Email and Share open the phone's own apps with the message filled in. */
-function sendInvites(s,name,inv,warn,fin){
- s.querySelector('.shp').innerHTML=`<h2 id="cthT">Send each person their invite</h2><p class="m">Each link works once and ends in 14 days. A link made with an email works only for that email, so send each link only to its person. Nothing is sent until you tap Text, Email or Share.</p>
- <ul class="ctul">${inv.map((x,i)=>`<li><span>${esc(x.r.name)}${x.link?'':' <span class="err">couldn\'t make this invite</span>'}</span>${x.link?`<span class="strow">${x.c.phone?`<a class="lnk" href="sms:${esc(x.c.phone)}${ios()?'&':'?'}body=${encodeURIComponent(invMsg(name,x.link))}">Text</a>`:''}${x.c.email?`<a class="lnk" href="mailto:${esc(x.c.email)}?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(invMsg(name,x.link))}">Email</a>`:''}<button type="button" class="lnk" data-sh="${i}">${navigator.share?'Share':'Copy link'}</button></span>`:''}</li>`).join('')||'<li><span class="m">No one else yet. Invite people any time from Household and sharing.</span></li>'}</ul>
+function sendInvites(s,name,inv,warn,fin,mk){
+ s.querySelector('.shp').innerHTML=`<h2 id="cthT">Send each person their invite</h2><p class="m">Tap Text, Email or Share for each person who'll use the list. Their link is made when you tap, works once and ends in 14 days. A link made with an email works only for that email. Skip anyone who won't use it, like a child without a phone: you can invite them later from Household and sharing.</p>
+ <ul class="ctul">${inv.map((x,i)=>`<li><span>${esc(x.r.name)} <span class="m" data-st="${i}"></span></span><span class="strow">${x.c.phone?`<button type="button" class="lnk" data-sv="sms" data-i="${i}">Text</button>`:''}${x.c.email?`<button type="button" class="lnk" data-sv="mail" data-i="${i}">Email</button>`:''}<button type="button" class="lnk" data-sv="sh" data-i="${i}">${navigator.share?'Share':'Copy link'}</button></span></li>`).join('')||'<li><span class="m">No one else yet. Invite people any time from Household and sharing.</span></li>'}</ul>
  ${warn?`<p class="err">${esc(warn)}</p>`:''}<div class="shr"><span></span><span></span><button type="button" class="shc" id="stDone">Open the list</button></div>`;
- s.querySelectorAll('[data-sh]').forEach(b=>b.onclick=async()=>{const x=inv[+b.dataset.sh],m=invMsg(name,x.link);
-  if(navigator.share){navigator.share({title:name,text:m}).catch(()=>{});return}
+ s.querySelectorAll('[data-sv]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.i,x=inv[i],st=s.querySelector(`[data-st="${i}"]`),had=!!x.link;
+  b.disabled=true;try{await mk(x)}catch(e){b.disabled=false;st.textContent='couldn\'t make the invite. Try again.';return}b.disabled=false;st.textContent='link made';
+  const m=invMsg(name,x.link),v=b.dataset.sv;
+  if(v==='sms'){location.href=`sms:${x.c.phone}${ios()?'&':'?'}body=${encodeURIComponent(m)}`;return}
+  if(v==='mail'){location.href=`mailto:${x.c.email}?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(m)}`;return}
+  if(navigator.share){try{await navigator.share({title:name,text:m})}catch(e){if(e&&e.name==='NotAllowedError'&&!had)b.textContent='Tap again to share'}return}
   try{await navigator.clipboard.writeText(x.link);note('Link for '+x.r.name+' copied.')}catch(e){prompt('Copy this link for '+x.r.name,x.link)}});
  s.querySelector('#stDone').onclick=fin}
 async function household(){
