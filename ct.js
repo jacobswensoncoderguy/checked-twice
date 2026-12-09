@@ -146,11 +146,11 @@ async function fetchItems(){
    decided before the people have loaded. */
 function wishy(d){if(!d||d.mine||!d.cb)return false;if(!isPar())return true;if(KIDS.has(d.cb))return true;
  const f=Array.isArray(d.for)?d.for:[];return f.length===1&&[...cache.people,...cache.names].some(p=>p.id===f[0]&&p.member===d.cb)}
-function viewItem(id){const d=cache.items.get(id);if(!d)return;const c=!id.startsWith(WP)&&wishy(d)&&cache.items.get(WP+id);if(!c)return d;return{...d,got:c.got||{},d:c.d||'will',gph:c.gph||0}}
+function viewItem(id){const d=cache.items.get(id);if(!d)return;const c=!id.startsWith(WP)&&wishy(d)&&cache.items.get(WP+id);if(!c)return d;return{...d,got:c.got||{},d:c.d||'will',gph:c.gph||0,star:c.star===true,tags:Array.isArray(c.tags)?c.tags:[]}}
 const viewIds=()=>[...cache.items.keys()].filter(id=>!(id.startsWith(WP)&&cache.items.has(id.slice(WP.length))));
 /* True when nothing the page shows changed on the wish itself (empty and missing count as the same). */
 const blank=v=>v==null||v===''||v===0||v===false||(Array.isArray(v)?!v.length:typeof v==='object'&&!Object.keys(v).length);
-const sameWish=(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].every(k=>['id','pv','mine','hx','hs','kid','cb','got','d'].includes(k)||(blank(a[k])&&blank(b[k]))||canon(a[k])===canon(b[k]));
+const sameWish=(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].every(k=>['id','pv','mine','hx','hs','kid','cb','got','d','star','tags'].includes(k)||(blank(a[k])&&blank(b[k]))||canon(a[k])===canon(b[k]));
 async function writeItem(id,d){
  busy.items++;
  try{
@@ -161,14 +161,14 @@ async function writeItem(id,d){
    if(was)filesGone(id,was);return}
   const {pv,mine,hx,hs,kid,cb,...data}=d,old=cache.items.get(id);
   if(wishy(old)&&!id.startsWith(WP)){
-   /* Bought, won't buy and the photo of what was bought (gph, Dec 9) go on the copy; anything else (name, price, link) goes on the wish itself. */
-   const v=viewItem(id),secret=x=>JSON.stringify([x.got||{},x.d||'will',x.gph||0]);
+   /* Bought, won't buy, the photo of what was bought (gph, Dec 9), and Favorite and tags (Dec 9) go on the copy, so the wisher never sees them; anything else (name, price, link) goes on the wish itself. */
+   const v=viewItem(id),secret=x=>JSON.stringify([x.got||{},x.d||'will',x.gph||0,x.star===true,x.tags||[]]);
    if(secret(data)!==secret(v)){const c=cache.items.get(WP+id),{pv:_a,mine:_b,hx:_c,hs:_d,kid:_e,cb:_f,...base}=old;
     const cd={...base,...data,wish:id};const {data:up,error}=await sb.from('items').upsert({household_id:HID,id:WP+id,data:cd},{onConflict:'household_id,id'}).select('id');
     /* Someone else already marked this wish, and only they (or a parent) can change their mark. */
     if(error||!up?.length){const e=error?errOf(error):Object.assign(new Error('refused'),{code:'refused'});if(e.code==='refused')e.why='Someone else on this list already marked that wish, so only they can change it.';throw e}
     cache.items.set(WP+id,{...cd,pv:false,hx:c?.hx||old.hx||[],hs:c?.hs||{},mine:!c||!!c.mine,cb:c?.cb||USER.id});if(!c)cache.mine.add(WP+id)}
-   data.got=old.got||{};data.d=old.d||'will';data.gph=old.gph;
+   data.got=old.got||{};data.d=old.d||'will';data.gph=old.gph;data.star=old.star;data.tags=old.tags;
    if(sameWish(data,old))return}
   const exists=!!old,isMine=!exists||cache.mine.has(id);
   const row={household_id:HID,id,data};
