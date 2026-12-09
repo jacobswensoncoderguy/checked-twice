@@ -146,7 +146,7 @@ async function fetchItems(){
    decided before the people have loaded. */
 function wishy(d){if(!d||d.mine||!d.cb)return false;if(!isPar())return true;if(KIDS.has(d.cb))return true;
  const f=Array.isArray(d.for)?d.for:[];return f.length===1&&[...cache.people,...cache.names].some(p=>p.id===f[0]&&p.member===d.cb)}
-function viewItem(id){const d=cache.items.get(id);if(!d)return;const c=!id.startsWith(WP)&&wishy(d)&&cache.items.get(WP+id);if(!c)return d;return{...d,got:c.got||{},d:c.d||'will'}}
+function viewItem(id){const d=cache.items.get(id);if(!d)return;const c=!id.startsWith(WP)&&wishy(d)&&cache.items.get(WP+id);if(!c)return d;return{...d,got:c.got||{},d:c.d||'will',gph:c.gph||0}}
 const viewIds=()=>[...cache.items.keys()].filter(id=>!(id.startsWith(WP)&&cache.items.has(id.slice(WP.length))));
 /* True when nothing the page shows changed on the wish itself (empty and missing count as the same). */
 const blank=v=>v==null||v===''||v===0||v===false||(Array.isArray(v)?!v.length:typeof v==='object'&&!Object.keys(v).length);
@@ -161,14 +161,14 @@ async function writeItem(id,d){
    if(was)filesGone(id,was);return}
   const {pv,mine,hx,hs,kid,cb,...data}=d,old=cache.items.get(id);
   if(wishy(old)&&!id.startsWith(WP)){
-   /* Bought and won't buy go on the copy; anything else (name, price, link) goes on the wish itself. */
-   const v=viewItem(id),secret=x=>JSON.stringify([x.got||{},x.d||'will']);
+   /* Bought, won't buy and the photo of what was bought (gph, Dec 9) go on the copy; anything else (name, price, link) goes on the wish itself. */
+   const v=viewItem(id),secret=x=>JSON.stringify([x.got||{},x.d||'will',x.gph||0]);
    if(secret(data)!==secret(v)){const c=cache.items.get(WP+id),{pv:_a,mine:_b,hx:_c,hs:_d,kid:_e,cb:_f,...base}=old;
     const cd={...base,...data,wish:id};const {data:up,error}=await sb.from('items').upsert({household_id:HID,id:WP+id,data:cd},{onConflict:'household_id,id'}).select('id');
     /* Someone else already marked this wish, and only they (or a parent) can change their mark. */
     if(error||!up?.length){const e=error?errOf(error):Object.assign(new Error('refused'),{code:'refused'});if(e.code==='refused')e.why='Someone else on this list already marked that wish, so only they can change it.';throw e}
     cache.items.set(WP+id,{...cd,pv:false,hx:c?.hx||old.hx||[],hs:c?.hs||{},mine:!c||!!c.mine,cb:c?.cb||USER.id});if(!c)cache.mine.add(WP+id)}
-   data.got=old.got||{};data.d=old.d||'will';
+   data.got=old.got||{};data.d=old.d||'will';data.gph=old.gph;
    if(sameWish(data,old))return}
   const exists=!!old,isMine=!exists||cache.mine.has(id);
   const row={household_id:HID,id,data};
@@ -216,7 +216,7 @@ async function phSet(id,d){const blob=await (await fetch(d.img)).blob();
 async function phGet(id){const {data,error}=await sb.storage.from('photos').download(phPath(id));
  if(error||!data)return{exists:false,data:()=>null};const img=await asData(data);return{exists:true,data:()=>({img})}}
 /* After a present is deleted for good: its photo and receipts. A receipt in another member's own folder stays (only they can reach it). */
-function filesGone(id,was){const k=Object.keys(was.got||{});sb.storage.from('photos').remove([phPath(id)]).catch(()=>{});
+function filesGone(id,was){const k=Object.keys(was.got||{});sb.storage.from('photos').remove([phPath(id),phPath(WP+id)]).catch(()=>{});
  if(k.length)sb.storage.from('receipts').remove(k.flatMap(x=>['shared',USER.id].map(f=>`${HID}/${f}/${rcName(id+'.'+x)}`))).catch(()=>{})}
 
 /* ---------- the db object the page expects ---------- */
@@ -425,6 +425,9 @@ let ok;const ready=new Promise(r=>ok=r);
 window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,memberName,
  othersOf:pid=>locked(cache.people.find(p=>p.id===pid)?.hs),
  hidChanged:async()=>{await fetchItems();emitItems()},
+ /* Dec 9 (Jake): where a photo of what was bought goes. Someone else's wish keeps it on the wish's copy, which the wisher never gets,
+    so only whoever may change that copy (its buyer, or a parent) may add it. No copy yet means this person's own mark is still saving. Anything else keeps it on the present itself. '' = can't. */
+ photoSpot:id=>{const d=cache.items.get(id);if(!d||id.startsWith(WP))return'';if(!wishy(d))return id;const c=cache.items.get(WP+id);return !c||c.mine||isPar()?WP+id:''},
  listName:()=>cur().name||'',
  /* Dec 9 review: the gift exchange setup saves (Secret Santa, White Elephant, budget, date), for the page to show. */
  exchange:()=>{const x=cache.ex;return x&&typeof x==='object'?{ss:x.ss===true,we:x.we===true,budget:typeof x.budget==='number'&&x.budget>0?x.budget:null,date:typeof x.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:null}:null},
