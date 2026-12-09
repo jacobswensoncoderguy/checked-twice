@@ -422,6 +422,11 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 .cname .cp{color:var(--mute);font-weight:600;font-size:14px}
 .cname .cwho{color:var(--pc,var(--mute));font-size:12px;font-weight:700}
 .ctile.nm .cname{min-height:0}
+/* Dec 9 (Jake): name cards short enough that 6 fit on a phone screen, or 8 when more than 6 are showing. Photo cards keep their size. */
+.cbd>.cgrid .ctile.nm .cph{aspect-ratio:auto;height:96px}
+.cbd>.cgrid.g8 .ctile.nm .cph{height:50px}
+.cbd>.cgrid.g8 .ctile.nm .cnm{font-size:17px;padding:8px 10px}
+.cbd>.cgrid .ctile.nm .cname{padding:6px 10px 8px}
 .ctile.nm:not(.got) .cname .cn{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ctile.got .cname .cn{color:var(--mute)}
 /* Wrapped = bought: the person's own paper with a gold ribbon. Over a photo only the ribbon shows. */
@@ -580,7 +585,7 @@ function sync(){if(P.v!=='clean'){ALL=[];EVERY=[];if(board){board.remove();board
   +secs.map(s=>{const pc=ring(s.g,s.t);return `<button type="button" class="${s.pp}" data-cf="${esc(s.id)}" aria-pressed="${FIL===s.id}" aria-label="${esc(s.n)}, ${s.g} of ${s.t} wrapped"><span class="cring" style="--pct:${pc}%"><b aria-hidden="true">${esc((s.n.match(/\p{L}|\p{N}/u)||['?'])[0].toUpperCase())}</b></span><span aria-hidden="true">${esc(s.n)}</span></button>`}).join('')
   +(you?`<button type="button" class="cyou" data-cwish><span class="cring"><b aria-hidden="true">+</b></span><span>You</span></button>`:'')+`</div>`
   +(fl?`<p class="cline"><span>Showing only ${esc(fl.textContent.trim())}.</span><button type="button" data-cflt>Show all</button></p>`:'')
-  +(open.length?`<div class="cst"><h2>Still to get</h2><span>${open.length} present${open.length===1?'':'s'}</span></div><div class="cgrid">${open.map(tile).join('')}</div>`
+  +(open.length?`<div class="cst"><h2>Still to get</h2><span>${open.length} present${open.length===1?'':'s'}</span></div><div class="cgrid ${open.length>6?'g8':'g6'}">${open.map(tile).join('')}</div>`
    :`<p class="cempty">${got.length?'Everything here is wrapped.':xs.length?'No presents here yet.':'No presents yet. Tap + to add one.'}</p>`)
   +(got.length?(on('got')?`<div class="cbt"><button type="button" class="cbh" data-cbt aria-expanded="${BOPEN}"><span>Wrapped <span class="cbn">${got.length}</span></span>${IC.r}${BOPEN?'':`<span class="cbp" aria-hidden="true">${got.slice(0,got.length>5?4:5).map(x=>`<i class="${x.pp}"></i>`).join('')}${got.length>5?`<em>+${got.length-4}</em>`:''}</span>`}</button>${BOPEN?`<div class="cgrid">${got.map(tile).join('')}</div>`:''}</div>`
    :`<p class="cline">${got.length} wrapped, hidden. Turn on Bought presents in What shows to see them.</p>`):'');
