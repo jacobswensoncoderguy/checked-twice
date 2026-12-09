@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="ct-build" content="2026-12-09.2">
+<meta name="ct-build" content="2026-12-09.3">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checked Twice</title>
 <meta name="description" content="Checked Twice: a shared Christmas gift checklist for your household.">
@@ -101,6 +101,11 @@ section.popsheet h2{position:sticky;top:0;background:var(--bg);z-index:2;padding
 .item.hit{outline:3px solid var(--gold);outline-offset:2px}
 .chk{width:20px;height:20px;border-radius:50%;background:var(--pine);color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px;margin:1px 0 0}
 .row1{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.star{border:0;background:none;font-size:20px;line-height:1;padding:0 6px 0 0;color:#b9b2a5;cursor:pointer;vertical-align:-2px}.star.on{color:#d4a017}
+.tags{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}.t-santa{background:#f6d6d3;color:#8a1c12}.t-white{background:#e3e8ef;color:#2b3a52}.t-fav{background:#f7ecc9;color:#6b5100}
+.tagset{border:0;padding:0;margin:0;display:flex;gap:12px;flex-wrap:wrap}.tagset legend{font-weight:600;font-size:13px;margin-bottom:4px}
+.flt{display:flex;gap:6px;overflow-x:auto;padding:6px 12px}.flt[hidden]{display:none}.flt button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:4px 10px;font:600 13px Inter,sans-serif;white-space:nowrap;cursor:pointer}.flt button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.bpb.mine{border-style:dashed}
 .item h3{font-size:15px;font-weight:600;line-height:1.25}
 .price{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .row2{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:3px;font-size:12px;color:var(--mute)}
@@ -289,6 +294,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 <div class="stick">
 <div class="srch" role="search"><div class="sq"><input type="search" id="q" placeholder="Jump to a present or person" aria-label="Jump to a present or person" autocomplete="off" aria-controls="qres"><button type="button" class="btn sm" id="qadd" data-go="addmenu">+ Add</button></div><ul id="qres" hidden></ul></div>
 <nav class="tabs" aria-label="Sections" id="tabs"></nav>
+<div class="flt" id="flt" role="group" aria-label="Show only"></div>
 </div>
 
 <main id="main"><div class="load">Opening your list…</div></main>
@@ -303,7 +309,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button type="button" class="x" id="dlgX" aria-label="Close">&#10005;</button></div><div id="dlgB"></div></div></div>
 
 <script src="supabase.js"></script>
-<script src="ct.js?v=8"></script>
+<script src="ct.js?v=9"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -328,7 +334,11 @@ const fixP=p=>p&&typeof p==='object'&&typeof p.id==='string'&&typeof p.name==='s
 const fnum=v=>typeof v==='number'&&isFinite(v)&&v>=0?v:null;
 const fixI=(id,o)=>{if(!o||typeof o!=='object'||typeof o.name!=='string')return null;const got={};
  if(o.got&&typeof o.got==='object')for(const k of Object.keys(o.got)){const g=o.got[k];if(g&&typeof g==='object')got[k]={price:fnum(g.price),store:str(g.store,80),what:str(g.what,140),at:typeof g.at==='number'?g.at:0,rc:!!g.rc}}
- return{id,name:o.name.slice(0,140),brand:str(o.brand,60),color:str(o.color,40),price:fnum(o.price),store:str(o.store,80),url:https(o.url)?str(o.url,500):'',note:str(o.note,400),size:str(o.size,40),for:Array.isArray(o.for)?o.for.filter(x=>typeof x==='string').slice(0,30):[],mode:o.mode==='each'?'each':'shared',d:o.d==='wont'?'wont':'will',got,t:typeof o.t==='number'?o.t:0,gone:typeof o.gone==='number'?o.gone:0,bp:fixBp(o.bp),pv:o.pv===true,hx:Array.isArray(o.hx)?o.hx.filter(x=>typeof x==='string'&&UUIDRE.test(x)).slice(0,20):[],mine:o.mine!==false}};
+ return{id,name:o.name.slice(0,140),brand:str(o.brand,60),color:str(o.color,40),price:fnum(o.price),store:str(o.store,80),url:https(o.url)?str(o.url,500):'',note:str(o.note,400),size:str(o.size,40),for:Array.isArray(o.for)?o.for.filter(x=>typeof x==='string').slice(0,30):[],mode:o.mode==='each'?'each':'shared',d:o.d==='wont'?'wont':'will',got,t:typeof o.t==='number'?o.t:0,gone:typeof o.gone==='number'?o.gone:0,bp:fixBp(o.bp),pv:o.pv===true,hx:Array.isArray(o.hx)?o.hx.filter(x=>typeof x==='string'&&UUIDRE.test(x)).slice(0,20):[],mine:o.mine!==false,star:o.star===true,tags:Array.isArray(o.tags)?TAGS.filter(t=>o.tags.includes(t[0])).map(t=>t[0]):[],found:fixFound(o.found)}};
+const fixFound=f=>f&&typeof f==='object'&&typeof f.price==='number'&&f.price>=0?{price:f.price,store:str(f.store,80),url:https(f.url)?str(f.url,500):'',at:typeof f.at==='number'?f.at:0}:null;
+/* Jake (Dec 9): star any present, and tag it Santa Gift, White Elephant or Favorite Things. Both live on the present, so they follow its visibility. */
+const TAGS=[['santa','Santa Gift'],['white','White Elephant'],['fav','Favorite Things']];let FILT='';
+const fits=it=>!FILT||(FILT==='star'?it.star:it.tags.includes(FILT));
 const DOM=/^(?=.{3,60}$)[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 function fixBp(b){if(!b||typeof b!=='object'||typeof b.q!=='string'||!b.q.trim()&&!(Array.isArray(b.offers)&&b.offers.length))return null;return{q:b.q.slice(0,120),label:str(b.label,140),model:str(b.model,60),site:typeof b.site==='string'&&DOM.test(b.site)?b.site.toLowerCase():'',conf:['high','medium','low'].includes(b.conf)?b.conf:'',note:str(b.note,240),at:typeof b.at==='number'?b.at:0,offers:Array.isArray(b.offers)?b.offers.filter(o=>o&&typeof o==='object'&&https(o.url)&&typeof o.price==='number').slice(0,5).map(o=>({store:str(o.store,60),price:o.price,url:String(o.url).slice(0,500),seller:str(o.seller,60),legit:['authorized','marketplace','unknown'].includes(o.legit)?o.legit:'unknown',stock:typeof o.stock==='boolean'?o.stock:null,note:str(o.note,160)})):null}}
 const fixS=o=>{const s={people:[],tax:null,items:{}};if(!o||typeof o!=='object')return s;if(Array.isArray(o.people))s.people=o.people.map(fixP).filter(Boolean);s.tax=fnum(o.tax);if(o.items&&typeof o.items==='object')for(const id of Object.keys(o.items)){const it=fixI(id,o.items[id]);if(it)s.items[id]=it}return s};
@@ -403,6 +413,7 @@ function editForm(it,key){return dk('ed|'+it.id+'|'+key,'Edit details',`<form cl
 <label>Store<input name="store" maxlength="80" value="${esc(it.store)}" autocomplete="off"></label>
 <label class="full">Link<input name="url" type="url" inputmode="url" value="${esc(it.url)}" placeholder="https://" autocomplete="off"></label>
 <label class="full">Notes<input name="note" maxlength="400" value="${esc(it.note)}" autocomplete="off"></label>
+<fieldset class="full tagset"><legend>Tags</legend>${TAGS.map(t=>`<label><input type="checkbox" name="tag" value="${t[0]}"${it.tags.includes(t[0])?' checked':''}>${t[1]}</label>`).join('')}</fieldset>
 ${MODE==='cloud'&&it.mine&&window.CT?`<label class="full">Who can see this present<select name="who"><option value="all">Everyone on this list</option>${CT.mem().map(m=>`<option value="x:${esc(m.id)}"${!it.pv&&it.hx.includes(m.id)?' selected':''}>Hidden from ${esc(CT.memberName(m.id))}</option>`).join('')}<option value="me"${it.pv?' selected':''}>Only me</option></select></label>`:''}
 <div class="full"><button class="btn" type="submit">Save</button> <span class="err" role="alert"></span></div></form>`,'lp')}
 const aLink=(u,t)=>https(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:`<span>${esc(t)}</span>`;
@@ -421,23 +432,24 @@ function bpBlock(it){const b=it.bp,busy=BPQ.has(it.id);let h='';
  else if(b)h+=`<div class="bpb"><span class="lbl">Exact item</span>${esc(b.label||b.q)}${b.model?` <span class="note" style="display:inline">(model ${esc(b.model)})</span>`:''}${b.conf==='low'?' <span class="tag warn">best guess</span>':''}
  <div class="shops">${shopLinks(b).map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div>
  <div class="note">Tap a store to see today's price there. Claude names the item but can't see live prices.${b.note?' '+esc(b.note):''}</div></div>`;
- if(bpOn())h+=`<button type="button" class="fbp" data-act="bp"${busy?' disabled':''}>${busy?'<span class="spin"></span>'+(SAMPLE.price?'Checking prices… up to a minute':'Finding the exact item…'):b?'Find best price again':'Find best price'}</button>`;
+ if(it.found)h+=`<div class="bpb mine"><span class="lbl">Price you found</span><b>${money(it.found.price)}</b> ${it.found.url?aLink(it.found.url,it.found.store||'Link'):esc(it.found.store)}</div>`;
+ if(bpOn())h+=`<button type="button" class="fbp" data-act="bp"${b&&b.offers?' data-fresh="1"':''}${busy?' disabled':''}>${busy?'<span class="spin"></span>'+(SAMPLE.price?'Checking prices… up to a minute':'Finding the exact item…'):b&&b.offers?'Check again':b?'Find best price again':'Find best price'}</button>${b&&b.offers&&!busy?'<span class="note" style="display:inline"> Uses one of today\'s checks.</span>':''}`;
+ h+=dk('mp|'+it.id,'Add a price I found',`<form class="lpf" data-form="mp" novalidate>
+<label>Price ($)<input name="price" inputmode="decimal" value="${it.found?it.found.price:''}" placeholder="0.00" autocomplete="off"></label>
+<label>Store<input name="store" maxlength="80" value="${esc(it.found?.store||'')}" autocomplete="off"></label>
+<label class="full">Link (optional)<input name="url" type="url" inputmode="url" value="${esc(it.found?.url||'')}" placeholder="https://" autocomplete="off"></label>
+${PHOTO?'<label class="full">Or read it from a screenshot<input name="shot" type="file" accept="image/*"></label>':''}
+<div class="full"><button class="btn" type="submit">Save price</button>${it.found?' <button class="btn ghost sm" type="button" data-act="mpx">Remove</button>':''} <span class="err" role="alert"></span></div></form>`,'more');
  return h}
-async function bestPrice(id){const it=S.items[id];if(!it||!bpOn()||BPQ.has(id))return;BPQ.add(id);render();
+/* Jake (Dec 9): 25 price checks a day each. A notice after half are used and one when 3 are left, each with a reminder that
+   a price you found yourself can always be added. A price reused from the 7-day cache doesn't count. */
+const PRICE_CAP=25,OWNP='You can always add a price you found yourself with Add a price I found.';
+function priceNote(r){if(!r||r.cached||typeof r.used!=='number')return;const cap=r.limit||PRICE_CAP,left=cap-r.used;
+ if(r.used===Math.ceil(cap/2))setTimeout(()=>toast(`You've used ${r.used} of today's ${cap} price checks, so ${left} are left. ${OWNP}`,false),400);
+ else if(left===Math.ceil(cap/10))setTimeout(()=>toast(`${left} price checks are left today. ${OWNP}`,false),400)}
+async function bestPrice(id,fresh){const it=S.items[id];if(!it||!bpOn()||BPQ.has(id))return;BPQ.add(id);render();
  const facts={name:it.name,brand:it.brand,color:it.color,size:it.size,store:it.store,link:it.url,notes:it.note};
- const prompt=`Identify the exact retail product described below so a shopper can compare prices for that same item across stores.
-Details the shopper entered (a link is only a hint; you can't open it):
-${JSON.stringify(facts)}
-Rules:
-- "label": the product's full name as a store would list it, with brand, model or style, and the color if given.
-- "model": the manufacturer's model or style number if you're confident of it, else "".
-- "query": the best search words to find this exact item on shopping sites: brand, product line and model number, plus color if it defines the item. No size, no store names, no prices. Under 100 characters.
-- "brand_domain": the brand's own shopping website domain, like "carhartt.com", only if you're sure; else "".
-- "confidence": "high" if the details identify one product, "medium" if a few close variants, "low" if it's a guess.
-- "note": one short sentence on anything to watch for (a similar item that's easy to confuse, a variant to check), or "".
-- Never give a price. You can't see live prices.
-Reply with only JSON: {"label":"","model":"","query":"","brand_domain":"","confidence":"","note":""}`;
- try{if(SAMPLE.price){const r=await SAMPLE.price(facts);const L=str(r?.label,140).trim();
+ try{if(SAMPLE.price){const r=await SAMPLE.price(facts,fresh);priceNote(r);const L=str(r?.label,140).trim();
    const b=fixBp({q:L||[it.brand,it.name].filter(Boolean).join(' '),label:L,model:str(r?.model,60).trim(),site:'',conf:r?.confidence,note:str(r?.note,240).trim().replace(/\$\s?\d[\d,.]*/g,'').trim(),at:typeof r?.checked_at==="number"&&r.checked_at>0?r.checked_at:Date.now(),offers:(Array.isArray(r?.offers)?r.offers:[]).map(o=>({...o,stock:o?.in_stock}))});
    BPQ.delete(id);if(!b){render();toast('Couldn\'t find prices for that item. Add a brand or model under Details and try again.',false);return}
    if(S.items[id])mutate(s=>{if(s.items[id])s.items[id].bp=b},null,false);else render();return}
@@ -446,11 +458,11 @@ Reply with only JSON: {"label":"","model":"","query":"","brand_domain":"","confi
   BPQ.delete(id);if(!b){render();toast('Claude couldn\'t pin down that item. Add a brand or model under Details and try again.',false);return}
   if(S.items[id])mutate(s=>{if(s.items[id])s.items[id].bp=b},null,false);else render()}
  catch(e){BPQ.delete(id);const c=e&&e.code;if(c==='not_granted'||c==='sampling_disabled'){SAMPLE_OFF=true}render();
-  toast({no_credits:'Claude is out of credits for this app. The app owner needs to add credits.',key_invalid:'The app\'s Claude key isn\'t working. The app owner needs to replace it.',not_granted:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',sampling_disabled:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',rate_limited:'You\'ve reached today\'s limit for Claude in this app, or it\'s busy. Try again later.',session_expired:'Sign in again, then retry.',web_search_off:'Web search isn\'t switched on for this app\'s Claude account yet. The app owner needs to turn it on.'}[c]||'Couldn\'t find that item just now. Try again.',false)}}
+  toast({no_credits:'Claude is out of credits for this app. The app owner needs to add credits.',key_invalid:'The app\'s Claude key isn\'t working. The app owner needs to replace it.',not_granted:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',sampling_disabled:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',rate_limited:'You\'ve reached today\'s limit for Claude in this app, or it\'s busy. Try again later.',price_limit:`You've used all ${PRICE_CAP} of today's price checks. They start again at midnight. ${OWNP}`,busy_today:`The app has used all of today's price checks. They start again at midnight. ${OWNP}`,session_expired:'Sign in again, then retry.',web_search_off:'Web search isn\'t switched on for this app\'s Claude account yet. The app owner needs to turn it on.'}[c]||'Couldn\'t find that item just now. Try again.',false)}}
 function card(it,key,pm){const id=it.id,cid=`c-${id}-${key}`,f=vf(it,pm),own=key!=='_'?pm[key]:(f.length===1?pm[f[0]]:null),ph=own?sizeLine(own).replace('Sizes: ',''):'';
  const sub=[it.brand,it.color].filter(Boolean).join(' · ');
  return `<div class="item${it.d==='wont'?' wont':''}" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"><input type="checkbox" id="${esc(cid)}" data-act="got" aria-label="Mark bought: ${esc(it.name)}"><div>
- <div class="row1"><h3><label for="${esc(cid)}">${esc(it.name)}</label></h3><span class="price">${priceTxt(it.price)}</span></div>
+ <div class="row1"><h3><button type="button" class="star${it.star?' on':''}" data-act="star" aria-pressed="${it.star}" aria-label="Star ${esc(it.name)}">${it.star?'&#9733;':'&#9734;'}</button><label for="${esc(cid)}">${esc(it.name)}</label></h3><span class="price">${priceTxt(it.price)}</span></div>${it.tags.length?`<div class="tags">${TAGS.filter(t=>it.tags.includes(t[0])).map(t=>`<span class="tag t-${t[0]}">${t[1]}</span>`).join('')}</div>`:''}
  <div class="row2"><span class="seg"><label><input type="radio" name="d-${esc(id)}-${esc(key)}" data-act="d" value="will"${it.d!=='wont'?' checked':''}>Will buy</label><label class="no"><input type="radio" name="d-${esc(id)}-${esc(key)}" data-act="d" value="wont"${it.d==='wont'?' checked':''}>Won't</label></span>${sub?`<span>${esc(sub)}</span>`:''}${it.pv?'<span class="tag">Only for my eyes</span>':''}<span class="size"><label for="s-${esc(id)}-${esc(key)}">Size</label><input id="s-${esc(id)}-${esc(key)}" data-act="size" value="${esc(it.size)}" placeholder="${esc(ph?ph.slice(0,40):'fill in')}" maxlength="40"></span>${forPick(it,key,pm)}</div>
  ${lpForm(it,key,null)}
  ${bpBlock(it)}
@@ -471,7 +483,7 @@ ${PHOTO?'':'<p class="note">Photo needs Claude, which isn\'t available here.</p>
 <div class="full"><button class="btn" type="submit">Add present</button> <span class="err" role="alert"></span></div></form>`,'add')}
 function personInfo(p){return `<details class="info"><summary aria-label="About ${esc(p.name)}">i</summary><div>${p.note?`<p>${esc(p.note)}</p>`:'<p>No note yet.</p>'}<button type="button" class="lnk" data-act="person" data-pid="${esc(p.id)}">Edit name, sizes and note</button></div></details>`}
 const secInfo={_shared:'<details class="info"><summary aria-label="About Shared presents">i</summary><div>One present for two or more people, counted once. Use For on any present to pick people, then Shared or Each gets one.</div></details>',_none:'<details class="info"><summary aria-label="About Assign to a person">i</summary><div>Presents saved before a person was picked. Tap Pick who it\'s for on each one and it moves into that person\'s section and subtotal. New presents always need a person before they\'re saved.</div></details>'};
-function section(sec,pm){const rows=rowsFor(sec,pm),open=rows.filter(r=>!r.it.got[r.key]),done=rows.filter(r=>r.it.got[r.key]),p=pm[sec],pop=!p;
+function section(sec,pm){const rows=rowsFor(sec,pm).filter(r=>fits(r.it)),open=rows.filter(r=>!r.it.got[r.key]),done=rows.filter(r=>r.it.got[r.key]),p=pm[sec],pop=!p;
  let got=0,wb=0;for(const{it,key}of rows){if(it.got[key])got+=paid(it,key);else if(it.d==='will')wb+=it.price||0}
  const hint=pop?(!OPN[sec]?`${rows.length} present${rows.length===1?'':'s'} · ${money(got+wb)} · Open`:'Close'):(!OPN[sec]?'Show':'Hide');
  return `${pop&&OPN[sec]?`<div class="scrim" data-act="col" data-sec="${esc(sec)}"></div>`:''}<section class="band wrap boy${pop?' pop':''}${!OPN[sec]?' col':pop?' popsheet':''}" id="sec-${esc(sec)}" data-sec="${esc(sec)}">
@@ -484,7 +496,7 @@ function section(sec,pm){const rows=rowsFor(sec,pm),open=rows.filter(r=>!r.it.go
 /* Spending limit: bought plus still to buy, against the person's limit. Shared presents don't count toward it. */
 function limLeft(lim,t){return t>lim?money(t-lim)+' over':money(lim-t)+' left'}
 function limLine(lim,got,wb){const t=got+wb,over=t>lim;return `<p class="lim${over?' over':''}">Spent ${money(got)} of ${money(lim)} limit · ${limLeft(lim,t)}${wb?' after what you plan to buy':''}</p><div class="limb${over?' over':''}" aria-hidden="true"><i style="width:${lim>0?Math.min(100,t/lim*100):100}%"></i></div>`}
-function secsHtml(secs,pm){const used=new Set(S.people.map(gi));let last=-1;return secs.map(s=>{const p=pm[s];let h='';if(p&&used.size>1&&gi(p)!==last){last=gi(p);h=`<h2 class="wrap grpt">${GRPN[GRPS[last]]}</h2>`}return h+section(s,pm)}).join('')}
+function secsHtml(secs,pm){const used=new Set(S.people.map(gi));let last=-1;if(FILT)secs=secs.filter(s=>rowsFor(s,pm).some(r=>fits(r.it)));return secs.map(s=>{const p=pm[s];let h='';if(p&&used.size>1&&gi(p)!==last){last=gi(p);h=`<h2 class="wrap grpt">${GRPN[GRPS[last]]}</h2>`}return h+section(s,pm)}).join('')}
 function sectionsList(pm){const s=S.people.map((p,i)=>[gi(p),i,p.id]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);if(S.people.length>1||rowsFor('_shared',pm).length)s.push('_shared');s.push('_none');return s}
 function showWhere(){const el=$('#where');if(!el)return;let h='',m='';
  if(MODE==='cloud'){const w=window.CT?CT.where():{h:'Shared list',m:''};h=w.h;m=w.m}
@@ -506,7 +518,9 @@ function render(){const pm=PM();showWhere();
  const secs=sectionsList(pm);
  $('#tabs').innerHTML=(S.people.length?'<a href="#" class="addp" data-go="addperson">+ Add someone else?</a>':'')+secs.map(s=>`<a href="#sec-${esc(s)}" data-jump="${esc(s)}">${esc(s==='_shared'?'Shared':s==='_none'?'Assign':secName(s,pm))}</a>`).join('')+(empty?'':'<a href="#review" data-jump="review">Review</a>');
  fadeTabs();
- $('#main').innerHTML=empty?`<div class="band wrap"><div class="hintbox">Your list is empty. Tap <b>Edit recipients and sizes</b> above to add the people you're shopping for, or bring in a list with Import from Notes or a photo.</div></div>`:secsHtml(secs,pm)+`<div class="band wrap"><button class="btn ghost" type="button" data-act="person" data-pid="">+ Add a person</button></div>`;
+ const anyT=live().some(it=>it.star||it.tags.length);$('#flt').hidden=!anyT&&!FILT;
+ $('#flt').innerHTML=[['','All'],['star','&#9733; Starred'],...TAGS].map(([k,l])=>`<button type="button" data-flt="${k}" aria-pressed="${FILT===k}"${FILT===k?' class="on"':''}>${l}</button>`).join('');
+ $('#main').innerHTML=FILT&&!live().some(fits)?`<div class="band wrap"><p class="note">No presents match this filter yet. Tap All to see everything.</p></div>`:empty?`<div class="band wrap"><div class="hintbox">Your list is empty. Tap <b>Edit recipients and sizes</b> above to add the people you're shopping for, or bring in a list with Import from Notes or a photo.</div></div>`:secsHtml(secs,pm)+`<div class="band wrap"><button class="btn ghost" type="button" data-act="person" data-pid="">+ Add a person</button></div>`;
  document.body.classList.toggle('sheeton',!!document.querySelector('section.popsheet'));
  renderReview(pm,all,t);
  const gone=Object.values(S.items).filter(it=>it.gone).sort((a,b)=>b.gone-a.gone);
@@ -544,7 +558,10 @@ $('#main').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
   mutate(s=>{const x=s.items[c.id];if(x.mode==='each'&&c.key!=='_'&&vf(x,PM()).length>1){x.for=x.for.filter(y=>y!==c.key);delete x.got[c.key]}else x.gone=Date.now()},'Deleted: '+nm)}
  if(a==='rc')showRc(c.id,c.key);
  if(a==='addfor'){personDlg(null,{assign:c.id});return}
- if(a==='bp')bestPrice(c.id)});
+ if(a==='bp')bestPrice(c.id,b.dataset.fresh==='1');
+ if(a==='mpx'){OPEN.delete('mp|'+c.id);mutate(s=>{s.items[c.id].found=null},'Price removed')}
+ if(a==='star')mutate(s=>{s.items[c.id].star=!s.items[c.id].star})});
+document.addEventListener('click',e=>{const f=e.target.closest('[data-flt]');if(!f)return;FILT=f.dataset.flt;if(FILT)for(const s of S.people)OPN[s.id]=1;render()});
 document.addEventListener('click',e=>{const r=e.target.closest('[data-restore]');if(r)mutate(s=>{const it=s.items[r.dataset.restore];if(it)it.gone=0},'Restored')});
 $('#main').addEventListener('submit',async e=>{const f=e.target;e.preventDefault();const er=f.querySelector('.err'),g=n=>(f.elements[n]?.value||'').trim();er.textContent='';
  const price=num(g('price'));if(Number.isNaN(price)){er.textContent='Price must be a number, like 24.99.';return}
@@ -554,7 +571,15 @@ $('#main').addEventListener('submit',async e=>{const f=e.target;e.preventDefault
   OPEN.add('add|'+sec);OPEN.add('type|'+sec);render();setTimeout(()=>{const n=document.querySelector(`form[data-sec="${sec.replace(/"/g,'')}"] input[name=name]`);n&&n.focus()},30);return}
  const c=ctx(f);if(!c||!S.items[c.id])return;
  if(f.dataset.form==='ed'){if(!g('name')){er.textContent='Give the present a name.';return}OPEN.delete('ed|'+c.id+'|'+c.key);
-  mutate(s=>{Object.assign(s.items[c.id],{name:g('name').slice(0,140),brand:g('brand').slice(0,60),color:g('color').slice(0,40),price,store:g('store').slice(0,80),url,note:g('note').slice(0,400)});const w=f.elements.who?.value;if(w){s.items[c.id].pv=w==='me';s.items[c.id].hx=w.startsWith('x:')?[w.slice(2)]:[]}},'Saved');return}
+  mutate(s=>{Object.assign(s.items[c.id],{name:g('name').slice(0,140),brand:g('brand').slice(0,60),color:g('color').slice(0,40),price,store:g('store').slice(0,80),url,note:g('note').slice(0,400),tags:[...f.querySelectorAll('input[name=tag]:checked')].map(x=>x.value)});const w=f.elements.who?.value;if(w){s.items[c.id].pv=w==='me';s.items[c.id].hx=w.startsWith('x:')?[w.slice(2)]:[]}},'Saved');return}
+ if(f.dataset.form==='mp'){const file=f.elements.shot?.files?.[0];
+  if(file){const btn=f.querySelector('button[type=submit]');btn.disabled=true;er.textContent='Reading the screenshot…';
+   try{const r=await SAMPLE.read({images:[file],people:[],hint:'This is a screenshot of a price for '+S.items[c.id].name+'. Give one row with its price, store and link.'});const x=(r?.items||[])[0];
+    if(!x||typeof x.price!=='number'){er.textContent='No price found in that screenshot. Type it in instead.'}
+    else{f.elements.price.value=x.price;if(x.store)f.elements.store.value=str(x.store,80);if(https(x.url))f.elements.url.value=x.url;f.elements.shot.value='';er.textContent='Check the price, store and link, then tap Save price.'}}
+   catch(x){er.textContent='Couldn\'t read that screenshot. Type the price instead.'}btn.disabled=false;return}
+  if(price==null){er.textContent='Type the price you found, like 24.99.';return}
+  OPEN.delete('mp|'+c.id);mutate(s=>{s.items[c.id].found={price,store:g('store').slice(0,80),url,at:Date.now()}},'Price saved');return}
  if(f.dataset.form==='lp'){const what=g('what');if(!what){er.textContent='Say what you bought.';return}
   const file=f.elements.rc?.files?.[0];let rc=!!S.items[c.id].got[c.key]?.rc;
   if(file){const btn=f.querySelector('button');btn.disabled=true;er.textContent='Saving photo…';try{await saveRc(c.id,c.key,await shrink(file));rc=true;er.textContent=''}catch(x){btn.disabled=false;er.textContent='Couldn\'t save that photo. Try a JPEG or PNG, or save without it.';return}}

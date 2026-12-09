@@ -175,8 +175,9 @@ function docRef(path){
 const DB={doc:docRef};
 
 /* ---------- Claude: photo reading and Find best price, through the "ai" edge function ---------- */
-async function shrinkImg(file){
- const max=1568;let bmp;try{bmp=await createImageBitmap(file)}catch(e){throw Object.assign(new Error('bad image'),{code:'image_rejected'})}
+/* Photos go up at about 1,000 px, which reads labels fine and costs less; a re-read (strong) sends full size. */
+async function shrinkImg(file,big){
+ const max=big?1568:1000;let bmp;try{bmp=await createImageBitmap(file)}catch(e){throw Object.assign(new Error('bad image'),{code:'image_rejected'})}
  const k=Math.min(1,max/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const u=c.toDataURL('image/jpeg',0.85);return{media_type:'image/jpeg',data:u.slice(u.indexOf(',')+1)}}
 async function callAI(body,signal){
@@ -188,10 +189,10 @@ async function callAI(body,signal){
  return j.result}
 const SAMPLE={
  limits:async()=>({images:{maxCount:5,mediaTypes:['image/jpeg','image/png','image/webp','image/gif','image/heic','image/heif']}}),
- read:async({text,images,hint,strong,people,forced,def,signal})=>{const imgs=images?await Promise.all([...images].slice(0,5).map(shrinkImg)):undefined;
+ read:async({text,images,hint,strong,people,forced,def,signal})=>{const imgs=images?await Promise.all([...images].slice(0,5).map(f=>shrinkImg(f,strong===true))):undefined;
   return callAI({mode:'read',text:text||undefined,images:imgs,hint:hint||'',strong:strong===true,people:people||[],forced:forced||'',def:def||''},signal)},
  best:facts=>callAI({mode:'best',facts}),
- price:facts=>callAI({mode:'price',facts})};
+ price:(facts,fresh)=>callAI({mode:'price',facts,fresh:fresh===true})};
 async function aiStatus(){try{const r=await fetch(SB_URL+'/functions/v1/ai',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({mode:'status'})});const j=await r.json();return !!(j&&j.ok)}catch(e){return false}}
 
 /* ---------- household panel ---------- */
