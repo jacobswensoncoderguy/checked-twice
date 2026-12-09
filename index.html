@@ -486,14 +486,14 @@ ${PHOTO?'':'<p class="note">Photo needs Claude, which isn\'t available here.</p>
 <div class="full"><button class="btn" type="submit">Add present</button> <span class="err" role="alert"></span></div></form>`,'add')}
 function personInfo(p){return `<details class="info"><summary aria-label="About ${esc(p.name)}">i</summary><div>${p.note?`<p>${esc(p.note)}</p>`:'<p>No note yet.</p>'}<button type="button" class="lnk" data-act="person" data-pid="${esc(p.id)}">Edit name, sizes and note</button></div></details>`}
 const secInfo={_shared:'<details class="info"><summary aria-label="About Shared presents">i</summary><div>One present for two or more people, counted once. Use For on any present to pick people, then Shared or Each gets one.</div></details>',_none:'<details class="info"><summary aria-label="About Assign to a person">i</summary><div>Presents saved before a person was picked. Tap Pick who it\'s for on each one and it moves into that person\'s section and subtotal. New presents always need a person before they\'re saved.</div></details>'};
-function section(sec,pm){const rows=rowsFor(sec,pm).filter(r=>fits(r.it)),open=rows.filter(r=>!r.it.got[r.key]),done=rows.filter(r=>r.it.got[r.key]),p=pm[sec],pop=!p;
- let got=0,wb=0;for(const{it,key}of rows){if(it.got[key])got+=paid(it,key);else if(it.d==='will')wb+=it.price||0}
- const hint=pop?(!OPN[sec]?`${rows.length} present${rows.length===1?'':'s'} · ${money(got+wb)} · Open`:'Close'):(!OPN[sec]?'Show':'Hide');
+function section(sec,pm){const all=rowsFor(sec,pm),rows=all.filter(r=>fits(r.it)),open=rows.filter(r=>!r.it.got[r.key]),done=rows.filter(r=>r.it.got[r.key]),p=pm[sec],pop=!p;
+ let got=0,wb=0;for(const{it,key}of all){if(it.got[key])/* Dec 9: totals count every present, whatever filter is on */got+=paid(it,key);else if(it.d==='will')wb+=it.price||0}
+ const hint=pop?(!OPN[sec]?`${all.length} present${all.length===1?'':'s'} · ${money(got+wb)} · Open`:'Close'):(!OPN[sec]?'Show':'Hide');
  return `${pop&&OPN[sec]?`<div class="scrim" data-act="col" data-sec="${esc(sec)}"></div>`:''}<section class="band wrap boy${pop?' pop':''}${!OPN[sec]?' col':pop?' popsheet':''}" id="sec-${esc(sec)}" data-sec="${esc(sec)}">
  <h2><button type="button" class="tog" data-act="col" aria-expanded="${!OPN[sec]?'false':'true'}"><span class="chev" aria-hidden="true">&#9660;</span><span>${esc(secName(sec,pm))}</span>${p?`<span class="gtag">${GRPN[p.grp]||'Family'}${p.pv&&MODE==='cloud'?' · Only for my eyes':''}${!p.pv&&p.hf&&p.hf.length&&MODE==='cloud'?' · Hidden from '+esc(window.CT&&CT.memberName?CT.memberName(p.hf[0]):'a member'):''}</span>`:''}<span class="hint">${hint}</span></button>${p?personInfo(p):secInfo[sec]}</h2>
  ${p?`<p class="sub">${esc(ageSizes(p)||'No sizes yet')} · <button type="button" class="lnk" data-act="person" data-pid="${esc(sec)}">Edit</button></p>`:''}
  <p class="sum">${sec==='_none'?`Not yet assigned: ${money(got+wb)}`:`Bought ${money(got)} · Will buy ${money(wb)} · Total ${money(got+wb)} (before tax)`}</p>${p&&p.lim!=null?limLine(p.lim,got,wb):''}
- <div>${done.map(r=>mini(r.it,r.key,pm)).join('')}${open.map(r=>card(r.it,r.key,pm)).join('')}${rows.length?'':'<p class="note">No presents yet.</p>'}</div>
+ <div>${done.map(r=>mini(r.it,r.key,pm)).join('')}${open.map(r=>card(r.it,r.key,pm)).join('')}${rows.length<all.length?`<p class="note">Showing ${rows.length} of ${all.length}. The totals count all of them.</p>`:''}${all.length?'':'<p class="note">No presents yet.</p>'}</div>
  ${sec==='_none'?'':addForm(sec,pm)}
  </section>`}
 /* Spending limit: bought plus still to buy, against the person's limit. Shared presents don't count toward it. */
