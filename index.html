@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="ct-build" content="2026-12-09.11">
+<meta name="ct-build" content="2026-12-09.12">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checked Twice</title>
 <meta name="description" content="Checked Twice: a shared Christmas gift checklist for your household.">
@@ -262,7 +262,7 @@ body.ro #main form,body.ro #main details:has(form),body.ro #main details[data-k^
 </style>
 </head>
 <body>
-<!-- ct-view: Detailed or Clean view, and what each view shows. It only hides or restyles what is already on the page, so it changes no data, totals or privacy rules. The same block goes in every version of the app. -->
+<!-- ct-view: Detailed or Clean view, and what each view shows. Clean view is a two-column grid of photo cards built only from the presents already on the page, so it changes no data, totals or privacy rules: a present this person can't see in Detailed never reaches the grid. Every button in it presses the page's own control. The same block goes in every version of the app. -->
 <style id="ctViewCss">
 .vbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;flex-wrap:wrap}
 .vsw{display:inline-flex;padding:3px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
@@ -270,7 +270,9 @@ body.ro #main form,body.ro #main details:has(form),body.ro #main details[data-k^
 .vsw button[aria-pressed=true]{background:var(--pine);color:var(--bg)}
 .vopt{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 .vopt svg{width:18px;height:18px}
-.vbar button:focus-visible,.vdlg button:focus-visible,.vdlg input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.cvst{flex-basis:100%;font:600 14px Inter,system-ui,sans-serif;color:var(--cran)}
+.cvst:empty{display:none}
+.vbar button:focus-visible,.vdlg button:focus-visible,.vdlg input:focus-visible,.cgrid button:focus-visible,.cgrid label:focus-within,.cdk button:focus-visible,.cdk label:focus-within,.covs button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 dialog.vdlg{padding:0;border:0;border-radius:20px;background:var(--bg);color:var(--ink);width:min(420px,calc(100% - 32px));box-shadow:0 12px 32px rgba(0,0,0,.28)}
 dialog.vdlg[open]{display:block}
 dialog.vdlg::backdrop{background:rgba(0,0,0,.45)}
@@ -288,65 +290,127 @@ dialog.vdlg::backdrop{background:rgba(0,0,0,.45)}
 section.boy.col>.prog{display:flex}
 section.pop.col>.prog{display:none}
 /* What shows: one class per item that is turned off. Hiding only, never adding. */
-html.vh-price .item .price,html.vh-price .found .price{display:none!important}
-html.vh-store .item .opt{display:none!important}
+html.vh-price .item .price,html.vh-price .found .price,html.vh-price .ctile .cp,html.vh-price .cdk .cdp{display:none!important}
+html.vh-store .item .opt,html.vh-store .cdk .cds{display:none!important}
 html.vh-link .item a[href]:not([href^="/_blob/"]):not(.opt a){display:none!important}
-html.vh-link .item .opt a{pointer-events:none;color:inherit;text-decoration:none}
-html.vh-size .item .size,html.vh-size .vsz{display:none!important}
-html.vh-note .item .note{display:none!important}
+html.vh-link .item .opt a,html.vh-link .cdk .cds a{pointer-events:none;color:inherit;text-decoration:none}
+html.vh-size .item .size,html.vh-size .vsz,html.vh-size .cdk .cdz{display:none!important}
+html.vh-note .item .note,html.vh-note .cdk .cdn{display:none!important}
 html.vh-photo .item .phb,html.vh-photo .item .phc{display:none!important}
 html.vh-total header .top>.panel:first-child,html.vh-total section.boy .sum,html.vh-total section.boy .lim,html.vh-total section.boy .limb{display:none!important}
 html.vh-who .item .fp:not(.need),html.vh-who .item .mv:not(.need){display:none!important}
-html.vh-will .item .seg{display:none!important}
+html.vh-will .item .seg,html.vh-will .cdk [data-ca=wont],html.vh-will .cdk [data-ca=will]{display:none!important}
 html.vh-prog .prog{display:none!important}
-html.vh-got .item.bought,html.vh-got .item.done{display:none!important}
-/* Clean view: bigger cards, a round one-tap Bought button and a bottom bar. */
+html.vh-got .item.bought,html.vh-got .item.done,html.vh-got .ctile.got{display:none!important}
+.vgh{display:none;margin:4px 0 8px;font:600 14px Inter,system-ui,sans-serif;color:var(--mute)}
+html.vh-got section.boy>.vgh{display:block}
+/* Clean view: the page's own present rows stay on the page, hidden, and the grid shows them as photo cards. */
+.cgrid,.rdnav{display:none}
+html.vc section.boy .item{display:none!important}
+html.vc .cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:6px 0 14px}
+@media (min-width:640px){html.vc .cgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:960px){html.vc .cgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ctile{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:18px;background:var(--bg);overflow:hidden;box-shadow:0 2px 10px rgba(29,20,22,.06);transition:box-shadow .3s,outline-color .3s;outline:3px solid transparent;outline-offset:3px}
+.ctile.glow{outline-color:var(--gold);box-shadow:0 0 0 6px rgba(227,169,43,.25)}
+.cph{position:relative;aspect-ratio:1/1;background:var(--card)}
+.cph>button,.cph>label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;height:100%;margin:0;padding:0;border:0;background:none;color:var(--mute);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.cph img{width:100%;height:100%;object-fit:cover;display:block}
+.cph svg{width:40px;height:40px}
+.cph label{border:2px dashed var(--line);border-radius:14px;inset:8px;width:auto;height:auto;color:var(--pine)}
+.cph label input,.cdph label input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.cbad{position:absolute;left:8px;top:8px;padding:4px 9px;border-radius:999px;background:var(--bg);color:var(--ink);font:700 12px Inter,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.18);pointer-events:none}
+.ctile.wont .cph{opacity:.45}
+.cname{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:64px;padding:10px 12px 12px;border:0;background:none;color:var(--ink);text-align:left;font:600 15px/1.25 Inter,system-ui,sans-serif;cursor:pointer}
+.cname .cn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cname .cp{color:var(--mute);font-weight:600;font-size:14px}
+.ctile.got .cname .cn{color:var(--mute)}
+/* Wrapped = bought: red paper with a gold ribbon over the photo. */
+.cwrap{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(50% - 9px),var(--gold) calc(50% - 9px),var(--gold) calc(50% + 9px),transparent calc(50% + 9px)),linear-gradient(0deg,transparent calc(50% - 9px),var(--gold) calc(50% - 9px),var(--gold) calc(50% + 9px),transparent calc(50% + 9px)),repeating-linear-gradient(45deg,#a61e22 0 16px,#92191d 16px 32px);opacity:.96}
+.cwrap svg{position:absolute;left:50%;top:50%;width:46%;height:auto;transform:translate(-50%,-62%);color:var(--gold);filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.cwrap b{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:4px 10px;border-radius:999px;background:var(--bg);color:var(--pine);font:700 12px Inter,system-ui,sans-serif;white-space:nowrap}
+.csr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* One at a time: a present full screen, decide, then the next. */
+.cdk{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+.cdk[hidden]{display:none}
+.cdh{display:flex;align-items:center;gap:8px;padding:10px 12px calc(6px);padding-top:calc(10px + env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+.cdh button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer}
+.cdh button[disabled]{opacity:.35;cursor:default}
+.cdh svg{width:22px;height:22px}
+.cdh .cct{flex:1;text-align:center;font-weight:600;color:var(--mute);font-size:14px}
+.cdb{flex:1;overflow:auto;padding:14px 16px 8px;max-width:520px;width:100%;margin:0 auto;box-sizing:border-box}
+.cdph{position:relative;aspect-ratio:1/1;border-radius:22px;overflow:hidden;background:var(--card);touch-action:pan-y}
+.cdph img{width:100%;height:100%;object-fit:cover;display:block}
+.cdph>span,.cdph>label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--mute);font:600 16px Inter,system-ui,sans-serif}
+.cdph>label{inset:10px;border:2px dashed var(--line);border-radius:18px;color:var(--pine);cursor:pointer}
+.cdph svg{width:56px;height:56px}
+.cdk h2{margin:14px 0 2px;font:700 22px/1.25 Archivo,Inter,system-ui,sans-serif}
+.cdp{font-weight:700;font-size:18px;color:var(--pine)}
+.cdl{margin:6px 0 0;color:var(--mute);font-size:14px}
+.cdl a{color:var(--pine)}
+.cda{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px 16px calc(14px + env(safe-area-inset-bottom));max-width:520px;width:100%;margin:0 auto;box-sizing:border-box}
+.cda button{min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 15px Inter,system-ui,sans-serif;cursor:pointer}
+.cda [data-ca=buy]{background:var(--pine);border-color:var(--pine);color:var(--bg)}
+.cda [data-ca=wont]{color:var(--cran)}
+.cda .wide{grid-column:1/-1}
+.cdu{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:520px;width:100%;margin:0 auto;padding:0 16px;box-sizing:border-box;min-height:0;font-size:14px;color:var(--mute)}
+.cdu button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--card);color:var(--pine);font:700 14px Inter,system-ui,sans-serif;cursor:pointer}
+/* Every present: one sheet to jump straight to any card. */
+.covs{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.covs[hidden]{display:none}
+.covs>div{width:min(560px,100%);max-height:78%;overflow:auto;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));font:15px/1.4 Inter,system-ui,sans-serif;box-sizing:border-box}
+.covs .covh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.covs h2{margin:0;font:700 19px Archivo,Inter,system-ui,sans-serif}
+.covs .covx{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer}
+.covs h3{display:flex;justify-content:space-between;gap:8px;margin:14px 0 4px;font:700 15px Inter,system-ui,sans-serif;color:var(--cran)}
+.covs h3 span{color:var(--mute);font-weight:600;font-size:13px}
+.covs ul{list-style:none;margin:0;padding:0}
+.covs li button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:4px 2px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:15px Inter,system-ui,sans-serif;cursor:pointer}
+.covs li button>span{flex:1}
+.covs li button.got>span{color:var(--mute)}
+.covs .ck{flex:none;width:22px;height:22px;border-radius:11px;border:2px solid var(--line);box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
+.covs .got .ck{background:var(--pine);border-color:var(--pine);color:var(--bg)}
+.covs .ck svg,.covs .chv{width:16px;height:16px}
+.covs .chv{color:var(--mute);flex:none}
 html.vc body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
-html.vc section.boy{background:var(--bg);border:1px solid var(--line);border-radius:18px;margin-top:12px;margin-bottom:12px;box-shadow:0 2px 10px rgba(29,20,22,.06)}
-html.vc section.boy h2 .tog{min-height:52px;font-size:1.15em}
-html.vc .item{grid-template-columns:44px minmax(0,1fr);gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:12px;margin:8px 0}
-html.vc .item.mini{padding:8px 12px}
-html.vc .item>input[type=checkbox]:first-child{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:44px;min-height:44px;border-radius:22px;border:2px solid var(--pine);background:var(--bg) center/22px no-repeat;cursor:pointer;margin:0 4px 0 0}
-html.vc .item>input[type=checkbox]:first-child:checked{background-color:var(--pine);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
-html.vc .item>input[type=checkbox]:first-child:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-html.vc .item .del{min-width:44px;min-height:44px;opacity:.55}
-html.vc .btn{min-height:44px;border-radius:12px}
 html.vc #toast{bottom:calc(88px + env(safe-area-inset-bottom))}
-.rdnav{display:none}
 html.vc .rdnav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:6px 4px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.06)}
 .rdnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;border:0;background:none;color:var(--mute);font:600 11px/1.1 Inter,system-ui,sans-serif;cursor:pointer;padding:0}
 .rdnav button svg{width:24px;height:24px}
 .rdnav button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px;border-radius:12px}
-.rdnav .rdadd{justify-self:center;width:58px;height:58px;min-height:58px;border-radius:29px;margin-top:-28px;background:var(--cran);color:#fff;box-shadow:0 4px 12px rgba(166,30,34,.35)}
-.rdnav .rdadd svg{width:28px;height:28px}
+.rdnav .rdadd{justify-self:center;width:62px;height:62px;min-height:62px;border-radius:31px;margin-top:-30px;background:var(--cran);color:#fff;box-shadow:0 4px 12px rgba(166,30,34,.35)}
+.rdnav .rdadd svg{width:30px;height:30px}
 @media (min-width:900px){html.vc .rdnav{left:50%;right:auto;transform:translateX(-50%);width:520px;border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0}}
-.vgh{display:none;margin:4px 0 8px;font:600 14px Inter,system-ui,sans-serif;color:var(--mute)}
-html.vh-got section.boy>.vgh{display:block}
+@media (prefers-reduced-motion:reduce){.ctile,.prog .pb i{transition:none}}
 </style>
 <script>
 (()=>{
-/* [key, label, shown in Detailed, shown in Clean] */
-const KS=[['price','Prices',1,1],['store','Store',1,0],['link','Links',1,0],['size','Sizes',1,0],['note','Notes',1,0],['photo','Photos',1,1],['total','Totals',1,0],['who',"Who it's for",1,0],['will',"Will buy or Won't",1,0],['prog','Progress bars',0,1],['got','Bought presents',1,1]];
+/* [key, label, shown in Detailed, shown in Clean, offered in Clean] */
+const KS=[['price','Prices',1,1,1],['store','Store',1,0,1],['link','Links',1,0,1],['size','Sizes',1,0,1],['note','Notes',1,0,1],['photo','Photos',1,1,1],['total','Totals',1,0,1],['who',"Who it's for",1,0,0],['will',"Will buy or Won't",1,1,1],['prog','Progress bars',0,1,1],['got','Bought presents',1,1,1]];
 const VN={detail:'Detailed',clean:'Clean'},H=document.documentElement,$=s=>document.querySelector(s);
 const I=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC={cam:I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),gift:I('<rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19M12 9v11.5M12 9c-1.5-4-6-4.5-6-1.8C6 9 12 9 12 9zm0 0c1.5-4 6-4.5 6-1.8C18 9 12 9 12 9z"/>'),
+ bow:'<svg viewBox="0 0 48 30" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 15C18 4 5 2 5 10s13 6 19 5zm0 0c6-11 19-13 19-5s-13 6-19 5zm0 0l-7 13m7-13l7 13"/></svg>',
+ x:I('<path d="M6 6l12 12M18 6L6 18"/>'),l:I('<path d="M15 5l-7 7 7 7"/>'),r:I('<path d="M9 5l7 7-7 7"/>'),ok:I('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),list:I('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>')};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* Remembered per person: on the site the key carries the signed-in person, elsewhere it is this browser. Nothing carries over between keys, so on a shared device each account (and signed out) starts at Detailed until that person picks. */
 const key=()=>'ct-view:'+((window.CT&&typeof CT.me==='function'&&CT.me())||'');
 function dflt(){const o={detail:{},clean:{}};for(const[k,,d,c]of KS){o.detail[k]=!!d;o.clean[k]=!!c}return{v:'detail',o}}
 function load(k){let p=null;try{p=JSON.parse(localStorage.getItem(k)||'null')}catch(e){}
  const d=dflt();if(!p||typeof p!=='object')return d;const o={detail:{},clean:{}};
- for(const w of ['detail','clean'])for(const[k]of KS){const x=p.o&&p.o[w]&&p.o[w][k];o[w][k]=typeof x==='boolean'?x:d.o[w][k]}
- return{v:p.v==='clean'?'clean':'detail',o}}
+ /* g2: the photo-card Clean view (Dec 9). Clean choices saved for the older Clean view start fresh, since it showed different things. */
+ for(const w of ['detail','clean'])for(const[k]of KS){const x=p.o&&p.o[w]&&p.o[w][k];o[w][k]=typeof x==='boolean'&&(w==='detail'||p.g===2)?x:d.o[w][k]}
+ return{v:p.v==='clean'?'clean':'detail',o,g:2}}
 let K=key(),P=load(K),dlg=null;
+const on=k=>!!P.o[P.v][k];
 function save(){try{localStorage.setItem(K,JSON.stringify(P))}catch(e){}}
 function apply(){H.classList.toggle('vc',P.v==='clean');for(const[k]of KS)H.classList.toggle('vh-'+k,!P.o[P.v][k]);
- document.querySelectorAll('.vsw [data-vw]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.vw===P.v)))}
-apply();
+ document.querySelectorAll('.vsw [data-vw]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.vw===P.v)));if(P.v!=='clean'){closeDeck();closeOv()}}
 function closeDlg(){if(!dlg)return;if(dlg.close)dlg.close();else dlg.removeAttribute('open')}
 function openDlg(){
  if(!dlg){dlg=document.createElement('dialog');dlg.className='vdlg';dlg.setAttribute('aria-labelledby','vdlgH');document.body.append(dlg);
-  dlg.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.vk;if(!k)return;P.o[P.v][k]=e.target.checked;save();apply()});
+  dlg.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.vk;if(!k)return;P.o[P.v][k]=e.target.checked;save();apply();tick()});
   dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-vdone]'))closeDlg()})}
- dlg.innerHTML=`<div class="vin"><h2 id="vdlgH">${VN[P.v]} view: what shows</h2><p>Tick what you want to see in this view. Change it any time with What shows at the top.</p><div class="vgrid">${KS.map(([k,l])=>`<label><input type="checkbox" data-vk="${k}"${P.o[P.v][k]?' checked':''}>${l}</label>`).join('')}</div><button type="button" class="vdone" data-vdone>Done</button></div>`;
+ dlg.innerHTML=`<div class="vin"><h2 id="vdlgH">${VN[P.v]} view: what shows</h2><p>Tick what you want to see in this view. Change it any time with What shows at the top.</p><div class="vgrid">${KS.filter(x=>P.v==='detail'||x[4]).map(([k,l])=>`<label><input type="checkbox" data-vk="${k}"${P.o[P.v][k]?' checked':''}>${l}</label>`).join('')}</div><button type="button" class="vdone" data-vdone>Done</button></div>`;
  if(dlg.showModal){if(!dlg.open)dlg.showModal()}else dlg.setAttribute('open','');
  const f=dlg.querySelector('[data-vdone]');if(f)f.focus()}
 /* Progress bar under each person: counted from the presents on the page, so it shows exactly what this person may see. Hiding a detail in What shows never changes the count; a Starred or tag filter does, so the line then says it counts the shown presents. */
@@ -363,29 +427,125 @@ for(const s of document.querySelectorAll('section.boy')){let g=0,n=0;
   p.innerHTML='<span class="pb" role="progressbar" aria-valuemin="0" aria-label="Bought"><i></i></span><span class="pt"></span>';a.after(p)}
  const t=fil?g+' of the '+n+' shown are bought':g+' of '+n+' bought',pb=p.firstChild;if(p.lastChild.textContent!==t){p.lastChild.textContent=t;pb.setAttribute('aria-valuemax',n);pb.setAttribute('aria-valuenow',g);pb.firstChild.style.width=Math.round(g/n*100)+'%'}
  if(p.classList.contains('done')!==(g===n))p.classList.toggle('done',g===n)}}
+
+/* ---------- Clean view: photo cards ---------- */
+/* Each card is read from one present row on the page and keeps a key to find that row again after the page redraws. */
+const secName=s=>{const b=s.querySelector('h2 .tog span:nth-child(2)');if(b)return b.textContent.trim();const h=s.querySelector('h2');return h?(h.firstChild&&h.firstChild.nodeType===3?h.firstChild.data:h.textContent).trim():''};
+const tx=(el,s)=>{const e=el.querySelector(s);return e?e.textContent.replace(/\s+/g,' ').trim():''};
+const okSrc=s=>/^(https?:|data:image\/|blob:)/.test(s||'')||/^\//.test(s||'');
+function rows(){const out=[];document.querySelectorAll('section.boy').forEach((s,si)=>{const seen={};
+ for(const it of s.querySelectorAll('.item')){if(it.closest('section.boy')!==s)continue;
+  const b=(s.id||'s'+si)+'|'+(it.dataset.id||'')+'|'+(it.dataset.key||''),n=seen[b]=(seen[b]||0)+1;out.push({k:b+'|'+n,el:it,s})}});return out}
+const find=k=>{const r=rows().find(x=>x.k===k);return r?r.el:null};
+const cbOf=el=>el&&el.querySelector(':scope>input[type=checkbox]');
+const upOf=el=>el&&(el.querySelector('form[data-form="ed"] input[type=file][name="ph"]')||el.querySelector('input[type=file][data-phup]'));
+function read(r){const el=r.el,img=el.querySelector('.phb img'),cb=cbOf(el),got=el.matches('.bought,.done'),sz=el.querySelector('.size input'),a=el.querySelector('.opt a[href]');
+ const sub=[...el.querySelectorAll('.row1~.row2>span:not(.seg):not(.size):not(.tag):not(.fp):not(.mv)')].map(e=>e.textContent.trim()).filter(Boolean)[0]||'';
+ return{k:r.k,sec:secName(r.s),sid:r.s.id,name:tx(el,'h3')||tx(el,'.mname'),price:tx(el,'.row1 .price')||tx(el,'.mname~.price')||tx(el,'.price'),
+  ph:img&&okSrc(img.getAttribute('src'))?img.getAttribute('src'):'',got,wont:el.classList.contains('wont'),wish:el.classList.contains('wish'),
+  buy:!!cb&&!got,unbuy:!!cb&&got&&cb.checked,dec:!!el.querySelector('input[type=radio][value=wont]'),up:!got&&!!upOf(el),
+  sub,size:sz?sz.value.trim():'',store:a?a.textContent.trim():tx(el,'.opt'),url:a&&/^https:\/\//.test(a.getAttribute('href'))?a.getAttribute('href'):'',note:tx(el,'.note')}}
+let ALL=[],CUR=null,UNDO=null,OVO=false,deck=null,ov=null,lastFocus=null,PEND=null;
+const wrapH=`<span class="cwrap">${IC.bow}<b>Bought</b></span>`;
+function phHtml(x,big){const p=on('photo')&&x.ph,lab=big?'Add a photo':'Add photo';
+ if(p)return big?`<img alt="" src="${esc(x.ph)}">`:`<button type="button" data-copen tabindex="-1" aria-hidden="true"><img alt="" src="${esc(x.ph)}"></button>`;
+ if(on('photo')&&x.up)return `<label>${IC.cam}<span>${lab}</span><input type="file" accept="image/*" data-cup aria-label="${esc(lab+': '+x.name)}"></label>`;
+ return big?`<span>${IC.gift}</span>`:`<button type="button" data-copen tabindex="-1" aria-hidden="true">${IC.gift}</button>`}
+function tile(x){const st=x.got?'Bought':x.wont?"Won't buy":x.wish?'Your wish':'';
+ return `<div class="ctile${x.got?' got':''}${x.wont?' wont':''}" data-ck="${esc(x.k)}"><div class="cph">${phHtml(x)}${x.got?wrapH:''}${!x.got&&st?`<span class="cbad">${st}</span>`:''}</div><button type="button" class="cname" data-copen><span class="cn">${esc(x.name)}</span>${x.price?`<span class="cp">${esc(x.price)}</span>`:''}${st?`<span class="csr">, ${st}</span>`:''}</button></div>`}
+function sync(){if(P.v!=='clean'){ALL=[];return}
+ const by=new Map();for(const r of rows()){if(!by.has(r.s))by.set(r.s,[]);by.get(r.s).push(r)}ALL=[];
+ document.querySelectorAll('section.boy').forEach(s=>{let g=s.querySelector(':scope>.cgrid');const rs=by.get(s)||[];
+  if(!rs.length){if(g)g.remove();return}
+  const xs=rs.map(read),ord=xs.filter(x=>!x.got).concat(xs.filter(x=>x.got));ALL.push(...ord.filter(x=>!x.got||on('got')));
+  if(!g){g=document.createElement('div');g.className='cgrid';let a=rs[0].el;while(a.parentElement&&a.parentElement!==s)a=a.parentElement;a.before(g)}
+  const sig=JSON.stringify([ord,on('photo')]);if(g.__sig!==sig){g.__sig=sig;g.innerHTML=ord.map(tile).join('')}});
+ if(PEND){const el=find(PEND.k),f=PEND.f,er=f&&f.querySelector('.err'),m=er?er.textContent.trim():'';
+  if(!el||el.querySelector('.phb img')){PEND=null}else if(m&&!/^Saving/.test(m)){say(m);PEND=null}}
+ if(deck&&!deck.hidden)drawDeck();if(ov&&!ov.hidden&&OVO)drawOv()}
+/* A photo picked on a card goes through the page's own photo control, so the same size cap and permission checks apply. */
+function upload(k,f){const el=find(k),inp=upOf(el);if(!inp||!f)return;
+ try{const dt=new DataTransfer();dt.items.add(f);inp.files=dt.files}catch(e){try{Object.defineProperty(inp,'files',{value:[f],configurable:true})}catch(e2){return}}
+ if(inp.dataset.phup){inp.dispatchEvent(new Event('change',{bubbles:true}));return}
+ const fm=inp.form;PEND={k,f:fm};say('Saving photo…');if(fm.requestSubmit)fm.requestSubmit();else fm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))}
+function say(m){const u=deck&&!deck.hidden?deck.querySelector('.cdu'):null;if(u){u.innerHTML=`<span>${esc(m)}</span>`;return}const t=$('#cvst');if(t){t.textContent=m;clearTimeout(say.t);say.t=setTimeout(()=>{t.textContent=''},7000)}}
+/* One at a time */
+const idx=k=>ALL.findIndex(x=>x.k===k);
+function openDeck(k){if(!deck){deck=document.createElement('div');deck.className='cdk';deck.hidden=true;deck.setAttribute('role','dialog');deck.setAttribute('aria-modal','true');deck.setAttribute('aria-label','One present at a time');document.body.append(deck);
+  deck.addEventListener('click',onDeck);deck.addEventListener('keydown',e=>{if(e.key==='Escape')closeDeck();else if(e.key==='ArrowRight'&&!e.target.matches('input'))step(1);else if(e.key==='ArrowLeft'&&!e.target.matches('input'))step(-1)});
+  let sx=null;deck.addEventListener('pointerdown',e=>{if(e.target.closest('.cdph'))sx=e.clientX});deck.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>60)step(dx<0?1:-1)})}
+ lastFocus=document.activeElement;CUR=k;UNDO=null;deck.hidden=false;document.body.style.overflow='hidden';drawDeck();const c=deck.querySelector('[data-cx]');if(c)c.focus()}
+function closeDeck(){if(!deck||deck.hidden)return;deck.hidden=true;document.body.style.overflow='';const k=CUR;CUR=null;if(k)jump(k,false);else if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+function step(d){const i=idx(CUR),j=i+d;if(i<0||j<0||j>=ALL.length)return;CUR=ALL[j].k;UNDO=null;drawDeck()}
+function drawDeck(){let i=idx(CUR);if(i<0){if(!ALL.length){closeDeck();return}i=0;CUR=ALL[0].k}const x=ALL[i];
+ const ln=[x.sub?`<p class="cdl">${esc(x.sub)}</p>`:'',x.size?`<p class="cdl cdz">Size ${esc(x.size)}</p>`:'',x.store?`<p class="cdl cds">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.store)}</a>`:esc(x.store)}</p>`:'',x.note?`<p class="cdl cdn">${esc(x.note)}</p>`:''].join('');
+ const acts=x.wish?`<p class="cdl wide">Your wish. Everyone else on the list can buy it; you won't see when they do.</p>`
+  :x.got?(x.unbuy?`<button type="button" class="wide" data-ca="unbuy">Not bought yet</button>`:`<p class="cdl wide">Bought.</p>`)
+  :x.wont?`<button type="button" class="wide" data-ca="will">Will buy after all</button>`
+  :x.buy?`<button type="button" data-ca="buy">Bought it</button><button type="button" data-ca="later">Later</button>${x.dec?`<button type="button" data-ca="wont">Won't buy</button>`:''}`:'';
+ setHtml(deck,`<div class="cdh"><button type="button" data-cx aria-label="Back to all presents">${IC.x}</button><button type="button" data-cs="-1" aria-label="Previous present"${i?'':' disabled'}>${IC.l}</button><span class="cct" aria-live="polite">${i+1} of ${ALL.length} · ${esc(x.sec)}</span><button type="button" data-cs="1" aria-label="Next present"${i<ALL.length-1?'':' disabled'}>${IC.r}</button></div>
+<div class="cdb"><div class="cdph">${phHtml(x,1)}${x.got?wrapH:''}</div><h2>${esc(x.name)}</h2>${x.price?`<div class="cdp">${esc(x.price)}</div>`:''}${ln}</div>
+<div class="cdu" role="status">${UNDO?`<span>${esc(UNDO.m)}</span><button type="button" data-ca="undo">Undo</button>`:''}</div>
+<div class="cda"${x.wish||x.got||x.wont?' style="grid-template-columns:1fr"':''}>${acts}</div>`)}
+/* Redraw only when something changed, and keep focus on the same control, so a page refresh never moves someone's place. */
+function setHtml(el,h){if(el.__h===h)return;const a=document.activeElement,inn=a&&el.contains(a),sel=inn&&(a.dataset.ca?`[data-ca=${a.dataset.ca}]`:a.dataset.cs?`[data-cs="${a.dataset.cs}"]`:a.dataset.cj?null:a.hasAttribute('data-cx')?'[data-cx]':null);el.__h=h;el.innerHTML=h;
+ if(inn){const b=(sel&&el.querySelector(sel))||el.querySelector('.cda button,[data-cx],.covx');if(b)b.focus()}}
+/* Every button presses the page's own control for that present, so the page saves it and checks who may change it, the same as in Detailed. */
+function press(k,what){const el=find(k);if(!el)return false;
+ if(what==='buy'||what==='unbuy'){const c=cbOf(el);if(!c||c.checked===(what==='buy'))return false;c.click();return true}
+ const r=el.querySelector(`input[type=radio][value=${what}]`);if(!r||r.checked)return false;r.click();return true}
+function onDeck(e){const b=e.target.closest('button');if(!b)return;
+ if(b.hasAttribute('data-cx')){closeDeck();return}if(b.dataset.cs){step(+b.dataset.cs);return}
+ const a=b.dataset.ca;if(!a)return;const i=idx(CUR),x=ALL[i],nx=ALL.slice(i+1).find(y=>!y.got&&!y.wont&&!y.wish);
+ if(a==='later'){if(nx){CUR=nx.k;UNDO=null;drawDeck()}else step(1);return}
+ if(a==='undo'){const u=UNDO;UNDO=null;if(u){press(u.k,u.back);CUR=u.k}tick();return}
+ const back={buy:'unbuy',unbuy:'buy',wont:'will',will:'wont'}[a];
+ if(!press(x.k,a)){say('That present changed. Have another look.');return}
+ UNDO={k:x.k,back,m:{buy:'Wrapped: '+x.name,wont:"Won't buy: "+x.name,unbuy:'Back on the to-buy list: '+x.name,will:'Back on the list: '+x.name}[a]};
+ if((a==='buy'||a==='wont')&&nx)CUR=nx.k;tick()}
+/* Every present: jump straight to a card. */
+function openOv(){if(!ov){ov=document.createElement('div');ov.className='covs';ov.hidden=true;document.body.append(ov);
+  ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('.covx')){closeOv();return}const b=e.target.closest('[data-cj]');if(b){closeOv(true);jump(b.dataset.cj,true)}});
+  ov.addEventListener('keydown',e=>{if(e.key==='Escape')closeOv()})}
+ lastFocus=document.activeElement;OVO=true;ov.hidden=false;drawOv();const f=ov.querySelector('.covx');if(f)f.focus()}
+function closeOv(nofocus){if(!ov||ov.hidden)return;ov.hidden=true;OVO=false;if(!nofocus&&lastFocus&&lastFocus.focus)lastFocus.focus()}
+function drawOv(){const g=new Map();for(const x of ALL){if(x.got&&!on('got'))continue;if(!g.has(x.sid))g.set(x.sid,{n:x.sec,r:[]});g.get(x.sid).r.push(x)}
+ setHtml(ov,`<div role="dialog" aria-modal="true" aria-labelledby="covH"><div class="covh"><h2 id="covH">Every present</h2><button type="button" class="covx" aria-label="Close">${IC.x}</button></div>${g.size?[...g.values()].map(s=>{const b=s.r.filter(x=>x.got).length,n=s.r.filter(x=>!x.wish).length;
+  return `<h3>${esc(s.n)}<span>${n?b+' of '+n+' bought':''}</span></h3><ul>${s.r.map(x=>`<li><button type="button" class="${x.got?'got':''}" data-cj="${esc(x.k)}"><span class="ck">${x.got?IC.ok:''}</span><span>${esc(x.name)}${x.got?'<span class="csr">, bought</span>':x.wont?" · won't buy":''}</span><span class="chv">${IC.r}</span></button></li>`).join('')}</ul>`}).join(''):'<p>No presents yet.</p>'}</div>`)}
+function jump(k,glow){const el=find(k),s=el&&el.closest('section.boy');if(s&&s.classList.contains('col')){const t=s.querySelector('h2 .tog');if(t)t.click()}
+ setTimeout(()=>{const t=[...document.querySelectorAll('.ctile')].find(e=>e.dataset.ck===k);if(!t)return;try{t.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){t.scrollIntoView()}
+  const b=t.querySelector('.cname');if(b)b.focus({preventScroll:true});if(glow){t.classList.add('glow');setTimeout(()=>t.classList.remove('glow'),1800)}},80)}
+
 const pick=l=>{for(const s of l){const e=$(s);if(e&&e.getClientRects().length)return e}for(const s of l){const e=$(s);if(e)return e}return null};
-const B=[['people','People',I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.3 0 4 1.5 4.5 4"/>')],
+const B=[['list','List',IC.list],
  ['find','Search',I('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')],
  ['add','Add a present',I('<path d="M12 5v14M5 12h14"/>')],
  ['share','Share',I('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>')],
  ['help','Help',I('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.8M12 17.2v.1"/>')]];
-const go={people:()=>{const e=pick(['section.boy','#main']);if(e)e.scrollIntoView({block:'start',behavior:'smooth'})},
+const go={list:openOv,
  find:()=>{const q=$('#q');if(q){q.scrollIntoView({block:'center'});q.focus()}},
  add:()=>{const b=pick(['#qadd','#impOpen','[data-go="addmenu"]']);if(b)b.click()},
  share:()=>{const b=pick(['[data-share]','.shb']);if(b)b.click()},
  help:()=>{const s=$('summary[aria-label="How this page works"]');if(!s)return;const d=s.closest('details');s.scrollIntoView({block:'center'});setTimeout(()=>{if(d)d.open=true;s.focus()},120)}};
 let ticking=0;
-function tick(){ticking=0;const k=key();if(k!==K){K=k;P=load(k);apply();closeDlg()}prog()}
+function tick(){ticking=0;const k=key();if(k!==K){K=k;P=load(k);apply();closeDlg()}prog();sync()}
 function mount(){const w=$('header .wrap');if(!w||$('.vbar'))return;
  const d=document.createElement('div');d.className='vbar';
- d.innerHTML=`<div class="vsw" role="group" aria-label="View">${['detail','clean'].map(v=>`<button type="button" data-vw="${v}" aria-pressed="${v===P.v}">${VN[v]}</button>`).join('')}</div><button type="button" class="vopt" aria-haspopup="dialog">${I('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>')}<span>What shows</span></button>`;
+ d.innerHTML=`<div class="vsw" role="group" aria-label="View">${['detail','clean'].map(v=>`<button type="button" data-vw="${v}" aria-pressed="${v===P.v}">${VN[v]}</button>`).join('')}</div><button type="button" class="vopt" aria-haspopup="dialog">${I('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>')}<span>What shows</span></button><span id="cvst" class="cvst" role="status"></span>`;
  w.prepend(d);
- d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.vw;if(v){if(v!==P.v){P.v=v;save();apply();openDlg()}}else openDlg()});
+ d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.vw;if(v){if(v!==P.v){P.v=v;save();apply();tick();openDlg()}}else openDlg()});
  const n=document.createElement('nav');n.className='rdnav';n.setAttribute('aria-label','Main');
- n.innerHTML=B.map(([k,l,s])=>k==='add'?`<button type="button" class="rdadd" data-rd="${k}" aria-label="${l}">${s}</button>`:`<button type="button" data-rd="${k}">${s}<span>${l}</span></button>`).join('');
+ n.innerHTML=B.map(([k,l,s])=>k==='add'?`<button type="button" class="rdadd" data-rd="${k}" aria-label="${l}">${s}</button>`:`<button type="button" data-rd="${k}"${k==='list'?' aria-haspopup="dialog"':''}>${s}<span>${l}</span></button>`).join('');
  n.addEventListener('click',e=>{const b=e.target.closest('[data-rd]');if(b)go[b.dataset.rd]()});
  document.body.append(n);
- new MutationObserver(()=>{if(!ticking){ticking=1;requestAnimationFrame(tick)}}).observe(document.body,{childList:true,subtree:true});tick()}
+ /* Cards: open one, or add its photo. */
+ document.addEventListener('click',e=>{const b=e.target.closest('.cgrid [data-copen]');if(!b)return;const t=b.closest('[data-ck]');if(t)openDeck(t.dataset.ck)});
+ document.addEventListener('change',e=>{const t=e.target;if(!t.matches||!t.matches('[data-cup]'))return;e.stopPropagation();const c=t.closest('[data-ck]'),k=c?c.dataset.ck:CUR;if(k&&t.files&&t.files[0])upload(k,t.files[0]);t.value=''},true);
+ /* Search jumps to a present's row, which Clean view keeps hidden, so show its card instead. */
+ document.addEventListener('click',e=>{const b=e.target.closest('#qres button');if(!b||P.v!=='clean')return;const nm=(b.firstElementChild||b).textContent.trim(),wh=(b.querySelector('small')||{}).textContent||'';
+  setTimeout(()=>{tick();const x=ALL.find(y=>y.name===nm&&wh.indexOf(y.sec)===0)||ALL.find(y=>y.name===nm);if(x)jump(x.k,true)},150)},true);
+ new MutationObserver(()=>{if(!ticking){ticking=1;requestAnimationFrame(tick)}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','src']});tick()}
+apply();
 if(document.readyState==='loading')addEventListener('DOMContentLoaded',mount);else mount();
 })();
 </script>
@@ -568,7 +728,7 @@ function editForm(it,key){return dk('ed|'+it.id+'|'+key,'Edit details',`<form cl
 <label>Price ($)<input name="price" inputmode="decimal" value="${it.price??''}" placeholder="0.00" autocomplete="off"></label>
 <label>Store<input name="store" maxlength="80" value="${esc(it.store)}" autocomplete="off"></label>
 <label class="full">Link<input name="url" type="url" inputmode="url" value="${esc(it.url)}" placeholder="https://" autocomplete="off"></label>
-<label class="full">${it.ph?'New photo':'Photo'} (optional)<input name="ph" type="file" accept="image/*"></label>${it.ph?'<label class="full"><span><input type="checkbox" name="phx"> Remove the photo</span></label>':''}
+${MODE==='cloud'&&window.CT&&!it.mine?'':`<label class="full">${it.ph?'New photo':'Photo'} (optional)<input name="ph" type="file" accept="image/*"></label>${it.ph?'<label class="full"><span><input type="checkbox" name="phx"> Remove the photo</span></label>':''}`}
 <label class="full">Notes<input name="note" maxlength="400" value="${esc(it.note)}" autocomplete="off"></label>
 <fieldset class="full tagset"><legend>Tags</legend>${TAGS.map(t=>`<label><input type="checkbox" name="tag" value="${t[0]}"${it.tags.includes(t[0])?' checked':''}>${t[1]}</label>`).join('')}</fieldset>
 ${MODE==='cloud'&&it.mine&&window.CT?`<label class="full">Who can see this present<select name="who"><option value="all">Everyone on this list</option>${[...new Set([...CT.mem().map(m=>m.id),...it.hx])].map(u=>`<option value="x:${esc(u)}"${!it.pv&&it.hx[0]===u?' selected':''}>Hidden from ${esc(CT.memberName(u))}</option>`).join('')}${CT.kid&&CT.kid()?'':`<option value="me"${it.pv?' selected':''}>Only me</option>`}</select>${CT.kid&&CT.kid()?'<span class="m">Parents on this list can see everything you add. To keep a present a surprise for one parent, pick Hidden from them.</span>':''}</label>`:''}
