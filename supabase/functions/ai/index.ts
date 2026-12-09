@@ -4,7 +4,10 @@
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const MODEL = "claude-haiku-5-5"; // cheapest current model; Jake chose it Dec 8. Switch to claude-sonnet-5-5 if reading accuracy falls short.
+// Jake's rule (Dec 8): every call runs on Haiku. A read that fails or comes back empty on Haiku is redone once on Sonnet,
+// and so is a read the user re-runs with "Something's wrong? Re-read it" (strong: true). The next call is Haiku again.
+const MODEL = "claude-haiku-5-5";
+const STRONG = "claude-sonnet-5-5";
 const PER_USER_PER_DAY = 30; // Claude calls one person can make in a day
 const ALL_USERS_PER_DAY = 300; // Claude calls the whole app can make in a day
 
@@ -152,27 +155,43 @@ Deno.serve(async (req) => {
     schema = BEST_SCHEMA; effort = "low"; maxTokens = 4000;
   } else return json({ error: "failed" }, 400);
 
-  try {
-    const client = new Anthropic({ apiKey: key });
+  const client = new Anthropic({ apiKey: key });
+  // One Claude call. Returns the parsed result, or an error code for a reply that can't be used.
+  const run = async (model: string): Promise<{ result?: unknown; code?: string; status?: number }> => {
     // deno-lint-ignore no-explicit-any
-    const params: any = { model: MODEL, max_tokens: maxTokens, messages: [{ role: "user", content }], output_config: { effort, format: { type: "json_schema", schema } } };
+    const params: any = { model, max_tokens: maxTokens, messages: [{ role: "user", content }], output_config: { effort, format: { type: "json_schema", schema } } };
     const msg = await client.messages.stream(params).finalMessage();
     // Token counts only (no content), so the real cost per call can be worked out from the logs.
-    console.log("usage", body.mode, MODEL, msg.usage?.input_tokens, msg.usage?.output_tokens, msg.stop_reason);
-    if (msg.stop_reason === "refusal") return json({ error: "refused" }, 422);
+    console.log("usage", body!.mode, model, msg.usage?.input_tokens, msg.usage?.output_tokens, msg.stop_reason);
+    if (msg.stop_reason === "refusal") return { code: "refused", status: 422 };
     const text = msg.content.filter((c) => c.type === "text").map((c) => (c as Anthropic.TextBlock).text).join("");
-    let result: unknown;
-    try { result = JSON.parse(text); } catch { return json({ error: "invalid_json" }, 502); }
-    return json({ result });
-  } catch (e) {
+    try { return { result: JSON.parse(text) }; } catch { return { code: "invalid_json", status: 502 }; }
+  };
+  const failCode = (e: unknown) => {
     const status = (e as { status?: number })?.status;
-    console.error("claude call failed", status, (e as Error)?.message);
-    if (status === 429 || status === 529) return json({ error: "rate_limited" }, 429);
     const emsg = String((e as Error)?.message || "");
+    console.error("claude call failed", status, emsg);
+    if (status === 429 || status === 529) return { code: "rate_limited", status: 429 };
     // A bad or deleted key, and an account with no credits left, both need the app owner, so say which.
-    if (status === 401 || status === 403) return json({ error: "key_invalid" }, 503);
-    if ((status === 400 || status === 402) && /credit balance|billing|purchase credits/i.test(emsg)) return json({ error: "no_credits" }, 503);
-    if (status === 400 && /image/i.test(String((e as Error)?.message))) return json({ error: "image_rejected" }, 400);
-    return json({ error: "failed" }, 502);
+    if (status === 401 || status === 403) return { code: "key_invalid", status: 503 };
+    if ((status === 400 || status === 402) && /credit balance|billing|purchase credits/i.test(emsg)) return { code: "no_credits", status: 503 };
+    if (status === 400 && /image/i.test(emsg)) return { code: "image_rejected", status: 400 };
+    return { code: "failed", status: 502 };
+  };
+  const isRead = body.mode === "read";
+  const first = isRead && body.strong === true ? STRONG : MODEL;
+  let out: { result?: unknown; code?: string; status?: number };
+  try { out = await run(first); } catch (e) { out = failCode(e); }
+  // Haiku read that failed or found nothing: redo it once on Sonnet. Credit, key and busy errors would fail the same way, so they aren't retried.
+  const empty = (r: unknown) => !r || typeof r !== "object" || !Array.isArray((r as { items?: unknown }).items) || (r as { items: unknown[] }).items.length === 0;
+  let used = first;
+  if (isRead && first === MODEL && (out.code ? !["rate_limited", "key_invalid", "no_credits"].includes(out.code) : empty(out.result))) {
+    console.log("retry on", STRONG, "after", out.code || "empty");
+    let again: typeof out;
+    try { again = await run(STRONG); } catch (e) { again = failCode(e); }
+    // Keep Haiku's usable-but-empty answer if Sonnet errors.
+    if (!again.code || out.code) { out = again; used = STRONG; }
   }
+  if (out.code) return json({ error: out.code }, out.status || 502);
+  return json({ result: out.result, model: used });
 });

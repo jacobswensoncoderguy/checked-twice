@@ -276,7 +276,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button type="button" class="x" id="dlgX" aria-label="Close">&#10005;</button></div><div id="dlgB"></div></div></div>
 
 <script src="supabase.js"></script>
-<script src="ct.js?v=5"></script>
+<script src="ct.js?v=6"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -380,7 +380,7 @@ ${MODE==='cloud'&&it.mine?`<label class="full bar" style="font-size:14px;font-we
 const aLink=(u,t)=>https(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:`<span>${esc(t)}</span>`;
 const shopQ=it=>`https://www.google.com/search?tbm=shop&q=${encodeURIComponent([it.brand,it.name,it.color].filter(Boolean).join(' '))}`;
 const priceTxt=p=>p!=null?money(p):'no price';
-let SAMPLE_OFF=false,FBWHY='';const BPQ=new Set();
+let SAMPLE_OFF=false,FBWHY='',LASTASK=null;const BPQ=new Set();
 const bpOn=()=>!!SAMPLE&&!SAMPLE_OFF;
 function shopLinks(b){const q=encodeURIComponent(b.q),L=[['Google Shopping','https://www.google.com/search?tbm=shop&q='+q],['eBay','https://www.ebay.com/sch/i.html?_nkw='+q],['Amazon','https://www.amazon.com/s?k='+q],['Walmart','https://www.walmart.com/search?q='+q]];
  if(b.site)L.push([b.site,'https://www.google.com/search?q='+encodeURIComponent('site:'+b.site+' '+b.q)]);return L}
@@ -574,7 +574,7 @@ function photoDlg(sec,o={}){setDef(sec||'');
  <div class="bar"><button class="btn" type="button" id="go" disabled>Read it</button><span class="err" id="ie" role="alert"></span></div><div id="ist"></div>`);
  let files=[];$('#pf1').addEventListener('change',e=>{files=(o.camera?[...files,...e.target.files]:[...e.target.files]).slice(0,max);if(o.camera)e.target.value='';$('#th').innerHTML='';for(const f of files){const i=document.createElement('img');i.alt='Selected picture';i.src=URL.createObjectURL(f);i.onload=()=>URL.revokeObjectURL(i.src);$('#th').append(i)}$('#go').disabled=!files.length;if(!o.camera&&e.target.files.length>max)$('#ie').textContent=`Only the first ${max} were kept.`});
  $('#go').addEventListener('click',()=>{DEF_SEC=$('#pfor').value;askClaude({images:files,hint:$('#hint').value.trim()})})}
-async function askClaude({text,images,hint}){const st=$('#ist'),go=$('#go');$('#ie').textContent='';go.disabled=true;ctl=new AbortController();
+async function askClaude({text,images,hint,strong}){LASTASK={text,images,hint};const st=$('#ist'),go=$('#go');$('#ie').textContent='';go.disabled=true;ctl=new AbortController();
  st.innerHTML='<p class="m"><span class="spin"></span>Claude is reading it. This can take up to a minute. <button type="button" class="lnk" id="stop">Stop</button></p>';$('#stop').onclick=()=>ctl&&ctl.abort();
  const names=S.people.map(p=>p.name),forced=DEF_SEC&&!DEF_SEC.startsWith('_')?PM()[DEF_SEC]?.name:'';
  const prompt=`You are turning ${images?'pictures':'a pasted list'} into presents for a Christmas gift-tracking app.
@@ -593,7 +593,7 @@ Rules:
 Reply with only JSON in this shape:
 {"people":[{"name":"","shirt":"","pants":"","shoe":""}],"items":[{"person":"","name":"","brand":"","color":"","size":"","price":null,"store":"","url":"","bought":false,"note":"","unsure":false}]}${text?'\n---\n'+text+'\n---':''}`;
  try{const opts={signal:ctl.signal,modelTier:images?'complex':'default'};if(images)opts.images=images;
-  const r=await SAMPLE.read({text,images,hint,people:S.people.map(p=>({name:p.name,age:p.age,sizes:p.sizes})),forced,def:DEF_SEC,signal:ctl.signal});ctl=null;
+  const r=await SAMPLE.read({text,images,hint,strong:!!strong,people:S.people.map(p=>({name:p.name,age:p.age,sizes:p.sizes})),forced,def:DEF_SEC,signal:ctl.signal});ctl=null;
   if(!r||typeof r!=='object'||!Array.isArray(r.items))throw{code:'invalid_json'};
   const P=v=>{const n=num(v);return typeof n==='number'?n:null};
   review({people:(Array.isArray(r.people)?r.people:[]).map(p=>({name:str(p?.name,40).trim(),sizes:{shirt:str(p?.shirt,20),pants:str(p?.pants,20),shoe:str(p?.shoe,20)}})).filter(p=>p.name),
@@ -655,7 +655,7 @@ function drawReview(src){const opts=[...S.people.map(p=>({v:p.id,l:p.name})),...
   <label style="margin-left:auto"><input type="checkbox" data-f="bought"${r.bought?' checked':''}>Bought</label></div>
   ${r.note?`<div class="note">${esc(r.note)}</div>`:''}</div>`}).join('')}</div>
  ${RV.sizes.length?`<p class="m" style="margin-top:10px">Sizes found:</p>${RV.sizes.map((p,i)=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;min-height:32px"><input type="checkbox" data-sz="${i}"${p.on?' checked':''} style="width:18px;height:18px;min-height:0"> Save for ${esc(p.name)}: ${esc([p.sizes.shirt&&'shirt '+p.sizes.shirt,p.sizes.pants&&'pants '+p.sizes.pants,p.sizes.shoe&&'shoe '+p.sizes.shoe].filter(Boolean).join(', '))}</label>`).join('')}`:''}
- <div class="bar"><button class="btn" type="button" id="addAll">${rvCount().label}</button><button class="btn ghost" type="button" id="allBought">Mark all bought</button><button class="btn ghost" type="button" id="rvBack">Cancel</button><span class="err" id="rve" role="alert"></span></div>`;
+ <div class="bar"><button class="btn" type="button" id="addAll">${rvCount().label}</button><button class="btn ghost" type="button" id="allBought">Mark all bought</button><button class="btn ghost" type="button" id="rvBack">Cancel</button>${(src==='photo'||src==='claude')&&LASTASK?'<button class="btn ghost" type="button" id="rvRe">Something\'s wrong? Re-read it</button>':''}<span class="err" id="rve" role="alert"></span></div>`;
  const cnt=()=>{$('#addAll').textContent=rvCount().label};
  $('#rvl').addEventListener('input',e=>{const row=e.target.closest('.pv'),i=+row.dataset.i,f=e.target.dataset.f;if(['name','brand','color','size','price','store','url'].includes(f))RV.rows[i][f]=e.target.value});
  $('#rvl').addEventListener('change',e=>{const row=e.target.closest('.pv'),i=+row.dataset.i,f=e.target.dataset.f,r=RV.rows[i];
@@ -666,6 +666,7 @@ function drawReview(src){const opts=[...S.people.map(p=>({v:p.id,l:p.name})),...
   if(f==='for'){r.for=[...row.querySelectorAll('[data-f=for]:checked')].map(x=>x.value);row.querySelector('.pvm').hidden=r.for.length<2}});
  $('#dlgB').querySelectorAll('[data-sz]').forEach(c=>c.addEventListener('change',()=>RV.sizes[+c.dataset.sz].on=c.checked));
  $('#rvBack').onclick=closeDlg;
+ if($('#rvRe'))$('#rvRe').onclick=()=>{const a=LASTASK;if(!a)return;$('#dlgB').innerHTML='<p class="m">Reading it again with a stronger Claude.</p><div id="ist"></div><p class="err" id="ie" role="alert"></p><div class="bar"><button class="btn" type="button" id="go" hidden>Read</button><button class="btn ghost" type="button" id="rvBack">Cancel</button></div>';$('#rvBack').onclick=()=>{ctl&&ctl.abort();closeDlg()};askClaude({...a,strong:true})};
  $('#allBought').onclick=()=>{for(const r of RV.rows){r.bought=true;if(r.dupId&&!r.dupBought&&r.act==='skip'&&!r.batch)r.act='mark'}drawReview(src)};
  $('#addAll').onclick=()=>{const rows=RV.rows.filter(r=>r.act!=='skip'&&String(r.name).trim());
   for(const r of rows){const p=num(r.price);if(Number.isNaN(p)){$('#rve').textContent='Fix the price on "'+r.name+'".';return}if(r.url&&!https(r.url)){$('#rve').textContent='The link on "'+r.name+'" must start with https://';return}r.p=p}
