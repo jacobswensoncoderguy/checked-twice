@@ -437,7 +437,7 @@ function editForm(it,key){return dk('ed|'+it.id+'|'+key,'Edit details',`<form cl
 <label class="full">Link<input name="url" type="url" inputmode="url" value="${esc(it.url)}" placeholder="https://" autocomplete="off"></label>
 <label class="full">Notes<input name="note" maxlength="400" value="${esc(it.note)}" autocomplete="off"></label>
 <fieldset class="full tagset"><legend>Tags</legend>${TAGS.map(t=>`<label><input type="checkbox" name="tag" value="${t[0]}"${it.tags.includes(t[0])?' checked':''}>${t[1]}</label>`).join('')}</fieldset>
-${MODE==='cloud'&&it.mine&&window.CT?`<label class="full">Who can see this present<select name="who"><option value="all">Everyone on this list</option>${CT.mem().map(m=>`<option value="x:${esc(m.id)}"${!it.pv&&it.hx.includes(m.id)?' selected':''}>Hidden from ${esc(CT.memberName(m.id))}</option>`).join('')}${CT.kid&&CT.kid()?'':`<option value="me"${it.pv?' selected':''}>Only me</option>`}</select>${CT.kid&&CT.kid()?'<span class="m">Parents on this list can see everything you add. To keep a present a surprise for one parent, pick Hidden from them.</span>':''}</label>`:''}
+${MODE==='cloud'&&it.mine&&window.CT?`<label class="full">Who can see this present<select name="who"><option value="all">Everyone on this list</option>${[...new Set([...CT.mem().map(m=>m.id),...it.hx])].map(u=>`<option value="x:${esc(u)}"${!it.pv&&it.hx[0]===u?' selected':''}>Hidden from ${esc(CT.memberName(u))}</option>`).join('')}${CT.kid&&CT.kid()?'':`<option value="me"${it.pv?' selected':''}>Only me</option>`}</select>${CT.kid&&CT.kid()?'<span class="m">Parents on this list can see everything you add. To keep a present a surprise for one parent, pick Hidden from them.</span>':''}</label>`:''}
 <div class="full"><button class="btn" type="submit">Save</button> <span class="err" role="alert"></span></div></form>`,'lp')}
 const aLink=(u,t)=>https(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:`<span>${esc(t)}</span>`;
 const shopQ=it=>`https://www.google.com/search?tbm=shop&q=${encodeURIComponent([it.brand,it.name,it.color].filter(Boolean).join(' '))}`;
@@ -646,7 +646,7 @@ function personDlg(pid,o={}){const p=pid?PM()[pid]:null,z=p?.sizes||{};
  <div class="plq" id="plq" role="status" hidden></div></div>
  <fieldset class="full vis"><legend>Who can see this person and their presents</legend>
  <label><input type="radio" name="vis" value="all"${!p?.pv&&!(p?.hf&&p.hf.length)?' checked':''}>Everyone on this list</label>
- <label id="vhide"><input type="radio" name="vis" value="hide"${!p?.pv&&p?.hf&&p.hf.length?' checked':''}><span>Hidden from</span><select name="hfm" aria-label="Who to hide them from" style="width:auto;flex:1;min-height:34px"></select></label>
+ <label id="vhide"><input type="radio" name="vis" value="hide"${!p?.pv&&p?.hf&&p.hf.length?' checked':''}><span>Hidden from</span><select name="hfm" aria-label="Who to hide them from" style="width:auto;flex:1;min-height:34px">${(p?.hf||[]).filter(u=>!(CT.othersOf?CT.othersOf(p.id):[]).includes(u)).slice(0,1).map(u=>`<option value="${esc(u)}">${esc(CT.memberName(u))}</option>`).join('')}</select></label>
  <label><input type="radio" name="vis" value="eyes"${p?.pv?' checked':''}>Only for my eyes</label><p class="m" id="vnote" hidden></p></fieldset>`:''}
  <div class="full bar" style="margin-top:4px"><button class="btn" type="submit">${p?'Save':'Add person'}</button>${p?'<button class="btn ghost" type="button" id="pdel">Remove person</button>':''}<span class="err" role="alert"></span></div></form>
  ${p?'':'<p class="m">Then use "+ Add a present" under their name, or import a list.</p>'}`);
@@ -674,14 +674,15 @@ function memberMatches(name,contact,mem){const first=String(name||'').toLowerCas
   return first.length>=3&&(lp.startsWith(first)||(first.length>=4&&lp.startsWith(first.slice(0,3))))})}
 async function linkUI(p){const f=$('#pf');if(!f)return;const sel=f.elements.member,hm=f.elements.hfm,vn=$('#vnote');let mem=[];try{mem=await CT.members()}catch(e){}
  if(!$('#pf'))return;
- hm.innerHTML=mem.map(m=>`<option value="${esc(m.id)}">${esc(CT.memberName(m.id))}</option>`).join('');
  /* Hides other members set stay unless you own the list, and only the member who added a person can make them Only for my eyes. */
- const oth=p?CT.othersOf(p.id):[],mine0=(p?.hf||[]).find(u=>!oth.includes(u));if(mine0&&mem.some(m=>m.id===mine0))hm.value=mine0;
+ const oth=p?CT.othersOf(p.id):[],mine0=(p?.hf||[]).find(u=>!oth.includes(u));
+ /* Dec 9 review: keep the saved hide as a choice even when the member list hasn't loaded or that member has left, so saving never drops it. */
+ hm.innerHTML=[...new Set([...(mine0?[mine0]:[]),...mem.map(m=>m.id)])].map(u=>`<option value="${esc(u)}">${esc(CT.memberName(u))}</option>`).join('');if(mine0)hm.value=mine0;
  if(p?.by&&p.by!==CT.me())f.querySelector('[name=vis][value=eyes]').disabled=true;
  /* Dec 9 review: a child can't make anything Only for my eyes (parents see everything), so say so instead of switching it off silently. Hidden from one parent still works. */
  if(CT.kid&&CT.kid()){const e=f.querySelector('[name=vis][value=eyes]');e.closest('label').hidden=true;if(e.checked)f.querySelector('[name=vis][value=all]').checked=true;vn.textContent='Parents on this list can see everything you add. To keep someone a surprise for one parent, pick Hidden from them.';vn.hidden=false}
  const othNote=oth.length?'Also hidden from '+oth.map(CT.memberName).join(', ')+' by another member. Only they can change that, or the list owner once they have left the list.':'';if(othNote){vn.textContent=(vn.hidden?'':vn.textContent+' ')+othNote;vn.hidden=false;if(!mine0){f.querySelector('[name=vis][value=all]').checked=true}}
- if(!mem.length){f.querySelector('.plk').hidden=true;f.querySelector('#vhide').hidden=true;return}
+ if(!mem.length){f.querySelector('.plk').hidden=true;if(!hm.options.length)f.querySelector('#vhide').hidden=true;return}
  sel.insertAdjacentHTML('beforeend',mem.map(m=>`<option value="${esc(m.id)}">Yes: ${esc(m.email)}</option>`).join(''));
  if(p?.member&&mem.some(m=>m.id===p.member))sel.value=p.member;
  const no=new Set();const q=$('#plq');
