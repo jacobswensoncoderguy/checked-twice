@@ -4,7 +4,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-haiku-5-5"; // cheapest current model; Jake chose it Dec 8. Switch to claude-sonnet-5-5 if reading accuracy falls short.
 const PER_USER_PER_DAY = 30; // Claude calls one person can make in a day
 const ALL_USERS_PER_DAY = 300; // Claude calls the whole app can make in a day
 
@@ -157,6 +157,8 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     const params: any = { model: MODEL, max_tokens: maxTokens, messages: [{ role: "user", content }], output_config: { effort, format: { type: "json_schema", schema } } };
     const msg = await client.messages.stream(params).finalMessage();
+    // Token counts only (no content), so the real cost per call can be worked out from the logs.
+    console.log("usage", body.mode, MODEL, msg.usage?.input_tokens, msg.usage?.output_tokens, msg.stop_reason);
     if (msg.stop_reason === "refusal") return json({ error: "refused" }, 422);
     const text = msg.content.filter((c) => c.type === "text").map((c) => (c as Anthropic.TextBlock).text).join("");
     let result: unknown;
@@ -166,7 +168,10 @@ Deno.serve(async (req) => {
     const status = (e as { status?: number })?.status;
     console.error("claude call failed", status, (e as Error)?.message);
     if (status === 429 || status === 529) return json({ error: "rate_limited" }, 429);
-    if (status === 401 || status === 403) return json({ error: "sampling_disabled" }, 503);
+    const emsg = String((e as Error)?.message || "");
+    // A bad or deleted key, and an account with no credits left, both need the app owner, so say which.
+    if (status === 401 || status === 403) return json({ error: "key_invalid" }, 503);
+    if ((status === 400 || status === 402) && /credit balance|billing|purchase credits/i.test(emsg)) return json({ error: "no_credits" }, 503);
     if (status === 400 && /image/i.test(String((e as Error)?.message))) return json({ error: "image_rejected" }, 400);
     return json({ error: "failed" }, 502);
   }

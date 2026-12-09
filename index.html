@@ -380,7 +380,7 @@ ${MODE==='cloud'&&it.mine?`<label class="full bar" style="font-size:14px;font-we
 const aLink=(u,t)=>https(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:`<span>${esc(t)}</span>`;
 const shopQ=it=>`https://www.google.com/search?tbm=shop&q=${encodeURIComponent([it.brand,it.name,it.color].filter(Boolean).join(' '))}`;
 const priceTxt=p=>p!=null?money(p):'no price';
-let SAMPLE_OFF=false;const BPQ=new Set();
+let SAMPLE_OFF=false,FBWHY='';const BPQ=new Set();
 const bpOn=()=>!!SAMPLE&&!SAMPLE_OFF;
 function shopLinks(b){const q=encodeURIComponent(b.q),L=[['Google Shopping','https://www.google.com/search?tbm=shop&q='+q],['eBay','https://www.ebay.com/sch/i.html?_nkw='+q],['Amazon','https://www.amazon.com/s?k='+q],['Walmart','https://www.walmart.com/search?q='+q]];
  if(b.site)L.push([b.site,'https://www.google.com/search?q='+encodeURIComponent('site:'+b.site+' '+b.q)]);return L}
@@ -409,7 +409,7 @@ Reply with only JSON: {"label":"","model":"","query":"","brand_domain":"","confi
   BPQ.delete(id);if(!b){render();toast('Claude couldn\'t pin down that item. Add a brand or model under Details and try again.',false);return}
   if(S.items[id])mutate(s=>{if(s.items[id])s.items[id].bp=b},null,false);else render()}
  catch(e){BPQ.delete(id);const c=e&&e.code;if(c==='not_granted'||c==='sampling_disabled'){SAMPLE_OFF=true}render();
-  toast({not_granted:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',sampling_disabled:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',rate_limited:'You\'ve reached today\'s limit for Claude in this app, or it\'s busy. Try again later.',session_expired:'Sign in again, then retry.'}[c]||'Couldn\'t find that item just now. Try again.',false)}}
+  toast({no_credits:'Claude is out of credits for this app. The app owner needs to add credits.',key_invalid:'The app\'s Claude key isn\'t working. The app owner needs to replace it.',not_granted:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',sampling_disabled:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',rate_limited:'You\'ve reached today\'s limit for Claude in this app, or it\'s busy. Try again later.',session_expired:'Sign in again, then retry.'}[c]||'Couldn\'t find that item just now. Try again.',false)}}
 function card(it,key,pm){const id=it.id,cid=`c-${id}-${key}`,f=vf(it,pm),own=key!=='_'?pm[key]:(f.length===1?pm[f[0]]:null),ph=own?sizeLine(own).replace('Sizes: ',''):'';
  const sub=[it.brand,it.color].filter(Boolean).join(' · ');
  return `<div class="item${it.d==='wont'?' wont':''}" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"><input type="checkbox" id="${esc(cid)}" data-act="got" aria-label="Mark bought: ${esc(it.name)}"><div>
@@ -599,8 +599,8 @@ Reply with only JSON in this shape:
   review({people:(Array.isArray(r.people)?r.people:[]).map(p=>({name:str(p?.name,40).trim(),sizes:{shirt:str(p?.shirt,20),pants:str(p?.pants,20),shoe:str(p?.shoe,20)}})).filter(p=>p.name),
    items:r.items.map(x=>({person:str(x?.person,40).trim(),name:str(x?.name,140).trim(),brand:str(x?.brand,60).trim(),color:str(x?.color,40).trim(),price:P(x?.price),store:str(x?.store,80).trim(),url:https(x?.url)?str(x.url,500):'',size:str(x?.size,40).trim(),note:str(x?.note,300).trim(),bought:x?.bought===true,unsure:!!x?.unsure})).filter(x=>x.name)},images?'photo':'claude')}
  catch(e){ctl=null;go.disabled=false;const c=e&&e.code;st.innerHTML='';
-  const m={cancelled:'Stopped.',not_granted:'Claude wasn\'t allowed for this page, so it can\'t read these here.',sampling_disabled:'Claude isn\'t available for your account here.',rate_limited:'You\'ve reached today\'s limit for Claude in this app, or it\'s busy. Try again later.',image_rejected:'That picture couldn\'t be read. Try a JPEG or PNG under 20 MB.',images_unavailable:'This view can\'t send pictures to Claude.',refused:'Claude couldn\'t read that one. Try a clearer picture.',invalid_json:'Claude\'s answer didn\'t come back as a list. Try again.',session_expired:'Sign in again, then retry.'}[c]||'Something went wrong reading it. Try again.';
-  $('#ie').textContent=m;if(text&&(c==='not_granted'||c==='sampling_disabled')){review(parseText(text),'fallback')}}}
+  const m={cancelled:'Stopped.',no_credits:'Claude is out of credits for this app. The app owner needs to add credits.',key_invalid:'The app\'s Claude key isn\'t working. The app owner needs to replace it.',not_granted:'Claude wasn\'t allowed for this page, so it can\'t read these here.',sampling_disabled:'Claude isn\'t available for your account here.',rate_limited:'You\'ve reached today\'s limit for Claude in this app, or it\'s busy. Try again later.',image_rejected:'That picture couldn\'t be read. Try a JPEG or PNG under 20 MB.',images_unavailable:'This view can\'t send pictures to Claude.',refused:'Claude couldn\'t read that one. Try a clearer picture.',invalid_json:'Claude\'s answer didn\'t come back as a list. Try again.',session_expired:'Sign in again, then retry.'}[c]||'Something went wrong reading it. Try again.';
+  $('#ie').textContent=m;if(text&&c!=='cancelled'){FBWHY=m;review(parseText(text),'fallback')}}}
 function parseText(txt){const known=S.people.map(p=>p.name),out=[],found=[];let cur='';
  const clean=s=>s.replace(/(?:'s|’s)?\s*(?:christmas\s+)?(?:wish\s*)?(?:list|gifts|ideas)?\s*:?\s*$/i,'').replace(/^for\s+/i,'').trim();
  const isName=s=>{const c=clean(s);return c&&known.find(k=>k.toLowerCase()===c.toLowerCase())};
@@ -642,7 +642,7 @@ function rvCount(){const a=RV.rows.filter(r=>r.act==='add').length,m=RV.rows.fil
 function drawReview(src){const opts=[...S.people.map(p=>({v:p.id,l:p.name})),...RV.news.map(n=>({v:'new:'+n,l:'New: '+n}))];
  const unsure=RV.rows.filter(r=>r.unsure).length,dups=RV.rows.filter(r=>r.dupId||r.batch).length;
  $('#dlgT').textContent='Check before adding';
- $('#dlgB').innerHTML=`${src==='fallback'?'<p class="m">Claude isn\'t available for this, so the list was read line by line.</p>':''}<p>${src==='text'||src==='fallback'?'Found':'Claude found'} ${RV.rows.length} present${RV.rows.length===1?'':'s'}. Fix anything that's wrong and pick who each is for. Anything with no one picked goes to Assign.${unsure?` <b>${unsure} marked "check"</b> had words or numbers that were hard to read.`:''}${dups?` ${dups} match${dups===1?'es':''} something already on your list.`:''}</p>
+ $('#dlgB').innerHTML=`${src==='fallback'?`<p class="m"><b>Claude didn't read this list.</b> ${esc(FBWHY||'')} The basic reader went through it line by line instead, so check each present before you add them.</p>`:''}<p>${src==='text'||src==='fallback'?'Found':'Claude found'} ${RV.rows.length} present${RV.rows.length===1?'':'s'}. Fix anything that's wrong and pick who each is for. Anything with no one picked goes to Assign.${unsure?` <b>${unsure} marked "check"</b> had words or numbers that were hard to read.`:''}${dups?` ${dups} match${dups===1?'es':''} something already on your list.`:''}</p>
  ${RV.news.length?`<p class="m">New people that will be added if you keep them: ${RV.news.map(esc).join(', ')}.</p>`:''}
  <div id="rvl">${RV.rows.map((r,i)=>{const dup=r.dupId||r.batch;return `<div class="pv${r.act==='skip'?' off':''}" data-i="${i}">
   <div class="pvh">${dup?'':`<input type="checkbox" data-f="on"${r.act!=='skip'?' checked':''} aria-label="Include present ${i+1}">`}<input class="nm" data-f="name" value="${esc(r.name)}" aria-label="Present">${r.unsure?'<span class="tag warn">check</span>':''}</div>
