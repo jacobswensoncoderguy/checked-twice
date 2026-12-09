@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="ct-build" content="2026-12-09.9">
+<meta name="ct-build" content="2026-12-09.10">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checked Twice</title>
 <meta name="description" content="Checked Twice: a shared Christmas gift checklist for your household.">
@@ -320,6 +320,8 @@ html.vc .rdnav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;gr
 .rdnav .rdadd{justify-self:center;width:58px;height:58px;min-height:58px;border-radius:29px;margin-top:-28px;background:var(--cran);color:#fff;box-shadow:0 4px 12px rgba(166,30,34,.35)}
 .rdnav .rdadd svg{width:28px;height:28px}
 @media (min-width:900px){html.vc .rdnav{left:50%;right:auto;transform:translateX(-50%);width:520px;border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0}}
+.vgh{display:none;margin:4px 0 8px;font:600 14px Inter,system-ui,sans-serif;color:var(--mute)}
+html.vh-got section.boy>.vgh{display:block}
 </style>
 <script>
 (()=>{
@@ -327,10 +329,10 @@ html.vc .rdnav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;gr
 const KS=[['price','Prices',1,1],['store','Store',1,0],['link','Links',1,0],['size','Sizes',1,0],['note','Notes',1,0],['photo','Photos',1,1],['total','Totals',1,0],['who',"Who it's for",1,0],['will',"Will buy or Won't",1,0],['prog','Progress bars',0,1],['got','Bought presents',1,1]];
 const VN={detail:'Detailed',clean:'Clean'},H=document.documentElement,$=s=>document.querySelector(s);
 const I=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-/* Remembered per person: on the site the key carries the signed-in person, elsewhere it is this browser. */
+/* Remembered per person: on the site the key carries the signed-in person, elsewhere it is this browser. Nothing carries over between keys, so on a shared device each account (and signed out) starts at Detailed until that person picks. */
 const key=()=>'ct-view:'+((window.CT&&typeof CT.me==='function'&&CT.me())||'');
 function dflt(){const o={detail:{},clean:{}};for(const[k,,d,c]of KS){o.detail[k]=!!d;o.clean[k]=!!c}return{v:'detail',o}}
-function load(k){let p=null;try{p=JSON.parse(localStorage.getItem(k)||localStorage.getItem('ct-view:')||'null')}catch(e){}
+function load(k){let p=null;try{p=JSON.parse(localStorage.getItem(k)||'null')}catch(e){}
  const d=dflt();if(!p||typeof p!=='object')return d;const o={detail:{},clean:{}};
  for(const w of ['detail','clean'])for(const[k]of KS){const x=p.o&&p.o[w]&&p.o[w][k];o[w][k]=typeof x==='boolean'?x:d.o[w][k]}
  return{v:p.v==='clean'?'clean':'detail',o}}
@@ -347,14 +349,16 @@ function openDlg(){
  dlg.innerHTML=`<div class="vin"><h2 id="vdlgH">${VN[P.v]} view: what shows</h2><p>Tick what you want to see in this view. Change it any time with What shows at the top.</p><div class="vgrid">${KS.map(([k,l])=>`<label><input type="checkbox" data-vk="${k}"${P.o[P.v][k]?' checked':''}>${l}</label>`).join('')}</div><button type="button" class="vdone" data-vdone>Done</button></div>`;
  if(dlg.showModal){if(!dlg.open)dlg.showModal()}else dlg.setAttribute('open','');
  const f=dlg.querySelector('[data-vdone]');if(f)f.focus()}
-/* Progress bar under each person: counted from the presents on the page, so it shows exactly what this person may see. */
-function prog(){for(const s of document.querySelectorAll('section.boy')){let g=0,n=0;
+/* Progress bar under each person: counted from the presents on the page, so it shows exactly what this person may see. Hiding a detail in What shows never changes the count; a Starred or tag filter does, so the line then says it counts the shown presents. */
+function prog(){const fil=!!$('#flt .on[data-flt]:not([data-flt=""])');for(const s of document.querySelectorAll('section.boy')){let g=0,n=0;
  for(const it of s.querySelectorAll('.item')){if(it.closest('section.boy')!==s)continue;
   if(it.matches('.bought,.done')){g++;n++}else if(!it.matches('.wont,.wish')&&it.querySelector(':scope>input[type=checkbox]'))n++}
+ /* Bought presents can be hidden, so say how many, and nothing gets bought twice. */
+ let h=s.querySelector(':scope>.vgh');if(g){if(!h){const a=s.querySelector(':scope>.sum')||s.querySelector(':scope>h2');if(a){h=document.createElement('p');h.className='vgh';a.after(h)}}const ht=g+' bought, hidden. Turn on Bought presents in What shows to see them.';if(h&&h.textContent!==ht)h.textContent=ht}else if(h)h.remove();
  let p=s.querySelector(':scope>.prog');if(!n){if(p)p.remove();continue}
  if(!p){const a=s.querySelector(':scope>.sum')||s.querySelector(':scope>h2');if(!a)continue;p=document.createElement('div');p.className='prog';
   p.innerHTML='<span class="pb" role="progressbar" aria-valuemin="0" aria-label="Bought"><i></i></span><span class="pt"></span>';a.after(p)}
- const t=g+' of '+n+' bought',pb=p.firstChild;if(p.lastChild.textContent!==t){p.lastChild.textContent=t;pb.setAttribute('aria-valuemax',n);pb.setAttribute('aria-valuenow',g);pb.firstChild.style.width=Math.round(g/n*100)+'%'}
+ const t=fil?g+' of the '+n+' shown are bought':g+' of '+n+' bought',pb=p.firstChild;if(p.lastChild.textContent!==t){p.lastChild.textContent=t;pb.setAttribute('aria-valuemax',n);pb.setAttribute('aria-valuenow',g);pb.firstChild.style.width=Math.round(g/n*100)+'%'}
  if(p.classList.contains('done')!==(g===n))p.classList.toggle('done',g===n)}}
 const pick=l=>{for(const s of l){const e=$(s);if(e&&e.getClientRects().length)return e}for(const s of l){const e=$(s);if(e)return e}return null};
 const B=[['people','People',I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.3 0 4 1.5 4.5 4"/>')],
@@ -368,7 +372,7 @@ const go={people:()=>{const e=pick(['section.boy','#main']);if(e)e.scrollIntoVie
  share:()=>{const b=pick(['[data-share]','.shb']);if(b)b.click()},
  help:()=>{const s=$('summary[aria-label="How this page works"]');if(!s)return;const d=s.closest('details');s.scrollIntoView({block:'center'});setTimeout(()=>{if(d)d.open=true;s.focus()},120)}};
 let ticking=0;
-function tick(){ticking=0;const k=key();if(k!==K){K=k;let has=null;try{has=localStorage.getItem(k)}catch(e){}if(has){P=load(k);apply()}else save()}prog()}
+function tick(){ticking=0;const k=key();if(k!==K){K=k;P=load(k);apply();closeDlg()}prog()}
 function mount(){const w=$('header .wrap');if(!w||$('.vbar'))return;
  const d=document.createElement('div');d.className='vbar';
  d.innerHTML=`<div class="vsw" role="group" aria-label="View">${['detail','clean'].map(v=>`<button type="button" data-vw="${v}" aria-pressed="${v===P.v}">${VN[v]}</button>`).join('')}</div><button type="button" class="vopt" aria-haspopup="dialog">${I('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>')}<span>What shows</span></button>`;
