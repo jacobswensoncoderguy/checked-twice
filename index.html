@@ -313,6 +313,8 @@ html.vc section.boy,html.vc .grpt,html.vc #review,html.vc #deleted,html.vc body>
 html.vc #main>.band:has(>[data-act="person"]){display:none!important}
 html.vc:not(.vq) .stick{display:none}
 html.vc:not(.vw) .mywish{display:none}
+/* The page's own add menu: the one + covers adding in Clean. */
+html.vc body:not(.wiz) #start{display:none!important}
 html.vc:not(.vw) #main>.band:has(>.mywish){display:none}
 html.vc header h1{font-size:20px}
 .cppl{display:flex;gap:14px;overflow-x:auto;margin:0 -4px 12px;padding:4px 4px 6px;scrollbar-width:none}
@@ -542,7 +544,7 @@ const cbOf=el=>el&&el.querySelector(':scope>input[type=checkbox]:not(:disabled)'
 const upOf=el=>el&&(el.querySelector('form[data-form="ed"] input[type=file][name="ph"]:not(:disabled)')||el.querySelector('input[type=file][data-phup]:not(:disabled)'));
 function read(r){const el=r.el,img=el.querySelector('.phb img'),cb=cbOf(el),got=el.matches('.bought,.done'),sz=el.querySelector('.size input'),a=el.querySelector('.opt a[href]');
  const sub=[...el.querySelectorAll('.row1~.row2>span:not(.seg):not(.size):not(.tag):not(.fp):not(.mv)')].map(e=>e.textContent.trim()).filter(Boolean)[0]||'';
- return{k:r.k,sec:secName(r.s),sid:r.s.id||r.k.split('|')[0],pp:'pp'+(r.si%6),name:tx(el,'h3')||tx(el,'.mname'),price:tx(el,'.row1 .price')||tx(el,'.mname~.price')||tx(el,'.price'),
+ return{k:r.k,sec:secName(r.s),sid:r.s.id||r.k.split('|')[0],pp:'pp'+(r.si%6),name:tx(el,'h3>:not(.star)')||tx(el,'h3')||tx(el,'.mname'),price:tx(el,'.row1 .price')||tx(el,'.mname~.price')||tx(el,'.price'),
   ph:img&&okSrc(img.getAttribute('src'))?img.getAttribute('src'):'',got,wont:el.classList.contains('wont'),wish:el.classList.contains('wish'),
   buy:!!cb&&!got,unbuy:!!cb&&got&&cb.checked,dec:!!el.querySelector('input[type=radio][value=wont]:not(:disabled)'),up:!!upOf(el),
   sub,size:sz?sz.value.trim():'',store:a?a.textContent.trim():tx(el,'.opt'),url:a&&/^https:\/\//.test(a.getAttribute('href'))?a.getAttribute('href'):'',note:tx(el,'.note')}}
