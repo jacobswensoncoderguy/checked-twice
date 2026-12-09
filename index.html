@@ -835,7 +835,7 @@ async function openPair(fs){const over=fs.length>20;fs=fs.slice(0,20);
   drawPair()}}
 function closePair(){if(!cbp||cbp.hidden)return;cbp.hidden=true;PR=null;const f=cbp.__f;cbp.__f=null;if(f&&f.isConnected&&f.focus)f.focus()}
 const xOf=k=>EVERY.find(x=>x.k===k);
-const buyTx=r=>r.bt?' Will be saved as bought'+(r.pr!=null?' for $'+r.pr.toFixed(2):'')+(r.so?' at '+r.so:'')+'.':'';
+const buyTx=r=>r.bt?(' Will be saved as bought'+(r.pr!=null?' for $'+r.pr.toFixed(2):'')+(r.so?' at '+r.so:'')).replace(/\.?$/,'.'):'';
 function pLine(r,i){const x=r.k&&xOf(r.k),btn=(d,l,c)=>`<button type="button" data-${d}="${i}"${c?' class="'+c+'"':''}>${l}</button>`;
  if(r.st==='read')return{b:'Reading…',d:'',a:''};
  if(r.st==='skip')return{b:'Skipped',d:'This photo won\'t be saved.',a:btn('cpun','Undo')};
