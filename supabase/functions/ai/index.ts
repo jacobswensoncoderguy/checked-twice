@@ -10,6 +10,8 @@ const MODEL = "claude-haiku-5-5";
 const STRONG = "claude-sonnet-5-5";
 const PER_USER_PER_DAY = 30; // Claude calls one person can make in a day
 const ALL_USERS_PER_DAY = 300; // Claude calls the whole app can make in a day
+const ANON_PRICE_PER_DAY = 40; // price checks a day from people who aren't signed in (the shareable page's price link)
+const CACHE_HOURS = 24; // a price check is shared with everyone who checks the same item for this long
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -125,21 +127,29 @@ function failCodeFn(e: unknown): { code: string; status: number } {
   if ((status === 400 || status === 402) && /credit balance|billing|purchase credits/i.test(emsg)) return { code: "no_credits", status: 503 };
   if (status === 400 && /image/i.test(emsg)) return { code: "image_rejected", status: 400 };
   // The Anthropic account owner has to switch web search on in the Claude Console before price lookups work.
-  if (status === 400 && /web.?search/i.test(emsg)) return { code: "web_search_off", status: 503 };
+  if (status === 400 && /web.?(search|fetch)/i.test(emsg)) return { code: "web_search_off", status: 503 };
   return { code: "failed", status: 502 };
 }
-// Find best price: Haiku with Anthropic's web search tool, capped at MAX_SEARCHES searches a lookup.
-// Web search is $10 per 1,000 searches (platform.claude.com pricing page, read Dec 9 2026), so a lookup costs at most 3 cents in searches plus tokens.
+// Find best price: Haiku with Anthropic's web search tool, up to MAX_SEARCHES searches a lookup (Jake, Dec 9: three is fine).
+// Web search is $10 per 1,000 searches (platform.claude.com pricing page, read Dec 9 2026), so a fresh lookup is at most 3 cents in searches plus tokens,
+// and a repeat of the same item within CACHE_HOURS is free. Web fetch, for opening a store page Claude found, has no per-use fee.
 const MAX_SEARCHES = 3;
+// The same item details, lowercased with punctuation and extra spaces removed. Size isn't part of it, since price rarely depends on it.
+// Notes, store and link are part of it, so details one person typed can only shape the result shown for those same details.
+function priceKey(f: Record<string, unknown>) {
+  const n = (v: unknown, k: number) => str(v, k).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return [n(f.brand, 60), n(f.name, 140), n(f.color, 40), n(f.store, 80), n(f.link, 500), n(f.notes, 400)].join("|");
+}
 function pricePrompt(f: Record<string, unknown>) {
   const facts = { name: str(f.name, 140), brand: str(f.brand, 60), color: str(f.color, 40), size: str(f.size, 40), store: str(f.store, 80), link: str(f.link, 500), notes: str(f.notes, 400) };
-  return `Find today's lowest prices in the United States for the exact retail product below, using web search (at most ${MAX_SEARCHES} searches).
+  return `Find today's lowest prices in the United States for the exact retail product below, using web search (at most ${MAX_SEARCHES} searches; stop as soon as you have 3 or more good offers).
 Details the shopper entered (a link is only a hint):
 ${JSON.stringify(facts)}
 Rules:
 - Match the exact item: same brand, model or style number and color when given. Leave out lookalikes, different models, used or refurbished items, and bundles.
+- Start with one search for the brand plus the model or product name plus the word price, so shopping results from several stores come back. Search again only if that didn't find the exact item at 2 or more stores. You may open a store page from your results with web fetch to read its price.
 - Look at major retailers, the brand's own site and marketplaces (Amazon, Walmart, eBay, Target and the like).
-- Use only prices and links that appear in your search results. Never make up or guess a price or a link. Each "url" must be copied exactly from a search result for that store's product page.
+- Use only prices and links that appear in your search or fetch results. Never make up or guess a price or a link. Each "url" must be copied exactly from a result for that store's product page.
 - "seller": who sells it on that page (for a marketplace, the seller's name if shown, else the marketplace). "legit": "authorized" for the brand or a known retailer selling new stock, "marketplace" for a third-party seller, "unknown" if you can't tell.
 - "in_stock": true or false only if the result says so, else null.
 - Give up to 5 offers, lowest price first.
@@ -180,13 +190,36 @@ Deno.serve(async (req) => {
   // Who is asking: the signed-in user's token, checked with Supabase Auth.
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const { data: u, error: ue } = await admin.auth.getUser(token);
-  if (ue || !u?.user) return json({ error: "session_expired" }, 401);
+  const { data: u, error: ue } = token.startsWith("ey") ? await admin.auth.getUser(token) : { data: null, error: true };
+  const signedIn = !ue && !!u?.user;
+  // Price checks also work without signing in, for the price link on the shareable page; anything else needs a session.
+  if (!signedIn && body.mode !== "price") return json({ error: "session_expired" }, 401);
+
+  // A price check for the same item in the last CACHE_HOURS: hand back that result. It costs nothing and doesn't count toward the limits.
+  let pkey = "";
+  if (body.mode === "price") {
+    const f = (body.facts && typeof body.facts === "object" ? body.facts : {}) as Record<string, unknown>;
+    pkey = priceKey(f);
+    if (str(f.name, 140).trim()) {
+      const since = new Date(Date.now() - CACHE_HOURS * 3600_000).toISOString();
+      const { data: hit } = await admin.from("price_cache").select("result,created_at").eq("key", pkey).gte("created_at", since).maybeSingle();
+      if (hit?.result) {
+        console.log("price cache hit");
+        return json({ result: { ...(hit.result as Record<string, unknown>), cached: true, checked_at: Date.parse(hit.created_at), cost: 0 }, model: MODEL });
+      }
+    }
+  }
 
   // Daily limits, counted before the call.
-  const { data: n, error: ce } = await admin.rpc("ai_take", { p_uid: u.user.id, p_per_user: PER_USER_PER_DAY, p_global: ALL_USERS_PER_DAY });
-  if (ce) return json({ error: "unavailable" }, 500);
-  if (typeof n === "number" && n < 0) return json({ error: "rate_limited" }, 429);
+  if (signedIn) {
+    const { data: n, error: ce } = await admin.rpc("ai_take", { p_uid: u!.user!.id, p_per_user: PER_USER_PER_DAY, p_global: ALL_USERS_PER_DAY });
+    if (ce) return json({ error: "unavailable" }, 500);
+    if (typeof n === "number" && n < 0) return json({ error: "rate_limited" }, 429);
+  } else {
+    const { data: n, error: ce } = await admin.rpc("anon_take", { p_cap: ANON_PRICE_PER_DAY });
+    if (ce) return json({ error: "unavailable" }, 500);
+    if (typeof n === "number" && n < 0) return json({ error: "rate_limited" }, 429);
+  }
 
   let content: Anthropic.ContentBlockParam[] = [];
   let schema: unknown, effort: string, maxTokens: number;
@@ -208,7 +241,7 @@ Deno.serve(async (req) => {
     const f = (body.facts && typeof body.facts === "object" ? body.facts : {}) as Record<string, unknown>;
     if (!str(f.name, 140).trim()) return json({ error: "failed" }, 400);
     content = [{ type: "text", text: pricePrompt(f) }];
-    schema = null; effort = "low"; maxTokens = 6000;
+    schema = null; effort = "low"; maxTokens = 4000;
   } else return json({ error: "failed" }, 400);
 
   const client = new Anthropic({ apiKey: key });
@@ -221,7 +254,8 @@ Deno.serve(async (req) => {
       for (let i = 0; i < 3; i++) {
         // deno-lint-ignore no-explicit-any
         const params: any = { model: MODEL, max_tokens: maxTokens, messages, output_config: { effort },
-          tools: [{ type: "web_search_20260318", name: "web_search", max_uses: MAX_SEARCHES, user_location: { type: "approximate", country: "US" } }] };
+          tools: [{ type: "web_search_20260318", name: "web_search", max_uses: MAX_SEARCHES, user_location: { type: "approximate", country: "US" } },
+            { type: "web_fetch_20260318", name: "web_fetch", max_uses: 2, max_content_tokens: 6000 }] };
         msg = await client.messages.stream(params).finalMessage();
         inT += msg.usage?.input_tokens || 0; outT += msg.usage?.output_tokens || 0;
         // deno-lint-ignore no-explicit-any
@@ -243,8 +277,14 @@ Deno.serve(async (req) => {
         // Keep only offers with a price and a link that came back in the search results.
         .filter((o: { price: number | null; url: string }) => o.price != null && /^https:\/\//i.test(o.url) && seen.has(normUrl(o.url)))
         .sort((a: { price: number }, b: { price: number }) => a.price - b.price).slice(0, 5);
-      console.log("price offers kept", offers.length, "of", Array.isArray(r.offers) ? r.offers.length : 0);
-      return json({ result: { label: str(r.label, 140), model: str(r.model, 60), confidence: ["high", "medium", "low"].includes(String(r.confidence)) ? r.confidence : "", note: str(r.note, 240), offers, searches, cost: Math.round(cost * 100000) / 100000 }, model: MODEL });
+      console.log("price offers kept", offers.length, "of", Array.isArray(r.offers) ? r.offers.length : 0, signedIn ? "signed in" : "no sign-in");
+      const result = { label: str(r.label, 140), model: str(r.model, 60), confidence: ["high", "medium", "low"].includes(String(r.confidence)) ? r.confidence : "", note: str(r.note, 240), offers };
+      // Share it for CACHE_HOURS only when prices came back, so a miss can be tried again.
+      if (offers.length && pkey) {
+        const { error: we } = await admin.from("price_cache").upsert({ key: pkey, result, created_at: new Date().toISOString() });
+        if (we) console.error("price cache write failed", we.message);
+      }
+      return json({ result: { ...result, searches, cost: Math.round(cost * 100000) / 100000, checked_at: Date.now() }, model: MODEL });
     } catch (e) {
       const f = failCodeFn(e);
       return json({ error: f.code }, f.status);

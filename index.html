@@ -428,7 +428,7 @@ Rules:
 - Never give a price. You can't see live prices.
 Reply with only JSON: {"label":"","model":"","query":"","brand_domain":"","confidence":"","note":""}`;
  try{if(SAMPLE.price){const r=await SAMPLE.price(facts);const L=str(r?.label,140).trim();
-   const b=fixBp({q:L||[it.brand,it.name].filter(Boolean).join(' '),label:L,model:str(r?.model,60).trim(),site:'',conf:r?.confidence,note:str(r?.note,240).trim().replace(/\$\s?\d[\d,.]*/g,'').trim(),at:Date.now(),offers:(Array.isArray(r?.offers)?r.offers:[]).map(o=>({...o,stock:o?.in_stock}))});
+   const b=fixBp({q:L||[it.brand,it.name].filter(Boolean).join(' '),label:L,model:str(r?.model,60).trim(),site:'',conf:r?.confidence,note:str(r?.note,240).trim().replace(/\$\s?\d[\d,.]*/g,'').trim(),at:typeof r?.checked_at==="number"&&r.checked_at>0?r.checked_at:Date.now(),offers:(Array.isArray(r?.offers)?r.offers:[]).map(o=>({...o,stock:o?.in_stock}))});
    BPQ.delete(id);if(!b){render();toast('Couldn\'t find prices for that item. Add a brand or model under Details and try again.',false);return}
    if(S.items[id])mutate(s=>{if(s.items[id])s.items[id].bp=b},null,false);else render();return}
   const r=await SAMPLE.best(facts);

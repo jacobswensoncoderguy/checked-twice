@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live prices · Checked Twice</title>
+<meta name="description" content="Checked Twice live price check: today's lowest prices for one present, with a link to each store.">
+<meta name="theme-color" content="#a61e22">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quick, plain answer to one question, "where is this cheapest today?"
+   IDEA: a store receipt; the item at the top, the prices as lines, lowest first
+   PICTURE: the price list itself
+   COLOUR and TYPE: Checked Twice red and pine on white, Archivo and Inter, same as the app
+   LAYOUT: one column, item, prices, store links, note */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141011);--ink:light-dark(#1d1416,#f3ecec);--mute:light-dark(#6b5c5f,#b9a9ac);--card:light-dark(#fbf7f6,#1f1819);--line:light-dark(#ead9d6,#3a2c2e);--cran:#a61e22;--pine:light-dark(#1d4a37,#5fae8a);--warn:light-dark(#9a5b00,#f0b458);--bad:light-dark(#b3141c,#ff8078);--head:light-dark(#a61e22,#ffa09a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--cran);color:#fff;padding:14px max(5vw,16px)}
+header a{color:#fff;text-decoration:none;font:800 20px/1.1 Archivo,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px max(5vw,16px) 48px}
+h1{font:800 clamp(24px,5vw,32px)/1.1 Archivo,system-ui,sans-serif;margin:0 0 6px;color:var(--head);text-wrap:balance}
+.m{color:var(--mute);font-size:14px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:18px}
+ul{list-style:none;padding:0;margin:0}
+li{padding:11px 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+li:first-child{border-top:0}
+li a{color:var(--ink);font-weight:600}
+li b{font:800 20px/1 Archivo,system-ui,sans-serif;color:var(--pine);white-space:nowrap}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--pine)}
+.tag.warn{color:var(--warn)}
+.shops{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.shops a{border:1px solid var(--line);border-radius:999px;padding:8px 14px;color:var(--ink);text-decoration:none;font-size:14px;min-height:40px;display:inline-flex;align-items:center}
+button{font:600 16px Inter,system-ui,sans-serif;background:var(--cran);color:#fff;border:0;border-radius:12px;padding:12px 18px;min-height:44px;margin-top:16px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.err{color:var(--bad)}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--cran);border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<header><a href="./">Checked Twice</a></header>
+<main>
+<h1 id="t">Live prices</h1>
+<p class="m" id="sub">Today's lowest prices for one present, from a web search.</p>
+<div id="out" class="card" aria-live="polite"><span class="spin"></span>Checking prices… this can take up to a minute.</div>
+<p class="m" style="margin-top:18px">Checked Twice searches the web for this exact item and lists the lowest prices it finds, with whether the seller is the brand, a known store or a marketplace seller. Prices change, so check the store before you buy. Nothing is bought.</p>
+</main>
+<script>
+{
+const SB_URL='https://jqnjkipqkijndesrhnxe.supabase.co',SB_KEY='sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const https=u=>{try{return new URL(u).protocol==='https:'}catch(e){return false}};
+const money=n=>'$'+Number(n).toFixed(2);
+const P=new URLSearchParams(location.search),g=(k,n)=>(P.get(k)||'').slice(0,n).trim();
+const facts={name:g('name',140),brand:g('brand',60),color:g('color',40),size:g('size',40),store:g('store',80),link:g('link',500),notes:g('notes',400)};
+const out=document.getElementById('out');
+const title=[facts.brand,facts.name].filter(Boolean).join(' ');
+if(title){document.getElementById('t').textContent=title;document.title=title+' · Live prices'}
+const MSG={rate_limited:'Today\'s price checks are used up. Try again tomorrow.',web_search_off:'Web search isn\'t switched on for this app\'s Claude account yet. The app owner needs to turn it on.',no_credits:'The app\'s Claude account is out of credits. The app owner needs to add some.',key_invalid:'The app\'s Claude key isn\'t working. The app owner needs to fix it.',sampling_disabled:'Price checks aren\'t set up yet.'};
+function shops(q){const e=encodeURIComponent(q);return[['Google Shopping','https://www.google.com/search?tbm=shop&q='+e],['eBay','https://www.ebay.com/sch/i.html?_nkw='+e],['Amazon','https://www.amazon.com/s?k='+e],['Walmart','https://www.walmart.com/search?q='+e]].map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}
+async function run(){
+ if(!facts.name){out.innerHTML='<p class="err">No present was given to check. Open this from Find best price on a present.</p>';return}
+ out.innerHTML='<span class="spin"></span>Checking prices… this can take up to a minute.';
+ let r,j=null;
+ try{r=await fetch(SB_URL+'/functions/v1/ai',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({mode:'price',facts})});j=await r.json()}catch(e){}
+ if(!r||!r.ok||!j||j.error){const c=j&&j.error;out.innerHTML=`<p class="err">${esc(MSG[c]||'The price check didn\'t work. Try again in a minute.')}</p><button type="button" id="again">Try again</button><div class="shops">${shops(title)}</div>`;document.getElementById('again').onclick=run;return}
+ const x=j.result||{},offers=(Array.isArray(x.offers)?x.offers:[]).filter(o=>o&&https(o.url)&&typeof o.price==='number').slice(0,5);
+ const when=typeof x.checked_at==='number'?new Date(x.checked_at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+ const label=String(x.label||'').slice(0,140);
+ out.innerHTML=`${label?`<p style="margin:0 0 8px;font-weight:600">${esc(label)}${x.model?` <span class="m" style="display:inline">(model ${esc(String(x.model).slice(0,60))})</span>`:''}</p>`:''}
+ ${offers.length?`<ul>${offers.map(o=>`<li><b>${money(o.price)}</b><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(String(o.store||'Store').slice(0,60))}</a>${o.seller&&String(o.seller).toLowerCase()!==String(o.store).toLowerCase()?`<span class="m">sold by ${esc(String(o.seller).slice(0,60))}</span>`:''}${o.legit==='authorized'?'<span class="tag">authorized seller</span>':o.legit==='marketplace'?'<span class="tag warn">marketplace seller</span>':''}${o.in_stock===false?'<span class="tag warn">out of stock</span>':''}</li>`).join('')}</ul>`:'<p>No prices for this exact item came back from the search. Try the stores below, or add a brand or model to the present.</p>'}
+ <p class="m" style="margin-top:10px">From a web search${when?' on '+esc(when):''}. Prices change, so check the store before you buy.${x.note?' '+esc(String(x.note).slice(0,240)):''}</p>
+ <p class="m" style="margin-top:12px">Search more stores</p><div class="shops">${shops(label||title)}</div>`}
+run();
+}
+</script>
+</body>
+</html>
