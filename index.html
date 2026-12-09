@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="ct-build" content="2026-12-09.15">
+<meta name="ct-build" content="2026-12-09.16">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checked Twice</title>
 <meta name="description" content="Checked Twice: a shared Christmas gift checklist for your household.">
@@ -388,10 +388,33 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 .cafor{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .cafor button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:22px;background:var(--bg);color:var(--ink);font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
 .cafor button[aria-pressed=true]{border:2px solid var(--pc,var(--cran));background:var(--pt,var(--card));color:var(--pc,var(--cran))}
-.cam{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.cam{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;margin:0 0 14px}
 .cam button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:92px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 .cam button[aria-pressed=true]{background:var(--pine);border-color:var(--pine);color:var(--bg)}
 .cam svg{width:26px;height:26px}
+.cbp .cpn{margin:0 0 10px;font-weight:600;color:var(--mute)}
+.cpl{list-style:none;margin:0 0 14px;padding:0}
+.cpc{margin:0 0 16px;padding-left:20px}
+.cpc li{margin:0 0 6px;overflow-wrap:anywhere}
+.cpr{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.cpr img,.cpi{flex:none;width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:700}
+.cpr>div{min-width:0;flex:1}
+.cpr b{display:block;overflow-wrap:anywhere}
+.cpr span{display:block;color:var(--mute);font-size:14px}
+.cp-unsure b{color:var(--cran)}
+.cpb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cpb button,.cpls button{min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);color:var(--ink);font:600 14px Inter,system-ui,sans-serif;cursor:pointer;text-align:left}
+.cpb .cpy{background:var(--pine);border-color:var(--pine);color:var(--bg)}
+.cpls{display:flex;flex-direction:column;gap:6px;margin:0 0 8px}
+.cpls small{display:block;color:var(--mute);font-weight:400}
+.cpp{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:14px}
+.cpnl{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;color:var(--mute)}
+.cpnl input{min-height:50px;border-radius:14px;border:1px solid var(--line);padding:0 14px;font:17px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);min-width:0}
+.cpgo,.cpf .cpy{width:100%;min-height:56px;border:0;border-radius:28px;background:var(--cran);color:#fff;font:600 17px Inter,system-ui,sans-serif;cursor:pointer;text-align:center}
+.cpgo:disabled{opacity:.45;cursor:default}
+.cpf{flex-direction:column}
+.cpf button{width:100%;min-height:52px;text-align:center}
+.cbp button:focus-visible,.cbp input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .caf label{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;font-weight:600;font-size:14px;color:var(--mute)}
 .caf input{min-height:50px;border-radius:14px;border:1px solid var(--line);padding:0 14px;font:17px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);min-width:0}
 .caf .cae{margin:0 0 10px;color:var(--cran);font-weight:600}
@@ -734,7 +757,7 @@ function closeCpq(){if(!cpq||cpq.hidden)return;cpq.hidden=true;const f=cpq.__f;c
 
 /* One way to add: who it's for, then Take a photo, Paste a link or Type it. Each person's own add form on the page does the saving,
    so the same checks, limits and privacy apply. Take a photo opens that person's own photo reader. */
-const CAM={photo:[IC.cam,'Take a photo'],link:[I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),'Paste a link'],type:[I('<path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/>'),'Type it']};
+const CAM={photo:[IC.cam,'Take a photo'],link:[I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),'Paste a link'],type:[I('<path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/>'),'Type it'],many:[I('<rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/><path d="M7 17l4-4 3 3 2-2 4 4"/>'),'Match photos']};
 function adders(){const out=[];document.querySelectorAll('section.boy').forEach((s,si)=>{const f=[...s.querySelectorAll('form.af,form.pvf')].find(f=>f.closest('section.boy')===s&&f.elements.name&&!f.elements.name.disabled);if(f)out.push({id:s.id,n:secName(s),pp:'pp'+(si%6)})});return out}
 const adderForm=id=>{const s=document.getElementById(id);return s?[...s.querySelectorAll('form.af,form.pvf')].find(f=>f.closest('section.boy')===s&&f.elements.name&&!f.elements.name.disabled):null};
 let AD={who:'',m:'type',t:[]};
@@ -743,7 +766,7 @@ function openAdd(){if(P.v!=='clean')return false;const a=adders();if(!a.length)r
   cas.addEventListener('click',e=>{if(e.target===cas||e.target.closest('[data-cax]')){closeAdd();return}const b=e.target.closest('button');if(!b)return;
    if(b.dataset.cat){const k=b.dataset.cat;AD.t=AD.t.includes(k)?AD.t.filter(y=>y!==k):[...AD.t,k];drawAdd('[data-cat="'+cssq(k)+'"]')}
    else if(b.dataset.caf!=null){AD.who=b.dataset.caf;drawAdd('[data-caf="'+cssq(AD.who)+'"]')}
-   else if(b.dataset.cam){if(b.dataset.cam==='photo'){const f=adderForm(AD.who),d=f&&f.closest('details'),pb=d&&d.querySelector('[data-go=photo],[data-imp=photo]');closeAdd();if(pb){if(d)d.open=true;pb.click()}return}AD.m=b.dataset.cam;drawAdd('[data-cam="'+AD.m+'"]')}});
+   else if(b.dataset.cam){if(b.dataset.cam==='many'){closeAdd();pickPhotos();return}if(b.dataset.cam==='photo'){const f=adderForm(AD.who),d=f&&f.closest('details'),pb=d&&d.querySelector('[data-go=photo],[data-imp=photo]');closeAdd();if(pb){if(d)d.open=true;pb.click()}return}AD.m=b.dataset.cam;drawAdd('[data-cam="'+AD.m+'"]')}});
   cas.addEventListener('keydown',e=>{if(e.key==='Escape')closeAdd()});
   cas.addEventListener('submit',e=>{e.preventDefault();sendAdd()})}
  if(!a.some(x=>x.id===AD.who))AD.who=a.some(x=>x.id===FIL)?FIL:a[0].id;AD.m='type';
@@ -754,7 +777,7 @@ function drawAdd(fx){const a=adders(),w=a.find(x=>x.id===AD.who)||a[0],keep={};A
  const fld=(n,l,t)=>`<label>${l}<input name="${n}"${t||''} autocomplete="off" value="${esc(keep[n]||'')}"></label>`;
  cas.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="casH"><div class="cah"><h2 id="casH">Add a present</h2><button type="button" data-cax aria-label="Close">${IC.x}</button></div>
 <p class="cal" id="casF">For</p><div class="cafor" role="group" aria-labelledby="casF">${a.map(x=>`<button type="button" class="${x.pp}" data-caf="${esc(x.id)}" aria-pressed="${x.id===w.id}">${esc(x.n)}</button>`).join('')}</div>
-<div class="cam" role="group" aria-label="How to add">${Object.keys(CAM).filter(k=>k!=='photo'||pb).map(k=>`<button type="button" data-cam="${k}"${k==='photo'?(pb.getAttribute('aria-disabled')==='true'||pb.disabled?' aria-disabled="true"':''):` aria-pressed="${AD.m===k}"`}>${CAM[k][0]}<span>${CAM[k][1]}</span></button>`).join('')}</div>
+<div class="cam" role="group" aria-label="How to add">${Object.keys(CAM).filter(k=>k!=='photo'||pb).map(k=>`<button type="button" data-cam="${k}"${k==='photo'?(pb.getAttribute('aria-disabled')==='true'||pb.disabled?' aria-disabled="true"':''):k==='many'?'':` aria-pressed="${AD.m===k}"`}>${CAM[k][0]}<span>${CAM[k][1]}</span></button>`).join('')}</div>
 <form class="caf ${w.pp}" novalidate>${AD.m==='link'?fld('url','Link',' type="url" inputmode="url" placeholder="https://"'):''}${fld('name','What is it?',' maxlength="120"')}${fld('price','Price (optional)',' inputmode="decimal" placeholder="$"')}${adderForm(w.id)&&adderForm(w.id).querySelector('input[name=tag]')?`<div class="cdt" role="group" aria-label="Tags">${MKS.map(([k,l])=>`<button type="button" data-cat="${k}" aria-pressed="${AD.t.includes(k)}">${k==='star'?IC.star:''}${l}</button>`).join('')}</div>`:''}<p class="cae" role="alert"></p><button type="submit">Add for ${esc(w.n)}</button></form></div>`;
  if(fx){const b=cas.querySelector(fx);if(b)b.focus()}}
 function closeAdd(){if(!cas||cas.hidden)return;cas.hidden=true;const f=cas.__f;cas.__f=null;if(f&&f.isConnected&&f.focus)f.focus()}
@@ -768,6 +791,82 @@ function sendAdd(){const v=n=>{const i=cas.querySelector('.caf input[name="'+n+'
  setTimeout(()=>{const m=pe&&pe.isConnected?pe.textContent.trim():'';if(m&&!/^Saving/.test(m)){er.textContent=m;return}
   const who=(adders().find(x=>x.id===AD.who)||{}).n||'';closeAdd();say('Added for '+who+': '+name);AD.m='type';
   for(const i of cas.querySelectorAll('.caf input'))i.value='';tick()},300)}
+
+/* Match photos (Jake, Dec 9): pick several photos at once. Claude reads each one and the app pairs it with a present by name.
+   Sure matches are paired; the rest ask: Add as new present, or Assign to a person and present. Nothing is saved until Confirm pairing.
+   Only presents the person may add a photo to are offered, and photos are saved through each present's own photo control. */
+let PR=null,cbp=null,pin=null;
+const STOP=new Set('the and for with men mens women womens kids boys girls size pack new from set'.split(' '));
+const toks=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w.length>2&&!STOP.has(w));
+function score(a,x){const A=new Set(a),B=[...new Set(toks(x.name+' '+x.sub))];if(!A.size||!B.length)return 0;let n=0;for(const w of B)if(A.has(w))n++;return n/Math.min(A.size,B.length)}
+const until=(f,ms)=>new Promise(r=>{const t0=Date.now();(function p(){if(f())return r(true);if(Date.now()-t0>ms)return r(false);setTimeout(p,200)})()});
+function thumb(f){return new Promise(res=>{setTimeout(()=>res(''),4000);const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{try{const s=96/Math.max(im.naturalWidth,im.naturalHeight,1),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.7))}catch(e){res('')}URL.revokeObjectURL(u)};im.onerror=()=>{URL.revokeObjectURL(u);res('')};im.src=u})}
+const cands=()=>EVERY.filter(x=>x.up);
+function pickPhotos(){if(!pin){pin=document.createElement('input');pin.type='file';pin.accept='image/*';pin.multiple=true;pin.hidden=true;pin.setAttribute('aria-label','Pick photos to match');document.body.append(pin);
+  pin.addEventListener('change',()=>{const fs=[...pin.files].filter(f=>/^image\//.test(f.type||'image/'));pin.value='';if(fs.length)openPair(fs)})}pin.click()}
+async function openPair(fs){const over=fs.length>20;fs=fs.slice(0,20);
+ if(!cbp){cbp=document.createElement('div');cbp.className='cas cbp';cbp.hidden=true;document.body.append(cbp);
+  cbp.addEventListener('click',onPair);cbp.addEventListener('input',e=>{const i=e.target.closest('[data-cpnm]');if(i&&PR&&PR.pick)PR.pick.nm=i.value});
+  cbp.addEventListener('keydown',e=>{if(e.key==='Escape'&&!(PR&&PR.busy))closePair()})}
+ PR={rows:fs.map(f=>({f,t:'',st:'read',k:'',nm:'',sid:'',alt:[]})),pick:null,conf:false,busy:false,over};
+ cbp.__f=document.activeElement;cbp.hidden=false;drawPair();const h=cbp.querySelector('h2');if(h){h.tabIndex=-1;h.focus()}
+ const see=typeof window.ctSee==='function'?window.ctSee:null,used=new Map();
+ for(const r of PR.rows){const P0=PR;r.t=await thumb(r.f);let got=null;if(see){try{got=await see(r.f)}catch(e){got=null}}if(PR!==P0)return;
+  const g=got&&typeof got==='object'?got:{},a=toks([g.name,g.brand,g.color].join(' '));r.nm=String(g.name||'').trim().slice(0,120);
+  const sc=cands().map(x=>({x,s:score(a,x)})).filter(o=>o.s>0).sort((p,q)=>q.s-p.s),b=sc[0],c=sc[1];
+  r.alt=sc.slice(0,2).map(o=>o.x.k);
+  if(b&&b.s>=.6&&(!c||b.s-c.s>=.2)&&!(used.get(b.x.k)>=b.s)){if(used.has(b.x.k)){const o=PR.rows.find(y=>y.k===b.x.k&&y.st==='sure');if(o)o.st='unsure',o.k=''}used.set(b.x.k,b.s);r.st='sure';r.k=b.x.k}else r.st='unsure';
+  drawPair()}}
+function closePair(){if(!cbp||cbp.hidden)return;cbp.hidden=true;PR=null;const f=cbp.__f;cbp.__f=null;if(f&&f.isConnected&&f.focus)f.focus()}
+const xOf=k=>EVERY.find(x=>x.k===k);
+function pLine(r,i){const x=r.k&&xOf(r.k),btn=(d,l,c)=>`<button type="button" data-${d}="${i}"${c?' class="'+c+'"':''}>${l}</button>`;
+ if(r.st==='read')return{b:'Reading…',d:'',a:''};
+ if(r.st==='skip')return{b:'Skipped',d:'This photo won\'t be saved.',a:btn('cpun','Undo')};
+ if(r.st==='new'){const w=adders().find(y=>y.id===r.sid);return{b:'New present for '+(w?w.n:'')+': '+r.nm,d:'Added as a present to get.',a:btn('cpas','Change')+btn('cpsk','Skip')}}
+ if(r.st==='sure'&&x)return{b:x.sec+': '+x.name,d:x.ph?'Matched. Replaces its photo.':'Matched.',a:btn('cpas','Change')+btn('cpsk','Skip')};
+ const alt=r.alt.map(xOf).filter(Boolean);
+ return{b:'Not sure which present',d:r.nm?'Looks like: '+r.nm:'I couldn\'t read this one.',a:alt.map(y=>`<button type="button" data-cpk="${i}" data-k="${esc(y.k)}">${esc(y.sec+': '+y.name)}</button>`).join('')+btn('cpnw','Add as new present')+btn('cpas','Assign to…')+btn('cpsk','Skip')}}
+function pPick(i){const p=PR.pick;if(!p||p.i!==i)return'';
+ if(p.m==='new'){const a=adders();return`<div class="cpp"><p class="cal">Add as a new present for</p><div class="cafor">${a.map(y=>`<button type="button" class="${y.pp}" data-cpsid="${esc(y.id)}" aria-pressed="${y.id===p.sid}">${esc(y.n)}</button>`).join('')}</div>
+<label class="cpnl">What is it?<input data-cpnm maxlength="120" value="${esc(p.nm)}"></label><div class="cpb"><button type="button" class="cpy" data-cpnew="${i}">Add for ${esc((a.find(y=>y.id===p.sid)||{}).n||'')}</button><button type="button" data-cpcl>Cancel</button></div></div>`}
+ const cs=cands(),secs=[];for(const x of cs)if(!secs.some(s=>s.id===x.sid))secs.push({id:x.sid,n:x.sec,pp:x.pp});
+ return`<div class="cpp"><p class="cal">Assign to</p><div class="cafor">${secs.map(s=>`<button type="button" class="${s.pp}" data-cpsid="${esc(s.id)}" aria-pressed="${s.id===p.sid}">${esc(s.n)}</button>`).join('')}</div>
+${p.sid?`<div class="cpls">${cs.filter(x=>x.sid===p.sid).map(x=>`<button type="button" data-cpk="${i}" data-k="${esc(x.k)}">${esc(x.name)}${x.ph?'<small>Has a photo</small>':''}</button>`).join('')}</div>`:''}<div class="cpb"><button type="button" data-cpcl>Cancel</button></div></div>`}
+function drawPair(fx){if(!cbp||!PR)return;const rs=PR.rows,rd=rs.filter(r=>r.st==='read').length,sure=rs.filter(r=>r.st==='sure').length,un=rs.filter(r=>r.st==='unsure').length;
+ const st=rd?`Reading ${rs.length-rd+1} of ${rs.length}…`:PR.busy?PR.busy:`${sure} matched${un?`, ${un} need${un===1?'s':''} you`:''}.`+(PR.over?' I took the first 20 photos.':'');
+ const plan=rs.map((r,i)=>{const x=r.k&&xOf(r.k);return r.st==='sure'&&x?`<li>Photo ${i+1} goes on ${esc(x.sec+': '+x.name)}${x.ph?' (replaces its photo)':''}</li>`:r.st==='new'?`<li>Photo ${i+1} becomes a new present for ${esc((adders().find(y=>y.id===r.sid)||{}).n||'')}: ${esc(r.nm)}</li>`:`<li>Photo ${i+1} is not saved</li>`}).join('');
+ cbp.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="cbpH"><div class="cah"><h2 id="cbpH">${PR.conf?'Confirm pairing':'Match photos'}</h2>${PR.busy?'':`<button type="button" data-cpx aria-label="Close">${IC.x}</button>`}</div>
+${PR.conf?`<p>Nothing is saved until you confirm.</p><ul class="cpc">${plan}</ul><div class="cpb cpf"><button type="button" class="cpy" data-cpok>Confirm pairing</button><button type="button" data-cpbk>Go back</button></div>`:
+`<p class="cpn" role="status">${esc(st)}</p><ul class="cpl">${rs.map((r,i)=>{const l=pLine(r,i);return`<li class="cpr cp-${r.st}">${r.t?`<img alt="Photo ${i+1}" src="${esc(r.t)}">`:`<span class="cpi">${i+1}</span>`}<div><b>${esc(l.b)}</b>${l.d?`<span>${esc(l.d)}</span>`:''}${PR.busy?'':`<div class="cpb">${l.a}</div>${pPick(i)}`}</div></li>`}).join('')}</ul>
+${PR.busy?'':`<button type="button" class="cpgo" data-cpgo${rd||!rs.some(r=>r.st==='sure'||r.st==='new')?' disabled':''}>Confirm pairing</button>`}`}</div>`;
+ if(fx){const b=cbp.querySelector(fx);if(b)b.focus()}}
+function onPair(e){if(!PR)return;if(e.target===cbp&&!PR.busy){closePair();return}const b=e.target.closest('button');if(!b||PR.busy)return;const d=b.dataset,r=i=>PR.rows[+i];
+ if(d.cpx!=null){closePair();return}
+ if(d.cpsk!=null){r(d.cpsk).st='skip';r(d.cpsk).k='';PR.pick=null}
+ else if(d.cpun!=null){const o=r(d.cpun);o.st=o.k?'sure':'unsure'}
+ else if(d.cpas!=null){PR.pick={i:+d.cpas,m:'as',sid:''}}
+ else if(d.cpnw!=null){const a=adders();PR.pick={i:+d.cpnw,m:'new',sid:(a.find(y=>y.id===FIL)||a[0]||{}).id||'',nm:r(d.cpnw).nm}}
+ else if(d.cpsid!=null&&PR.pick){PR.pick.sid=d.cpsid}
+ else if(d.cpcl!=null){PR.pick=null}
+ else if(d.cpk!=null){const o=r(d.cpk);for(const y of PR.rows)if(y!==o&&y.st==='sure'&&y.k===d.k){y.st='unsure';y.k=''}o.st='sure';o.k=d.k;PR.pick=null}
+ else if(d.cpnew!=null){const o=r(d.cpnew),p=PR.pick,nm=(p.nm||'').trim();if(!nm||!p.sid){const i=cbp.querySelector('[data-cpnm]');if(i)i.focus();return}o.st='new';o.sid=p.sid;o.nm=nm.slice(0,120);o.k='';PR.pick=null}
+ else if(d.cpgo!=null){PR.conf=true;PR.pick=null;drawPair('[data-cpok]');return}
+ else if(d.cpbk!=null){PR.conf=false;drawPair('[data-cpgo]');return}
+ else if(d.cpok!=null){applyPair();return}
+ else return;
+ drawPair(b.dataset.cpsid!=null?'[data-cpsid="'+cssq(b.dataset.cpsid)+'"]':null)}
+const phSrc=k=>{const e=find(k),i=e&&e.querySelector('.phb img');return i?i.getAttribute('src')||'':''};
+async function attach(k,f){const was=phSrc(k);if(!upOf(find(k)))return false;upload(k,f);return until(()=>{const s=phSrc(k);return!!s&&s!==was},25000)}
+async function applyPair(){const P0=PR,todo=PR.rows.filter(r=>r.st==='sure'||r.st==='new');let ok=0,add=0,bad=0,n=0;PR.conf=false;
+ for(const r of todo){if(PR!==P0)return;PR.busy=`Saving ${++n} of ${todo.length}…`;drawPair();
+  if(r.st==='new'){const f=adderForm(r.sid);if(!f){bad++;continue}const before=new Set(rows().map(x=>x.k));
+   const set=(nm,v)=>{const e=f.elements[nm];if(e)e.value=v};set('name',r.nm);set('price','');set('url','');set('store','');set('status','will');
+   f.querySelectorAll('input[name=star],input[name=tag]').forEach(c=>{c.checked=false});
+   if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+   let nk='';await until(()=>{const x=rows().find(y=>!before.has(y.k)&&(y.s.id||'')===r.sid);if(x)nk=x.k;return!!nk},15000);
+   if(!nk){bad++;continue}add++;r.k=nk}
+  if(await attach(r.k,r.f))ok++;else bad++;PEND=null}
+ if(PR!==P0)return;closePair();tick();say(`Saved ${ok} photo${ok===1?'':'s'}`+(add?`, added ${add} present${add===1?'':'s'}`:'')+(bad?`. ${bad} didn't save; add ${bad===1?'it':'them'} from the card.`:'.'))}
 
 const pick=l=>{for(const s of l){const e=$(s);if(e&&e.getClientRects().length)return e}for(const s of l){const e=$(s);if(e)return e}return null};
 const B=[['list','List',IC.list],
@@ -1361,6 +1460,8 @@ function photoDlg(sec,o={}){setDef(sec||'');RCPT=null;
  <div class="bar"><button class="btn" type="button" id="go" disabled>Read it</button><span class="err" id="ie" role="alert"></span></div><div id="ist"></div>`);
  let files=[];$('#pf1').addEventListener('change',e=>{files=(o.camera?[...files,...e.target.files]:[...e.target.files]).slice(0,max);if(o.camera)e.target.value='';$('#th').innerHTML='';for(const f of files){const i=document.createElement('img');i.alt='Selected picture';i.src=URL.createObjectURL(f);i.onload=()=>URL.revokeObjectURL(i.src);$('#th').append(i)}$('#go').disabled=!files.length;if(!o.camera&&e.target.files.length>max)$('#ie').textContent=`Only the first ${max} were kept.`});
  $('#go').addEventListener('click',()=>{DEF_SEC=$('#pfor').value;RCPT=o.receipt?files:null;askClaude({images:files,hint:$('#hint').value.trim()})})}
+/* Match photos (Dec 9): reads one photo for the shared pairing step, through the same read as Add from a photo. */
+window.ctSee=async f=>{if(!SAMPLE||!PHOTO)return null;const r=await SAMPLE.read({images:[f],hint:'One photo of a single gift: give one row for the main product.',people:[]});return r&&Array.isArray(r.items)?r.items[0]||null:null};
 async function askClaude({text,images,hint,strong}){LASTASK={text,images,hint};const st=$('#ist'),go=$('#go');$('#ie').textContent='';go.disabled=true;ctl=new AbortController();
  st.innerHTML='<p class="m"><span class="spin"></span>Claude is reading it. This can take up to a minute. <button type="button" class="lnk" id="stop">Stop</button></p>';$('#stop').onclick=()=>ctl&&ctl.abort();
  const names=S.people.map(p=>p.name),forced=DEF_SEC&&!DEF_SEC.startsWith('_')?PM()[DEF_SEC]?.name:'';
