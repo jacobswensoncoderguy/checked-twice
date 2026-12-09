@@ -128,17 +128,37 @@ async function loadMembers(){
 function memberName(uid){const p=cache.people.find(x=>x.member===uid);if(p)return p.name;const m=MEM.find(x=>x.id===uid);return m?(m.email.split('@')[0]||'a member'):'a member'}
 
 /* ---------- data: items ---------- */
+/* A parent's buy on a child's wish goes on the parent's own copy (id "w~" + the wish's id), so the child never
+   sees it was bought or set to won't buy. The server hides the copy from anyone the wish is hidden from. */
+const WP='w~',isPar=()=>{const h=cur();return h.lk==='family'&&h.me==='parent'};let KIDS=new Set();
 async function fetchItems(){
- const {data,error}=await sb.from('items').select('id,data,is_private,created_by,hides,hidden_from').eq('household_id',HID);
+ const [{data,error},k]=await Promise.all([sb.from('items').select('id,data,is_private,created_by,hides,hidden_from').eq('household_id',HID),
+  isPar()?sb.from('household_members').select('user_id').eq('household_id',HID).eq('kind','child'):Promise.resolve({data:[]})]);
  if(error)throw errOf(error);
+ KIDS=new Set((k.data||[]).map(r=>r.user_id));
  cache.items=new Map();cache.mine=new Set();
- for(const r of data||[]){cache.items.set(r.id,{...(r.data||{}),pv:!!r.is_private,hx:r.hidden_from||[],hs:r.hides||{},mine:r.created_by===USER.id});if(r.created_by===USER.id)cache.mine.add(r.id)}
+ for(const r of data||[]){cache.items.set(r.id,{...(r.data||{}),pv:!!r.is_private,hx:r.hidden_from||[],hs:r.hides||{},mine:r.created_by===USER.id,kid:KIDS.has(r.created_by)});if(r.created_by===USER.id)cache.mine.add(r.id)}
  return cache.items}
+/* What the page sees: a child's wish shows bought or won't buy from its copy, and the copy itself stays out of sight
+   while the wish is there. A copy whose wish was removed shows on its own, so the purchase isn't lost. */
+function viewItem(id){const d=cache.items.get(id);if(!d)return;const c=d.kid&&cache.items.get(WP+id);if(!c)return d;const {kid,...v}=d;return{...v,got:c.got||{},d:c.d||'will'}}
+const viewIds=()=>[...cache.items.keys()].filter(id=>!(id.startsWith(WP)&&cache.items.has(id.slice(WP.length))));
+/* True when nothing the page shows changed on the wish itself (empty and missing count as the same). */
+const blank=v=>v==null||v===''||v===0||v===false||(Array.isArray(v)?!v.length:typeof v==='object'&&!Object.keys(v).length);
+const sameWish=(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].every(k=>['id','pv','mine','hx','hs','kid','got','d'].includes(k)||(blank(a[k])&&blank(b[k]))||canon(a[k])===canon(b[k]));
 async function writeItem(id,d){
  busy.items++;
  try{
-  if(d===null){const {error}=await sb.from('items').delete().eq('household_id',HID).eq('id',id);if(error)throw errOf(error);cache.items.delete(id);return}
-  const {pv,mine,hx,hs,...data}=d,old=cache.items.get(id);
+  if(d===null){const {error}=await sb.from('items').delete().eq('household_id',HID).in('id',cache.items.has(WP+id)?[id,WP+id]:[id]);if(error)throw errOf(error);cache.items.delete(id);cache.items.delete(WP+id);return}
+  const {pv,mine,hx,hs,kid,...data}=d,old=cache.items.get(id);
+  if(old?.kid&&isPar()&&!id.startsWith(WP)){
+   /* Bought and won't buy go on the copy; anything else (name, price, link) goes on the wish itself. */
+   const v=viewItem(id),secret=x=>JSON.stringify([x.got||{},x.d||'will']);
+   if(secret(data)!==secret(v)){const c=cache.items.get(WP+id),{pv:_a,mine:_b,hx:_c,hs:_d,kid:_e,...base}=old;
+    const cd={...base,...data,wish:id};const {error}=await sb.from('items').upsert({household_id:HID,id:WP+id,data:cd},{onConflict:'household_id,id'});if(error)throw errOf(error);
+    cache.items.set(WP+id,{...cd,pv:false,hx:c?.hx||old.hx||[],hs:c?.hs||{},mine:!c||!!c.mine});if(!c)cache.mine.add(WP+id)}
+   data.got=old.got||{};data.d=old.d||'will';
+   if(sameWish(data,old))return}
   const exists=!!old,isMine=!exists||cache.mine.has(id);
   const row={household_id:HID,id,data};
   /* Only the member who added a present chooses who sees it; the server refuses anyone else. */
@@ -146,14 +166,14 @@ async function writeItem(id,d){
   if(JSON.stringify(data).length>190000)throw Object.assign(new Error('too big'),{code:'quota_exceeded'});
   const {error}=await sb.from('items').upsert(row,{onConflict:'household_id,id'});
   if(error)throw errOf(error);
-  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:isMine?Object.keys(row.hides):old?.hx||[],hs:old?.hs||{},mine:isMine});if(!exists)cache.mine.add(id)
+  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:isMine?Object.keys(row.hides):old?.hx||[],hs:old?.hs||{},mine:isMine,kid:!!old?.kid});if(!exists)cache.mine.add(id)
  }finally{busy.items--}}
 
 /* ---------- live updates ---------- */
 const subs={prof:new Set(),items:new Set()};let chan=null;const tm={};
 function later(kind,fn,ms=350){clearTimeout(tm[kind]);tm[kind]=setTimeout(async()=>{if(busy[kind==='items'?'items':'prof']){later(kind,fn,500);return}try{await fn()}catch(e){}},ms)}
 const emitProf=()=>{const d=merged();for(const s of subs.prof)s.cb({exists:true,data:()=>JSON.parse(JSON.stringify(d)),metadata:{fromCache:false}})};
-const emitItems=()=>{const docs=[...cache.items].map(([id,d])=>({id,data:()=>JSON.parse(JSON.stringify(d))}));for(const s of subs.items)s.cb({docs,metadata:{fromCache:false}})};
+const emitItems=()=>{const docs=viewIds().map(id=>({id,data:()=>JSON.parse(JSON.stringify(viewItem(id)))}));for(const s of subs.items)s.cb({docs,metadata:{fromCache:false}})};
 const refetchProf=()=>later('prof',async()=>{await fetchProfile();emitProf()});
 const refetchItems=()=>later('items',async()=>{await fetchItems();emitItems()});
 function live(){if(chan)return;
@@ -179,7 +199,7 @@ async function rcGet(key){for(const folder of ['shared',USER.id]){const {data,er
 /* ---------- the db object the page expects ---------- */
 function docRef(path){
  if(/\/rc\/[^/]+$/.test(path)){const key=path.split('/').pop();return{path,set:d=>rcSet(key,d),get:()=>rcGet(key),delete:async()=>{}}}
- if(/\/items\/[^/]+$/.test(path)){const id=path.split('/').pop();return{path,set:d=>writeItem(id,d),delete:()=>writeItem(id,null),get:async()=>({exists:cache.items.has(id),data:()=>cache.items.get(id)})}}
+ if(/\/items\/[^/]+$/.test(path)){const id=path.split('/').pop();return{path,set:d=>writeItem(id,d),delete:()=>writeItem(id,null),get:async()=>({exists:cache.items.has(id),data:()=>viewItem(id)})}}
  return{path,set:d=>writeProfile(d),delete:async()=>{},get:async()=>({exists:true,data:()=>merged()}),
   collection:name=>({path:path+'/'+name,doc:id=>docRef(path+'/'+name+'/'+id),onSnapshot:(cb,err)=>{if(name!=='items')return()=>{};const s={cb,err};subs.items.add(s);fetchItems().then(emitItems,err);live();return()=>subs.items.delete(s)}}),
   onSnapshot:(cb,err)=>{const s={cb,err};subs.prof.add(s);fetchProfile().then(emitProf,err);live();return()=>subs.prof.delete(s)}}}
