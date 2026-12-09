@@ -70,7 +70,7 @@ function note(t){const n=document.createElement('div');n.className='ctn';n.setAt
 /* ---------- data: profile (people and tax) ---------- */
 const errOf=e=>{const m=String(e&&(e.message||e.msg)||e||'');const x=new Error(m);x.code=/fetch|network|Failed to|timeout|ECONN|5\d\d/i.test(m)?'unavailable':/JWT|token|session/i.test(m)?'session_expired':'failed';return x};
 const cache={tax:null,people:[],items:new Map(),mine:new Set()};
-let MEM=[];/* other members of this list: {id,email,phones[]} */
+let MEM=[],MEMOK=false;/* other members of this list: {id,email,phones[]}; MEMOK once loaded */
 const busy={prof:0,items:0};
 /* One row per person. The server sends only the people this account may see:
    ones it added, and ones that are neither "only for me" nor hidden from it. */
@@ -83,8 +83,9 @@ async function fetchProfile(){
  return merged()}
 function merged(){return{v:2,people:cache.people.map(({hs,ord,...p})=>p),tax:cache.tax}}
 /* Hides to send: the ones picked, plus ones other members set (only they or the owner can take those off). */
-function hideMap(hf,hs){const o={};for(const u of hf||[])o[u]=true;if(ROLE!=='owner')for(const [u,by] of Object.entries(hs||{}))if(by!==USER.id)o[u]=true;return o}
-const others=hs=>Object.entries(hs||{}).filter(([u,by])=>by!==USER.id).map(([u])=>u);
+/* Jake (Dec 9): only the member who set a hide can take it off. The list owner can once that member has left the list. */
+const locked=hs=>Object.entries(hs||{}).filter(([u,by])=>by!==USER.id&&!(ROLE==='owner'&&MEMOK&&!MEM.some(m=>m.id===by))).map(([u])=>u);
+function hideMap(hf,hs){const o={};for(const u of [...(hf||[]),...locked(hs)])o[u]=true;return o}
 /* Key order differs between what was sent and what the database hands back, so compare with sorted keys. */
 const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v);
 const pdata=({id,pv,hf,hs,by,...r},i)=>({...r,ord:i});
@@ -108,7 +109,7 @@ async function writeProfile(d){
 /* ---------- members, for linking a person on the list to someone's account ---------- */
 async function loadMembers(){
  const [m,i]=await Promise.all([sb.from('household_members').select('user_id,display_name,role').eq('household_id',HID),sb.from('invites').select('accepted_by,email,phone').eq('household_id',HID).not('accepted_by','is',null)]);
- if(m.error)return MEM;
+ if(m.error)return MEM;MEMOK=true;
  const ph={};for(const r of (i.data||[])){if(r.phone)(ph[r.accepted_by]=ph[r.accepted_by]||[]).push(r.phone)}
  MEM=(m.data||[]).filter(r=>r.user_id!==USER.id).map(r=>({id:r.user_id,email:String(r.display_name||''),role:r.role,phones:ph[r.user_id]||[]}));
  return MEM}
@@ -256,12 +257,12 @@ async function whoSees(){const s=sheet('<h2 id="cthT">Who sees what</h2><p class
  <h3>Presents you hid</h3>${itl?`<ul class="ctul">${itl}</ul>`:'<p class="m">None. To hide one present, open Edit details on it and use Who can see this present.</p>'}`;
  s.querySelectorAll('[data-vis]').forEach(c=>c.onchange=()=>setVis(c.dataset.vis,pick(c.value)).then(()=>whoSees()))}
 /* The one hide picker, used here and in the person form: Everyone / Hidden from [member] / Only me.
-   "Only me" is for the member who added the row. Hides other members set stay unless you own the list. */
-const visOf=p=>p.pv?'eyes':(p.hf||[]).filter(u=>!others(p.hs).includes(u)||ROLE==='owner')[0]?'hide:'+(p.hf||[]).filter(u=>!others(p.hs).includes(u)||ROLE==='owner')[0]:'all';
+   "Only me" is for the member who added the row. Hides other members set stay (see locked). */
+const visOf=p=>{if(p.pv)return'eyes';const h=(p.hf||[]).find(u=>!locked(p.hs).includes(u));return h?'hide:'+h:'all'};
 const pick=v=>v==='eyes'?{pv:true,hf:[]}:v.startsWith('hide:')?{pv:false,hf:[v.slice(5)]}:{pv:false,hf:[]};
 function picker(p,attr){const v=visOf(p),mine=!p.by||p.by===USER.id,o=(val,t,dis)=>`<option value="${val}"${v===val?' selected':''}${dis?' disabled':''}>${t}</option>`;
- return`<select class="ctvs" ${attr} aria-label="Who can see ${esc(p.name||'this')}">${o('all',others(p.hs).length&&ROLE!=='owner'?'Everyone else':'Everyone')}${MEM.map(m=>o('hide:'+m.id,'Hidden from '+esc(memberName(m.id)))).join('')}${o('eyes','Only me',!mine)}</select>`}
-function hideLine(p){const o=ROLE==='owner'?[]:others(p.hs);return o.length?` <span class="m">also hidden from ${esc(o.map(memberName).join(', '))} by another member</span>`:''}
+ return`<select class="ctvs" ${attr} aria-label="Who can see ${esc(p.name||'this')}">${o('all',locked(p.hs).length?'Everyone else':'Everyone')}${MEM.map(m=>o('hide:'+m.id,'Hidden from '+esc(memberName(m.id)))).join('')}${o('eyes','Only me',!mine)}</select>`}
+function hideLine(p){const o=locked(p.hs);return o.length?` <span class="m">also hidden from ${esc(o.map(memberName).join(', '))} by another member</span>`:''}
 
 /* A new version of the app: reload when nothing is being edited, otherwise say so. */
 const BUILD=document.querySelector('meta[name="ct-build"]')?.content||'';let NEWV=false;
@@ -280,7 +281,7 @@ async function setVis(pid,v){
 /* ---------- public surface for the page ---------- */
 let ok;const ready=new Promise(r=>ok=r);
 window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,memberName,
- othersOf:pid=>ROLE==='owner'?[]:others(cache.people.find(p=>p.id===pid)?.hs),
+ othersOf:pid=>locked(cache.people.find(p=>p.id===pid)?.hs),
  hidChanged:async()=>{await fetchItems();emitItems()},
  where:()=>{const hh=HH.find(h=>h.id===HID),n=(hh&&hh.name)||'your list';return{h:'Shared list: '+n,m:'Saved online, so it\'s on any device you sign in on. Everyone on this list sees and edits the presents, except anything hidden from them or marked Only for my eyes.'}}};
 window.claude={use:async k=>{await ready;

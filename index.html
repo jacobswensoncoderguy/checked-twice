@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="ct-build" content="2026-12-09.1">
+<meta name="ct-build" content="2026-12-09.2">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checked Twice</title>
 <meta name="description" content="Checked Twice: a shared Christmas gift checklist for your household.">
@@ -303,7 +303,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button type="button" class="x" id="dlgX" aria-label="Close">&#10005;</button></div><div id="dlgB"></div></div></div>
 
 <script src="supabase.js"></script>
-<script src="ct.js?v=7"></script>
+<script src="ct.js?v=8"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -621,7 +621,7 @@ async function linkUI(p){const f=$('#pf');if(!f)return;const sel=f.elements.memb
  /* Hides other members set stay unless you own the list, and only the member who added a person can make them Only for my eyes. */
  const oth=p?CT.othersOf(p.id):[],mine0=(p?.hf||[]).find(u=>!oth.includes(u));if(mine0&&mem.some(m=>m.id===mine0))hm.value=mine0;
  if(p?.by&&p.by!==CT.me())f.querySelector('[name=vis][value=eyes]').disabled=true;
- const othNote=oth.length?'Also hidden from '+oth.map(CT.memberName).join(', ')+' by another member. Only they or the list owner can change that.':'';if(othNote){vn.textContent=othNote;vn.hidden=false;if(!mine0){f.querySelector('[name=vis][value=all]').checked=true}}
+ const othNote=oth.length?'Also hidden from '+oth.map(CT.memberName).join(', ')+' by another member. Only they can change that, or the list owner once they have left the list.':'';if(othNote){vn.textContent=othNote;vn.hidden=false;if(!mine0){f.querySelector('[name=vis][value=all]').checked=true}}
  if(!mem.length){f.querySelector('.plk').hidden=true;f.querySelector('#vhide').hidden=true;return}
  sel.insertAdjacentHTML('beforeend',mem.map(m=>`<option value="${esc(m.id)}">Yes: ${esc(m.email)}</option>`).join(''));
  if(p?.member&&mem.some(m=>m.id===p.member))sel.value=p.member;

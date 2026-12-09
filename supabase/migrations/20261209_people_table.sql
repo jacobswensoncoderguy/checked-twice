@@ -3,8 +3,9 @@
 -- Rule: you see a person or a present if you added it, or if it is neither
 -- "only for me" nor hidden from you. A present is also hidden from anyone who
 -- can't see a person it is for.
--- Check: a hide can be taken off only by the member who set it or by the list
--- owner. "Only for me" can be changed only by whoever added the row.
+-- Check: a hide can be taken off only by the member who set it; once that member
+-- has left the list, the list owner can (Jake, Dec 9). "Only for me" can be
+-- changed only by whoever added the row.
 --
 -- Rollback: the old households.profile people are copied to private.people_backup;
 -- private_profiles and hidden_people are left in place (read-only).
@@ -53,14 +54,16 @@ $$;
 -- 3. The one check, shared by people and presents ------------------------------
 create or replace function private.hide_guard()
 returns trigger language plpgsql security definer set search_path = '' as $$
-declare uid uuid := (select auth.uid()); boss boolean; k text; h jsonb := '{}'; lost uuid[];
+declare uid uuid := (select auth.uid()); boss boolean; own boolean; k text; h jsonb := '{}'; lost uuid[];
 begin
   if tg_op = 'UPDATE' then
     new.household_id := old.household_id; new.id := old.id; new.created_by := old.created_by;
   else
     new.created_by := coalesce(uid, new.created_by);
   end if;
-  boss := uid is null or private.is_owner(new.household_id);
+  -- boss: the migration itself or the server. The list owner gets no say over another member's hide while that member is on the list (Jake, Dec 9).
+  boss := uid is null;
+  own := private.is_owner(new.household_id);
 
   -- keep hides on current members other than the creator; a new hide is signed by whoever adds it
   for k in select jsonb_object_keys(case when jsonb_typeof(new.hides) = 'object' then new.hides else '{}' end) loop
@@ -77,11 +80,11 @@ begin
       raise exception 'Only the person who added this can change "only for me"' using errcode = '42501';
     end if;
     for k in select jsonb_object_keys(old.hides) loop
-      -- (a hide set by someone who has since left the list can be taken off by anyone who sees the row)
+      -- only the member who set a hide can take it off; once that member has left the list, the list owner can
       if not h ? k and old.hides->>k is distinct from uid::text
          and exists (select 1 from public.household_members m where m.household_id = new.household_id and m.user_id = k::uuid)
-         and exists (select 1 from public.household_members m where m.household_id = new.household_id and m.user_id::text = old.hides->>k) then
-        raise exception 'Only the member who hid this, or the list owner, can unhide it' using errcode = '42501';
+         and (not own or exists (select 1 from public.household_members m where m.household_id = new.household_id and m.user_id::text = old.hides->>k)) then
+        raise exception 'Only the member who hid this can unhide it. The list owner can once that member has left the list.' using errcode = '42501';
       end if;
     end loop;
     -- a present can't be shown to more people by changing who it's for
@@ -90,7 +93,7 @@ begin
         where u <> all(private.people_block(new.household_id, new.data->'for'))
           and u <> all(new.hidden_from) and u is distinct from new.created_by and not new.is_private;
       if lost is not null then
-        raise exception 'Only the person who added this present, or the list owner, can change who it''s for in a way that shows it to more people' using errcode = '42501';
+        raise exception 'Only the person who added this present can change who it''s for in a way that shows it to more people' using errcode = '42501';
       end if;
     end if;
   end if;
@@ -122,13 +125,15 @@ begin
   return old;
 end; $$;
 
--- you may remove a person only if every hide on it is yours or set by someone who left (or you own the list)
+-- you may remove a person only if every hide on it is yours, or, for the list owner, set by a member who has left the list
 create or replace function private.may_drop(hid uuid, cb uuid, priv boolean, hs jsonb)
 returns boolean language sql stable security definer set search_path = '' as $$
-  select private.is_owner(hid)
-      or ((not priv or cb = (select auth.uid()))
-          and not exists (select 1 from jsonb_each_text(hs) e join public.household_members m on m.household_id = hid and m.user_id::text = e.value
-                          where e.value is distinct from (select auth.uid())::text));
+  select (not priv or cb = (select auth.uid()))
+     and not exists (select 1 from jsonb_each_text(hs) e
+                     where e.value is distinct from (select auth.uid())::text
+                       and exists (select 1 from public.household_members m where m.household_id = hid and m.user_id::text = e.key)
+                       and (not private.is_owner(hid)
+                            or exists (select 1 from public.household_members m where m.household_id = hid and m.user_id::text = e.value)));
 $$;
 
 drop trigger items_guard on public.items;
