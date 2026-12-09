@@ -423,7 +423,7 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 .cname .cp{color:var(--mute);font-weight:600;font-size:14px}
 .cname .cwho{color:var(--pc,var(--mute));font-size:12px;font-weight:700}
 .ctile.nm .cname{min-height:0}
-.ctile.nm .cname .cn{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ctile.nm:not(.got) .cname .cn{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ctile.got .cname .cn{color:var(--mute)}
 /* Wrapped = bought: the person's own paper with a gold ribbon. Over a photo only the ribbon shows. */
 .cwrap{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(50% - 9px),var(--gold) calc(50% - 9px),var(--gold) calc(50% + 9px),transparent calc(50% + 9px)),linear-gradient(0deg,transparent calc(50% - 9px),var(--gold) calc(50% - 9px),var(--gold) calc(50% + 9px),transparent calc(50% + 9px)),var(--pw,repeating-linear-gradient(45deg,#a61e22 0 16px,#92191d 16px 32px))}
