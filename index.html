@@ -253,6 +253,9 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 .ctrow{display:flex;gap:8px}.ctrow input{flex:1;min-width:0;font:16px Inter,sans-serif;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
 .ctsw{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}.ctsw input{width:18px;height:18px}
 .cthb{all:unset;cursor:pointer;display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.5);font-weight:600;font-size:14px}
+/* Dec 9: an archived list reads only. */
+body.ro #main form,body.ro #main details:has(form),body.ro #main details[data-k^="add|"],body.ro .del,body.ro #qadd,body.ro [data-go=addperson],body.ro [data-go=clear],body.ro [data-act=person],body.ro [data-act=addfor],body.ro .fbp,body.ro .rdadd,body.ro [data-restore]{display:none!important}
+.robar{background:#fff4d6;color:#5a4200;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:.95rem}
 </style>
 </head>
 <body>
@@ -376,7 +379,8 @@ function toLocal(why){if(MODE==='local')return;for(const u of UNSUB)try{u()}catc
 /* ---------- undo ---------- */
 const UNDO=[];let tT=0;
 function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#undo').hidden=!canUndo||!UNDO.length;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>$('#toast').hidden=true,8000)}
-function mutate(fn,msg,undoable=true){if(!READY)return false;const before=JSON.stringify(S);fn(S);if(JSON.stringify(S)===before)return false;
+const RO=()=>MODE==='cloud'&&!!(window.CT&&CT.list&&CT.list().archived);
+function mutate(fn,msg,undoable=true){if(!READY)return false;if(RO()){render();toast('This list is archived, so nothing can be changed. Its owner can bring it back from Your lists.',false);return false}const before=JSON.stringify(S);fn(S);if(JSON.stringify(S)===before)return false;
  if(undoable){UNDO.push(diffOf(JSON.parse(before),S));if(UNDO.length>30)UNDO.shift()}persist();render();if(msg)toast(msg,undoable);return true}
 /* Dec 9: Undo puts back only what your own last change touched. A present or person someone else changed or deleted since stays as they left it, so a deleted present can't come back by Undo. */
 const SJ=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort((m,n)=>m[0]<n[0]?-1:1)):x);
@@ -541,6 +545,7 @@ function render(){const pm=PM();showWhere();
  $('#flt').innerHTML=[['','All'],['star','&#9733; Starred'],...TAGS].map(([k,l])=>`<button type="button" data-flt="${k}" aria-pressed="${FILT===k}"${FILT===k?' class="on"':''}>${l}</button>`).join('');
  $('#main').innerHTML=FILT&&!live().some(fits)?`<div class="band wrap"><p class="note">No presents match this filter yet. Tap All to see everything.</p></div>`:empty?`<div class="band wrap"><div class="hintbox">Your list is empty. Tap <b>Edit recipients and sizes</b> above to add the people you're shopping for, or bring in a list with Import from Notes or a photo.</div></div>`:secsHtml(secs,pm)+`<div class="band wrap"><button class="btn ghost" type="button" data-act="person" data-pid="">+ Add a person</button></div>`;
  document.body.classList.toggle('sheeton',!!document.querySelector('section.popsheet'));
+ if(RO()){document.body.classList.add('ro');$('#main').insertAdjacentHTML('afterbegin','<div class="band wrap"><p class="robar"><b>This list is archived.</b> You can look through it, but nothing can be changed. Its owner can bring it back from Your lists.</p></div>');$('#main').querySelectorAll('input,select,textarea').forEach(e=>e.disabled=true)}else document.body.classList.remove('ro');
  renderReview(pm,all,t);
  const gone=Object.values(S.items).filter(it=>it.gone).sort((a,b)=>b.gone-a.gone);
  $('#deleted').hidden=!gone.length;
