@@ -93,7 +93,7 @@ ${hint ? "The user adds: " + JSON.stringify(hint) : ""}
 Rules:
 - One row per gift. "name": what it is, copied faithfully (fix only obvious brand misspellings). "brand": brand and model or style number if shown. "color" and "size" if shown or selected.
 - "price": the price shown as a number (the sale price if both are shown), else null. "store": the store or website shown. "url": only a full https link that is visibly written; never make one up.
-- "bought": true only if it shows it was purchased or ordered (a receipt, order confirmation, "order placed", or the word "bought" next to it in a list); a cart or product page is false.
+- "bought": true only if it shows it was purchased or ordered (a receipt, order confirmation, "order placed", or the word "bought" next to it in a list); a cart or product page is false, and sales counts like \"8K+ bought in past month\" are not a purchase.
 - "person": who it is for, from names, headings, columns or "for X". Use an existing person's exact name when it matches, including possessives and nicknames. If no name is shown but the size shown matches exactly one person's sizes above (same kind of size), use that person and add "matched by size" to the note. Otherwise use "".
 - "note": other useful details shown (quantity, sale end date, shipping). "unsure": true if you had to guess at any word or number in that row.
 - "people": each person named, with sizes written for them (shirt, pants, shoe), else "".
