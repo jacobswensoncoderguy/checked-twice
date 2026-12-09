@@ -178,6 +178,7 @@ header .logo{margin-right:8px}.ttl{display:flex;flex-direction:column;gap:2px}.t
 .whero{display:flex;align-items:center;gap:14px;margin:0 0 14px}.whero .logo{width:96px;height:96px;border-radius:24px}.whero h2{font-size:26px;margin:0}.whero p{margin:2px 0 0;color:var(--mute)}
 .gone li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
 .gone li button{font:600 14px Inter,sans-serif;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--pine);cursor:pointer}
+.gone li .gb{display:flex;gap:6px;flex:none}.gone li button[data-purge]{color:var(--bad)}.gone li.gall{justify-content:flex-end;border:0}
 #toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 24px);z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 #toast[hidden]{display:none}#toast button{font:700 15px Inter,sans-serif;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:var(--gold);color:#1d1416;cursor:pointer}
 .ov{position:fixed;inset:0;background:rgba(20,10,12,.55);z-index:15;display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px;overflow:auto}
@@ -254,7 +255,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 .ctsw{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}.ctsw input{width:18px;height:18px}
 .cthb{all:unset;cursor:pointer;display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.5);font-weight:600;font-size:14px}
 /* Dec 9: an archived list reads only. */
-body.ro #main form,body.ro #main details:has(form),body.ro #main details[data-k^="add|"],body.ro .del,body.ro #qadd,body.ro [data-go=addperson],body.ro [data-go=clear],body.ro [data-act=person],body.ro [data-act=addfor],body.ro .fbp,body.ro .rdadd,body.ro [data-restore]{display:none!important}
+body.ro #main form,body.ro #main details:has(form),body.ro #main details[data-k^="add|"],body.ro .del,body.ro #qadd,body.ro [data-go=addperson],body.ro [data-go=clear],body.ro [data-act=person],body.ro [data-act=addfor],body.ro .fbp,body.ro .rdadd,body.ro [data-restore],body.ro [data-purge]{display:none!important}
 .xbar{background:#e8f1ec;color:#173d2c;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:.95rem}
 .robar{background:#fff4d6;color:#5a4200;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:.95rem}
 </style>
@@ -553,7 +554,8 @@ function render(){const pm=PM();showWhere();
  renderReview(pm,all,t);
  const gone=Object.values(S.items).filter(it=>it.gone).sort((a,b)=>b.gone-a.gone);
  $('#deleted').hidden=!gone.length;
- $('#gone').innerHTML=gone.map(it=>`<li><span>${esc(it.name)} <span class="note">(${esc(whoLabel(vf(it,pm),it.mode,pm))})</span></span><button type="button" data-restore="${esc(it.id)}">Restore</button></li>`).join('')}
+ const np=gone.filter(it=>mayPurge(it.id)).length;
+ $('#gone').innerHTML=(np>1?`<li class="gall"><button type="button" data-purge="*">Empty deleted (${np})</button></li>`:'')+gone.map(it=>`<li><span>${esc(it.name)} <span class="note">(${esc(whoLabel(vf(it,pm),it.mode,pm))})</span></span><span class="gb"><button type="button" data-restore="${esc(it.id)}">Restore</button>${mayPurge(it.id)?`<button type="button" data-purge="${esc(it.id)}">Delete forever</button>`:''}</span></li>`).join('')}
 function renderReview(pm,all,t){const el=$('#review');if(!live().length&&!S.people.length){el.innerHTML='';return}
  const hasLim=S.people.some(p=>p.lim!=null),limC=s=>{if(!hasLim)return'';const p=pm[s],x=tally(rowsFor(s,pm)),t=x.spent+x.plan;return `<td class="n"${p&&p.lim!=null&&t>p.lim?' style="color:var(--cran);font-weight:600"':''}>${p&&p.lim!=null?limLeft(p.lim,t):''}</td>`};
  const rows=sectionsList(pm).map(s=>{const x=tally(rowsFor(s,pm));return`<tr><td>${esc(secName(s,pm))}</td><td class="n">${x.will}</td><td class="n">${x.got}</td><td class="n">${money(x.plan)}</td><td class="n">${money(x.spent)}</td>${limC(s)}</tr>`}).join('');
@@ -590,7 +592,16 @@ $('#main').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='mpx'){OPEN.delete('mp|'+c.id);mutate(s=>{s.items[c.id].found=null},'Price removed')}
  if(a==='star')mutate(s=>{s.items[c.id].star=!s.items[c.id].star})});
 document.addEventListener('click',e=>{const f=e.target.closest('[data-flt]');if(!f)return;FILT=f.dataset.flt;if(FILT)for(const s of S.people)OPN[s.id]=1;render()});
-document.addEventListener('click',e=>{const r=e.target.closest('[data-restore]');if(r)mutate(s=>{const it=s.items[r.dataset.restore];if(it)it.gone=0},'Restored')});
+document.addEventListener('click',e=>{const r=e.target.closest('[data-restore]');if(r)mutate(s=>{const it=s.items[r.dataset.restore];if(it)it.gone=0},'Restored');const p=e.target.closest('[data-purge]');if(p)purgeDlg(p.dataset.purge)});
+/* Delete forever (Dec 9, Jake): only from Deleted presents, always confirmed, can't be undone. The list itself decides who may:
+   whoever could delete the present can remove it for good. Its receipt photos go with it. */
+const mayPurge=id=>!(MODE==='cloud'&&window.CT&&CT.mayPurge)||CT.mayPurge(id);
+function purgeDlg(which){const ids=Object.values(S.items).filter(it=>it.gone&&(which==='*'||it.id===which)&&mayPurge(it.id)).map(it=>it.id),n=ids.length;if(!n)return;
+ const what=n===1?`<b>${esc(S.items[ids[0]].name)}</b>`:`these <b>${n} deleted presents</b>`,all=MODE==='cloud'&&window.CT?' for everyone on this list':'';
+ openDlg(n===1?'Delete forever?':'Empty deleted presents?',`<p class="m">This removes ${what}${all}, with any receipt photos. It can't be undone.</p><div class="bar"><button type="button" class="btn" id="pgGo" style="background:var(--bad)">Delete forever</button><button type="button" class="btn ghost" id="pgNo">Keep</button></div>`);
+ $('#pgNo').onclick=closeDlg;$('#pgGo').onclick=async()=>{closeDlg();
+  for(const id of ids){const g=S.items[id]?.got||{};for(const k of Object.keys(g))if(g[k]&&g[k].rc){try{if(MODE==='cloud')await PREF.collection('rc').doc(id+'.'+k).delete();else localStorage.removeItem(RK(id,k))}catch(e){}}}
+  mutate(x=>{for(const id of ids)if(x.items[id]&&x.items[id].gone)delete x.items[id]},n===1?'Deleted forever':`Deleted ${n} presents forever`,false)}}
 $('#main').addEventListener('submit',async e=>{const f=e.target;e.preventDefault();const er=f.querySelector('.err'),g=n=>(f.elements[n]?.value||'').trim();er.textContent='';
  const price=num(g('price'));if(Number.isNaN(price)){er.textContent='Price must be a number, like 24.99.';return}
  const url=g('url');if(url&&!https(url)){er.textContent='Link must start with https://';return}

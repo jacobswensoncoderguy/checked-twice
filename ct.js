@@ -200,7 +200,7 @@ async function rcGet(key){for(const folder of ['shared',USER.id]){const {data,er
 
 /* ---------- the db object the page expects ---------- */
 function docRef(path){
- if(/\/rc\/[^/]+$/.test(path)){const key=path.split('/').pop();return{path,set:d=>rcSet(key,d),get:()=>rcGet(key),delete:async()=>{}}}
+ if(/\/rc\/[^/]+$/.test(path)){const key=path.split('/').pop();return{path,set:d=>rcSet(key,d),get:()=>rcGet(key),delete:()=>sb.storage.from('receipts').remove(['shared',USER.id].map(f=>`${HID}/${f}/${rcName(key)}`))}}
  if(/\/items\/[^/]+$/.test(path)){const id=path.split('/').pop();return{path,set:d=>writeItem(id,d),delete:()=>writeItem(id,null),get:async()=>({exists:cache.items.has(id),data:()=>viewItem(id)})}}
  return{path,set:d=>writeProfile(d),delete:async()=>{},get:async()=>({exists:true,data:()=>merged()}),
   collection:name=>({path:path+'/'+name,doc:id=>docRef(path+'/'+name+'/'+id),onSnapshot:(cb,err)=>{if(name!=='items')return()=>{};const s={cb,err};subs.items.add(s);fetchItems().then(emitItems,err);live();return()=>subs.items.delete(s)}}),
@@ -403,6 +403,8 @@ window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,
  kid:()=>{const h=cur();return h.lk==='family'&&h.me==='child'},
  /* Start over may remove: presents you added, plus, for the list's owner, early presents saved before creators were recorded. */
  mayClear:id=>cache.mine.has(id)||(ROLE==='owner'&&!!cache.nobody?.has(id)),
+ /* Delete forever: a child only removes presents they added; everyone else may try, and the server decides (it refuses a parent on a child's own wish). */
+ mayPurge:id=>cache.mine.has(id)||!(cur().lk==='family'&&cur().me==='child'),
  where:()=>{const hh=cur(),n=hh.name||'your list';
   if(hh.arch)return{h:'Archived list: '+n,m:'Kept for review. Nothing on it can be changed. Its owner can bring it back from Your lists.'};
   return{h:(hh.lk==='friends'?'Friends list: ':'Family list: ')+n,m:hh.lk==='friends'?'Saved online. Everyone on this list sees only their own wish list and the presents they add, you included.':hh.me==='child'?'Saved online. You see your own wish list and the presents you add. Parents on this list see them too.':'Saved online, so it\'s on any device you sign in on. Parents see everything on this list, except anything another parent hid from them or marked Only for my eyes.'}},
