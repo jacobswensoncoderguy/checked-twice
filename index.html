@@ -120,6 +120,11 @@ details.more{margin-top:2px;font-size:12px}details.more summary{cursor:pointer;c
 .fp{display:inline-block;font-size:12px}.fp summary{cursor:pointer;color:var(--pine);font-weight:600;min-height:28px;display:inline-flex;align-items:center;list-style:none}
 .fp summary::-webkit-details-marker{display:none}.fp[open] summary{text-decoration:underline}
 .fpp{display:flex;flex-direction:column;gap:4px;padding:6px 8px;margin-top:2px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.fp summary .pickfor{display:inline-flex;align-items:center;gap:5px;background:var(--cran);color:#fff;border-radius:999px;padding:5px 13px;font-size:13px;font-weight:700;min-height:32px}
+.fp summary .forchip{display:inline-flex;align-items:center;gap:5px;border:1.5px solid var(--pine);border-radius:999px;padding:3px 11px;font-size:13px}
+.fp.need{display:block;margin-top:4px}.mfor{margin-top:4px}.lpfor{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pvf.needfor{background:color-mix(in srgb,var(--cran) 9%,transparent);border:1.5px solid var(--cran);border-radius:8px;padding:4px 8px}
+.pvf .forq{font-weight:700}.pvf.needfor .forq{color:var(--cran)}.pvf .np{display:inline-flex;gap:6px;align-items:center}.pvf .np input{width:150px;height:34px;min-height:0;font-size:14px;accent-color:auto}
 .fpb,.fpm{display:flex;flex-wrap:wrap;gap:4px 12px}.fpp label{display:inline-flex;gap:5px;align-items:center;min-height:30px;color:var(--ink);font-size:13px}
 .fpp input{width:18px;height:18px;margin:0;accent-color:var(--pine)}
 .lp summary{display:inline-block;font-size:12px;font-weight:600;color:var(--pine);cursor:pointer;margin-top:4px;list-style:none}
@@ -377,9 +382,9 @@ const whoLabel=(f,mode,pm)=>{if(!f.length)return'Not set';const n=f.map(id=>pm[i
 /* ---------- rendering ---------- */
 const OPEN=new Set();let OPN={};
 const dk=(k,summary,inner,cls)=>`<details class="${cls}" data-k="${esc(k)}"${OPEN.has(k)?' open':''}><summary>${summary}</summary>${inner}</details>`;
-function forPick(it,key,pm){const f=vf(it,pm),nm=`fpm-${esc(it.id)}-${esc(key)}`;
- return dk('for|'+it.id+'|'+key,`For: ${esc(whoLabel(f,it.mode,pm))}`,`<div class="fpp"><span class="fpb">${S.people.map(p=>`<label><input type="checkbox" data-act="for" value="${esc(p.id)}"${f.includes(p.id)?' checked':''}>${esc(p.name)}</label>`).join('')||'<span>Add a person first.</span>'}</span>${f.length>1?`<span class="fpm"><label><input type="radio" name="${nm}" data-act="mode" value="shared"${it.mode!=='each'?' checked':''}>Shared: one, counted once</label><label><input type="radio" name="${nm}" data-act="mode" value="each"${it.mode==='each'?' checked':''}>Each gets one</label></span>`:''}</div>`,'fp')}
-function lpForm(it,key,g){return dk('lp|'+it.id+'|'+key,g?'Edit purchase':'Log purchase',`<form class="lpf" data-form="lp" novalidate>
+function forPick(it,key,pm,sfx=''){const f=vf(it,pm),nm=`fpm-${esc(it.id)}-${esc(key)}${sfx}`;
+ return dk('for|'+it.id+'|'+key+sfx,f.length?`<span class="forchip">For: ${esc(whoLabel(f,it.mode,pm))} <span aria-hidden="true">&#9662;</span></span>`:'<span class="pickfor">Pick who it\'s for <span aria-hidden="true">&#9662;</span></span>',`<div class="fpp"><span class="fpb">${S.people.map(p=>`<label><input type="checkbox" data-act="for" value="${esc(p.id)}"${f.includes(p.id)?' checked':''}>${esc(p.name)}</label>`).join('')}<button type="button" class="lnk" data-act="addfor">+ Add someone</button></span>${f.length>1?`<span class="fpm"><label><input type="radio" name="${nm}" data-act="mode" value="shared"${it.mode!=='each'?' checked':''}>Shared: one, counted once</label><label><input type="radio" name="${nm}" data-act="mode" value="each"${it.mode==='each'?' checked':''}>Each gets one</label></span>`:''}</div>`,f.length?'fp':'fp need')}
+function lpForm(it,key,g,pm){return dk('lp|'+it.id+'|'+key,g?'Edit purchase':'Log purchase',`<form class="lpf" data-form="lp" novalidate>${g&&pm?`<div class="full lpfor"><span class="lbl">Who it's for</span>${forPick(it,key,pm,'e')}</div>`:''}
 <label class="full">What you bought<input name="what" maxlength="140" value="${esc(g?.what||it.name)}"></label>
 <label>Store<input name="store" maxlength="80" value="${esc(g?g.store:it.store)}" autocomplete="off"></label>
 <label>Price paid ($)<input name="price" inputmode="decimal" value="${g?.price!=null?g.price:(it.price??'')}" placeholder="0.00" autocomplete="off"></label>
@@ -448,8 +453,8 @@ function card(it,key,pm){const id=it.id,cid=`c-${id}-${key}`,f=vf(it,pm),own=key
  ${dk('more|'+id+'|'+key,'Details',`${it.note?`<div class="note">${esc(it.note)}</div>`:''}${bpOn()?'':`<div class="note"><a href="${esc(shopQ(it))}" target="_blank" rel="noopener">Compare prices</a></div>`}${editForm(it,key)}`,'more')}
  </div><button type="button" class="del" data-act="del" aria-label="Delete ${esc(it.name)}" title="Delete">&#10005;</button></div>`}
 function mini(it,key,pm){const g=it.got[key],id=it.id,p=paid(it,key),nm=g.what||it.name;
- return `<div class="item mini bought" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"><input type="checkbox" data-act="got" checked aria-label="Bought: ${esc(nm)} (untick to undo)">${dk('mr|'+id+'|'+key,`<span class="mname">${esc(nm)}</span><span class="price">${money(p)}</span>`,`
- <div class="row2"><span class="tag got">Bought</span>${g.store?`<span>${esc(g.store)}</span>`:''}${https(it.url)?aLink(it.url,'link'):''}${g.what&&g.what!==it.name?`<span class="note">listed as ${esc(it.name)}</span>`:''}${g.rc?`<button type="button" class="lnk" data-act="rc">Receipt</button>`:''}${forPick(it,key,pm)}</div>${lpForm(it,key,g)}`,'mrow')}<button type="button" class="del" data-act="del" aria-label="Delete ${esc(nm)}" title="Delete">&#10005;</button></div>`}
+ return `<div class="item mini bought" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"><input type="checkbox" data-act="got" checked aria-label="Bought: ${esc(nm)} (untick to undo)"><div class="mwrap">${dk('mr|'+id+'|'+key,`<span class="mname">${esc(nm)}</span><span class="price">${money(p)}</span>`,`
+ <div class="row2"><span class="tag got">Bought</span>${g.store?`<span>${esc(g.store)}</span>`:''}${https(it.url)?aLink(it.url,'link'):''}${g.what&&g.what!==it.name?`<span class="note">listed as ${esc(it.name)}</span>`:''}${g.rc?`<button type="button" class="lnk" data-act="rc">Receipt</button>`:''}</div>${lpForm(it,key,g,pm)}`,'mrow')}${vf(it,pm).length?'':`<div class="mfor">${forPick(it,key,pm,'o')}</div>`}</div><button type="button" class="del" data-act="del" aria-label="Delete ${esc(nm)}" title="Delete">&#10005;</button></div>`}
 function addForm(sec,pm){const who=sec==='_shared'?' everyone shares':sec==='_none'?' with no one picked yet':' for '+esc(pm[sec]?.name||''),tk='type|'+sec,typing=OPEN.has(tk);
  return dk('add|'+sec,`+ Add a present${who}`,`<div class="addopts" role="group" aria-label="How to add"><button type="button" class="btn ghost sm" data-go="photo" data-sec="${esc(sec)}"${PHOTO?'':' aria-disabled="true"'}>Photo / screenshot</button><button type="button" class="btn ghost sm" data-go="notes" data-sec="${esc(sec)}">Paste a list</button><button type="button" class="btn ghost sm${typing?' on':''}" data-act="type" data-sec="${esc(sec)}" aria-expanded="${typing}">Type it in</button></div>
 ${PHOTO?'':'<p class="note">Photo needs Claude, which isn\'t available here.</p>'}<form class="af" data-form="add" data-sec="${esc(sec)}" novalidate${typing?'':' hidden'}>
@@ -460,7 +465,7 @@ ${PHOTO?'':'<p class="note">Photo needs Claude, which isn\'t available here.</p>
 <label class="full">Link (optional)<input name="url" type="url" inputmode="url" placeholder="https://" autocomplete="off"></label>
 <div class="full"><button class="btn" type="submit">Add present</button> <span class="err" role="alert"></span></div></form>`,'add')}
 function personInfo(p){return `<details class="info"><summary aria-label="About ${esc(p.name)}">i</summary><div>${p.note?`<p>${esc(p.note)}</p>`:'<p>No note yet.</p>'}<button type="button" class="lnk" data-act="person" data-pid="${esc(p.id)}">Edit name, sizes and note</button></div></details>`}
-const secInfo={_shared:'<details class="info"><summary aria-label="About Shared presents">i</summary><div>One present for two or more people, counted once. Use For on any present to pick people, then Shared or Each gets one.</div></details>',_none:'<details class="info"><summary aria-label="About Assign to a person">i</summary><div>Presents with no person yet. Pick someone under For and it moves into their section and subtotal. The top total already counts them.</div></details>'};
+const secInfo={_shared:'<details class="info"><summary aria-label="About Shared presents">i</summary><div>One present for two or more people, counted once. Use For on any present to pick people, then Shared or Each gets one.</div></details>',_none:'<details class="info"><summary aria-label="About Assign to a person">i</summary><div>Presents saved before a person was picked. Tap Pick who it\'s for on each one and it moves into that person\'s section and subtotal. New presents always need a person before they\'re saved.</div></details>'};
 function section(sec,pm){const rows=rowsFor(sec,pm),open=rows.filter(r=>!r.it.got[r.key]),done=rows.filter(r=>r.it.got[r.key]),p=pm[sec],pop=!p;
  let got=0,wb=0;for(const{it,key}of rows){if(it.got[key])got+=paid(it,key);else if(it.d==='will')wb+=it.price||0}
  const hint=pop?(!OPN[sec]?`${rows.length} present${rows.length===1?'':'s'} · ${money(got+wb)} · Open`:'Close'):(!OPN[sec]?'Show':'Hide');
@@ -469,7 +474,7 @@ function section(sec,pm){const rows=rowsFor(sec,pm),open=rows.filter(r=>!r.it.go
  ${p?`<p class="sub">${esc(ageSizes(p)||'No sizes yet')} · <button type="button" class="lnk" data-act="person" data-pid="${esc(sec)}">Edit</button></p>`:''}
  <p class="sum">${sec==='_none'?`Not yet assigned: ${money(got+wb)}`:`Bought ${money(got)} · Will buy ${money(wb)} · Total ${money(got+wb)} (before tax)`}</p>
  <div>${done.map(r=>mini(r.it,r.key,pm)).join('')}${open.map(r=>card(r.it,r.key,pm)).join('')}${rows.length?'':'<p class="note">No presents yet.</p>'}</div>
- ${addForm(sec,pm)}
+ ${sec==='_none'?'':addForm(sec,pm)}
  </section>`}
 function secsHtml(secs,pm){const used=new Set(S.people.map(gi));let last=-1;return secs.map(s=>{const p=pm[s];let h='';if(p&&used.size>1&&gi(p)!==last){last=gi(p);h=`<h2 class="wrap grpt">${GRPN[GRPS[last]]}</h2>`}return h+section(s,pm)}).join('')}
 function sectionsList(pm){const s=S.people.map((p,i)=>[gi(p),i,p.id]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);if(S.people.length>1||rowsFor('_shared',pm).length)s.push('_shared');s.push('_none');return s}
@@ -529,6 +534,7 @@ $('#main').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='del'){const it=S.items[c.id],nm=it.got[c.key]?.what||it.name;
   mutate(s=>{const x=s.items[c.id];if(x.mode==='each'&&c.key!=='_'&&vf(x,PM()).length>1){x.for=x.for.filter(y=>y!==c.key);delete x.got[c.key]}else x.gone=Date.now()},'Deleted: '+nm)}
  if(a==='rc')showRc(c.id,c.key);
+ if(a==='addfor'){personDlg(null,{assign:c.id});return}
  if(a==='bp')bestPrice(c.id)});
 document.addEventListener('click',e=>{const r=e.target.closest('[data-restore]');if(r)mutate(s=>{const it=s.items[r.dataset.restore];if(it)it.gone=0},'Restored')});
 $('#main').addEventListener('submit',async e=>{const f=e.target;e.preventDefault();const er=f.querySelector('.err'),g=n=>(f.elements[n]?.value||'').trim();er.textContent='';
@@ -562,7 +568,7 @@ function closeDlg(){if(ctl){ctl.abort();ctl=null}$('#ov').hidden=true;$('#dlgB')
 $('#dlgX').addEventListener('click',closeDlg);$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeDlg()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ov').hidden)closeDlg();else if(e.key==='Escape'){const sh=document.querySelector('section.popsheet');if(sh){delete OPN[sh.dataset.sec];render()}}});
 
-function personDlg(pid){const p=pid?PM()[pid]:null,z=p?.sizes||{};
+function personDlg(pid,o={}){const p=pid?PM()[pid]:null,z=p?.sizes||{};
  openDlg(p?'Edit '+p.name:'Add a person',`<form class="f2" id="pf" novalidate><label>Name<input name="name" maxlength="40" value="${esc(p?.name||'')}" autocomplete="off"></label><label>Age (optional)<input name="age" maxlength="12" inputmode="numeric" value="${esc(p?.age||'')}" autocomplete="off"></label>
  <label>Shirt size<input name="shirt" maxlength="20" value="${esc(z.shirt||'')}" placeholder="M" autocomplete="off"></label><label>Pants (waist x length)<input name="pants" maxlength="20" value="${esc(z.pants||'')}" placeholder="32x30" autocomplete="off"></label>
  <label>Shoe size<input name="shoe" maxlength="20" value="${esc(z.shoe||'')}" placeholder="10.5" autocomplete="off"></label><label>Other (ring, hat…)<input name="other" maxlength="60" value="${esc(z.other||'')}" autocomplete="off"></label>
@@ -575,15 +581,15 @@ function personDlg(pid){const p=pid?PM()[pid]:null,z=p?.sizes||{};
   if(!name){f.querySelector('.err').textContent='Add a name.';return}
   if(S.people.some(x=>x.id!==pid&&x.name.toLowerCase()===name.toLowerCase())){f.querySelector('.err').textContent='That name is already on your list.';return}
   const grp=GRPS.includes(g('grp'))?g('grp'):'family',pvE=f.elements.pv,pvOn=!!(pvE&&pvE.checked),pvWas=!!p?.pv;
-  let id=pid;mutate(s=>{const sz={shirt:g('shirt'),pants:g('pants'),shoe:g('shoe'),other:g('other')};if(pid){const x=s.people.find(x=>x.id===pid);x.name=name;x.age=g('age');x.sizes=sz;x.note=g('note');x.grp=grp;if(pvE)x.pv=pvOn}else{id=nid('p');s.people.push({id,name,age:g('age'),sizes:sz,note:g('note'),grp,...(pvE?{pv:pvOn}:{})})}},pid?'Saved':'Added '+name);
+  let id=pid;mutate(s=>{const sz={shirt:g('shirt'),pants:g('pants'),shoe:g('shoe'),other:g('other')};if(pid){const x=s.people.find(x=>x.id===pid);x.name=name;x.age=g('age');x.sizes=sz;x.note=g('note');x.grp=grp;if(pvE)x.pv=pvOn}else{id=nid('p');s.people.push({id,name,age:g('age'),sizes:sz,note:g('note'),grp,...(pvE?{pv:pvOn}:{})});const x=o.assign&&s.items[o.assign];if(x&&!x.for.includes(id)){if(!x.for.some(y=>s.people.some(q=>q.id===y))){x.for=[id];x.mode='shared';const k=Object.keys(x.got).find(k=>k!=='_');if(k&&!x.got._){x.got._=x.got[k]}for(const k2 of Object.keys(x.got))if(k2!=='_')delete x.got[k2]}else x.for.push(id)}}},pid?'Saved':o.assign?'Added '+name+' and set this present for them':'Added '+name);
   if(pid&&pvE&&pvOn!==pvWas&&window.CT&&CT.privItems)CT.privItems(pid,pvOn,name);
   closeDlg();if(!pid){OPEN.add('add|'+id);render();jump('sec-'+id,id)}});
  $('#pdel')?.addEventListener('click',()=>{mutate(s=>{s.people=s.people.filter(x=>x.id!==pid);for(const it of Object.values(s.items)){it.for=it.for.filter(x=>x!==pid);delete it.got[pid]}},'Removed '+p.name+'; their presents moved to Assign');closeDlg()})}
 
 /* ---------- import: notes, photos, screenshots, receipts ---------- */
 const MAXT=12000;let DEF_SEC='';
-const setDef=sec=>{DEF_SEC=sec==='_shared'&&S.people.length>1||sec==='_none'||(sec&&PM()[sec])?sec:''};
-function recipSel(){return `<label class="full">Who is it for?<select id="pfor"><option value="">${SAMPLE?'Let Claude suggest, or use names in the list':'Use names in the list'}</option>${S.people.map(p=>`<option value="${esc(p.id)}"${p.id===DEF_SEC?' selected':''}>${esc(p.name)}</option>`).join('')}${S.people.length>1?`<option value="_shared"${DEF_SEC==='_shared'?' selected':''}>Shared by everyone</option>`:''}<option value="_none"${DEF_SEC==='_none'?' selected':''}>No one yet (Assign later)</option></select></label>`}
+const setDef=sec=>{DEF_SEC=sec==='_shared'&&S.people.length>1||(sec&&PM()[sec])?sec:''};
+function recipSel(){return `<label class="full">Who is it for?<select id="pfor"><option value="">${SAMPLE?'Let Claude suggest from the names in it (you confirm each)':'Use names in the list (you confirm each)'}</option>${S.people.map(p=>`<option value="${esc(p.id)}"${p.id===DEF_SEC?' selected':''}>${esc(p.name)}</option>`).join('')}${S.people.length>1?`<option value="_shared"${DEF_SEC==='_shared'?' selected':''}>Shared by everyone</option>`:''}</select></label>`}
 function notesDlg(sec){setDef(sec||'');openDlg('Paste a list',`<p>One present per line. Prices like $25, https links and the word <b>bought</b> are picked up. To switch person, put a name on its own line, like <b>Finn:</b></p>
  <p class="m">In Notes, open the list, select all, copy, then paste here. Or pick a saved text file.</p>
  <textarea id="tx" placeholder="Finn:&#10;- Nike tights size M $32&#10;- Boise State long sleeve&#10;&#10;Oliver:&#10;- Baggy jeans 28x30"></textarea>
@@ -611,12 +617,12 @@ async function askClaude({text,images,hint,strong}){LASTASK={text,images,hint};c
  const prompt=`You are turning ${images?'pictures':'a pasted list'} into presents for a Christmas gift-tracking app.
 People already in the app: ${names.length?S.people.map(p=>JSON.stringify(p.name)+(ageSizes(p)?' ('+ageSizes(p)+')':'')).join(', '):'(none yet)'}.
 ${images?'The attached picture(s) may be a product photo or tag, a screenshot of a store page, cart or order, a receipt, or a handwritten or typed list. A picture can hold several products: give one row each.':'The list was pasted from a notes app; it is between the lines of three dashes below.'}
-${forced?'The user says these presents are for '+JSON.stringify(forced)+' unless the '+(images?'picture':'list')+' clearly says otherwise.':DEF_SEC==='_shared'?'The user says these are shared presents for everyone; use "" for person.':DEF_SEC==='_none'?'The user will pick who each is for later; use "" for person.':''}
+${forced?'The user says these presents are for '+JSON.stringify(forced)+'; use that name for person on every row.':DEF_SEC==='_shared'?'The user says these are shared presents for everyone; use "" for person.':DEF_SEC==='_none'?'The user will pick who each is for later; use "" for person.':''}
 ${hint?'The user adds: '+JSON.stringify(hint.slice(0,200)):''}
 Rules:
 - One row per gift. "name": what it is, copied faithfully (fix only obvious brand misspellings). "brand": brand and model or style number if shown. "color" and "size" if shown or selected.
 - "price": the price shown as a number (the sale price if both are shown), else null. "store": the store or website shown. "url": only a full https link that is visibly written; never make one up.
-- "bought": true only if it shows it was purchased or ordered (a receipt, order confirmation, "order placed", or the word "bought" next to it in a list); a cart or product page is false, and sales counts like "8K+ bought in past month" are not a purchase.
+- "bought": true only for proof that this present was bought: a receipt, an order confirmation, an order history page ("Order placed", "Ordered on", "Arriving", "Delivered"), or the word "bought" written next to it in a list. Everything else is false: a product page, listing, cart or wish list; "Buy it again", "Frequently bought together" and sales counts like "8K+ bought in past month"; and a "You purchased this item" or "Last purchased" banner on a product page, which is an earlier order. When unsure, false.
 - "person": who it is for, from names, headings, columns or "for X". Use an existing person's exact name when it matches, including possessives and nicknames. If no name is shown but the size shown matches exactly one person's sizes above (same kind of size), use that person and add "matched by size" to the note. Otherwise use "".
 - "note": other useful details shown (quantity, sale end date, shipping). "unsure": true if you had to guess at any word or number in that row.
 - "people": each person named, with sizes written for them (shirt, pants, shoe), else "".
@@ -662,22 +668,23 @@ function review(res,src){const known=S.people;
  // Possible match: the same product named differently (3+ shared words, 60%+ of the shorter name). Flagged, never skipped by itself.
  const wds=t=>new Set(t.split(' ').filter(w=>w.length>=3&&!['and','the','for','with','set','size'].includes(w))),like=(a,b)=>{if(!a||!b)return false;const A=wds(a),B=wds(b);let k=0;for(const w of A)if(B.has(w))k++;return k>=3&&k>=0.6*Math.min(A.size,B.size)};
  const pm=PM(),seen=new Set();
- const rows=res.items.map(x=>{let k=fixed?'':keyOf(x.person);if(!k&&forced)k=forced;if(k.startsWith('new:')&&!news.includes(k.slice(4)))news.push(k.slice(4));
+ const rows=res.items.map(x=>{let k=fixed?'':forced||keyOf(x.person);if(k.startsWith('new:')&&!news.includes(k.slice(4)))news.push(k.slice(4));
   const n=norm(x.name),nb=norm([x.brand,x.name].join(' ')),sig=n+'|'+(k||'');
   const whoOk=it=>{const f=vf(it,pm);return !k||k.startsWith('new:')||!f.length||f.includes(k)};
   let hit=live().find(it=>whoOk(it)&&(same(norm(it.name),n)||same(norm([it.brand,it.name].join(' ')),nb))),maybe=false;
   if(!hit){hit=live().find(it=>whoOk(it)&&like(norm([it.brand,it.name].join(' ')),nb));maybe=!!hit}
   const hitKey=hit?(()=>{const ks=keysOf(hit,pm);return ks.includes(k)?k:ks[0]})():'';
-  const r={...x,for:fixed==='_shared'?S.people.map(p=>p.id):k?[k]:[],mode:'shared',dupId:hit?hit.id:'',dupKey:hitKey,dupName:hit?hit.name:'',dupBought:!!(hit&&hit.got[hitKey]),dupMaybe:maybe};
+  const r={...x,for:fixed==='_shared'?S.people.map(p=>p.id):k?[k]:[],mode:'shared',dupId:hit?hit.id:'',dupKey:hitKey,dupName:hit?hit.name:'',dupBought:!!(hit&&hit.got[hitKey]),dupMaybe:maybe,dupNoFor:!!(hit&&!vf(hit,pm).length)};
   if(seen.has(sig)){r.act='skip';r.batch=true}else if(hit)r.act=maybe?'add':r.dupBought?'skip':(r.bought?'mark':'skip');else r.act='add';seen.add(sig);return r});
  RV={rows,news,sizes:res.people.filter(p=>p.sizes&&(p.sizes.shirt||p.sizes.pants||p.sizes.shoe)).map(p=>({...p,who:keyOf(p.name),on:true}))};
  if(!RV.rows.length){$('#ist').innerHTML='';$('#ie').textContent=src==='photo'?'No presents found in that picture. Try a clearer or closer one.':'No presents found. Put one present on each line.';$('#go')&&($('#go').disabled=false);return}
  drawReview(src)}
-function rvCount(){const a=RV.rows.filter(r=>r.act==='add').length,m=RV.rows.filter(r=>r.act==='mark').length;return{a,m,label:[a?`Add ${a} present${a===1?'':'s'}`:'',m?`${a?'mark':'Mark'} ${m} bought`:''].filter(Boolean).join(' and ')||'Nothing to add'}}
+const rvNeed=r=>r.act!=='skip'&&!r.for.length&&(r.act==='add'||r.dupNoFor);
+function rvCount(){const a=RV.rows.filter(r=>r.act==='add').length,m=RV.rows.filter(r=>r.act==='mark').length,n=RV.rows.filter(rvNeed).length;return{a,m,n,label:n?`Pick who ${n===1?'it':'each one'} is for first (${n} left)`:[a?`Add ${a} present${a===1?'':'s'}`:'',m?`${a?'mark':'Mark'} ${m} bought`:''].filter(Boolean).join(' and ')||'Nothing to add'}}
 function drawReview(src){const opts=[...S.people.map(p=>({v:p.id,l:p.name})),...RV.news.map(n=>({v:'new:'+n,l:'New: '+n}))];
  const unsure=RV.rows.filter(r=>r.unsure).length,dups=RV.rows.filter(r=>r.dupId||r.batch).length;
  $('#dlgT').textContent='Check before adding';
- $('#dlgB').innerHTML=`${src==='fallback'?`<p class="m"><b>Claude didn't read this list.</b> ${esc(FBWHY||'')} The basic reader went through it line by line instead, so check each present before you add them.</p>`:''}<p>${src==='text'||src==='fallback'?'Found':'Claude found'} ${RV.rows.length} present${RV.rows.length===1?'':'s'}. Fix anything that's wrong and pick who each is for. Anything with no one picked goes to Assign.${unsure?` <b>${unsure} marked "check"</b> had words or numbers that were hard to read.`:''}${dups?` ${dups} match${dups===1?'es':''} something already on your list.`:''}</p>
+ $('#dlgB').innerHTML=`${src==='fallback'?`<p class="m"><b>Claude didn't read this list.</b> ${esc(FBWHY||'')} The basic reader went through it line by line instead, so check each present before you add them.</p>`:''}<p>${src==='text'||src==='fallback'?'Found':'Claude found'} ${RV.rows.length} present${RV.rows.length===1?'':'s'}. Fix anything that's wrong, and pick who each present is for. A present can't be saved until it has someone.${unsure?` <b>${unsure} marked "check"</b> had words or numbers that were hard to read.`:''}${dups?` ${dups} match${dups===1?'es':''} something already on your list.`:''}</p>
  ${RV.news.length?`<p class="m">New people that will be added if you keep them: ${RV.news.map(esc).join(', ')}.</p>`:''}
  <div id="rvl">${RV.rows.map((r,i)=>{const dup=r.dupId||r.batch;return `<div class="pv${r.act==='skip'?' off':''}" data-i="${i}">
   <div class="pvh">${dup?'':`<input type="checkbox" data-f="on"${r.act!=='skip'?' checked':''} aria-label="Include present ${i+1}">`}<input class="nm" data-f="name" value="${esc(r.name)}" aria-label="Present">${r.unsure?'<span class="tag warn">check</span>':''}</div>
@@ -685,25 +692,32 @@ function drawReview(src){const opts=[...S.people.map(p=>({v:p.id,l:p.name})),...
    ${r.dupId&&!r.dupBought?`<option value="mark"${r.act==='mark'?' selected':''}>Mark it bought at this price</option>`:''}<option value="skip"${r.act==='skip'?' selected':''}>Skip</option><option value="add"${r.act==='add'?' selected':''}>Add anyway</option></select></div>`:''}
   <div class="pvg"><label>Brand or model<input data-f="brand" value="${esc(r.brand)}"></label><label>Color<input data-f="color" value="${esc(r.color)}"></label><label>Size<input data-f="size" value="${esc(r.size)}"></label><label>Price ($)<input data-f="price" inputmode="decimal" value="${r.price??''}" placeholder="0.00"></label>
   <label class="w2">Store<input data-f="store" value="${esc(r.store)}"></label><label class="w2">Link<input data-f="url" type="url" value="${esc(r.url)}" placeholder="https://"></label></div>
-  <div class="pvf"><span>For:</span>${opts.length?opts.map(o=>`<label><input type="checkbox" data-f="for" value="${esc(o.v)}"${r.for.includes(o.v)?' checked':''}>${esc(o.l)}</label>`).join(''):'<span class="m">No people yet; it goes to Assign.</span>'}
+  <div class="pvf pvfor${rvNeed(r)?' needfor':''}"><span class="forq">${rvNeed(r)?'Who is this for?':'For:'}</span>${opts.map(o=>`<label><input type="checkbox" data-f="for" value="${esc(o.v)}"${r.for.includes(o.v)?' checked':''}>${esc(o.l)}</label>`).join('')}${S.people.length>1?'<button type="button" class="lnk" data-f="all">Shared (everyone)</button>':''}<button type="button" class="lnk" data-f="newp">+ Add someone</button>
   <span class="pvm"${r.for.length>1?'':' hidden'}><label><input type="radio" name="rm-${i}" data-f="mode" value="shared"${r.mode!=='each'?' checked':''}>Shared</label><label><input type="radio" name="rm-${i}" data-f="mode" value="each"${r.mode==='each'?' checked':''}>Each gets one</label></span>
   <label style="margin-left:auto"><input type="checkbox" data-f="bought"${r.bought?' checked':''}>Bought</label></div>
   ${r.note?`<div class="note">${esc(r.note)}</div>`:''}</div>`}).join('')}</div>
  ${RV.sizes.length?`<p class="m" style="margin-top:10px">Sizes found:</p>${RV.sizes.map((p,i)=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;min-height:32px"><input type="checkbox" data-sz="${i}"${p.on?' checked':''} style="width:18px;height:18px;min-height:0"> Save for ${esc(p.name)}: ${esc([p.sizes.shirt&&'shirt '+p.sizes.shirt,p.sizes.pants&&'pants '+p.sizes.pants,p.sizes.shoe&&'shoe '+p.sizes.shoe].filter(Boolean).join(', '))}</label>`).join('')}`:''}
- <div class="bar"><button class="btn" type="button" id="addAll">${rvCount().label}</button><button class="btn ghost" type="button" id="allBought">Mark all bought</button><button class="btn ghost" type="button" id="rvBack">Cancel</button>${(src==='photo'||src==='claude')&&LASTASK?'<button class="btn ghost" type="button" id="rvRe">Something\'s wrong? Re-read it</button>':''}<span class="err" id="rve" role="alert"></span></div>`;
- const cnt=()=>{$('#addAll').textContent=rvCount().label};
+ <div class="bar"><button class="btn" type="button" id="addAll"${rvCount().n?' disabled':''}>${rvCount().label}</button><button class="btn ghost" type="button" id="allBought">Mark all bought</button><button class="btn ghost" type="button" id="rvBack">Cancel</button>${(src==='photo'||src==='claude')&&LASTASK?'<button class="btn ghost" type="button" id="rvRe">Something\'s wrong? Re-read it</button>':''}<span class="err" id="rve" role="alert"></span></div>`;
+ const cnt=()=>{const c=rvCount();$('#addAll').textContent=c.label;$('#addAll').disabled=!!c.n};
+ const upd=(row,r)=>{const nd=rvNeed(r),pf=row.querySelector('.pvfor');pf.classList.toggle('needfor',nd);pf.querySelector('.forq').textContent=nd?'Who is this for?':'For:';cnt()};
+ $('#rvl').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;const row=b.closest('.pv'),i=+row.dataset.i,r=RV.rows[i];
+  if(b.dataset.f==='all'){r.for=S.people.map(p=>p.id);r.mode='shared';drawReview(src);return}
+  if(b.dataset.f==='newp'){b.outerHTML='<span class="np"><input data-f="npn" maxlength="40" placeholder="Name" aria-label="New person\'s name" autocomplete="off"><button type="button" class="btn sm" data-f="npok">Add</button></span>';row.querySelector('[data-f=npn]').focus();return}
+  if(b.dataset.f==='npok'){const nm=row.querySelector('[data-f=npn]').value.trim().replace(/(?:\'s|’s)$/i,'').slice(0,40);if(!nm){row.querySelector('[data-f=npn]').focus();return}
+   const ex=S.people.find(p=>p.name.toLowerCase()===nm.toLowerCase()),v=ex?ex.id:'new:'+(RV.news.find(n=>n.toLowerCase()===nm.toLowerCase())||nm);if(!ex&&!RV.news.includes(v.slice(4)))RV.news.push(v.slice(4));if(!r.for.includes(v))r.for.push(v);drawReview(src)}});
+ $('#rvl').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.f==='npn'){e.preventDefault();e.target.closest('.np').querySelector('[data-f=npok]').click()}});
  $('#rvl').addEventListener('input',e=>{const row=e.target.closest('.pv'),i=+row.dataset.i,f=e.target.dataset.f;if(['name','brand','color','size','price','store','url'].includes(f))RV.rows[i][f]=e.target.value});
  $('#rvl').addEventListener('change',e=>{const row=e.target.closest('.pv'),i=+row.dataset.i,f=e.target.dataset.f,r=RV.rows[i];
-  if(f==='on'){r.act=e.target.checked?'add':'skip';row.classList.toggle('off',r.act==='skip');cnt()}
-  if(f==='act'){r.act=['add','mark','skip'].includes(e.target.value)?e.target.value:'skip';row.classList.toggle('off',r.act==='skip');cnt()}
+  if(f==='on'){r.act=e.target.checked?'add':'skip';row.classList.toggle('off',r.act==='skip');upd(row,r)}
+  if(f==='act'){r.act=['add','mark','skip'].includes(e.target.value)?e.target.value:'skip';row.classList.toggle('off',r.act==='skip');upd(row,r)}
   if(f==='bought')r.bought=e.target.checked;
   if(f==='mode')r.mode=e.target.value==='each'?'each':'shared';
-  if(f==='for'){r.for=[...row.querySelectorAll('[data-f=for]:checked')].map(x=>x.value);row.querySelector('.pvm').hidden=r.for.length<2}});
+  if(f==='for'){r.for=[...row.querySelectorAll('[data-f=for]:checked')].map(x=>x.value);row.querySelector('.pvm').hidden=r.for.length<2;upd(row,r)}});
  $('#dlgB').querySelectorAll('[data-sz]').forEach(c=>c.addEventListener('change',()=>RV.sizes[+c.dataset.sz].on=c.checked));
  $('#rvBack').onclick=closeDlg;
  if($('#rvRe'))$('#rvRe').onclick=()=>{const a=LASTASK;if(!a)return;$('#dlgB').innerHTML='<p class="m">Reading it again with a stronger Claude.</p><div id="ist"></div><p class="err" id="ie" role="alert"></p><div class="bar"><button class="btn" type="button" id="go" hidden>Read</button><button class="btn ghost" type="button" id="rvBack">Cancel</button></div>';$('#rvBack').onclick=()=>{ctl&&ctl.abort();closeDlg()};askClaude({...a,strong:true})};
  $('#allBought').onclick=()=>{for(const r of RV.rows){r.bought=true;if(r.dupId&&!r.dupBought&&r.act==='skip'&&!r.batch)r.act='mark'}drawReview(src)};
- $('#addAll').onclick=()=>{const rows=RV.rows.filter(r=>r.act!=='skip'&&String(r.name).trim());
+ $('#addAll').onclick=()=>{if(RV.rows.some(rvNeed)){$('#rve').textContent='Pick who each present is for first.';return}const rows=RV.rows.filter(r=>r.act!=='skip'&&String(r.name).trim());
   for(const r of rows){const p=num(r.price);if(Number.isNaN(p)){$('#rve').textContent='Fix the price on "'+r.name+'".';return}if(r.url&&!https(r.url)){$('#rve').textContent='The link on "'+r.name+'" must start with https://';return}r.p=p}
   if(!rows.length){$('#rve').textContent='Nothing to add: everything is set to Skip.';return}
   const sizes=RV.sizes.filter(s=>s.on),adds=rows.filter(r=>r.act==='add'),marks=rows.filter(r=>r.act==='mark');
@@ -712,7 +726,7 @@ function drawReview(src){const opts=[...S.people.map(p=>({v:p.id,l:p.name})),...
     const it=fixI(id,{name:String(r.name).trim(),brand:String(r.brand||'').trim(),color:String(r.color||'').trim(),price:r.p,store:String(r.store||'').trim(),url:r.url,size:String(r.size||'').trim(),note:r.note,for:ordered,mode:ordered.length>1?r.mode:'shared',t:t++});
     if(r.bought)for(const k of (ordered.length>1&&it.mode==='each'?ordered:['_']))it.got[k]={price:r.p,store:it.store,what:'',at:Date.now(),rc:false};
     s.items[id]=it}
-   for(const r of marks){const it=s.items[r.dupId];if(!it)continue;const nm=String(r.name).trim();it.got[r.dupKey||'_']={price:r.p??it.price,store:String(r.store||'').trim().slice(0,80)||it.store,what:nm&&norm(nm)!==norm(it.name)?nm.slice(0,140):'',at:Date.now(),rc:false};if(it.d==='wont')it.d='will'}
+   for(const r of marks){const it=s.items[r.dupId];if(!it)continue;const nm=String(r.name).trim();it.got[r.dupKey||'_']={price:r.p??it.price,store:String(r.store||'').trim().slice(0,80)||it.store,what:nm&&norm(nm)!==norm(it.name)?nm.slice(0,140):'',at:Date.now(),rc:false};if(it.d==='wont')it.d='will';if(!it.for.some(x=>s.people.some(p=>p.id===x))&&r.for.length){const f=[...new Set(r.for.map(pid).filter(Boolean))];it.for=s.people.map(p=>p.id).filter(x=>f.includes(x));it.mode='shared';const g=it.got[r.dupKey||'_'];if(g&&(r.dupKey||'_')!=='_'){delete it.got[r.dupKey];it.got._=g}}}
    for(const z of sizes){const id=pid(z.who||('new:'+z.name));const p=s.people.find(x=>x.id===id);if(p)for(const k of ['shirt','pants','shoe'])if(z.sizes[k])p.sizes[k]=z.sizes[k]}},
    [adds.length?`Added ${adds.length} present${adds.length===1?'':'s'}`:'',marks.length?`marked ${marks.length} bought`:''].filter(Boolean).join(', ').replace(/^m/,'M'));
   if(WIZ){WIZ.added+=adds.length+marks.length;drawStart()}closeDlg()}}

@@ -86,16 +86,15 @@ function readPrompt(b: Record<string, unknown>, hasImages: boolean) {
   const people = (Array.isArray(b.people) ? b.people : []).slice(0, 30) as Person[];
   const names = people.map((p) => str(p.name, 40)).filter(Boolean);
   const forced = str(b.forced, 40), def = str(b.def, 40), hint = str(b.hint, 200), text = str(b.text, 20000);
-  const what = hasImages ? "picture" : "list";
   return `You are turning ${hasImages ? "pictures" : "a pasted list"} into presents for a Christmas gift-tracking app.
 People already in the app: ${names.length ? people.filter((p) => str(p.name, 40)).map((p) => JSON.stringify(str(p.name, 40)) + (ageSizes(p) ? " (" + ageSizes(p) + ")" : "")).join(", ") : "(none yet)"}.
 ${hasImages ? "The attached picture(s) may be a product photo or tag, a screenshot of a store page, cart or order, a receipt, or a handwritten or typed list. A picture can hold several products: give one row each." : "The list was pasted from a notes app; it is between the lines of three dashes below."}
-${forced ? "The user says these presents are for " + JSON.stringify(forced) + " unless the " + what + " clearly says otherwise." : def === "_shared" ? 'The user says these are shared presents for everyone; use "" for person.' : def === "_none" ? 'The user will pick who each is for later; use "" for person.' : ""}
+${forced ? "The user says these presents are for " + JSON.stringify(forced) + "; use that name for person on every row." : def === "_shared" ? 'The user says these are shared presents for everyone; use "" for person.' : def === "_none" ? 'The user will pick who each is for later; use "" for person.' : ""}
 ${hint ? "The user adds: " + JSON.stringify(hint) : ""}
 Rules:
 - One row per gift. "name": what it is, copied faithfully (fix only obvious brand misspellings). "brand": brand and model or style number if shown. "color" and "size" if shown or selected.
 - "price": the price shown as a number (the sale price if both are shown), else null. "store": the store or website shown. "url": only a full https link that is visibly written; never make one up.
-- "bought": true only if it shows it was purchased or ordered (a receipt, order confirmation, "order placed", or the word "bought" next to it in a list); a cart or product page is false, and sales counts like \"8K+ bought in past month\" are not a purchase.
+- "bought": true only for proof that this present was bought: a receipt, an order confirmation, an order history page ("Order placed", "Ordered on", "Arriving", "Delivered"), or the word "bought" written next to it in a list. Everything else is false: a product page, listing, cart or wish list; "Buy it again", "Frequently bought together" and sales counts like "8K+ bought in past month"; and a "You purchased this item" or "Last purchased" banner on a product page, which is an earlier order. When unsure, false.
 - "person": who it is for, from names, headings, columns or "for X". Use an existing person's exact name when it matches, including possessives and nicknames. If no name is shown but the size shown matches exactly one person's sizes above (same kind of size), use that person and add "matched by size" to the note. Otherwise use "".
 - "note": other useful details shown (quantity, sale end date, shipping). "unsure": true if you had to guess at any word or number in that row.
 - "people": each person named, with sizes written for them (shirt, pants, shoe), else "".
