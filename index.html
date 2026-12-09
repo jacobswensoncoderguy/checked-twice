@@ -135,6 +135,8 @@ details.add summary{cursor:pointer;font-weight:600;color:var(--pine);min-height:
 .info>summary::after{content:'';position:absolute;inset:-8px}
 section.boy h2 .info{margin-left:4px;flex:0 0 auto}
 .tog .hint{padding-right:4px}
+.gtag{font:500 12px Inter,sans-serif;color:var(--mute);white-space:nowrap}
+.grpt{font:600 13px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-top:18px;margin-bottom:-6px}
 .info[open]>summary{opacity:1}
 .info>div{position:absolute;left:0;top:calc(100% + 6px);z-index:8;width:min(340px,86vw);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.22);text-align:left;font-size:13px;font-weight:400}
 .info>div ul{margin:0;padding-left:1.1em}.info>div li{margin:2px 0}.info>div p{margin:0 0 6px}
@@ -225,7 +227,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 <header class="band"><div class="wrap">
 <div class="hd"><span class="logo" aria-hidden="true"></span><div class="ttl"><h1>Checked Twice</h1><p class="tl">Every gift, every kid, one list.</p></div><button type="button" class="shb" data-share><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Share</button><details class="info"><summary aria-label="How this page works">i</summary><div><ul>
 <li>Your household shares this list. Use <b>Household and sharing</b> to invite someone to help. Anyone else who opens the link starts their own list.</li>
-<li><b>Only me</b>: under Edit details, hide a present from the rest of the household. People can be made private in Household and sharing.</li>
+<li><b>Only for my eyes</b>: under Edit details, hide a present from the rest of the household. To hide a person and their presents, tick Only for my eyes when you add or edit them.</li>
 <li><b>Will buy / Won't</b> on each present updates the totals.</li>
 <li><b>Tick the box</b> once bought: it folds to one line and its price moves to Spent. Untick to undo.</li>
 <li><b>Log purchase</b>: enter what you bought, the store and price, plus a receipt photo.</li>
@@ -274,7 +276,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button type="button" class="x" id="dlgX" aria-label="Close">&#10005;</button></div><div id="dlgB"></div></div></div>
 
 <script src="supabase.js"></script>
-<script src="ct.js?v=4"></script>
+<script src="ct.js?v=5"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -293,7 +295,8 @@ let MODE=null,UID='anon',PREF=null,SAMPLE=null,PHOTO=null,READY=false,WHY='';
 let BASE={prof:'',items:{}};const UNSUB=[];
 const LK=()=>'giftlist-share-v1:'+UID, RK=(id,k)=>'giftlist-share-rc:'+UID+':'+id+':'+k, CK=()=>'giftlist-share-col:'+UID;
 
-const fixP=p=>p&&typeof p==='object'&&typeof p.id==='string'&&typeof p.name==='string'?{id:p.id.slice(0,40),name:p.name.slice(0,40),age:str(p.age,12),note:str(p.note,400),sizes:{shirt:str(p.sizes?.shirt,20),pants:str(p.sizes?.pants,20),shoe:str(p.sizes?.shoe,20),other:str(p.sizes?.other,60)},pv:p.pv===true}:null;
+const GRPS=['family','friends','other'],GRPN={family:'Family',friends:'Friends',other:'Other'},gi=p=>Math.max(0,GRPS.indexOf(p&&p.grp));
+const fixP=p=>p&&typeof p==='object'&&typeof p.id==='string'&&typeof p.name==='string'?{id:p.id.slice(0,40),name:p.name.slice(0,40),age:str(p.age,12),note:str(p.note,400),sizes:{shirt:str(p.sizes?.shirt,20),pants:str(p.sizes?.pants,20),shoe:str(p.sizes?.shoe,20),other:str(p.sizes?.other,60)},grp:GRPS.includes(p.grp)?p.grp:'family',pv:p.pv===true}:null;
 const fnum=v=>typeof v==='number'&&isFinite(v)&&v>=0?v:null;
 const fixI=(id,o)=>{if(!o||typeof o!=='object'||typeof o.name!=='string')return null;const got={};
  if(o.got&&typeof o.got==='object')for(const k of Object.keys(o.got)){const g=o.got[k];if(g&&typeof g==='object')got[k]={price:fnum(g.price),store:str(g.store,80),what:str(g.what,140),at:typeof g.at==='number'?g.at:0,rc:!!g.rc}}
@@ -372,7 +375,7 @@ function editForm(it,key){return dk('ed|'+it.id+'|'+key,'Edit details',`<form cl
 <label>Store<input name="store" maxlength="80" value="${esc(it.store)}" autocomplete="off"></label>
 <label class="full">Link<input name="url" type="url" inputmode="url" value="${esc(it.url)}" placeholder="https://" autocomplete="off"></label>
 <label class="full">Notes<input name="note" maxlength="400" value="${esc(it.note)}" autocomplete="off"></label>
-${MODE==='cloud'&&it.mine?`<label class="full bar" style="font-size:14px;font-weight:500"><input type="checkbox" name="pv"${it.pv?' checked':''} style="width:18px;height:18px;min-height:0"> Only me: hide this present from the rest of the household</label>`:''}
+${MODE==='cloud'&&it.mine?`<label class="full bar" style="font-size:14px;font-weight:500"><input type="checkbox" name="pv"${it.pv?' checked':''} style="width:18px;height:18px;min-height:0"> Only for my eyes: hide this present from the rest of the household</label>`:''}
 <div class="full"><button class="btn" type="submit">Save</button> <span class="err" role="alert"></span></div></form>`,'lp')}
 const aLink=(u,t)=>https(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:`<span>${esc(t)}</span>`;
 const shopQ=it=>`https://www.google.com/search?tbm=shop&q=${encodeURIComponent([it.brand,it.name,it.color].filter(Boolean).join(' '))}`;
@@ -411,7 +414,7 @@ function card(it,key,pm){const id=it.id,cid=`c-${id}-${key}`,f=vf(it,pm),own=key
  const sub=[it.brand,it.color].filter(Boolean).join(' · ');
  return `<div class="item${it.d==='wont'?' wont':''}" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"><input type="checkbox" id="${esc(cid)}" data-act="got" aria-label="Mark bought: ${esc(it.name)}"><div>
  <div class="row1"><h3><label for="${esc(cid)}">${esc(it.name)}</label></h3><span class="price">${priceTxt(it.price)}</span></div>
- <div class="row2"><span class="seg"><label><input type="radio" name="d-${esc(id)}-${esc(key)}" data-act="d" value="will"${it.d!=='wont'?' checked':''}>Will buy</label><label class="no"><input type="radio" name="d-${esc(id)}-${esc(key)}" data-act="d" value="wont"${it.d==='wont'?' checked':''}>Won't</label></span>${sub?`<span>${esc(sub)}</span>`:''}${it.pv?'<span class="tag">Only me</span>':''}<span class="size"><label for="s-${esc(id)}-${esc(key)}">Size</label><input id="s-${esc(id)}-${esc(key)}" data-act="size" value="${esc(it.size)}" placeholder="${esc(ph?ph.slice(0,40):'fill in')}" maxlength="40"></span>${forPick(it,key,pm)}</div>
+ <div class="row2"><span class="seg"><label><input type="radio" name="d-${esc(id)}-${esc(key)}" data-act="d" value="will"${it.d!=='wont'?' checked':''}>Will buy</label><label class="no"><input type="radio" name="d-${esc(id)}-${esc(key)}" data-act="d" value="wont"${it.d==='wont'?' checked':''}>Won't</label></span>${sub?`<span>${esc(sub)}</span>`:''}${it.pv?'<span class="tag">Only for my eyes</span>':''}<span class="size"><label for="s-${esc(id)}-${esc(key)}">Size</label><input id="s-${esc(id)}-${esc(key)}" data-act="size" value="${esc(it.size)}" placeholder="${esc(ph?ph.slice(0,40):'fill in')}" maxlength="40"></span>${forPick(it,key,pm)}</div>
  ${lpForm(it,key,null)}
  ${bpBlock(it)}
  ${it.store||it.url?`<div class="opt"><span class="lbl">Store</span>${aLink(it.url,it.store||'Link')} <span class="price">${it.price!=null?money(it.price):''}</span></div>`:''}
@@ -434,13 +437,14 @@ const secInfo={_shared:'<details class="info"><summary aria-label="About Shared 
 function section(sec,pm){const rows=rowsFor(sec,pm),open=rows.filter(r=>!r.it.got[r.key]),done=rows.filter(r=>r.it.got[r.key]),p=pm[sec];
  let got=0,wb=0;for(const{it,key}of rows){if(it.got[key])got+=paid(it,key);else if(it.d==='will')wb+=it.price||0}
  return `<section class="band wrap boy${!OPN[sec]?' col':''}" id="sec-${esc(sec)}" data-sec="${esc(sec)}">
- <h2><button type="button" class="tog" data-act="col" aria-expanded="${!OPN[sec]?'false':'true'}"><span class="chev" aria-hidden="true">&#9660;</span><span>${esc(secName(sec,pm))}</span><span class="hint">${!OPN[sec]?'Show':'Hide'}</span></button>${p?personInfo(p):secInfo[sec]}</h2>
+ <h2><button type="button" class="tog" data-act="col" aria-expanded="${!OPN[sec]?'false':'true'}"><span class="chev" aria-hidden="true">&#9660;</span><span>${esc(secName(sec,pm))}</span>${p?`<span class="gtag">${GRPN[p.grp]||'Family'}${p.pv&&MODE==='cloud'?' · Only for my eyes':''}</span>`:''}<span class="hint">${!OPN[sec]?'Show':'Hide'}</span></button>${p?personInfo(p):secInfo[sec]}</h2>
  ${p?`<p class="sub">${esc(ageSizes(p)||'No sizes yet')} · <button type="button" class="lnk" data-act="person" data-pid="${esc(sec)}">Edit</button></p>`:''}
  <p class="sum">${sec==='_none'?`Not yet assigned: ${money(got+wb)}`:`Bought ${money(got)} · Will buy ${money(wb)} · Total ${money(got+wb)} (before tax)`}</p>
  <div>${open.map(r=>card(r.it,r.key,pm)).join('')}${done.map(r=>mini(r.it,r.key,pm)).join('')}${rows.length?'':'<p class="note">No presents yet.</p>'}</div>
  ${addForm(sec,pm)}
  </section>`}
-function sectionsList(pm){const s=S.people.map(p=>p.id);if(S.people.length>1||rowsFor('_shared',pm).length)s.push('_shared');s.push('_none');return s}
+function secsHtml(secs,pm){const used=new Set(S.people.map(gi));let last=-1;return secs.map(s=>{const p=pm[s];let h='';if(p&&used.size>1&&gi(p)!==last){last=gi(p);h=`<h2 class="wrap grpt">${GRPN[GRPS[last]]}</h2>`}if(!p&&used.size>1&&last>-2){last=-2;h=`<h2 class="wrap grpt">Shared and unassigned</h2>`}return h+section(s,pm)}).join('')}
+function sectionsList(pm){const s=S.people.map((p,i)=>[gi(p),i,p.id]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);if(S.people.length>1||rowsFor('_shared',pm).length)s.push('_shared');s.push('_none');return s}
 function showWhere(){const el=$('#where');if(!el)return;let h='',m='';
  if(MODE==='cloud'){const w=window.CT?CT.where():{h:'Shared list',m:''};h=w.h;m=w.m}
  else if(MODE==='local'){h='Saved in this browser only';m=(WHY==='nowrite'?'Your account can\'t save to this list, so ':'')+'your list stays in this browser on this device. Other people who open the link start their own empty list. To move it, use Copy list as text under Review, then Import from Notes on the other device.'}
@@ -459,7 +463,7 @@ function render(){const pm=PM();showWhere();
  const secs=sectionsList(pm);
  $('#tabs').innerHTML=secs.map(s=>`<a href="#sec-${esc(s)}" data-jump="${esc(s)}">${esc(s==='_shared'?'Shared':s==='_none'?'Assign':secName(s,pm))}</a>`).join('')+(empty?'':'<a href="#review" data-jump="review">Review</a>');
  fadeTabs();
- $('#main').innerHTML=empty?`<div class="band wrap"><div class="hintbox">Your list is empty. Tap <b>Edit recipients and sizes</b> above to add the people you're shopping for, or bring in a list with Import from Notes or a photo.</div></div>`:secs.map(s=>section(s,pm)).join('')+`<div class="band wrap"><button class="btn ghost" type="button" data-act="person" data-pid="">+ Add a person</button></div>`;
+ $('#main').innerHTML=empty?`<div class="band wrap"><div class="hintbox">Your list is empty. Tap <b>Edit recipients and sizes</b> above to add the people you're shopping for, or bring in a list with Import from Notes or a photo.</div></div>`:secsHtml(secs,pm)+`<div class="band wrap"><button class="btn ghost" type="button" data-act="person" data-pid="">+ Add a person</button></div>`;
  renderReview(pm,all,t);
  const gone=Object.values(S.items).filter(it=>it.gone).sort((a,b)=>b.gone-a.gone);
  $('#deleted').hidden=!gone.length;
@@ -532,12 +536,16 @@ function personDlg(pid){const p=pid?PM()[pid]:null,z=p?.sizes||{};
  <label>Shirt size<input name="shirt" maxlength="20" value="${esc(z.shirt||'')}" placeholder="M" autocomplete="off"></label><label>Pants (waist x length)<input name="pants" maxlength="20" value="${esc(z.pants||'')}" placeholder="32x30" autocomplete="off"></label>
  <label>Shoe size<input name="shoe" maxlength="20" value="${esc(z.shoe||'')}" placeholder="10.5" autocomplete="off"></label><label>Other (ring, hat…)<input name="other" maxlength="60" value="${esc(z.other||'')}" autocomplete="off"></label>
  <label class="full">Note (shows behind the i by their name)<input name="note" maxlength="400" value="${esc(p?.note||'')}" autocomplete="off"></label>
+ <label>Group<select name="grp">${GRPS.map(g=>`<option value="${g}"${(p?.grp||'family')===g?' selected':''}>${GRPN[g]}</option>`).join('')}</select></label>
+ ${MODE==='cloud'?`<label class="full bar" style="font-size:14px;font-weight:500"><input type="checkbox" name="pv"${p?.pv?' checked':''} style="width:18px;height:18px;min-height:0"> Only for my eyes: hide this person and the presents you add for them from everyone else on this list</label>`:''}
  <div class="full bar" style="margin-top:4px"><button class="btn" type="submit">${p?'Save':'Add person'}</button>${p?'<button class="btn ghost" type="button" id="pdel">Remove person</button>':''}<span class="err" role="alert"></span></div></form>
  ${p?'':'<p class="m">Then use "+ Add a present" under their name, or import a list.</p>'}`);
  $('#pf').addEventListener('submit',e=>{e.preventDefault();const f=e.target,g=n=>f.elements[n].value.trim(),name=g('name');
   if(!name){f.querySelector('.err').textContent='Add a name.';return}
   if(S.people.some(x=>x.id!==pid&&x.name.toLowerCase()===name.toLowerCase())){f.querySelector('.err').textContent='That name is already on your list.';return}
-  let id=pid;mutate(s=>{const sz={shirt:g('shirt'),pants:g('pants'),shoe:g('shoe'),other:g('other')};if(pid){const x=s.people.find(x=>x.id===pid);x.name=name;x.age=g('age');x.sizes=sz;x.note=g('note')}else{id=nid('p');s.people.push({id,name,age:g('age'),sizes:sz,note:g('note')})}},pid?'Saved':'Added '+name);
+  const grp=GRPS.includes(g('grp'))?g('grp'):'family',pvE=f.elements.pv,pvOn=!!(pvE&&pvE.checked),pvWas=!!p?.pv;
+  let id=pid;mutate(s=>{const sz={shirt:g('shirt'),pants:g('pants'),shoe:g('shoe'),other:g('other')};if(pid){const x=s.people.find(x=>x.id===pid);x.name=name;x.age=g('age');x.sizes=sz;x.note=g('note');x.grp=grp;if(pvE)x.pv=pvOn}else{id=nid('p');s.people.push({id,name,age:g('age'),sizes:sz,note:g('note'),grp,...(pvE?{pv:pvOn}:{})})}},pid?'Saved':'Added '+name);
+  if(pid&&pvE&&pvOn!==pvWas&&window.CT&&CT.privItems)CT.privItems(pid,pvOn,name);
   closeDlg();if(!pid){OPEN.add('add|'+id);render();jump('sec-'+id,id)}});
  $('#pdel')?.addEventListener('click',()=>{mutate(s=>{s.people=s.people.filter(x=>x.id!==pid);for(const it of Object.values(s.items)){it.for=it.for.filter(x=>x!==pid);delete it.got[pid]}},'Removed '+p.name+'; their presents moved to Assign');closeDlg()})}
 

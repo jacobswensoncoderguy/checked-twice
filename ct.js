@@ -172,16 +172,16 @@ async function household(){
  const hh=HH.find(h=>h.id===HID)||{name:'Gift list'},owner=ROLE==='owner',people=merged().people;
  const mem=(m.data||[]).map(r=>`<li><span>${esc(r.display_name||'Someone')}${r.user_id===USER.id?' (you)':''} <span class="m">${r.role==='owner'?'owner':'can edit'}</span></span>${owner&&r.user_id!==USER.id?`<button type="button" class="lnk" data-rm="${esc(r.user_id)}">Remove</button>`:''}</li>`).join('');
  const pend=(inv.data||[]).filter(i=>new Date(i.expires_at)>new Date()).map(i=>`<li><span>Invite ${i.email?'for '+esc(i.email):'link'} <span class="m">unused, ends ${esc(new Date(i.expires_at).toLocaleDateString())}</span></span><button type="button" class="lnk" data-cancel="${esc(i.id)}">Cancel</button></li>`).join('');
- const ppl=people.map(p=>`<li><span>${esc(p.name)}</span><label class="ctsw"><input type="checkbox" data-pv="${esc(p.id)}"${p.pv?' checked':''}> Only me</label></li>`).join('');
+ const ppl=people.map(p=>`<li><span>${esc(p.name)}</span><label class="ctsw"><input type="checkbox" data-pv="${esc(p.id)}"${p.pv?' checked':''}> Only for my eyes</label></li>`).join('');
  const others=HH.filter(h=>h.id!==HID).map(h=>`<li><span>${esc(h.name)}</span><button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button></li>`).join('');
  s.querySelector('.shp').innerHTML=`<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button>
  <h2 id="cthT">${esc(hh.name)}</h2>
  <form id="ctRn" class="ctrow"><input id="ctRnI" maxlength="60" value="${esc(hh.name)}" aria-label="List name"><button class="shc" type="submit">Rename</button></form>
  <h3>Who can see and edit this list</h3><ul class="ctul">${mem}${pend}</ul>
- <h3>Invite someone to help</h3><p class="m">They open the link, make an account with their email and a password, and see the same list. Presents and people you mark Only me stay hidden from them.</p>
+ <h3>Invite someone to help</h3><p class="m">They open the link, make an account with their email and a password, and see the same list. Presents and people you mark Only for my eyes stay hidden from them.</p>
  <form id="ctIv" class="ctrow"><input id="ctIvE" type="email" inputmode="email" maxlength="200" placeholder="Their email (optional)" aria-label="Their email"><button class="shc" type="submit">Make invite link</button></form>
  <div id="ctIvOut"></div>
- ${ppl?`<h3>Private people</h3><p class="m">Turn on Only me for anyone the rest of the household shouldn't see, like a present list for your partner. Presents you add for them stay private too.</p><ul class="ctul">${ppl}</ul>`:''}
+ ${ppl?`<h3>Private people</h3><p class="m">Turn on Only for my eyes for anyone the rest of the household shouldn't see, like a present list for your partner. Presents you add for them stay private too.</p><ul class="ctul">${ppl}</ul>`:''}
  ${others?`<h3>Your other lists</h3><ul class="ctul">${others}</ul>`:''}
  <h3>Account</h3><p class="m">Signed in as ${esc(USER.email||'')}</p>
  <div class="shr" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button type="button" id="ctNew">Start another list</button><button type="button" id="ctOut">Sign out</button></div>
@@ -204,20 +204,24 @@ async function household(){
  s.querySelector('#ctNew').onclick=async()=>{const n=prompt('Name for the new list','Our family');if(n===null)return;const {data,error}=await sb.rpc('create_household',{p_name:n.trim()||'Our family'});if(error){note('Couldn\'t start a new list.');return}try{localStorage.setItem(HK,data)}catch(e){}location.reload()};
  s.querySelector('#ctOut').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(HK)}catch(e){}location.reload()};
  const lv=s.querySelector('#ctLeave');if(lv)lv.onclick=async()=>{if(!confirm('Leave this list? You will need a new invite to come back.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',USER.id);if(error){note('Couldn\'t leave it.');return}try{localStorage.removeItem(HK)}catch(e){}location.reload()}}
+async function flipItems(pid,on){let skipped=0;
+ for(const [id,it] of cache.items){if(!Array.isArray(it.for)||!it.for.includes(pid))continue;
+  if(!it.mine){if(on)skipped++;continue}
+  if(!!it.pv===on)continue;
+  const {error}=await sb.from('items').update({is_private:on}).eq('household_id',HID).eq('id',id);if(error)skipped++}
+ await fetchItems();emitItems();return skipped}
+async function privItems(pid,on,name){const skipped=await flipItems(pid,on);
+ note(on?(skipped?`${name} is now private. ${skipped} present${skipped>1?'s':''} someone else added for ${name} can still be seen by them.`:`${name} and their presents are now only for your eyes.`):`${name} is now shared with the household.`)}
 async function setPersonPrivate(pid,on){
  await fetchProfile();const d=merged(),p=d.people.find(x=>x.id===pid);if(!p||p.pv===on)return;p.pv=on;
  try{await writeProfile(d)}catch(e){note('Couldn\'t change that. Try again.');return}
- let skipped=0;
- for(const [id,it] of cache.items){if(!Array.isArray(it.for)||!it.for.includes(pid))continue;
-  if(!it.mine){if(on)skipped++;continue}
-  const {error}=await sb.from('items').update({is_private:on}).eq('household_id',HID).eq('id',id);if(error)skipped++}
- await fetchItems();emitItems();emitProf();
- note(on?(skipped?`${p.name} is now private. ${skipped} present${skipped>1?'s':''} someone else added for ${p.name} can still be seen by them.`:`${p.name} and their presents are now private to you.`):`${p.name} is now shared with the household.`)}
+ const skipped=await flipItems(pid,on);emitProf();
+ note(on?(skipped?`${p.name} is now private. ${skipped} present${skipped>1?'s':''} someone else added for ${p.name} can still be seen by them.`:`${p.name} and their presents are now only for your eyes.`):`${p.name} is now shared with the household.`)}
 
 /* ---------- public surface for the page ---------- */
 let ok;const ready=new Promise(r=>ok=r);
-window.CT={ready,household,
- where:()=>{const hh=HH.find(h=>h.id===HID),n=(hh&&hh.name)||'your list';return{h:'Shared list: '+n,m:'Saved online, so it\'s on any device you sign in on. Everyone in this household sees and edits the shared presents. Anything marked Only me stays private to you.'}}};
+window.CT={ready,household,privItems,
+ where:()=>{const hh=HH.find(h=>h.id===HID),n=(hh&&hh.name)||'your list';return{h:'Shared list: '+n,m:'Saved online, so it\'s on any device you sign in on. Everyone in this household sees and edits the shared presents. Anything marked Only for my eyes stays private to you.'}}};
 window.claude={use:async k=>{await ready;
  if(k==='user')return{id:async()=>USER.id+'.'+HID,can:async()=>true};
  if(k==='db')return DB;
