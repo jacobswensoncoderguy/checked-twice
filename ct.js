@@ -142,10 +142,10 @@ async function fetchItems(){
 /* What the page sees: a child's wish shows bought or won't buy from its copy, and the copy itself stays out of sight
    while the wish is there. A copy whose wish was removed shows on its own, so the purchase isn't lost. */
 /* Someone else's wish: added by a child (for a parent), or by anyone for the entry linked to them. On a Friends list, or
-   for a child, anything not yours that the list shows you is a wish. Checked when shown and saved, so it is never
+   for a child, anything not yours that the list shows you is a wish. A wish is for its wisher alone (Dec 9 review). Checked when shown and saved, so it is never
    decided before the people have loaded. */
 function wishy(d){if(!d||d.mine||!d.cb)return false;if(!isPar())return true;if(KIDS.has(d.cb))return true;
- return (Array.isArray(d.for)?d.for:[]).some(f=>[...cache.people,...cache.names].some(p=>p.id===f&&p.member===d.cb))}
+ const f=Array.isArray(d.for)?d.for:[];return f.length===1&&[...cache.people,...cache.names].some(p=>p.id===f[0]&&p.member===d.cb)}
 function viewItem(id){const d=cache.items.get(id);if(!d)return;const c=!id.startsWith(WP)&&wishy(d)&&cache.items.get(WP+id);if(!c)return d;return{...d,got:c.got||{},d:c.d||'will'}}
 const viewIds=()=>[...cache.items.keys()].filter(id=>!(id.startsWith(WP)&&cache.items.has(id.slice(WP.length))));
 /* True when nothing the page shows changed on the wish itself (empty and missing count as the same). */

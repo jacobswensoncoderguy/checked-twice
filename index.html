@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="ct-build" content="2026-12-09.8">
+<meta name="ct-build" content="2026-12-09.9">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checked Twice</title>
 <meta name="description" content="Checked Twice: a shared Christmas gift checklist for your household.">
@@ -315,7 +315,7 @@ body.ro #main form,body.ro #main details:has(form),body.ro #main details[data-k^
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button type="button" class="x" id="dlgX" aria-label="Close">&#10005;</button></div><div id="dlgB"></div></div></div>
 
 <script src="supabase.js"></script>
-<script src="ct.js?v=15"></script>
+<script src="ct.js?v=16"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -524,14 +524,16 @@ function wishTop(n){
  return `<div class="mywish"><p><b>Who can see my wishes:</b> everyone on this list.</p><p class="m">They see these under your name and can mark them bought. You never see what anyone buys or adds for you, so surprises stay surprises.</p>
  <p><button type="button" class="btn sm" data-act="share">Share my list</button></p>
  ${n?'':`<div class="hintbox"><b>Start here:</b> tap <b>+ Add a wish</b> below and type the first thing you'd like, with a link if you have one. Then tap <b>Share my list</b> to invite the people you want to see it.</div>`}</div>`}
-function section(sec,pm){const all=rowsFor(sec,pm),rows=all.filter(r=>fits(r.it)),open=rows.filter(r=>!r.it.got[r.key]),done=rows.filter(r=>r.it.got[r.key]),p=pm[sec],pop=!p,mw=sec===MYP();
+/* A wish is a present for you alone; one for you and someone else is an ordinary present (Dec 9 review). */
+const solo=(it,pm,me)=>vf(it,pm).join()===me;
+function section(sec,pm){const all=rowsFor(sec,pm),rows=all.filter(r=>fits(r.it)),open=rows.filter(r=>!r.it.got[r.key]),done=rows.filter(r=>r.it.got[r.key]),p=pm[sec],pop=!p,mw=sec===MYP(),wl=mw?all.filter(r=>solo(r.it,pm,sec)):[];
  let got=0,wb=0;for(const{it,key}of all){if(it.got[key])/* Dec 9: totals count every present, whatever filter is on */got+=paid(it,key);else if(it.d==='will')wb+=it.price||0}
  const hint=pop?(!OPN[sec]?`${all.length} present${all.length===1?'':'s'} · ${money(got+wb)} · Open`:'Close'):(!OPN[sec]?'Show':'Hide');
  return `${pop&&OPN[sec]?`<div class="scrim" data-act="col" data-sec="${esc(sec)}"></div>`:''}<section class="band wrap boy${pop?' pop':''}${!OPN[sec]?' col':pop?' popsheet':''}" id="sec-${esc(sec)}" data-sec="${esc(sec)}">
  <h2><button type="button" class="tog" data-act="col" aria-expanded="${!OPN[sec]?'false':'true'}"><span class="chev" aria-hidden="true">&#9660;</span><span>${esc(secName(sec,pm))}</span>${mw?`<span class="gtag">${esc(p.name)}</span>`:p?`<span class="gtag">${GRPN[p.grp]||'Family'}${p.pv&&MODE==='cloud'?' · Only for my eyes':''}${!p.pv&&p.hf&&p.hf.length&&MODE==='cloud'?' · Hidden from '+esc(window.CT&&CT.memberName?CT.memberName(p.hf[0]):'a member'):''}</span>`:''}<span class="hint">${hint}</span></button>${mw?'':p?personInfo(p):secInfo[sec]}</h2>
- ${mw?wishTop(all.length):p?`<p class="sub">${esc(ageSizes(p)||'No sizes yet')} · <button type="button" class="lnk" data-act="person" data-pid="${esc(sec)}">Edit</button></p>`:''}
- ${mw?(all.length?`<p class="sum">${all.length} wish${all.length===1?'':'es'} · ${money(all.reduce((a,r)=>a+(r.it.price||0),0))}</p>`:''):`<p class="sum">${sec==='_none'?`Not yet assigned: ${money(got+wb)}`:`Bought ${money(got)} · Will buy ${money(wb)} · Total ${money(got+wb)} (before tax)`}</p>${p&&p.lim!=null?limLine(p.lim,got,wb):''}`}
- <div>${mw?rows.map(r=>wishCard(r.it,r.key)).join(''):done.map(r=>mini(r.it,r.key,pm)).join('')+open.map(r=>card(r.it,r.key,pm)).join('')}${rows.length<all.length?`<p class="note">Showing ${rows.length} of ${all.length}. The totals count all of them.</p>`:''}${all.length||mw?'':'<p class="note">No presents yet.</p>'}</div>
+ ${mw?wishTop(wl.length):p?`<p class="sub">${esc(ageSizes(p)||'No sizes yet')} · <button type="button" class="lnk" data-act="person" data-pid="${esc(sec)}">Edit</button></p>`:''}
+ ${mw?(wl.length?`<p class="sum">${wl.length} wish${wl.length===1?'':'es'} · ${money(wl.reduce((a,r)=>a+(r.it.price||0),0))}</p>`:''):`<p class="sum">${sec==='_none'?`Not yet assigned: ${money(got+wb)}`:`Bought ${money(got)} · Will buy ${money(wb)} · Total ${money(got+wb)} (before tax)`}</p>${p&&p.lim!=null?limLine(p.lim,got,wb):''}`}
+ <div>${mw?rows.map(r=>solo(r.it,pm,sec)?wishCard(r.it,r.key):r.it.got[r.key]?mini(r.it,r.key,pm):card(r.it,r.key,pm)).join(''):done.map(r=>mini(r.it,r.key,pm)).join('')+open.map(r=>card(r.it,r.key,pm)).join('')}${rows.length<all.length?`<p class="note">Showing ${rows.length} of ${all.length}. The totals count all of them.</p>`:''}${all.length||mw?'':'<p class="note">No presents yet.</p>'}</div>
  ${sec==='_none'?'':addForm(sec,pm)}
  </section>`}
 /* Spending limit: bought plus still to buy, against the person's limit. Shared presents don't count toward it. */
@@ -550,7 +552,7 @@ function showWhere(){const el=$('#where');if(!el)return;let h='',m='';
 function render(){const pm=PM();showWhere();
  if(!READY){$('#main').innerHTML=`<div class="load wrap">${WHY==='slow'?'Your saved list hasn\'t answered yet. It may still be loading.':'Opening your list…'}</div>`;return}
  /* Your own wishes aren't presents you're buying, so they stay out of your totals. */
- const me=MYP(),all=allRows(pm).filter(r=>!me||vf(r.it,pm).join()!==me),t=tally(all),total=t.spent+t.plan,rate=(S.tax||0)/100;
+ const me=MYP(),all=allRows(pm).filter(r=>!me||!solo(r.it,pm,me)),t=tally(all),total=t.spent+t.plan,rate=(S.tax||0)/100;
  if(me&&MEOPEN!==me){MEOPEN=me;OPN[me]=1}
  $('#tot').textContent=money(total);$('#spent').textContent=money(t.spent);$('#plan').textContent=money(t.plan);$('#plantax').textContent=money(t.plan*(1+rate));$('#cnt').textContent=t.got+' of '+t.will;
  $('#bar').style.width=(total>0?t.spent/total*100:0)+'%';
@@ -578,7 +580,7 @@ function render(){const pm=PM();showWhere();
  $('#gone').innerHTML=(np>1?`<li class="gall"><button type="button" data-purge="*">${SHARED()?'Empty what I deleted':'Empty deleted'} (${np})</button></li>`:'')+gone.map(it=>`<li><span>${esc(it.name)} <span class="note">(${esc(whoLabel(vf(it,pm),it.mode,pm))})</span></span><span class="gb"><button type="button" data-restore="${esc(it.id)}">Restore</button><button type="button" data-purge="${esc(it.id)}">Delete forever</button></span></li>`).join('')}
 function renderReview(pm,all,t){const el=$('#review');if(!live().length&&!S.people.length){el.innerHTML='';return}
  const hasLim=S.people.some(p=>p.lim!=null),limC=s=>{if(!hasLim)return'';const p=pm[s],x=tally(rowsFor(s,pm)),t=x.spent+x.plan;return `<td class="n"${p&&p.lim!=null&&t>p.lim?' style="color:var(--cran);font-weight:600"':''}>${p&&p.lim!=null?limLeft(p.lim,t):''}</td>`};
- const rows=sectionsList(pm).filter(s=>s!==MYP()).map(s=>{const x=tally(rowsFor(s,pm));return`<tr><td>${esc(secName(s,pm))}</td><td class="n">${x.will}</td><td class="n">${x.got}</td><td class="n">${money(x.plan)}</td><td class="n">${money(x.spent)}</td>${limC(s)}</tr>`}).join('');
+ const me=MYP(),rows=sectionsList(pm).map(s=>{const r=rowsFor(s,pm).filter(r=>s!==me||!solo(r.it,pm,me));if(s===me&&!r.length)return'';const x=tally(r);return`<tr><td>${esc(secName(s,pm))}</td><td class="n">${x.will}</td><td class="n">${x.got}</td><td class="n">${money(x.plan)}</td><td class="n">${money(x.spent)}</td>${limC(s)}</tr>`}).join('');
  const noPrice=all.filter(r=>!r.it.got[r.key]&&r.it.d==='will'&&r.it.price==null);
  el.innerHTML=`<h2>Review my list</h2>
  <div style="overflow-x:auto"><table class="rvt"><thead><tr><th>Who</th><th class="n">Will buy</th><th class="n">Bought</th><th class="n">Still to buy</th><th class="n">Spent</th>${hasLim?'<th class="n">Limit</th>':''}</tr></thead><tbody>${rows}<tr><td><b>Everyone</b></td><td class="n"><b>${t.will}</b></td><td class="n"><b>${t.got}</b></td><td class="n"><b>${money(t.plan)}</b></td><td class="n"><b>${money(t.spent)}</b></td>${hasLim?'<td></td>':''}</tr></tbody></table></div>
@@ -719,8 +721,8 @@ function personDlg(pid,o={}){const p=pid?PM()[pid]:null,z=p?.sizes||{};
   /* The same name twice is fine when one of them is hidden from someone, like each parent's own Finn. */
   if(vis==='all'&&S.people.some(x=>x.id!==pid&&!x.pv&&!(x.hf&&x.hf.length)&&x.name.toLowerCase()===name.toLowerCase())){f.querySelector('.err').textContent='That name is already on your list.';return}
   const grp=GRPS.includes(g('grp'))?g('grp'):'family';
-  const twin=mem&&S.people.find(x=>x.id!==pid&&x.member===mem);if(twin){f.querySelector('.err').textContent='That account is already '+twin.name+' on this list.';return}
-  const hfNew=hf.length&&JSON.stringify(hf)!==JSON.stringify(p?.hf||[]),setV=x=>{x.pv=pvOn;if(hf.length)x.hf=hf;else delete x.hf;if(mem)x.member=mem;else delete x.member};
+  const twin=mem&&mem!==p?.member&&S.people.find(x=>x.id!==pid&&x.member===mem);if(twin){f.querySelector('.err').textContent='That account is already '+twin.name+' on this list.';return}
+  const hfNew=hf.length&&JSON.stringify(hf)!==JSON.stringify(p?.hf||[]),setV=x=>{x.pv=pvOn;if(hf.length)x.hf=hf;else delete x.hf;if(mem&&mem===p?.member)x.member=mem;else delete x.member};
   let id=pid;mutate(s=>{const sz={shirt:g('shirt'),pants:g('pants'),shoe:g('shoe'),other:g('other')};if(pid){const x=s.people.find(x=>x.id===pid);x.name=name;x.age=g('age');x.sizes=sz;x.note=g('note');x.grp=grp;if(lim!=null)x.lim=lim;else delete x.lim;if(pvE)setV(x)}else{id=nid('p');const np={id,name,age:g('age'),sizes:sz,note:g('note'),grp,...(lim!=null?{lim}:{})};if(pvE)setV(np);s.people.push(np);const x=o.assign&&s.items[o.assign];if(x&&!x.for.includes(id)){if(!x.for.some(y=>s.people.some(q=>q.id===y))){x.for=[id];x.mode='shared';const k=Object.keys(x.got).find(k=>k!=='_');if(k&&!x.got._){x.got._=x.got[k]}for(const k2 of Object.keys(x.got))if(k2!=='_')delete x.got[k2]}else x.for.push(id)}}},(hfNew?(pid?'Saved. ':'Added '+name+'. ')+(window.CT?CT.memberName(hf[0]):'They')+' can\'t see '+name+' or the presents for '+name+'.':pid?'Saved':o.assign?'Added '+name+' and set this present for them':'Added '+name));
   closeDlg();if(!pid){OPEN.add('add|'+id);render();jump('sec-'+id,id)}});
  if(MODE==='cloud'&&window.CT&&CT.members&&$('#pf .plk'))linkUI(p);
@@ -746,11 +748,13 @@ async function linkUI(p){const f=$('#pf');if(!f)return;const sel=f.elements.memb
  if(!mem.length){f.querySelector('.plk').hidden=true;if(!hm.options.length)f.querySelector('#vhide').hidden=true;return}
  sel.insertAdjacentHTML('beforeend',mem.map(m=>`<option value="${esc(m.id)}">Yes: ${esc(m.email)}</option>`).join(''));
  if(p?.member&&mem.some(m=>m.id===p.member))sel.value=p.member;
+ /* Dec 9 review: only a person can link themselves to their account (Add me or an invite). Picking someone here hides this person from them; a link they made stays as it is. */
+ const lk=!!(p?.member&&sel.value===p.member);sel.disabled=lk;
  const no=new Set();const q=$('#plq');
  function upd(){const m=sel.value,all=f.querySelector('[name=vis][value=all]'),hr=f.querySelector('[name=vis][value=hide]');
   /* Linked to an account: always hidden from that account. */
   all.disabled=!!m;if(m){hm.value=m;if(all.checked)hr.checked=true}hm.disabled=!!m;
-  const t=m?(f.elements.name.value.trim()||'This person')+' uses this list. They see their own wishes under My wishes, never the presents other people add for them.':'';vn.textContent=[t,othNote].filter(Boolean).join(' ');vn.hidden=!vn.textContent}
+  const nm=f.elements.name.value.trim()||'This person',t=!m?'':lk?nm+' uses this list. They see their own wishes under My wishes, never the presents other people add for them.':nm+' and the presents for them are hidden from that account. To list their own wishes here, they can tap Add me.';vn.textContent=[t,othNote].filter(Boolean).join(' ');vn.hidden=!vn.textContent}
  function ask(){if(sel.value){q.hidden=true;return}const nm=f.elements.name.value.trim(),c=memberMatches(nm,f.elements.contact.value,mem).filter(m=>!no.has(m.id)&&!S.people.some(x=>x.id!==p?.id&&x.member===m.id));
   if(!c.length||!nm){q.hidden=true;return}const m=c[0];
   q.innerHTML=`<b>Is this the same ${esc(nm)} who's on your list?</b> <span class="m">${esc(m.email)}</span><span class="bar"><button type="button" class="btn sm" data-y="${esc(m.id)}">Yes, same person</button><button type="button" class="btn ghost sm" data-n="${esc(m.id)}">No</button></span>`;q.hidden=false}
