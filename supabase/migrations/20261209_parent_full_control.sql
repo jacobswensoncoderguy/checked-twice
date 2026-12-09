@@ -62,3 +62,26 @@ begin
 end; $$;
 drop trigger if exists wish_hides_to_copy on public.items;
 create trigger wish_hides_to_copy after update on public.items for each row execute function private.wish_hides_to_copy();
+
+-- Dec 9 review, family-list spoilers ------------------------------------------------
+-- A parent who is also someone the list shops for (their person row is linked to them, as setup does for "you")
+-- must not see that entry or the presents other people add for it, even when they made the entry themselves.
+-- Presents they added themselves still show to them. Children and friends lists are unchanged.
+create or replace function private.my_entry(hid uuid, f jsonb) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.is_parent(hid) and exists (
+    select 1 from public.people p
+    where p.household_id = hid and p.data->>'member' = (select auth.uid())::text
+      and p.id in (select jsonb_array_elements_text(case when jsonb_typeof(f) = 'array' then f else '[]' end)));
+$$;
+create or replace function private.item_ok(hid uuid, cb uuid, priv boolean, hf uuid[], f jsonb)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.can_see(hid, cb, priv, hf)
+     and (cb = (select auth.uid())
+          or (not coalesce((select auth.uid()) = any(private.people_block(hid, f)), false)
+              and not private.my_entry(hid, f)));
+$$;
+drop policy if exists people_select on public.people;
+create policy people_select on public.people for select using (
+  (select private.can_see(household_id, created_by, is_private, hidden_from))
+  and not ((select private.is_parent(household_id)) and data->>'member' = (select auth.uid())::text));
