@@ -61,7 +61,7 @@ const READ_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["person", "name", "brand", "color", "size", "price", "store", "url", "bought", "note", "unsure"],
+        required: ["person", "name", "brand", "color", "size", "price", "store", "url", "bought", "note", "unsure", "box"],
         properties: {
           person: { type: "string" },
           name: { type: "string" },
@@ -74,6 +74,13 @@ const READ_SCHEMA = {
           bought: { type: "boolean" },
           note: { type: "string" },
           unsure: { type: "boolean" },
+          // Where the product's own picture sits, as fractions of the picture (Match photos crops each product out).
+          box: {
+            anyOf: [
+              { type: "object", additionalProperties: false, required: ["left", "top", "right", "bottom"], properties: { left: { type: "number" }, top: { type: "number" }, right: { type: "number" }, bottom: { type: "number" } } },
+              { type: "null" },
+            ],
+          },
         },
       },
     },
@@ -126,6 +133,7 @@ Rules:
 - "price": the price shown as a number (the sale price if both are shown), else null. "store": the store or website shown. "url": only a full https link that is visibly written; never make one up.
 - "bought": true only for proof that this present was bought: a receipt, an order confirmation, an order history page ("Order placed", "Ordered on", "Arriving", "Delivered"), or the word "bought" written next to it in a list. Everything else is false: a product page, listing, cart or wish list; "Buy it again", "Frequently bought together" and sales counts like "8K+ bought in past month"; and a "You purchased this item" or "Last purchased" banner on a product page, which is an earlier order. When unsure, false.
 - "person": who it is for, from names, headings, columns or "for X". Use an existing person's exact name when it matches, including possessives and nicknames. If no name is shown but the size shown matches exactly one person's sizes (same kind of size), use that person and add "matched by size" to the note. Otherwise use "".
+- "box": where that product's own picture sits, as fractions of the whole picture's width and height from the top-left corner (0 to 1); the whole picture when it shows one product; null for a pasted list or when the product has no picture of its own.
 - "note": other useful details shown (quantity, sale end date, shipping). "unsure": true if you had to guess at any word or number in that row.
 - "people": each person named, with sizes written for them (shirt, pants, shoe), else "".
 - Never invent gifts, prices, stores, links or sizes. Skip tax, shipping, totals and payment lines.
