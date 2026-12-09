@@ -47,6 +47,7 @@ details.wd>summary::after,details.addl>summary::after{content:'\25BE';margin-lef
 .wdp{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:9;background:var(--cran);border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 details.addl>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 18px;border-radius:14px;background:var(--pine);color:light-dark(#fff,#0f1f17);font:700 18px Inter,system-ui,sans-serif;box-shadow:0 2px 8px rgba(29,74,55,.25)}
 details.addl>summary::after{margin-left:4px}
+.offs{list-style:none;padding:0;margin:6px 0}.offs li{padding:7px 0;border-top:1px solid var(--line)}.offs li:first-child{border-top:0}.offs a{font-weight:600}.offs a b{margin-right:4px}
 details.addl>summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 details.addl[open]>summary{margin-bottom:10px}
 
@@ -242,7 +243,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 </head>
 <body>
 <header class="band"><div class="wrap">
-<div class="hd"><span class="logo" aria-hidden="true"></span><div class="ttl"><h1>Checked Twice</h1><p class="tl">Every gift, every kid, one list.</p></div><button type="button" class="shb" data-share><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Share</button><details class="info"><summary aria-label="How this page works">i</summary><div><ul>
+<div class="hd"><span class="logo" aria-hidden="true"></span><div class="ttl"><h1>Checked Twice</h1><p class="tl">Every gift, every kid, one list.</p></div><button type="button" class="shb" data-share><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Share</button><details class="info"><summary aria-label="How this page works">i</summary><div><ul>
 <li>Your household shares this list. Use <b>Household and sharing</b> to invite someone to help. Anyone else who opens the link starts their own list.</li>
 <li><b>Only for my eyes</b>: under Edit details, hide a present from the rest of the household. To hide a person and their presents, tick Only for my eyes when you add or edit them.</li>
 <li><b>Will buy / Won't</b> on each present updates the totals.</li>
@@ -272,7 +273,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
  </div></details>
 </div>
 </div></header>
-<div id="a2hs" class="a2" hidden><div class="a2in" role="region" aria-label="Add to Home Screen"><span class="logo a2lg" aria-hidden="true"></span><div class="a2tx"><b>Add Checked Twice to your Home Screen</b><p id="a2how"></p></div><button type="button" class="a2x" aria-label="Close">&#10005;</button></div></div>
+<div id="a2hs" class="a2" hidden><div class="a2in" role="region" aria-label="Add to Home Screen"><span class="logo a2lg" aria-hidden="true"></span><div class="a2tx"><b>Add Checked Twice to your phone's home screen as an app</b><p id="a2how"></p></div><button type="button" class="a2x" aria-label="Close">&#10005;</button></div></div>
 
 <div class="start band" id="start"><div class="wrap" id="startIn"></div></div>
 
@@ -287,7 +288,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
  <h2 style="font-size:22px;color:var(--head);position:relative">Deleted presents<details class="info"><summary aria-label="About deleted presents">i</summary><div>Deleted presents leave the totals. Restore any of them here.</div></details></h2>
  <ul id="gone" style="list-style:none;padding:0"></ul>
 </section>
-<footer class="band wrap">Find best price names the exact item and opens searches at Google Shopping, eBay, Amazon, Walmart and the brand's site. It doesn't check prices for you, and nothing is bought.</footer>
+<footer class="band wrap">Find best price searches the web for the exact item and shows the lowest prices it finds, with a link to each store and whether the seller is the brand, a known store or a marketplace seller. Prices change, so check the store before you buy. Nothing is bought.</footer>
 
 <div id="toast" role="status" hidden><span id="tmsg"></span><button type="button" id="undo">Undo</button></div>
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button type="button" class="x" id="dlgX" aria-label="Close">&#10005;</button></div><div id="dlgB"></div></div></div>
@@ -319,7 +320,7 @@ const fixI=(id,o)=>{if(!o||typeof o!=='object'||typeof o.name!=='string')return 
  if(o.got&&typeof o.got==='object')for(const k of Object.keys(o.got)){const g=o.got[k];if(g&&typeof g==='object')got[k]={price:fnum(g.price),store:str(g.store,80),what:str(g.what,140),at:typeof g.at==='number'?g.at:0,rc:!!g.rc}}
  return{id,name:o.name.slice(0,140),brand:str(o.brand,60),color:str(o.color,40),price:fnum(o.price),store:str(o.store,80),url:https(o.url)?str(o.url,500):'',note:str(o.note,400),size:str(o.size,40),for:Array.isArray(o.for)?o.for.filter(x=>typeof x==='string').slice(0,30):[],mode:o.mode==='each'?'each':'shared',d:o.d==='wont'?'wont':'will',got,t:typeof o.t==='number'?o.t:0,gone:typeof o.gone==='number'?o.gone:0,bp:fixBp(o.bp),pv:o.pv===true,mine:o.mine!==false}};
 const DOM=/^(?=.{3,60}$)[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
-function fixBp(b){if(!b||typeof b!=='object'||typeof b.q!=='string'||!b.q.trim())return null;return{q:b.q.slice(0,120),label:str(b.label,140),model:str(b.model,60),site:typeof b.site==='string'&&DOM.test(b.site)?b.site.toLowerCase():'',conf:['high','medium','low'].includes(b.conf)?b.conf:'',note:str(b.note,240),at:typeof b.at==='number'?b.at:0}}
+function fixBp(b){if(!b||typeof b!=='object'||typeof b.q!=='string'||!b.q.trim()&&!(Array.isArray(b.offers)&&b.offers.length))return null;return{q:b.q.slice(0,120),label:str(b.label,140),model:str(b.model,60),site:typeof b.site==='string'&&DOM.test(b.site)?b.site.toLowerCase():'',conf:['high','medium','low'].includes(b.conf)?b.conf:'',note:str(b.note,240),at:typeof b.at==='number'?b.at:0,offers:Array.isArray(b.offers)?b.offers.filter(o=>o&&typeof o==='object'&&https(o.url)&&typeof o.price==='number').slice(0,5).map(o=>({store:str(o.store,60),price:o.price,url:String(o.url).slice(0,500),seller:str(o.seller,60),legit:['authorized','marketplace','unknown'].includes(o.legit)?o.legit:'unknown',stock:typeof o.stock==='boolean'?o.stock:null,note:str(o.note,160)})):null}}
 const fixS=o=>{const s={people:[],tax:null,items:{}};if(!o||typeof o!=='object')return s;if(Array.isArray(o.people))s.people=o.people.map(fixP).filter(Boolean);s.tax=fnum(o.tax);if(o.items&&typeof o.items==='object')for(const id of Object.keys(o.items)){const it=fixI(id,o.items[id]);if(it)s.items[id]=it}return s};
 const profOf=()=>({v:2,people:S.people,tax:S.tax});
 
@@ -402,10 +403,15 @@ const bpOn=()=>!!SAMPLE&&!SAMPLE_OFF;
 function shopLinks(b){const q=encodeURIComponent(b.q),L=[['Google Shopping','https://www.google.com/search?tbm=shop&q='+q],['eBay','https://www.ebay.com/sch/i.html?_nkw='+q],['Amazon','https://www.amazon.com/s?k='+q],['Walmart','https://www.walmart.com/search?q='+q]];
  if(b.site)L.push([b.site,'https://www.google.com/search?q='+encodeURIComponent('site:'+b.site+' '+b.q)]);return L}
 function bpBlock(it){const b=it.bp,busy=BPQ.has(it.id);let h='';
- if(b)h+=`<div class="bpb"><span class="lbl">Exact item</span>${esc(b.label||b.q)}${b.model?` <span class="note" style="display:inline">(model ${esc(b.model)})</span>`:''}${b.conf==='low'?' <span class="tag warn">best guess</span>':''}
+ if(b&&b.offers){const when=b.at?new Date(b.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+  h+=`<div class="bpb"><span class="lbl">Lowest prices found</span>${esc(b.label||b.q)}${b.model?` <span class="note" style="display:inline">(model ${esc(b.model)})</span>`:''}${b.conf==='low'?' <span class="tag warn">best guess</span>':''}
+  ${b.offers.length?`<ul class="offs">${b.offers.map(o=>`<li><a href="${esc(o.url)}" target="_blank" rel="noopener"><b>${money(o.price)}</b> ${esc(o.store||'Store')}</a>${o.seller&&o.seller.toLowerCase()!==String(o.store).toLowerCase()?` <span class="note" style="display:inline">sold by ${esc(o.seller)}</span>`:''}${o.legit==='authorized'?' <span class="tag">authorized seller</span>':o.legit==='marketplace'?' <span class="tag warn">marketplace seller</span>':''}${o.stock===false?' <span class="tag warn">out of stock</span>':''}</li>`).join('')}</ul>`:'<div class="note">No prices for this exact item came back from the search. Try the stores below, or add a brand or model under Details.</div>'}
+  <div class="note">From a web search${when?' on '+esc(when):''}. Prices change, so check the store before you buy.${b.note?' '+esc(b.note):''}</div>
+  ${b.q?`<details class="more"><summary>Search more stores</summary><div class="shops">${shopLinks(b).map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div></details>`:''}</div>`}
+ else if(b)h+=`<div class="bpb"><span class="lbl">Exact item</span>${esc(b.label||b.q)}${b.model?` <span class="note" style="display:inline">(model ${esc(b.model)})</span>`:''}${b.conf==='low'?' <span class="tag warn">best guess</span>':''}
  <div class="shops">${shopLinks(b).map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div>
  <div class="note">Tap a store to see today's price there. Claude names the item but can't see live prices.${b.note?' '+esc(b.note):''}</div></div>`;
- if(bpOn())h+=`<button type="button" class="fbp" data-act="bp"${busy?' disabled':''}>${busy?'<span class="spin"></span>Finding the exact item…':b?'Find best price again':'Find best price'}</button>`;
+ if(bpOn())h+=`<button type="button" class="fbp" data-act="bp"${busy?' disabled':''}>${busy?'<span class="spin"></span>'+(SAMPLE.price?'Checking prices… up to a minute':'Finding the exact item…'):b?'Find best price again':'Find best price'}</button>`;
  return h}
 async function bestPrice(id){const it=S.items[id];if(!it||!bpOn()||BPQ.has(id))return;BPQ.add(id);render();
  const facts={name:it.name,brand:it.brand,color:it.color,size:it.size,store:it.store,link:it.url,notes:it.note};
@@ -421,12 +427,16 @@ Rules:
 - "note": one short sentence on anything to watch for (a similar item that's easy to confuse, a variant to check), or "".
 - Never give a price. You can't see live prices.
 Reply with only JSON: {"label":"","model":"","query":"","brand_domain":"","confidence":"","note":""}`;
- try{const r=await SAMPLE.best(facts);
+ try{if(SAMPLE.price){const r=await SAMPLE.price(facts);const L=str(r?.label,140).trim();
+   const b=fixBp({q:L||[it.brand,it.name].filter(Boolean).join(' '),label:L,model:str(r?.model,60).trim(),site:'',conf:r?.confidence,note:str(r?.note,240).trim().replace(/\$\s?\d[\d,.]*/g,'').trim(),at:Date.now(),offers:(Array.isArray(r?.offers)?r.offers:[]).map(o=>({...o,stock:o?.in_stock}))});
+   BPQ.delete(id);if(!b){render();toast('Couldn\'t find prices for that item. Add a brand or model under Details and try again.',false);return}
+   if(S.items[id])mutate(s=>{if(s.items[id])s.items[id].bp=b},null,false);else render();return}
+  const r=await SAMPLE.best(facts);
   const b=fixBp({q:str(r?.query,120).trim(),label:str(r?.label,140).trim(),model:str(r?.model,60).trim(),site:str(r?.brand_domain,60).trim().replace(/^https?:\/\//i,'').replace(/^www\./i,'').replace(/\/.*$/,''),conf:r?.confidence,note:str(r?.note,240).trim().replace(/\$\s?\d[\d,.]*/g,'').trim(),at:Date.now()});
   BPQ.delete(id);if(!b){render();toast('Claude couldn\'t pin down that item. Add a brand or model under Details and try again.',false);return}
   if(S.items[id])mutate(s=>{if(s.items[id])s.items[id].bp=b},null,false);else render()}
  catch(e){BPQ.delete(id);const c=e&&e.code;if(c==='not_granted'||c==='sampling_disabled'){SAMPLE_OFF=true}render();
-  toast({no_credits:'Claude is out of credits for this app. The app owner needs to add credits.',key_invalid:'The app\'s Claude key isn\'t working. The app owner needs to replace it.',not_granted:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',sampling_disabled:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',rate_limited:'You\'ve reached today\'s limit for Claude in this app, or it\'s busy. Try again later.',session_expired:'Sign in again, then retry.'}[c]||'Couldn\'t find that item just now. Try again.',false)}}
+  toast({no_credits:'Claude is out of credits for this app. The app owner needs to add credits.',key_invalid:'The app\'s Claude key isn\'t working. The app owner needs to replace it.',not_granted:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',sampling_disabled:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',rate_limited:'You\'ve reached today\'s limit for Claude in this app, or it\'s busy. Try again later.',session_expired:'Sign in again, then retry.',web_search_off:'Web search isn\'t switched on for this app\'s Claude account yet. The app owner needs to turn it on.'}[c]||'Couldn\'t find that item just now. Try again.',false)}}
 function card(it,key,pm){const id=it.id,cid=`c-${id}-${key}`,f=vf(it,pm),own=key!=='_'?pm[key]:(f.length===1?pm[f[0]]:null),ph=own?sizeLine(own).replace('Sizes: ',''):'';
  const sub=[it.brand,it.color].filter(Boolean).join(' · ');
  return `<div class="item${it.d==='wont'?' wont':''}" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"><input type="checkbox" id="${esc(cid)}" data-act="got" aria-label="Mark bought: ${esc(it.name)}"><div>
@@ -830,17 +840,25 @@ render();
 <h2 id="shT">Share this page</h2><p class="m" id="shN"></p>
 <div class="shu"><input id="shU" readonly aria-label="Link to this page"><button type="button" class="shc" id="shCopy">Copy link</button></div><p class="m" id="shMsg" role="status"></p>
 <div class="shr"><button type="button" id="shNative">More&#8230;</button><a id="shSms" href="#">Text</a><a id="shMail" href="#">Email</a></div>
-<div class="shh"><h3>Add to your Home Screen</h3><p id="shHow"></p><p class="m">A share sheet opened from a page doesn't offer Add to Home Screen, so use your browser's own Share or menu button.</p></div></div></div>
+<div class="shh"><h3>Add Checked Twice to your phone's home screen as an app</h3><p id="shHow"></p><p class="m">A share sheet opened from a page doesn't offer Add to Home Screen, so use your browser's own Share or menu button.</p></div></div></div>
 <script>{const C={"k": "ct-a2hs-off", "url": location.origin+location.pathname, "title": "Checked Twice", "text": "Checked Twice: a Christmas gift list that starts fresh for you. Add the people you shop for and track every present.", "note": "Anyone with this link can sign in and start their own list. To let someone help with yours, use Household and sharing instead."};
 const b=document.getElementById('a2hs'),how=document.getElementById('a2how'),sh=document.getElementById('shs'),msg=document.getElementById('shMsg'),ua=navigator.userAgent||'',ipad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),ios=/iPhone|iPod/.test(ua)||ipad,and=/Android/i.test(ua);
 const SH='<svg class="a2sh" viewBox="0 0 24 24" width="18" height="18" role="img" aria-label="Share icon"><path d="M12 3v12M8 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-const fin=' scroll down and tap <b>Add to Home Screen</b>, name it Checked Twice, then tap <b>Add</b>.';
+const fin=' scroll down, tap <b>Add to Home Screen</b>, then tap <b>Add</b>. It opens like an app from then on.';
+const crios=/CriOS/.test(ua)||!!window.__gCrWeb,oth=/FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);let ALT=false,DP=null;
+const NB='<b>Use your browser\'s own button in its address bar</b>, not the Share button at the top of Checked Twice. That one only sends the link. ';
 const solo=(()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}catch(e){return false}})();
-const chromeI='In <b>Chrome</b>, tap <b>Share</b> '+SH+' in the address bar (or tap <b>&#8943;</b>, then <b>Share</b>), then'+fin;
-const safariI='In <b>Safari</b>, tap <b>Share</b> '+SH+(ipad?' at the top':' at the bottom of the screen')+', then'+fin;
-const txt=()=>solo?'Checked Twice is already on your Home Screen. To add it on another phone, open the page there in Safari or Chrome and use <b>Share</b> '+SH+', then <b>Add to Home Screen</b>.':ios?(/CriOS/.test(ua)?chromeI:/FxiOS|EdgiOS/.test(ua)?'Open your browser\'s menu, tap <b>Share</b> '+SH+', then'+fin:/Safari\//.test(ua)?safariI:chromeI+'<br>'+safariI):and?'In <b>Chrome</b>, tap the menu <b>&#8942;</b>, choose <b>Add to Home screen</b> or <b>Install app</b>, and name it Checked Twice.':'On your phone, open this page in Safari or Chrome, then choose <b>Add to Home Screen</b> from the browser\'s Share or &#8942; menu.';
-const show=()=>{how.innerHTML=txt();b.hidden=false};let off=false;try{off=localStorage.getItem(C.k)==='1'}catch(e){}
+const chromeI='In <b>Chrome</b>, tap <b>Share</b> '+SH+' in the address bar (or tap <b>&#8943;</b>, then <b>Share</b>), then'+fin+' <button type="button" class="a2l" data-a2alt>Using Safari?</button>';
+const safariI='In <b>Safari</b>, tap <b>Share</b> '+SH+(ipad?' at the top':'')+' (on newer iPhones, tap <b>&#8943;</b> first, then <b>Share</b>), then'+fin+' <button type="button" class="a2l" data-a2alt>Using Chrome?</button>';
+const iosT=()=>oth&&!ALT?'Open your browser\'s menu, tap <b>Share</b> '+SH+', then'+fin+' <button type="button" class="a2l" data-a2alt>Using Safari?</button>':(crios!==ALT?chromeI:safariI);
+const txt=()=>solo?'Checked Twice is already on your Home Screen. To add it on another phone, open the page there in Safari or Chrome and use <b>Share</b> '+SH+', then <b>Add to Home Screen</b>.':ios?iosT():and&&DP?'Tap <b>Install</b> to put Checked Twice on your home screen as an app. <button type="button" class="btn sm" data-a2inst>Install</button>':and?'In <b>Chrome</b>, tap the menu <b>&#8942;</b>, choose <b>Add to Home screen</b> or <b>Install app</b>, and name it Checked Twice.':'On your phone, open this page in Safari or Chrome, then choose <b>Add to Home Screen</b> from the browser\'s Share or &#8942; menu.';
+const show=()=>{how.innerHTML=((ios||and)&&!solo&&!(and&&DP)?NB:'')+txt();b.hidden=false};let off=false;try{off=localStorage.getItem(C.k)==='1'}catch(e){}
 if((ios||and)&&!off&&!solo)show();
+b.addEventListener('click',e=>{const t=e.target.closest('[data-a2alt],[data-a2inst]');if(!t)return;
+ if(t.matches('[data-a2alt]')){ALT=!ALT;show();return}
+ if(DP){const d=DP;DP=null;d.prompt();d.userChoice.then(r=>{if(r&&r.outcome==='accepted')b.hidden=true;else show()}).catch(()=>show())}});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();DP=e;if(!off&&!solo)show()});
+addEventListener('appinstalled',()=>{b.hidden=true;DP=null});
 b.querySelector('.a2x').addEventListener('click',()=>{b.hidden=true;try{localStorage.setItem(C.k,'1')}catch(e){}});
 const body=C.text+' '+C.url,canNative=()=>{try{return !!(navigator.share&&(!navigator.canShare||navigator.canShare({title:C.title,text:C.text,url:C.url})))}catch(e){return false}};
 let last=null;const open=()=>{last=document.activeElement;document.getElementById('shU').value=C.url;document.getElementById('shN').textContent=C.note;

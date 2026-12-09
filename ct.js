@@ -159,7 +159,8 @@ const SAMPLE={
  limits:async()=>({images:{maxCount:5,mediaTypes:['image/jpeg','image/png','image/webp','image/gif','image/heic','image/heif']}}),
  read:async({text,images,hint,strong,people,forced,def,signal})=>{const imgs=images?await Promise.all([...images].slice(0,5).map(shrinkImg)):undefined;
   return callAI({mode:'read',text:text||undefined,images:imgs,hint:hint||'',strong:strong===true,people:people||[],forced:forced||'',def:def||''},signal)},
- best:facts=>callAI({mode:'best',facts})};
+ best:facts=>callAI({mode:'best',facts}),
+ price:facts=>callAI({mode:'price',facts})};
 async function aiStatus(){try{const r=await fetch(SB_URL+'/functions/v1/ai',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({mode:'status'})});const j=await r.json();return !!(j&&j.ok)}catch(e){return false}}
 
 /* ---------- household panel ---------- */
