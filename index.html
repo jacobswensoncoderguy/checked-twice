@@ -45,7 +45,10 @@ details.wd{position:relative;padding:0}details.wd>summary{list-style:none;cursor
 details.wd>summary b{display:inline;margin:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}details.wd>summary .err{font-size:12px}
 details.wd>summary::after,details.addl>summary::after{content:'\25BE';margin-left:auto;opacity:.75}details.wd[open]>summary::after,details.addl[open]>summary::after{content:'\25B4'}
 .wdp{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:9;background:var(--cran);border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-details.addl>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:44px;font:700 17px Inter,system-ui,sans-serif;color:var(--head)}details.addl[open]>summary{margin-bottom:6px}
+details.addl>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 18px;border-radius:14px;background:var(--pine);color:light-dark(#fff,#0f1f17);font:700 18px Inter,system-ui,sans-serif;box-shadow:0 2px 8px rgba(29,74,55,.25)}
+details.addl>summary::after{margin-left:4px}
+details.addl>summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+details.addl[open]>summary{margin-bottom:10px}
 
 .start{background:var(--card);border-bottom:1px solid var(--line)}
 .start h2{font-size:18px;margin-bottom:8px;color:var(--head)}
@@ -753,7 +756,7 @@ function endWiz(){WIZ=null;wizSeen=true;document.body.classList.remove('wiz');re
 function drawStart(){const el=$('#startIn');
  if(WIZ){const k=WIZ.step+(WIZ.step===3?'|'+WIZ.added+'|'+!!PHOTO+'|'+!!SAMPLE:'');if(WIZ.drawn===k)return;WIZ.drawn=k;el.innerHTML=wizHtml();
   const f=el.querySelector('input');if(f&&WIZ.step<3)setTimeout(()=>{if(!f.value)f.focus({preventScroll:true})},30);return}
- el.innerHTML=`<details class="addl"${ADDL?' open':''}><summary>Add to your list</summary><div class="tiles">
+ el.innerHTML=`<details class="addl"${ADDL?' open':''}><summary><span aria-hidden="true" style="font-size:22px;line-height:1">+</span>Add to your list</summary><div class="tiles">
  <button class="tile" type="button" data-go="review"><b>Review my list</b><span>Everyone's totals, what's left, copy as text</span></button>
  <button class="tile" type="button" data-go="setup"><b>Edit recipients and sizes</b><span>Names, ages, sizes and notes</span></button>
  <button class="tile" type="button" data-go="notes"><b>Import from Notes</b><span>Paste a list from Notes or any text</span></button>
