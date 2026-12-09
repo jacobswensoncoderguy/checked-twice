@@ -271,7 +271,7 @@ html.vh-price .item .price,html.vh-price .found .price{display:none!important}
 html.vh-store .item .opt{display:none!important}
 html.vh-link .item a[href]:not([href^="/_blob/"]):not(.opt a){display:none!important}
 html.vh-link .item .opt a{pointer-events:none;color:inherit;text-decoration:none}
-html.vh-size .item .size{display:none!important}
+html.vh-size .item .size,html.vh-size .vsz{display:none!important}
 html.vh-note .item .note{display:none!important}
 html.vh-photo .item .phb,html.vh-photo .item .phc{display:none!important}
 html.vh-total header .top>.panel:first-child,html.vh-total section.boy .sum,html.vh-total section.boy .lim,html.vh-total section.boy .limb{display:none!important}
@@ -329,7 +329,10 @@ function openDlg(){
  if(dlg.showModal){if(!dlg.open)dlg.showModal()}else dlg.setAttribute('open','');
  const f=dlg.querySelector('[data-vdone]');if(f)f.focus()}
 /* Progress bar under each person: counted from the presents on the page, so it shows exactly what this person may see. Hiding a detail in What shows never changes the count; a Starred or tag filter does, so the line then says it counts the shown presents. */
-function prog(){const fil=!!$('#flt .on[data-flt]:not([data-flt=""])');for(const s of document.querySelectorAll('section.boy')){let g=0,n=0;
+function prog(){const fil=!!$('#flt .on[data-flt]:not([data-flt=""])');
+/* A person's sizes line sits in the same text as their age, so wrap the sizes part once to let Sizes hide it too. */
+for(const e of document.querySelectorAll('section.boy p.sub')){const t=e.firstChild;if(!t||t.nodeType!==3)continue;let i=t.data.indexOf('Sizes: ');if(i<0&&t.data.startsWith('No sizes yet'))i=0;if(i<0)continue;const z=i?t.splitText(i):t,w=document.createElement('span');w.className='vsz';z.before(w);w.append(z)}
+for(const s of document.querySelectorAll('section.boy')){let g=0,n=0;
  for(const it of s.querySelectorAll('.item')){if(it.closest('section.boy')!==s)continue;
   if(it.matches('.bought,.done')){g++;n++}else if(!it.matches('.wont,.wish')&&it.querySelector(':scope>input[type=checkbox]'))n++}
  /* Bought presents can be hidden, so say how many, and nothing gets bought twice. */
