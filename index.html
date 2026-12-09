@@ -124,7 +124,9 @@ details.more{margin-top:2px;font-size:12px}details.more summary{cursor:pointer;c
 .fp summary .forchip{display:inline-flex;align-items:center;gap:5px;border:1.5px solid var(--pine);border-radius:999px;padding:3px 11px;font-size:13px}
 .fp.need{display:block;margin-top:4px}.mfor{margin-top:4px}.lpfor{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .pvf.needfor{background:color-mix(in srgb,var(--cran) 9%,transparent);border:1.5px solid var(--cran);border-radius:8px;padding:4px 8px}
-.pvf .forq{font-weight:700}.pvf.needfor .forq{color:var(--cran)}.pvf .np{display:inline-flex;gap:6px;align-items:center}.pvf .np input{width:150px;height:34px;min-height:0;font-size:14px;accent-color:auto}
+.pvf .forq{font-weight:700}.pvf.needfor .forq{color:var(--cran)}.plk{display:grid;gap:6px}.plq{border:1.5px solid var(--cran);border-radius:8px;padding:8px 10px;font-size:14px;background:color-mix(in srgb,var(--cran) 7%,transparent)}.plq .bar{margin-top:6px;display:flex;gap:8px}
+.vis{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:0}.vis legend{font-size:13px;font-weight:600;padding:0 4px}.vis label{display:flex;gap:8px;align-items:center;min-height:34px;font-size:14px}.vis input{width:18px;height:18px;min-height:0;flex:0 0 auto}.vis input:disabled+span{opacity:.55}
+.pvf .np{display:inline-flex;gap:6px;align-items:center}.pvf .np input{width:150px;height:34px;min-height:0;font-size:14px;accent-color:auto}
 .fpb,.fpm{display:flex;flex-wrap:wrap;gap:4px 12px}.fpp label{display:inline-flex;gap:5px;align-items:center;min-height:30px;color:var(--ink);font-size:13px}
 .fpp input{width:18px;height:18px;margin:0;accent-color:var(--pine)}
 .lp summary{display:inline-block;font-size:12px;font-weight:600;color:var(--pine);cursor:pointer;margin-top:4px;list-style:none}
@@ -319,7 +321,8 @@ let BASE={prof:'',items:{}};const UNSUB=[];
 const LK=()=>'giftlist-share-v1:'+UID, RK=(id,k)=>'giftlist-share-rc:'+UID+':'+id+':'+k, CK=()=>'giftlist-share-col:'+UID;
 
 const GRPS=['family','friends','other'],GRPN={family:'Family',friends:'Friends',other:'Other'},gi=p=>Math.max(0,GRPS.indexOf(p&&p.grp));
-const fixP=p=>p&&typeof p==='object'&&typeof p.id==='string'&&typeof p.name==='string'?{id:p.id.slice(0,40),name:p.name.slice(0,40),age:str(p.age,12),note:str(p.note,400),sizes:{shirt:str(p.sizes?.shirt,20),pants:str(p.sizes?.pants,20),shoe:str(p.sizes?.shoe,20),other:str(p.sizes?.other,60)},grp:GRPS.includes(p.grp)?p.grp:'family',pv:p.pv===true}:null;
+const UUIDRE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const fixP=p=>p&&typeof p==='object'&&typeof p.id==='string'&&typeof p.name==='string'?{id:p.id.slice(0,40),name:p.name.slice(0,40),age:str(p.age,12),note:str(p.note,400),sizes:{shirt:str(p.sizes?.shirt,20),pants:str(p.sizes?.pants,20),shoe:str(p.sizes?.shoe,20),other:str(p.sizes?.other,60)},grp:GRPS.includes(p.grp)?p.grp:'family',pv:p.pv===true,...(typeof p.member==='string'&&UUIDRE.test(p.member)?{member:p.member}:{}),...(Array.isArray(p.hf)&&p.hf.some(x=>typeof x==='string'&&UUIDRE.test(x))?{hf:p.hf.filter(x=>typeof x==='string'&&UUIDRE.test(x)).slice(0,20)}:{})}:null;
 const fnum=v=>typeof v==='number'&&isFinite(v)&&v>=0?v:null;
 const fixI=(id,o)=>{if(!o||typeof o!=='object'||typeof o.name!=='string')return null;const got={};
  if(o.got&&typeof o.got==='object')for(const k of Object.keys(o.got)){const g=o.got[k];if(g&&typeof g==='object')got[k]={price:fnum(g.price),store:str(g.store,80),what:str(g.what,140),at:typeof g.at==='number'?g.at:0,rc:!!g.rc}}
@@ -470,7 +473,7 @@ function section(sec,pm){const rows=rowsFor(sec,pm),open=rows.filter(r=>!r.it.go
  let got=0,wb=0;for(const{it,key}of rows){if(it.got[key])got+=paid(it,key);else if(it.d==='will')wb+=it.price||0}
  const hint=pop?(!OPN[sec]?`${rows.length} present${rows.length===1?'':'s'} · ${money(got+wb)} · Open`:'Close'):(!OPN[sec]?'Show':'Hide');
  return `${pop&&OPN[sec]?`<div class="scrim" data-act="col" data-sec="${esc(sec)}"></div>`:''}<section class="band wrap boy${pop?' pop':''}${!OPN[sec]?' col':pop?' popsheet':''}" id="sec-${esc(sec)}" data-sec="${esc(sec)}">
- <h2><button type="button" class="tog" data-act="col" aria-expanded="${!OPN[sec]?'false':'true'}"><span class="chev" aria-hidden="true">&#9660;</span><span>${esc(secName(sec,pm))}</span>${p?`<span class="gtag">${GRPN[p.grp]||'Family'}${p.pv&&MODE==='cloud'?' · Only for my eyes':''}</span>`:''}<span class="hint">${hint}</span></button>${p?personInfo(p):secInfo[sec]}</h2>
+ <h2><button type="button" class="tog" data-act="col" aria-expanded="${!OPN[sec]?'false':'true'}"><span class="chev" aria-hidden="true">&#9660;</span><span>${esc(secName(sec,pm))}</span>${p?`<span class="gtag">${GRPN[p.grp]||'Family'}${p.pv&&MODE==='cloud'?' · Only for my eyes':''}${!p.pv&&p.hf&&p.hf.length&&MODE==='cloud'?' · Hidden from '+esc(window.CT&&CT.memberName?CT.memberName(p.hf[0]):'a member'):''}</span>`:''}<span class="hint">${hint}</span></button>${p?personInfo(p):secInfo[sec]}</h2>
  ${p?`<p class="sub">${esc(ageSizes(p)||'No sizes yet')} · <button type="button" class="lnk" data-act="person" data-pid="${esc(sec)}">Edit</button></p>`:''}
  <p class="sum">${sec==='_none'?`Not yet assigned: ${money(got+wb)}`:`Bought ${money(got)} · Will buy ${money(wb)} · Total ${money(got+wb)} (before tax)`}</p>
  <div>${done.map(r=>mini(r.it,r.key,pm)).join('')}${open.map(r=>card(r.it,r.key,pm)).join('')}${rows.length?'':'<p class="note">No presents yet.</p>'}</div>
@@ -574,17 +577,51 @@ function personDlg(pid,o={}){const p=pid?PM()[pid]:null,z=p?.sizes||{};
  <label>Shoe size<input name="shoe" maxlength="20" value="${esc(z.shoe||'')}" placeholder="10.5" autocomplete="off"></label><label>Other (ring, hat…)<input name="other" maxlength="60" value="${esc(z.other||'')}" autocomplete="off"></label>
  <label class="full">Note (shows behind the i by their name)<input name="note" maxlength="400" value="${esc(p?.note||'')}" autocomplete="off"></label>
  <label>Group<select name="grp">${GRPS.map(g=>`<option value="${g}"${(p?.grp||'family')===g?' selected':''}>${GRPN[g]}</option>`).join('')}</select></label>
- ${MODE==='cloud'?`<label class="full bar" style="font-size:14px;font-weight:500"><input type="checkbox" name="pv"${p?.pv?' checked':''} style="width:18px;height:18px;min-height:0"> Only for my eyes: hide this person and the presents you add for them from everyone else on this list</label>`:''}
+ ${MODE==='cloud'&&window.CT?`<div class="full plk"><label>Do they use this list too?<select name="member"><option value="">No, or not sure</option></select></label>
+ <input name="contact" maxlength="200" autocomplete="off" placeholder="Their mobile number or email (optional, helps find them)" aria-label="Their mobile number or email">
+ <div class="plq" id="plq" role="status" hidden></div></div>
+ <fieldset class="full vis"><legend>Who can see this person and their presents</legend>
+ <label><input type="radio" name="vis" value="all"${!p?.pv&&!(p?.hf&&p.hf.length)?' checked':''}>Everyone on this list</label>
+ <label id="vhide"><input type="radio" name="vis" value="hide"${!p?.pv&&p?.hf&&p.hf.length?' checked':''}><span>Hidden from them (pick their account above first)</span></label>
+ <label><input type="radio" name="vis" value="eyes"${p?.pv?' checked':''}>Only for my eyes</label></fieldset>`:''}
  <div class="full bar" style="margin-top:4px"><button class="btn" type="submit">${p?'Save':'Add person'}</button>${p?'<button class="btn ghost" type="button" id="pdel">Remove person</button>':''}<span class="err" role="alert"></span></div></form>
  ${p?'':'<p class="m">Then use "+ Add a present" under their name, or import a list.</p>'}`);
  $('#pf').addEventListener('submit',e=>{e.preventDefault();const f=e.target,g=n=>f.elements[n].value.trim(),name=g('name');
   if(!name){f.querySelector('.err').textContent='Add a name.';return}
   if(S.people.some(x=>x.id!==pid&&x.name.toLowerCase()===name.toLowerCase())){f.querySelector('.err').textContent='That name is already on your list.';return}
-  const grp=GRPS.includes(g('grp'))?g('grp'):'family',pvE=f.elements.pv,pvOn=!!(pvE&&pvE.checked),pvWas=!!p?.pv;
-  let id=pid;mutate(s=>{const sz={shirt:g('shirt'),pants:g('pants'),shoe:g('shoe'),other:g('other')};if(pid){const x=s.people.find(x=>x.id===pid);x.name=name;x.age=g('age');x.sizes=sz;x.note=g('note');x.grp=grp;if(pvE)x.pv=pvOn}else{id=nid('p');s.people.push({id,name,age:g('age'),sizes:sz,note:g('note'),grp,...(pvE?{pv:pvOn}:{})});const x=o.assign&&s.items[o.assign];if(x&&!x.for.includes(id)){if(!x.for.some(y=>s.people.some(q=>q.id===y))){x.for=[id];x.mode='shared';const k=Object.keys(x.got).find(k=>k!=='_');if(k&&!x.got._){x.got._=x.got[k]}for(const k2 of Object.keys(x.got))if(k2!=='_')delete x.got[k2]}else x.for.push(id)}}},pid?'Saved':o.assign?'Added '+name+' and set this present for them':'Added '+name);
+  const grp=GRPS.includes(g('grp'))?g('grp'):'family',pvE=f.elements.member,vis=pvE?(f.querySelector('[name=vis]:checked')?.value||'all'):'all',mem=pvE?pvE.value:'',pvOn=vis==='eyes',pvWas=!!p?.pv,hf=vis==='hide'&&mem?[mem]:[];
+  if(pvE&&vis==='hide'&&!mem){f.querySelector('.err').textContent='Pick their account under "Do they use this list too?" to hide this person from them.';return}
+  const twin=mem&&S.people.find(x=>x.id!==pid&&x.member===mem);if(twin){f.querySelector('.err').textContent='That account is already '+twin.name+' on this list.';return}
+  const hfNew=hf.length&&JSON.stringify(hf)!==JSON.stringify(p?.hf||[]),setV=x=>{x.pv=pvOn;if(hf.length)x.hf=hf;else delete x.hf;if(mem)x.member=mem;else delete x.member};
+  let id=pid;mutate(s=>{const sz={shirt:g('shirt'),pants:g('pants'),shoe:g('shoe'),other:g('other')};if(pid){const x=s.people.find(x=>x.id===pid);x.name=name;x.age=g('age');x.sizes=sz;x.note=g('note');x.grp=grp;if(pvE)setV(x)}else{id=nid('p');const np={id,name,age:g('age'),sizes:sz,note:g('note'),grp};if(pvE)setV(np);s.people.push(np);const x=o.assign&&s.items[o.assign];if(x&&!x.for.includes(id)){if(!x.for.some(y=>s.people.some(q=>q.id===y))){x.for=[id];x.mode='shared';const k=Object.keys(x.got).find(k=>k!=='_');if(k&&!x.got._){x.got._=x.got[k]}for(const k2 of Object.keys(x.got))if(k2!=='_')delete x.got[k2]}else x.for.push(id)}}},(hfNew?(pid?'Saved. ':'Added '+name+'. ')+'Their account can\'t see '+name+' or the presents for '+name+'.':pid?'Saved':o.assign?'Added '+name+' and set this present for them':'Added '+name));
   if(pid&&pvE&&pvOn!==pvWas&&window.CT&&CT.privItems)CT.privItems(pid,pvOn,name);
   closeDlg();if(!pid){OPEN.add('add|'+id);render();jump('sec-'+id,id)}});
+ if(MODE==='cloud'&&window.CT&&CT.members&&$('#pf .plk'))linkUI(p);
  $('#pdel')?.addEventListener('click',()=>{mutate(s=>{s.people=s.people.filter(x=>x.id!==pid);for(const it of Object.values(s.items)){it.for=it.for.filter(x=>x!==pid);delete it.got[pid]}},'Removed '+p.name+'; their presents moved to Assign');closeDlg()})}
+
+/* Is this person someone who uses the list? Suggest a match by name, mobile number or email, and let the user confirm. Never links on its own. */
+const digs=s=>String(s||'').replace(/\D/g,'').slice(-10);
+function memberMatches(name,contact,mem){const first=String(name||'').toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g,''),c=String(contact||'').trim().toLowerCase(),cd=digs(contact);
+ return mem.filter(m=>{const em=m.email.toLowerCase(),lp=em.split('@')[0].replace(/[^a-z0-9]/g,'');
+  if(c.includes('@')&&c===em)return true;
+  if(cd.length>=7&&m.phones.some(x=>digs(x)===cd))return true;
+  return first.length>=3&&(lp.startsWith(first)||(first.length>=4&&lp.startsWith(first.slice(0,3))))})}
+async function linkUI(p){const f=$('#pf');if(!f)return;const sel=f.elements.member;let mem=[];try{mem=await CT.members()}catch(e){}
+ if(!$('#pf')||!mem.length){f.querySelector('.plk').hidden=true;upd();return}
+ sel.insertAdjacentHTML('beforeend',mem.map(m=>`<option value="${esc(m.id)}">Yes: ${esc(m.email)}</option>`).join(''));
+ if(p?.member&&mem.some(m=>m.id===p.member))sel.value=p.member;
+ const no=new Set();let touched=!!p;const q=$('#plq');
+ function upd(){const m=sel.value,nm=f.elements.name.value.trim()||'them',hr=f.querySelector('[name=vis][value=hide]'),hl=$('#vhide span');
+  hr.disabled=!m;hl.textContent=m?'Hidden from '+nm+' ('+(mem.find(x=>x.id===m)?.email||'their account')+'). Everyone else on the list still sees them.':'Hidden from them (pick their account above first)';
+  if(!m&&hr.checked)f.querySelector('[name=vis][value=all]').checked=true}
+ function ask(){if(sel.value){q.hidden=true;return}const nm=f.elements.name.value.trim(),c=memberMatches(nm,f.elements.contact.value,mem).filter(m=>!no.has(m.id)&&!S.people.some(x=>x.id!==p?.id&&x.member===m.id));
+  if(!c.length||!nm){q.hidden=true;return}const m=c[0];
+  q.innerHTML=`<b>Is this the same ${esc(nm)} who's on your list?</b> <span class="m">${esc(m.email)}</span><span class="bar"><button type="button" class="btn sm" data-y="${esc(m.id)}">Yes, same person</button><button type="button" class="btn ghost sm" data-n="${esc(m.id)}">No</button></span>`;q.hidden=false}
+ const pick=()=>{if(sel.value&&!touched){f.querySelector('[name=vis][value=hide]').disabled=false;f.querySelector('[name=vis][value=hide]').checked=true}upd();ask()};
+ q.addEventListener('click',e=>{const y=e.target.closest('[data-y]'),n=e.target.closest('[data-n]');if(y){sel.value=y.dataset.y;pick()}if(n){no.add(n.dataset.n);ask()}});
+ sel.addEventListener('change',pick);f.elements.name.addEventListener('input',()=>{upd();ask()});f.elements.contact.addEventListener('input',ask);
+ f.querySelectorAll('[name=vis]').forEach(r=>r.addEventListener('change',()=>{touched=true}));
+ upd();ask()}
 
 /* ---------- import: notes, photos, screenshots, receipts ---------- */
 const MAXT=12000;let DEF_SEC='';
