@@ -49,18 +49,21 @@ function signInScreen(msg,mode){
 
 /* ---------- households ---------- */
 async function loadHouseholds(){
- const {data,error}=await sb.from('household_members').select('household_id,role,households(name)').eq('user_id',USER.id);
+ const {data,error}=await sb.from('household_members').select('household_id,role,kind,households(name,kind,archived)').eq('user_id',USER.id);
  if(error)throw error;
- HH=(data||[]).map(r=>({id:r.household_id,role:r.role,name:r.households?.name||'Gift list'}));return HH}
+ HH=(data||[]).map(r=>({id:r.household_id,role:r.role,me:r.kind||'parent',lk:r.households?.kind||'family',arch:!!r.households?.archived,name:r.households?.name||'Gift list'}));return HH}
+const cur=()=>HH.find(h=>h.id===HID)||{name:'Gift list',me:'parent',lk:'family',arch:false};
+/* Runs the list (invites, settings): a Parent on a Family list, the organizer on a Friends list. The server checks the same. */
+const runs=()=>{const h=cur();return h.lk==='friends'?ROLE==='owner':h.me==='parent'};
 async function pickHousehold(){
  const inv=pendingInvite();let joined=null,invErr='';
  if(inv){const {data,error}=await sb.rpc('accept_invite',{p_token:inv});clearInvite();
   if(error)invErr=/different email/i.test(error.message)?'That invite was sent to a different email address. Sign out and sign in with the invited email, or ask for a new invite.':'That invite link has already been used or has expired. Ask for a new one.';
   else joined=data}
  await loadHouseholds();
- if(!HH.length){const {data,error}=await sb.rpc('create_household',{p_name:'Our family'});if(error)throw error;await loadHouseholds();HID=data}
+ if(!HH.length){await setupList(true);await loadHouseholds();try{HID=localStorage.getItem(HK)}catch(e){}}
  let saved=null;try{saved=localStorage.getItem(HK)}catch(e){}
- HID=joined&&HH.some(h=>h.id===joined)?joined:HH.some(h=>h.id===HID)?HID:HH.some(h=>h.id===saved)?saved:HH[0].id;
+ HID=joined&&HH.some(h=>h.id===joined)?joined:HH.some(h=>h.id===HID)?HID:HH.some(h=>h.id===saved)?saved:(HH.find(h=>!h.arch)||HH[0]).id;
  try{localStorage.setItem(HK,HID)}catch(e){}
  ROLE=HH.find(h=>h.id===HID)?.role||'manager';
  if(joined)note('You joined '+(HH.find(h=>h.id===joined)?.name||'the list')+'.');
@@ -69,19 +72,24 @@ function note(t){const n=document.createElement('div');n.className='ctn';n.setAt
 
 /* ---------- data: profile (people and tax) ---------- */
 const errOf=e=>{const m=String(e&&(e.message||e.msg)||e||'');const x=new Error(m);x.code=/fetch|network|Failed to|timeout|ECONN|5\d\d/i.test(m)?'unavailable':/JWT|token|session/i.test(m)?'session_expired':'failed';return x};
-const cache={tax:null,people:[],items:new Map(),mine:new Set()};
+const cache={tax:null,ex:null,people:[],names:[],items:new Map(),mine:new Set()};
 let MEM=[],MEMOK=false;/* other members of this list: {id,email,phones[]}; MEMOK once loaded */
 const busy={prof:0,items:0};
 /* One row per person. The server sends only the people this account may see:
    ones it added, and ones that are neither "only for me" nor hidden from it. */
 const rowP=r=>({...(r.data||{}),id:r.id,pv:!!r.is_private,hf:r.hidden_from||[],hs:r.hides||{},by:r.created_by});
 async function fetchProfile(){
- const [h,p]=await Promise.all([sb.from('households').select('profile,name').eq('id',HID).single(),sb.from('people').select('id,data,is_private,hides,hidden_from,created_by').eq('household_id',HID)]);
+ const [h,p]=await Promise.all([sb.from('households').select('profile,name,kind,archived').eq('id',HID).single(),sb.from('people').select('id,data,is_private,hides,hidden_from,created_by').eq('household_id',HID)]);
  if(h.error)throw errOf(h.error);if(p.error)throw errOf(p.error);
- cache.tax=h.data.profile?.tax??null;cache.people=(p.data||[]).map(rowP).sort((a,b)=>(a.ord??0)-(b.ord??0));
- const hh=HH.find(x=>x.id===HID);if(hh)hh.name=h.data.name||hh.name;
+ cache.tax=h.data.profile?.tax??null;cache.ex=h.data.profile?.exchange||null;cache.people=(p.data||[]).map(rowP).sort((a,b)=>(a.ord??0)-(b.ord??0));
+ const hh=HH.find(x=>x.id===HID);if(hh){hh.name=h.data.name||hh.name;if(h.data.kind)hh.lk=h.data.kind;hh.arch=!!h.data.archived}
+ /* A Child, or anyone on a Friends list, sees no one else's people rows. They pick who a present is for
+    from names only (list_names: no sizes, notes or presents). Those names can't be changed from here. */
+ cache.names=[];const hx=cur();if(hx.lk==='friends'||hx.me==='child'){const {data}=await sb.rpc('list_names',{p_household:HID});
+  const have=new Set(cache.people.map(p=>p.id));cache.names=(data||[]).filter(n=>!have.has(n.id)).map(n=>({id:n.id,name:n.name,grp:hx.lk==='friends'?'friends':'family',...(n.me?{member:USER.id}:{})}))}
  return merged()}
-function merged(){return{v:2,people:cache.people.map(({hs,ord,...p})=>p),tax:cache.tax}}
+function merged(){return{v:2,people:[...cache.people.map(({hs,ord,...p})=>p),...cache.names],tax:cache.tax}}
+const nameOnly=id=>cache.names.some(n=>n.id===id);
 /* Hides to send: the ones picked, plus ones other members set (only they or the owner can take those off). */
 /* Jake (Dec 9): only the member who set a hide can take it off. The list owner can once that member has left the list. */
 const locked=hs=>Object.entries(hs||{}).filter(([u,by])=>by!==USER.id&&!(ROLE==='owner'&&MEMOK&&!MEM.some(m=>m.id===by))).map(([u])=>u);
@@ -93,7 +101,9 @@ async function writeProfile(d){
  const people=Array.isArray(d?.people)?d.people:[],was=new Map(cache.people.map(p=>[p.id,p]));
  busy.prof++;
  try{
-  for(const [i,p] of people.entries()){const o=was.get(p.id),data=pdata(p,i),hf=[...new Set(p.hf||[])];
+  let ro=false;
+  for(const [i,p] of people.entries()){if(nameOnly(p.id)){ro=ro||p.name!==cache.names.find(n=>n.id===p.id).name||!!(p.age||p.note||Object.values(p.sizes||{}).some(Boolean));continue}
+   const o=was.get(p.id),data=pdata(p,i),hf=[...new Set(p.hf||[])];
    if(!o){const {error}=await sb.from('people').insert({household_id:HID,id:p.id,data,is_private:!!p.pv,hides:hideMap(hf,{})});if(error)throw errOf(error);continue}
    const ch={};if(canon(pdata(o,o.ord??i))!==canon(data))ch.data=data;
    if(!!o.pv!==!!p.pv&&o.by===USER.id)ch.is_private=!!p.pv;
@@ -102,7 +112,8 @@ async function writeProfile(d){
   const keep=new Set(people.map(p=>p.id));
   for(const id of was.keys())if(!keep.has(id)){const {data:gone,error}=await sb.from('people').delete().eq('household_id',HID).eq('id',id).select('id');if(error)throw errOf(error);
    if(!gone?.length)note('Someone else hid '+(was.get(id).name||'that person')+', so only they or the list owner can remove them.')}
-  if((d?.tax??null)!==cache.tax){const {error}=await sb.from('households').update({profile:{v:2,tax:d?.tax??null}}).eq('id',HID);if(error)throw errOf(error)}
+  if(ro)note('Only a parent or the list organizer can change someone\'s details.');
+  if((d?.tax??null)!==cache.tax){const {error}=await sb.from('households').update({profile:{v:2,tax:d?.tax??null,...(cache.ex?{exchange:cache.ex}:{})}}).eq('id',HID);if(error)throw errOf(error)}
   await fetchProfile();
  }finally{busy.prof--}}
 
@@ -197,54 +208,128 @@ async function aiStatus(){try{const r=await fetch(SB_URL+'/functions/v1/ai',{met
 
 /* ---------- household panel ---------- */
 const shareUrl=()=>location.origin+location.pathname;
-function sheet(html){let s=$('#cth');if(!s){s=document.createElement('div');s.id='cth';s.className='shs';s.addEventListener('click',e=>{if(e.target===s||e.target.closest('[data-cthx]'))s.hidden=true});document.body.append(s)}
- s.innerHTML=`<div class="shp" role="dialog" aria-modal="true" aria-labelledby="cthT"><button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button>${html}</div>`;s.hidden=false;return s}
+function sheet(html,lock){let s=$('#cth');if(!s){s=document.createElement('div');s.id='cth';s.className='shs';s.addEventListener('click',e=>{if(!s.dataset.lock&&(e.target===s||e.target.closest('[data-cthx]')))s.hidden=true});document.body.append(s)}
+ s.dataset.lock=lock?'1':'';s.innerHTML=`<div class="shp" role="dialog" aria-modal="true" aria-labelledby="cthT">${lock?'':'<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button>'}${html}</div>`;s.hidden=false;return s}
+const X='<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button>';
+/* A mobile number or an email, typed in one box. */
+function contact(v){v=String(v||'').trim();if(!v)return{email:null,phone:null,ok:true};
+ if(v.includes('@')){const e=v.toLowerCase();return{email:e,phone:null,ok:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)}}
+ const ph=(v.startsWith('+')?'+':'')+v.replace(/\D/g,'');return{email:null,phone:ph,ok:/^\+?[0-9]{7,15}$/.test(ph)}}
+const ios=()=>/iPhone|iPad|Macintosh/.test(navigator.userAgent);
+const invMsg=(name,link)=>`Join our list "${name}" on Checked Twice. Open this link and make an account with your email and a password: ${link}`;
+
+/* ---------- set up a new list (Jake, Dec 9): Family or Friends, its name, who's on it,
+   an optional gift exchange, then one invite per person. Nothing is sent from here: each
+   invite opens the phone's own Messages, Mail or share sheet. ---------- */
+function setupList(first){return new Promise(done=>{
+ const W={st:1,lk:'',name:'',me:'',rows:[{name:'',to:'',k:'child'}],ex:{ss:false,we:false,budget:'',date:''}};
+ const s=sheet('',first);
+ const draw=()=>{const fam=W.lk!=='friends',who=r=>esc(r.name||'this person');let h=`<p class="m">Step ${W.st} of 4</p>`;
+  if(W.st===1)h+=`<h2 id="cthT">${first?'Welcome to Checked Twice. ':''}Who's this list for?</h2><div class="wopts"><button type="button" class="tile" data-k="family"><b>A family</b><span>Parents see everything. Each child sees only their own wish list and the presents they add.</span></button><button type="button" class="tile" data-k="friends"><b>A group of friends</b><span>Everyone sees only their own wish list and the presents they add, the organizer too.</span></button></div>`;
+  if(W.st===2)h+=`<h2 id="cthT">Name this list</h2><form id="stF" class="ctrow"><input id="stN" data-s="name" maxlength="60" value="${esc(W.name)}" placeholder="e.g. Xmas 2026, New Year 2026, Anniversary 2027" aria-label="List name" autocomplete="off"></form>`;
+  if(W.st===3)h+=`<h2 id="cthT">Who's on it?</h2><p class="m">Add each person with their mobile number or email. Each one gets their own invite link.${fam?' Parents see everything. Children see only their own.':''}</p>
+   <div class="strow"><input data-s="me" maxlength="40" value="${esc(W.me)}" placeholder="Your name" aria-label="Your name" autocomplete="given-name"><span class="m">You, ${fam?'Parent':'organizer'}</span></div>
+   ${W.rows.map((r,i)=>`<div class="strow" data-i="${i}"><input data-s="rn" maxlength="40" value="${esc(r.name)}" placeholder="Name" aria-label="Name" autocomplete="off"><input data-s="to" maxlength="200" value="${esc(r.to)}" placeholder="Mobile or email" aria-label="Mobile number or email for ${who(r)}" autocomplete="off">${fam?`<select data-s="k" aria-label="Role for ${who(r)}"><option value="child"${r.k==='child'?' selected':''}>Child (sees only their own)</option><option value="parent"${r.k==='parent'?' selected':''}>Parent (sees everything)</option></select>`:''}<button type="button" class="lnk" data-s="rm" aria-label="Remove ${who(r)}">Remove</button></div>`).join('')}
+   <p><button type="button" class="lnk" data-s="add">+ Add another person</button></p>`;
+  if(W.st===4)h+=`<h2 id="cthT">Gift exchange (optional)</h2><p class="m">Everyone on the list sees these. Skip this if you're not doing one.</p>
+   <label class="stck"><input type="checkbox" data-s="ss"${W.ex.ss?' checked':''}> Secret Santa</label><label class="stck"><input type="checkbox" data-s="we"${W.ex.we?' checked':''}> White Elephant</label>
+   <div class="ctrow"><input data-s="budget" inputmode="decimal" maxlength="8" value="${esc(W.ex.budget)}" placeholder="Budget per gift ($)" aria-label="Budget per gift in dollars"><input data-s="date" type="date" value="${esc(W.ex.date)}" aria-label="Exchange date"></div>`;
+  h+=`<p class="err" id="stE" role="alert"></p><div class="shr">${W.st>1?'<button type="button" data-s="back">Back</button>':first?'':'<button type="button" data-cthx>Cancel</button>'}<span></span>${W.st>1?`<button type="button" class="shc" data-s="next">${W.st===4?'Make the list':'Next'}</button>`:''}</div>`;
+  s.querySelector('.shp').innerHTML=(first?'':X)+h;
+  const f=s.querySelector('input:not([type=checkbox])');if(f&&!f.value)setTimeout(()=>f.focus(),30)};
+ const err=t=>{s.querySelector('#stE').textContent=t};
+ const shp=s.querySelector('.shp');
+ shp.oninput=e=>{const t=e.target,k=t.dataset.s,r=W.rows[+t.closest('[data-i]')?.dataset.i];
+  if(k==='name')W.name=t.value;else if(k==='me')W.me=t.value;else if(k==='rn')r.name=t.value;else if(k==='to')r.to=t.value;else if(k==='k')r.k=t.value;
+  else if(k==='ss'||k==='we')W.ex[k]=t.checked;else if(k==='budget'||k==='date')W.ex[k]=t.value};
+ shp.onchange=shp.oninput;
+ shp.onsubmit=e=>{e.preventDefault();next()};
+ shp.onclick=e=>{const b=e.target.closest('[data-k],[data-s]');if(!b||b.tagName==='INPUT'||b.tagName==='SELECT')return;
+  if(b.dataset.k){W.lk=b.dataset.k;W.st=2;draw();return}
+  const k=b.dataset.s;if(k==='back'){W.st--;draw()}else if(k==='next')next();
+  else if(k==='add'){W.rows.push({name:'',to:'',k:'child'});draw();const ins=s.querySelectorAll('[data-s=rn]');ins[ins.length-1].focus()}
+  else if(k==='rm'){W.rows.splice(+b.closest('[data-i]').dataset.i,1);if(!W.rows.length)W.rows.push({name:'',to:'',k:'child'});draw()}};
+ function next(){
+  if(W.st===2){W.name=W.name.trim().slice(0,60);if(!W.name){err('Give the list a name, like Xmas 2026.');return}}
+  if(W.st===3){if(!W.me.trim()){err('Add your own name first.');return}
+   const bad=W.rows.find(r=>r.name.trim()&&!contact(r.to).ok);if(bad){err(`The mobile number or email for ${bad.name.trim()} doesn't look right.`);return}
+   const noName=W.rows.find(r=>!r.name.trim()&&r.to.trim());if(noName){err('Add a name for each mobile number or email.');return}}
+  if(W.st===4){make();return}
+  W.st++;draw()}
+ async function make(){const b=s.querySelector('[data-s=next]');b.disabled=true;err('Making your list…');
+  const {data:hid,error}=await sb.rpc('create_household',{p_name:W.name,p_kind:W.lk});
+  if(error){b.disabled=false;err(/open lists|10/i.test(error.message||'')?'You have 10 open lists. Archive one to start another.':'Couldn\'t make the list. Try again.');return}
+  const grp=W.lk==='friends'?'friends':'family',id=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  const rows=W.rows.filter(r=>r.name.trim()).map(r=>({...r,pid:id()}));
+  const pe=await sb.from('people').insert([{household_id:hid,id:id(),data:{name:W.me.trim().slice(0,40),grp,member:USER.id,ord:0}},...rows.map((r,i)=>({household_id:hid,id:r.pid,data:{name:r.name.trim().slice(0,40),grp,ord:i+1}}))]);
+  const bud=parseFloat(String(W.ex.budget).replace(/[^0-9.]/g,'')),ex=W.ex.ss||W.ex.we||bud>0||W.ex.date?{ss:!!W.ex.ss,we:!!W.ex.we,budget:bud>0?Math.round(bud*100)/100:null,date:/^\d{4}-\d{2}-\d{2}$/.test(W.ex.date)?W.ex.date:null}:null;
+  const xe=ex?(await sb.from('households').update({profile:{v:2,tax:null,exchange:ex}}).eq('id',hid)).error:null;
+  const inv=[];for(const r of rows){const c=contact(r.to);const {data,error}=await sb.from('invites').insert({household_id:hid,email:c.email,phone:c.phone,role:'manager',kind:W.lk==='family'?r.k:'parent',person_id:r.pid,created_by:USER.id}).select('token').single();inv.push({r,c,link:error?'':shareUrl()+'?invite='+data.token})}
+  try{localStorage.setItem(HK,hid)}catch(e){}
+  sendInvites(s,W.name,inv,(pe.error||xe)?'Some details didn\'t save. Check the people and settings once the list opens.':'',()=>{s.dataset.lock='';s.hidden=true;done(hid);if(!first)location.reload()})}
+ draw()})}
+/* One row per person: Text, Email and Share open the phone's own apps with the message filled in. */
+function sendInvites(s,name,inv,warn,fin){
+ s.querySelector('.shp').innerHTML=`<h2 id="cthT">Send each person their invite</h2><p class="m">Each link works once and ends in 14 days. A link made with an email works only for that email, so send each link only to its person. Nothing is sent until you tap Text, Email or Share.</p>
+ <ul class="ctul">${inv.map((x,i)=>`<li><span>${esc(x.r.name)}${x.link?'':' <span class="err">couldn\'t make this invite</span>'}</span>${x.link?`<span class="strow">${x.c.phone?`<a class="lnk" href="sms:${esc(x.c.phone)}${ios()?'&':'?'}body=${encodeURIComponent(invMsg(name,x.link))}">Text</a>`:''}${x.c.email?`<a class="lnk" href="mailto:${esc(x.c.email)}?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(invMsg(name,x.link))}">Email</a>`:''}<button type="button" class="lnk" data-sh="${i}">${navigator.share?'Share':'Copy link'}</button></span>`:''}</li>`).join('')||'<li><span class="m">No one else yet. Invite people any time from Household and sharing.</span></li>'}</ul>
+ ${warn?`<p class="err">${esc(warn)}</p>`:''}<div class="shr"><span></span><span></span><button type="button" class="shc" id="stDone">Open the list</button></div>`;
+ s.querySelectorAll('[data-sh]').forEach(b=>b.onclick=async()=>{const x=inv[+b.dataset.sh],m=invMsg(name,x.link);
+  if(navigator.share){navigator.share({title:name,text:m}).catch(()=>{});return}
+  try{await navigator.clipboard.writeText(x.link);note('Link for '+x.r.name+' copied.')}catch(e){prompt('Copy this link for '+x.r.name,x.link)}});
+ s.querySelector('#stDone').onclick=fin}
 async function household(){
  const s=sheet('<h2 id="cthT">Household</h2><p class="m">Loading…</p>');
- const [m,inv]=await Promise.all([sb.from('household_members').select('user_id,role,display_name').eq('household_id',HID),sb.from('invites').select('id,email,phone,expires_at,accepted_at').eq('household_id',HID).is('accepted_at',null)]);
- const hh=HH.find(h=>h.id===HID)||{name:'Gift list'},owner=ROLE==='owner',people=merged().people;
+ const [m,inv]=await Promise.all([sb.from('household_members').select('user_id,role,display_name,kind').eq('household_id',HID),sb.from('invites').select('id,email,phone,expires_at,accepted_at').eq('household_id',HID).is('accepted_at',null)]);
+ const hh=cur(),owner=ROLE==='owner',people=merged().people,fam=hh.lk!=='friends',run=runs()&&!hh.arch;
+ const kindOf=r=>!fam?(r.role==='owner'?'organizer':'member'):owner&&r.role!=='owner'?`<select class="ctvs" data-mk="${esc(r.user_id)}" aria-label="Role for ${esc(r.display_name||'this member')}"><option value="parent"${r.kind!=='child'?' selected':''}>Parent (sees everything)</option><option value="child"${r.kind==='child'?' selected':''}>Child (sees only their own)</option></select>`:(r.role==='owner'?'owner, Parent':r.kind==='child'?'Child':'Parent');
  const lk=uid=>{const p=people.find(x=>x.member===uid);return p?' <span class="m">is '+esc(p.name)+' on this list</span>':''};
- const mem=(m.data||[]).map(r=>`<li><span>${esc(r.display_name||'Someone')}${r.user_id===USER.id?' (you)':lk(r.user_id)} <span class="m">${r.role==='owner'?'owner':'can edit'}</span></span>${owner&&r.user_id!==USER.id?`<button type="button" class="lnk" data-rm="${esc(r.user_id)}">Remove</button>`:''}</li>`).join('');
+ const mem=(m.data||[]).map(r=>`<li><span>${esc(r.display_name||'Someone')}${r.user_id===USER.id?' (you)':lk(r.user_id)} <span class="m">${kindOf(r)}</span></span>${owner&&r.user_id!==USER.id?`<button type="button" class="lnk" data-rm="${esc(r.user_id)}">Remove</button>`:''}</li>`).join('');
  const pend=(inv.data||[]).filter(i=>new Date(i.expires_at)>new Date()).map(i=>`<li><span>Invite ${i.email?'for '+esc(i.email):i.phone?'for '+esc(i.phone):'link'} <span class="m">unused, ends ${esc(new Date(i.expires_at).toLocaleDateString())}</span></span><button type="button" class="lnk" data-cancel="${esc(i.id)}">Cancel</button></li>`).join('');
  await loadMembers();
  s.querySelector('.shp').innerHTML=`<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button>
  <h2 id="cthT">${esc(hh.name)}</h2>
- <h3>Who can see and edit this list</h3><ul class="ctul">${mem}${pend}</ul>
- <h3>Invite someone to help</h3><p class="m">They open the link, make an account with their email and a password, and see the same list. Presents and people you mark Only for my eyes stay hidden from them. Adding their mobile number or email helps the app tell you when someone you add to the list is them.</p>
- <form id="ctIv" class="ctrow" style="flex-wrap:wrap"><input id="ctIvP" type="tel" inputmode="tel" maxlength="20" placeholder="Their mobile number (optional)" aria-label="Their mobile number" autocomplete="off"><input id="ctIvE" type="email" inputmode="email" maxlength="200" placeholder="Their email (optional)" aria-label="Their email"><button class="shc" type="submit">Make invite link</button></form>
- <div id="ctIvOut"></div>
+ ${hh.arch?'<p class="m"><b>This list is archived.</b> Everything stays as it was, and nothing can be changed. Its owner can bring it back from Your lists.</p>':''}
+ <h3>Who's on this list</h3><p class="m">${fam?'Parents see everything except what another parent hid from them. Children see only their own wish list and the presents they add.':'Everyone sees only their own wish list and the presents they add. The organizer runs the list and sees no one else\'s presents.'}</p><ul class="ctul">${mem}${run?pend:''}</ul>
+ ${run?`<h3>Invite someone</h3><p class="m">They open the link and make an account with their email and a password. Adding their mobile number or email helps the app tell you when someone you add to the list is them.</p>
+ <form id="ctIv" class="ctrow" style="flex-wrap:wrap"><input id="ctIvP" type="tel" inputmode="tel" maxlength="20" placeholder="Their mobile number (optional)" aria-label="Their mobile number" autocomplete="off"><input id="ctIvE" type="email" inputmode="email" maxlength="200" placeholder="Their email (optional)" aria-label="Their email">${fam?'<select id="ctIvK" aria-label="Their role"><option value="parent">Parent (sees everything)</option><option value="child">Child (sees only their own)</option></select>':''}<button class="shc" type="submit">Make invite link</button></form>
+ <div id="ctIvOut"></div>`:''}
  <p class="m"><button type="button" class="lnk" data-ct="who">Who sees what</button> · <button type="button" class="lnk" data-ct="lists">Your lists</button></p>
  <h3>Account</h3><p class="m">Signed in as ${esc(USER.email||'')}</p>
  <div class="shr"><button type="button" id="ctOut">Sign out</button></div>
  ${!owner?'<p class="m"><button type="button" class="lnk" id="ctLeave">Leave this list</button></p>':''}`;
- s.querySelector('#ctIv').onsubmit=async e=>{e.preventDefault();const em=s.querySelector('#ctIvE').value.trim().toLowerCase(),out=s.querySelector('#ctIvOut');
+ s.querySelectorAll('[data-mk]').forEach(c=>c.onchange=async()=>{const {error}=await sb.rpc('set_member_kind',{p_household:HID,p_user:c.dataset.mk,p_kind:c.value});note(error?'Couldn\'t change that role.':'Role changed. They see the list that way the next time it loads.');household()});
+ const ivf=s.querySelector('#ctIv');if(ivf)ivf.onsubmit=async e=>{e.preventDefault();const em=s.querySelector('#ctIvE').value.trim().toLowerCase(),out=s.querySelector('#ctIvOut');
   if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){out.innerHTML='<p class="err">That email doesn\'t look right.</p>';return}
   const pr=s.querySelector('#ctIvP').value.trim(),ph=pr?(pr.startsWith('+')?'+':'')+pr.replace(/\D/g,''):'';
   if(ph&&!/^\+?[0-9]{7,15}$/.test(ph)){out.innerHTML='<p class="err">That mobile number doesn\'t look right.</p>';return}
-  const {data,error}=await sb.from('invites').insert({household_id:HID,email:em||null,phone:ph||null,role:'manager',created_by:USER.id}).select('token').single();
+  const {data,error}=await sb.from('invites').insert({household_id:HID,email:em||null,phone:ph||null,role:'manager',kind:s.querySelector('#ctIvK')?.value||'parent',created_by:USER.id}).select('token').single();
   if(error){out.innerHTML='<p class="err">Couldn\'t make the invite. Try again.</p>';return}
-  const link=shareUrl()+'?invite='+data.token,msg='Help me keep our Christmas gift list on Checked Twice. Open this link and make an account with your email and a password: '+link;
+  const link=shareUrl()+'?invite='+data.token,msg=invMsg(hh.name,link);
   out.innerHTML=`<div class="shu"><input readonly value="${esc(link)}" aria-label="Invite link"><button type="button" class="shc" id="ctCp">Copy</button></div>
-  <div class="shr"><button type="button" id="ctSh">More…</button><a href="sms:${esc(ph)}${/iPhone|iPad|Macintosh/.test(navigator.userAgent)?'&':'?'}body=${encodeURIComponent(msg)}">Text</a><a href="mailto:${esc(em)}?subject=${encodeURIComponent('Our gift list')}&body=${encodeURIComponent(msg)}">Email</a></div>
+  <div class="shr"><button type="button" id="ctSh">More…</button><a href="sms:${esc(ph)}${ios()?'&':'?'}body=${encodeURIComponent(msg)}">Text</a><a href="mailto:${esc(em)}?subject=${encodeURIComponent(hh.name)}&body=${encodeURIComponent(msg)}">Email</a></div>
   <p class="m">The link works once and ends in 14 days.${em?' Only '+esc(em)+' can use it.':' Anyone who has it can join, so send it only to the person you mean.'}</p>`;
   out.querySelector('#ctCp').onclick=async()=>{try{await navigator.clipboard.writeText(link);note('Link copied.')}catch(x){out.querySelector('input').select()}};
-  out.querySelector('#ctSh').hidden=!navigator.share;out.querySelector('#ctSh').onclick=()=>navigator.share({title:'Our gift list',text:msg}).catch(()=>{})};
+  out.querySelector('#ctSh').hidden=!navigator.share;out.querySelector('#ctSh').onclick=()=>navigator.share({title:hh.name,text:msg}).catch(()=>{})};
  s.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this person from the list? They will no longer see it.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',b.dataset.rm);note(error?'Couldn\'t remove them.':'Removed.');household()});
  s.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{await sb.from('invites').delete().eq('id',b.dataset.cancel);household()});
  s.querySelector('#ctOut').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(HK)}catch(e){}location.reload()};
  const lv=s.querySelector('#ctLeave');if(lv)lv.onclick=async()=>{if(!confirm('Leave this list? You will need a new invite to come back.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',USER.id);if(error){note('Couldn\'t leave it.');return}try{localStorage.removeItem(HK)}catch(e){}location.reload()}}
 
-/* Lists: each has its own members, invites, people and presents. An invite opens only its own list. */
-function lists(){const cur=HH.find(h=>h.id===HID)||{name:'Gift list'};
+/* Lists: each has its own members, invites, people and presents. An invite opens only its own list.
+   Archived lists (Jake, Dec 9: "archive lists for later review") stay readable and can't be changed. Only the owner archives or brings one back. */
+function lists(){const c=cur(),open=HH.filter(h=>!h.arch),arch=HH.filter(h=>h.arch);
+ const li=h=>`<li><span>${esc(h.name)} <span class="m">${h.lk==='friends'?'friends':'family'}${h.id===HID?', open now':''}</span></span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`;
  const s=sheet(`<h2 id="cthT">Your lists</h2>
- <ul class="ctul">${HH.map(h=>`<li><span>${esc(h.name)}${h.id===HID?' <span class="m">open now</span>':''}</span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`).join('')}</ul>
- <h3>Rename "${esc(cur.name)}"</h3><form id="ctRn" class="ctrow"><input id="ctRnI" maxlength="60" value="${esc(cur.name)}" aria-label="List name"><button class="shc" type="submit">Rename</button></form>
- <h3>+ New list</h3><p class="m">A new list starts empty, with only you on it. Invite people to it from Household and sharing.</p>
- <form id="ctNw" class="ctrow"><input id="ctNwI" maxlength="60" placeholder="e.g. Extended family" aria-label="New list name"><button class="shc" type="submit">Start it</button></form><p class="err" id="ctLe" role="alert"></p>`);
+ <ul class="ctul">${open.map(li).join('')||'<li><span class="m">No open lists.</span></li>'}</ul>
+ ${arch.length?`<h3>Archived</h3><ul class="ctul">${arch.map(li).join('')}</ul>`:''}
+ ${runs()&&!c.arch?`<h3>Rename "${esc(c.name)}"</h3><form id="ctRn" class="ctrow"><input id="ctRnI" maxlength="60" value="${esc(c.name)}" aria-label="List name"><button class="shc" type="submit">Rename</button></form>`:''}
+ ${ROLE==='owner'?`<h3>${c.arch?'Bring this list back':'Archive this list'}</h3><p class="m">${c.arch?'Everyone on it can make changes again.':'Keeps everything for later review, for everyone on it. Nothing can be changed until you bring it back, and it doesn\'t count toward your 10 open lists.'}</p><div class="shr"><span></span><span></span><button type="button" class="shc" id="ctAr">${c.arch?'Bring it back':'Archive it'}</button></div>`:''}
+ <div class="shr"><span></span><span></span><button type="button" class="shc" id="ctNw">+ New list</button></div><p class="err" id="ctLe" role="alert"></p>`);
  s.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{try{localStorage.setItem(HK,b.dataset.sw)}catch(e){}location.reload()});
- s.querySelector('#ctRn').onsubmit=async e=>{e.preventDefault();const n=s.querySelector('#ctRnI').value.trim().slice(0,60);if(!n)return;const {error}=await sb.from('households').update({name:n}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent='Couldn\'t rename it.';return}cur.name=n;note('Renamed.');lists();emitProf()};
- s.querySelector('#ctNw').onsubmit=async e=>{e.preventDefault();const n=s.querySelector('#ctNwI').value.trim().slice(0,60);if(!n){s.querySelector('#ctNwI').focus();return}
-  const {data,error}=await sb.rpc('create_household',{p_name:n});if(error){s.querySelector('#ctLe').textContent=/10|limit/i.test(error.message||'')?'You can have up to 10 lists.':'Couldn\'t start a new list. Try again.';return}try{localStorage.setItem(HK,data)}catch(e){}location.reload()}}
+ const rn=s.querySelector('#ctRn');if(rn)rn.onsubmit=async e=>{e.preventDefault();const n=s.querySelector('#ctRnI').value.trim().slice(0,60);if(!n)return;const {error}=await sb.from('households').update({name:n}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent='Couldn\'t rename it.';return}c.name=n;note('Renamed.');lists();emitProf()};
+ const ar=s.querySelector('#ctAr');if(ar)ar.onclick=async()=>{if(!c.arch&&!confirm(`Archive "${c.name}"? Everyone on it can still look at it, but no one can change it until you bring it back.`))return;
+  const {error}=await sb.from('households').update({archived:!c.arch}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent='Couldn\'t change that. Try again.';return}location.reload()};
+ s.querySelector('#ctNw').onclick=()=>{if(open.length>=10){s.querySelector('#ctLe').textContent='You have 10 open lists. Archive one to start another.';return}setupList(false)}}
 
 /* Who sees what on this list, from this account's view. Hides other members set from you never reach this device. */
 async function whoSees(){const s=sheet('<h2 id="cthT">Who sees what</h2><p class="m">Loading…</p>');await loadMembers();await fetchProfile();
@@ -284,7 +369,10 @@ let ok;const ready=new Promise(r=>ok=r);
 window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,memberName,
  othersOf:pid=>locked(cache.people.find(p=>p.id===pid)?.hs),
  hidChanged:async()=>{await fetchItems();emitItems()},
- where:()=>{const hh=HH.find(h=>h.id===HID),n=(hh&&hh.name)||'your list';return{h:'Shared list: '+n,m:'Saved online, so it\'s on any device you sign in on. Everyone on this list sees and edits the presents, except anything hidden from them or marked Only for my eyes.'}}};
+ where:()=>{const hh=cur(),n=hh.name||'your list';
+  if(hh.arch)return{h:'Archived list: '+n,m:'Kept for review. Nothing on it can be changed. Its owner can bring it back from Your lists.'};
+  return{h:(hh.lk==='friends'?'Friends list: ':'Family list: ')+n,m:hh.lk==='friends'?'Saved online. Everyone on this list sees only their own wish list and the presents they add, you included.':hh.me==='child'?'Saved online. You see your own wish list and the presents you add. Parents on this list see them too.':'Saved online, so it\'s on any device you sign in on. Parents see everything on this list, except anything another parent hid from them or marked Only for my eyes.'}},
+ list:()=>{const h=cur();return{kind:h.lk,me:h.me,archived:h.arch,runs:runs()}}};
 window.claude={use:async k=>{await ready;
  if(k==='user')return{id:async()=>USER.id+'.'+HID,can:async()=>true};
  if(k==='db')return DB;
