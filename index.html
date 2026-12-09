@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="ct-build" content="2026-12-09.12">
+<meta name="ct-build" content="2026-12-09.13">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checked Twice</title>
 <meta name="description" content="Checked Twice: a shared Christmas gift checklist for your household.">
@@ -673,8 +673,8 @@ function closeCpq(){if(!cpq||cpq.hidden)return;cpq.hidden=true;const f=cpq.__f;c
 /* One way to add: who it's for, then Take a photo, Paste a link or Type it. Each person's own add form on the page does the saving,
    so the same checks, limits and privacy apply. Take a photo opens that person's own photo reader. */
 const CAM={photo:[IC.cam,'Take a photo'],link:[I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),'Paste a link'],type:[I('<path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/>'),'Type it']};
-function adders(){const out=[];document.querySelectorAll('section.boy').forEach((s,si)=>{const f=[...s.querySelectorAll('form.af,form.pvf')].find(f=>f.closest('section.boy')===s&&f.elements.name);if(f)out.push({id:s.id,n:secName(s),pp:'pp'+(si%6)})});return out}
-const adderForm=id=>{const s=document.getElementById(id);return s?[...s.querySelectorAll('form.af,form.pvf')].find(f=>f.closest('section.boy')===s&&f.elements.name):null};
+function adders(){const out=[];document.querySelectorAll('section.boy').forEach((s,si)=>{const f=[...s.querySelectorAll('form.af,form.pvf')].find(f=>f.closest('section.boy')===s&&f.elements.name&&!f.elements.name.disabled);if(f)out.push({id:s.id,n:secName(s),pp:'pp'+(si%6)})});return out}
+const adderForm=id=>{const s=document.getElementById(id);return s?[...s.querySelectorAll('form.af,form.pvf')].find(f=>f.closest('section.boy')===s&&f.elements.name&&!f.elements.name.disabled):null};
 let AD={who:'',m:'type'};
 function openAdd(){if(P.v!=='clean')return false;const a=adders();if(!a.length)return false;
  if(!cas){cas=document.createElement('div');cas.className='cas';cas.hidden=true;document.body.append(cas);
