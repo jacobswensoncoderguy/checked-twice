@@ -948,7 +948,8 @@ function mount(){const w=$('header .wrap');if(!w||$('.vbar'))return;
   else if(b.dataset.cf!=null){FIL=b.dataset.cf;sync()}else if(b.dataset.co){setOp(b.dataset.co,!isOp(b.dataset.co));save();sync()}
   else if(b.hasAttribute('data-ccall')){const o=!board.querySelector('.cpsh[aria-expanded=true]');board.querySelectorAll('.cpsh').forEach(h=>setOp(h.dataset.co,o));save();sync()}
   else if(b.hasAttribute('data-cflt')){const a=$('#flt [data-flt=""]');if(a)a.click()}
-  else if(b.hasAttribute('data-cwish')){H.classList.add('vw');tick();const w=$('.mywish');if(w){w.scrollIntoView({block:'center'});const i=w.querySelector('input');if(i)i.focus({preventScroll:true})}}});
+  /* + You: your own wishes open in the same add sheet; with no My wishes yet, the page's "Make your own wish list" note shows (reviewer, Dec 10). */
+  else if(b.hasAttribute('data-cwish')){const m=$('.mywish');const s=m&&m.closest('section.boy');if(s&&adderForm(s.id)){AD.who=s.id;openAdd()}else{H.classList.add('vw');tick();if(m){m.scrollIntoView({block:'center'});const i=m.querySelector('button,input');if(i)i.focus({preventScroll:true})}}}});
  document.addEventListener('change',noteBuy,true);
  /* Cards: open one, or add its photo. */
  document.addEventListener('click',e=>{const b=e.target.closest('.cgrid [data-copen]');if(!b)return;const t=b.closest('[data-ck]');if(t)openDeck(t.dataset.ck)});
@@ -1260,7 +1261,7 @@ async function writeItem(id,d){
   if(JSON.stringify(data).length>190000)throw Object.assign(new Error('too big'),{code:'quota_exceeded'});
   const {error}=await sb.from('items').upsert(row,{onConflict:'household_id,id'});
   if(error)throw errOf(error);
-  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:isMine?Object.keys(row.hides):old?.hx||[],hs:old?.hs||{},mine:isMine,cb:old?old.cb:USER.id});if(!exists)cache.mine.add(id)
+  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:isMine?Object.keys(row.hides):old?.hx||[],hs:old?.hs||{},mine:isMine,cb:old?old.cb:USER.id});if(!exists){cache.mine.add(id);/* the page drew it before the save; draw it again so its + Photo shows */setTimeout(emitItems,0)}
  }finally{busy.items--}}
 
 /* ---------- live updates ---------- */
