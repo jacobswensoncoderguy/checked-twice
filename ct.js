@@ -374,7 +374,7 @@ async function household(){
 /* Lists: each has its own members, invites, people and presents. An invite opens only its own list.
    Archived lists (Jake, Dec 9: "archive lists for later review") stay readable and can't be changed. Only the owner archives or brings one back. */
 function lists(){const c=cur(),open=HH.filter(h=>!h.arch),arch=HH.filter(h=>h.arch);
- const li=h=>`<li><span>${esc(h.name)} <span class="m">${h.lk==='friends'?'friends':'family'}${h.id===HID?', open now':''}</span></span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`;
+ const li=h=>`<li><span>${esc(h.name)} <span class="m">${[h.lk==='friends'?'friends':'family'].filter(k=>!h.name.toLowerCase().endsWith(k)).concat(h.id===HID?['open now']:[]).join(', ')}</span></span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`;
  const s=sheet(`<h2 id="cthT">Your lists</h2>
  <div class="shr"><span></span><span></span><button type="button" class="shc" id="ctNw">+ New list</button></div><p class="err" id="ctLe" role="alert"></p>
  <ul class="ctul">${open.map(li).join('')||'<li><span class="m">No open lists.</span></li>'}</ul>
