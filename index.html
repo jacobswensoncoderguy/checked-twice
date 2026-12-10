@@ -1062,7 +1062,7 @@ setTimeout(()=>{if(!window.CT&&!seen())when(()=>{if(!seen())start()})},1500);
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button type="button" class="x" id="dlgX" aria-label="Close">&#10005;</button></div><div id="dlgB"></div></div></div>
 
 <script src="supabase.js"></script>
-<script src="ct.js?v=19"></script>
+<script src="ct.js?v=20"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1798,7 +1798,7 @@ render();
 <h2 id="shT">Share this page</h2><p class="m" id="shN"></p>
 <div class="shu"><input id="shU" readonly aria-label="Link to this page"><button type="button" class="shc" id="shCopy">Copy link</button></div><p class="m" id="shMsg" role="status"></p>
 <div class="shr"><button type="button" id="shNative">More&#8230;</button><a id="shSms" href="#">Text</a><a id="shMail" href="#">Email</a></div>
-<div class="shh"><h3>Add Checked Twice to your phone's home screen as an app</h3><p id="shHow"></p><p class="m">A share sheet opened from a page doesn't offer Add to Home Screen, so use your browser's own Share or menu button.</p></div></div></div>
+<div class="shh"><h3>Add Checked Twice to your phone's home screen as an app</h3><p id="shHow"></p></div></div></div>
 <script>{/* Cloud app: adding to the Home Screen is the step-by-step setup in ct.js (Dec 10), so the old banner is gone. */
 const C={"url": location.origin+location.pathname, "title": "Checked Twice", "text": "Checked Twice: a Christmas gift list that starts fresh for you. Add the people you shop for and track every present.", "note": "Anyone with this link can sign in and start their own list. To let someone help with yours, use Household and sharing instead."};
 const sh=document.getElementById('shs'),msg=document.getElementById('shMsg'),ios=/iPhone|iPod|iPad/.test(navigator.userAgent||'')||(/Macintosh/.test(navigator.userAgent||'')&&navigator.maxTouchPoints>1);

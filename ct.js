@@ -473,7 +473,7 @@ async function pushIsOn(){const s=await pushSub().catch(()=>null);if(!s)return f
 const PUSH_TXT='A fun nudge every few days until Christmas Eve about presents you still need to add or check off. It never shows what the presents are.';
 /* The Reminders part of Household: fills itself in once it knows whether this phone can get them. */
 async function pushRow(el){if(!el)return;
- if(!pushOK()||isIOS()&&!installed()){el.innerHTML=`<p class="m">${isIOS()?'To get reminders on an iPhone, add Checked Twice to your Home Screen first (tap Share, then Add to Home Screen), open it from there and turn them on here.':'This browser can\'t show reminders.'}</p>${isIOS()?'<div class="shr"><span></span><span></span><button type="button" id="ctAdd">Show me how</button></div>':''}`;const ab=el.querySelector('#ctAdd');if(ab)ab.onclick=setupStart;return}
+ if(!pushOK()||isIOS()&&!installed()){el.innerHTML=`<p class="m">${isIOS()?'To get reminders on an iPhone, add Checked Twice to your Home Screen first, open it from there and turn them on here.':'This browser can\'t show reminders.'}</p>${isIOS()?'<div class="shr"><span></span><span></span><button type="button" id="ctAdd">Show me how</button></div>':''}`;const ab=el.querySelector('#ctAdd');if(ab)ab.onclick=setupStart;return}
  const on=await pushIsOn();
  el.innerHTML=`<p class="m">${on?'On for this device. ':''}${PUSH_TXT}</p><div class="shr"><span></span><span></span><button type="button" id="ctPush">${on?'Turn off':'Turn on reminders'}</button></div>`;
  el.querySelector('#ctPush').onclick=async e=>{e.target.disabled=true;if(on){ls('ct-push-off','1');await pushOff();note('Reminders are off.')}else{ls('ct-push-off',null);const m=await pushOn();note(m||'Reminders are on. The first one comes within a few days.')}pushRow(el)}}
@@ -488,7 +488,7 @@ const svg=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const OI={phone:svg('<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>'),droid:svg('<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9 5h6"/>'),pc:svg('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
  share:svg('<path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>'),add:svg('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>'),
  dots:svg('<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>'),tap:svg('<path d="M9 11V5a2 2 0 0 1 4 0v6"/><path d="M13 9a2 2 0 0 1 4 0v3a7 7 0 0 1-7 7h-.5A5.5 5.5 0 0 1 5 14l-1-2a1.5 1.5 0 0 1 2.6-1.5L9 13"/>'),
- home:svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'),bell:svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21a2 2 0 0 0 4 0"/>'),link:svg('<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>')};
+ home:svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'),bell:svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21a2 2 0 0 0 4 0"/>'),globe:svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),compass:svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'),link:svg('<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>')};
 function obCSS(){if($('#obCss'))return;const st=document.createElement('style');st.id='obCss';st.textContent=`.ob{text-align:center}.ob h2{font:800 24px/1.15 Archivo,Inter,sans-serif;color:var(--head);margin:6px 0 8px}.ob>p{margin:0 auto 14px;max-width:34ch;color:var(--mute)}
 .obdots{display:flex;gap:6px;justify-content:center;margin:2px 0 6px}.obdots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.obdots i.on{background:var(--cran)}
 .obd{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 4px}.obd button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 6px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);font:600 15px Inter,sans-serif;color:var(--ink)}.obd button:focus-visible,.obd button:hover{border-color:var(--pine)}.obd svg{width:30px;height:30px;color:var(--pine)}
@@ -497,37 +497,48 @@ function obCSS(){if($('#obCss'))return;const st=document.createElement('style');
 function obShow(h){obCSS();const s=sheet(`<div class="ob">${h}</div>`,true);return s.querySelector('.ob')}
 const obDots=(n,of)=>`<div class="obdots" aria-hidden="true">${Array.from({length:of},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`;
 const obClose=()=>{const s=$('#cth');if(s)s.hidden=true};
-/* Step 1: which device. */
+/* Step 1: which device. Step 2 on a phone: which browser they use (Jake, Dec 10: ask, don't steer to Safari). Step 3: that browser's own steps. */
 window.ctSetup=()=>setupStart();
-function setupStart(){const o=obShow(`${obDots(1,3)}<h2 id="cthT">Put Checked Twice on your phone</h2><p>It opens like an app and gives you a fun nudge before Christmas. Which device are you using?</p>
- <div class="obd"><button type="button" data-dv="ios">${OI.phone}iPhone</button><button type="button" data-dv="android">${OI.droid}Android</button><button type="button" data-dv="pc">${OI.pc}Computer</button></div><button type="button" class="oblater" data-ob="later">Maybe later</button>`);
- o.onclick=e=>{const b=e.target.closest('[data-dv],[data-ob]');if(!b)return;if(b.dataset.ob){TOUR=0;return obClose()}setupSteps(b.dataset.dv)}}
-/* Step 2: that device's steps, and only those. */
-function setupSteps(dv){const url=location.origin+location.pathname,here=dv==='ios'?isIOS():dv==='android'?isAndroid():!isIOS()&&!isAndroid();
- const li=(i,ic,t)=>`<li><span class="n">${i}</span>${ic}<span>${t}</span></li>`;let h,go='Done';
- const elsewhere=dv!=='pc'&&!here?`<p>Open this page on your ${dv==='ios'?'iPhone in <b>Safari</b>':'Android phone in <b>Chrome</b>'}:<br><span class="obu">${esc(url)}</span></p>`:'';
- if(dv==='ios'){const notSafari=here&&/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|FBAN|FBAV|Instagram/.test(navigator.userAgent);
-  h=notSafari?`<h2 id="cthT">Open it in Safari first</h2><p>Adding to the Home Screen works best from Safari.</p><ol>${li(1,OI.link,'Tap <b>Copy link</b> below.')}${li(2,OI.home,'Open <b>Safari</b>, paste the link and go.')}${li(3,OI.tap,'This guide shows again there. Sign in if asked.')}</ol>`
-  :`<h2 id="cthT">Add it to your Home Screen</h2>${elsewhere||'<p>Four quick taps in Safari.</p>'}<ol>${li(1,OI.share,'Tap the <b>Share</b> button at the bottom of Safari (top right on an iPad).')}${li(2,OI.add,'Scroll down and tap <b>Add to Home Screen</b>.')}${li(3,OI.tap,'Tap <b>Add</b> in the top corner.')}${li(4,OI.home,'Open <b>Checked Twice</b> from your Home Screen. Sign in once more if it asks.')}</ol>`;
-  if(notSafari)go='Copy link'}
- else if(dv==='android'){h=`<h2 id="cthT">Add it to your Home Screen</h2>${elsewhere||'<p>A few quick taps in Chrome.</p>'}${here&&BIP?'':`<ol>${li(1,OI.dots,'Tap the <b>menu</b> (three dots) at the top right of Chrome.')}${li(2,OI.add,'Tap <b>Add to Home screen</b> or <b>Install app</b>.')}${li(3,OI.tap,'Tap <b>Install</b>.')}${li(4,OI.home,'Open <b>Checked Twice</b> from your Home Screen.')}</ol>`}`;if(here&&BIP)go='Install Checked Twice'}
- else h=`<h2 id="cthT">You're set on this computer</h2><p>Checked Twice works right here in your browser.${TOUR&&pushOK()?'':' To get reminders, open it on your phone and add it to your Home Screen.'}</p>`;
- const o=obShow(`${obDots(2,3)}${h}<button type="button" class="obgo" data-ob="go">${go}</button><button type="button" class="oblater" data-ob="back">Pick another device</button>`);
- o.onclick=async e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='back')return setupStart();
-  if(go==='Copy link'){try{await navigator.clipboard.writeText(url);b.textContent='Copied. Now open Safari'}catch(x){b.textContent=url}return}
-  if(BIP&&go!=='Done'){BIP.prompt();const r=await BIP.userChoice.catch(()=>({}));BIP=null;if(r.outcome==='accepted'){ls('ct-a2hs','done');obClose();note('Added. Open Checked Twice from your Home Screen.');return}return setupSteps(dv)}
+const brNow=()=>{const u=navigator.userAgent;if(isIOS())return /CriOS/.test(u)?'chrome':/FxiOS|EdgiOS|OPiOS|GSA\/|FBAN|FBAV|Instagram/.test(u)?'other':'safari';
+ if(isAndroid())return /SamsungBrowser/.test(u)?'samsung':/Firefox|EdgA|OPR|FBAN|FBAV|Instagram|; wv\)/.test(u)?'other':'chrome';return ''};
+const BR={chrome:'Chrome',safari:'Safari',samsung:'Samsung Internet',other:'your browser'};
+const obTiles=(a,k)=>`<div class="obd">${a.map(([v,ic,t])=>`<button type="button" data-${k}="${v}">${ic}${t}</button>`).join('')}</div>`;
+function setupStart(){const o=obShow(`${obDots(1,4)}<h2 id="cthT">Put Checked Twice on your phone</h2><p>It opens like an app and gives you a fun nudge before Christmas. Which device are you using?</p>
+ ${obTiles([['ios',OI.phone,'iPhone'],['android',OI.droid,'Android'],['pc',OI.pc,'Computer']],'dv')}<button type="button" class="oblater" data-ob="later">Maybe later</button>`);
+ o.onclick=e=>{const b=e.target.closest('[data-dv],[data-ob]');if(!b)return;if(b.dataset.ob){TOUR=0;return obClose()}const dv=b.dataset.dv;dv==='pc'?setupSteps(dv,''):setupBrowser(dv)}}
+function setupBrowser(dv){const o=obShow(`${obDots(2,4)}<h2 id="cthT">Which browser do you use?</h2><p>The steps are a little different in each one.</p>
+ ${obTiles([['chrome',OI.globe,'Chrome'],dv==='ios'?['safari',OI.compass,'Safari']:['samsung',OI.globe,'Samsung Internet'],['other',OI.dots,'Something else']],'br')}<button type="button" class="oblater" data-ob="back">Pick another device</button>`);
+ o.onclick=e=>{const b=e.target.closest('[data-br],[data-ob]');if(!b)return;if(b.dataset.ob)return setupStart();setupSteps(dv,b.dataset.br)}}
+function setupSteps(dv,br){const url=location.origin+location.pathname,dvHere=dv==='ios'?isIOS():dv==='android'?isAndroid():!isIOS()&&!isAndroid(),have=dvHere&&installed(),here=dvHere&&(dv==='pc'||have||br===brNow());
+ const li=(i,ic,t)=>`<li><span class="n">${i}</span>${ic}<span>${t}</span></li>`,ol=a=>`<ol>${a.map((x,i)=>li(i+1,x[0],x[1])).join('')}</ol>`;let h,go='Done';
+ const open=[OI.home,'Open <b>Checked Twice</b> from your Home Screen. Sign in once more if it asks.'],add=[OI.tap,'If you see <b>Open as Web App</b>, leave it on. Then tap <b>Add</b>.'];
+ const name=BR[br],where=!here&&dv!=='pc'?`<p>${br==='other'?'Open this page':`Open this page in <b>${name}</b>`}${dvHere?'':` on your ${dv==='ios'?'iPhone':'Android phone'}`}:<br><span class="obu">${esc(url)}</span></p>`:'';
+ const other='<p class="m">Don\'t see <b>Add to Home Screen</b>? Some browsers can\'t do it. Open this page in Chrome'+(dv==='ios'?' or Safari':'')+' and try there.</p>';
+ if(dv==='pc')h=`<h2 id="cthT">You're set on this computer</h2><p>Checked Twice works right here in your browser.${TOUR&&pushOK()?'':' To get reminders, open it on your phone and add it to your Home Screen.'}</p>`;
+ else if(have)h=`<h2 id="cthT">You already have it</h2><p>Checked Twice is on your Home Screen, and that's where you're using it now.</p>`;
+ else if(dv==='ios')h=`<h2 id="cthT">Add it to your Home Screen</h2>${where}${ol(br==='chrome'?[[OI.share,'Tap the <b>Share</b> button in the address bar at the top of Chrome.'],[OI.add,'Tap <b>Add to Home Screen</b>. Scroll down if you don\'t see it.'],add,open]
+  :br==='safari'?[[OI.share,'Tap the <b>Share</b> button at the bottom of Safari. Don\'t see it? Tap the <b>&middot;&middot;&middot;</b> button first.'],[OI.add,'Tap <b>Add to Home Screen</b>. Scroll down if you don\'t see it.'],add,open]
+  :[[OI.share,'Tap your browser\'s <b>Share</b> button. It may be inside its menu.'],[OI.add,'Tap <b>Add to Home Screen</b>.'],[OI.tap,'Tap <b>Add</b>.'],open])}${br==='other'?other:''}`;
+ else{h=`<h2 id="cthT">Add it to your Home Screen</h2>${where}${here&&br==='chrome'&&BIP?'':ol(br==='chrome'?[[OI.dots,'Tap the <b>menu</b> (three dots) at the top right of Chrome.'],[OI.add,'Tap <b>Add to Home screen</b> or <b>Install app</b>.'],[OI.tap,'Tap <b>Install</b>.'],open]
+  :br==='samsung'?[[OI.dots,'Tap the <b>menu</b> (three lines) at the bottom of Samsung Internet.'],[OI.add,'Tap <b>Add page to</b>, then <b>Home screen</b>.'],[OI.tap,'Tap <b>Add</b>.'],open]
+  :[[OI.dots,'Open your browser\'s <b>menu</b>.'],[OI.add,'Tap <b>Add to Home screen</b> or <b>Install</b>.'],[OI.tap,'Tap <b>Add</b>.'],open])}${br==='other'?other:''}`;if(here&&br==='chrome'&&BIP)go='Install Checked Twice'}
+ if(where&&dvHere)go='Copy link';
+ const o=obShow(`${obDots(3,4)}${h}<button type="button" class="obgo" data-ob="go">${go}</button><button type="button" class="oblater" data-ob="back">${dv==='pc'?'Pick another device':'Pick another browser'}</button>`);
+ o.onclick=async e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='back')return dv==='pc'?setupStart():setupBrowser(dv);
+  if(go==='Copy link'){try{await navigator.clipboard.writeText(url);b.textContent='Copied. Now open '+(br==='other'?'your browser':name)}catch(x){b.textContent=url}go='Done';return}
+  if(BIP&&go!=='Done'){BIP.prompt();const r=await BIP.userChoice.catch(()=>({}));BIP=null;if(r.outcome==='accepted'){ls('ct-a2hs','done');obClose();note('Added. Open Checked Twice from your Home Screen.');return}return setupSteps(dv,br)}
   if(TOUR){TOUR=0;if(pushOK()&&!ls('ct-push-off'))return remindStep()}obClose()}}
 /* Step 3, in the installed app: reminders are on by default, and the phone needs one tap to allow them. */
-function remindStep(){const o=obShow(`${obDots(3,3)}${OI.bell.replace('<svg','<svg class="obbig"')}<h2 id="cthT">Reminders are on</h2><p>${PUSH_TXT}</p><button type="button" class="obgo" data-ob="go">Allow reminders</button><p class="m" style="margin:8px 0 0">${isIOS()||isAndroid()?'Your phone':'Your browser'} will ask you to allow notifications. You can turn reminders off any time in Household.</p><button type="button" class="oblater" data-ob="later">Not now</button>`);
+function remindStep(){const o=obShow(`${obDots(4,4)}${OI.bell.replace('<svg','<svg class="obbig"')}<h2 id="cthT">One tap for reminders</h2><p>${PUSH_TXT}</p><button type="button" class="obgo" data-ob="go">Allow reminders</button><p class="m" style="margin:8px 0 0">${isIOS()||isAndroid()?'Your phone':'Your browser'} will ask you to allow notifications. You can turn reminders off any time in Household.</p><button type="button" class="oblater" data-ob="later">Not now</button>`);
  o.onclick=async e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='later'){obClose();return}b.disabled=true;const m=await pushOn();obClose();note(m||'All set. Your first reminder comes within a few days.')}}
-const askAdd=()=>{const o=obShow(`${OI.home.replace('<svg','<svg class="obbig"')}<h2 id="cthT">Add Checked Twice to your Home Screen?</h2><p>Would you like to add Checked Twice as an app on your phone's Home Screen? It takes four taps.</p><button type="button" class="obgo" data-ob="go">Yes, show me how</button><button type="button" class="oblater" data-ob="later">Not now</button>`);
+const askAdd=()=>{const o=obShow(`${OI.home.replace('<svg','<svg class="obbig"')}<h2 id="cthT">Add Checked Twice to your Home Screen?</h2><p>Would you like to add Checked Twice as an app on your phone's Home Screen? It takes a few taps.</p><button type="button" class="obgo" data-ob="go">Yes, show me how</button><button type="button" class="oblater" data-ob="later">Not now</button>`);
  o.onclick=e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='later')obClose();else setupStart()}};
 /* Runs once per app open, after the list shows. */
 /* The guided tour of the real buttons, once, after the phone setup: for a new account (first 2 days) and once for the owner. */
 function guideCheck(){if(ls('ct-tour:seen')||!window.ctTour)return;if(!ADMIN&&!(Date.now()-Date.parse(USER&&USER.created_at||0)<1728e5))return;ctTour.start()}
 const setupCheck=async()=>{if(await setupRun()!=='wait')guideCheck()};
 async function setupRun(){const sh=$('#cth');if(sh&&!sh.hidden){setTimeout(()=>setupCheck().catch(()=>{}),3000);return 'wait'}/* wait for list setup or any open sheet */
- if(ADMIN&&!ls('ct-setup')){ls('ct-setup','1');if(!ls('ct-a2hs'))ls('ct-a2hs',installed()?'done':'1');TOUR=1;setupStart();return}/* the owner sees the whole setup once (Jake, Dec 10) */
+ if(ADMIN&&!ls('ct-setup2')){ls('ct-setup2','1');ls('ct-tour:seen',null);if(!ls('ct-a2hs'))ls('ct-a2hs',installed()?'done':'1');TOUR=1;setupStart();return}/* the owner sees the whole setup once (Jake, Dec 10) */
  if(installed()){ls('ct-a2hs','done');
   if(!pushOK()||ls('ct-push-off'))return;
   if(Notification.permission==='granted'){if(!(await pushIsOn().catch(()=>true)))pushOn().catch(()=>{});return}
