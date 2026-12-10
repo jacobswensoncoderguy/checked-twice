@@ -560,30 +560,32 @@ function shopping(){const a=ls('ct.shopArea')||'';
  const s=sheet(`<h2 id="cthT">Where are you shopping?</h2><p class="m">A ZIP code or a place in town.</p><form class="shu" id="shopF"><input id="shopA" maxlength="80" autocomplete="postal-code" placeholder="ZIP code, or a place like The Village Meridian" value="${esc(a)}" required><button class="shc">Go</button></form>`);
  s.querySelector('#shopF').addEventListener('submit',e=>{e.preventDefault();const v=s.querySelector('#shopA').value.trim();if(v){ls('ct.shopArea',v);shopRun(v)}});
  setTimeout(()=>s.querySelector('#shopA').focus(),50)}
+/* Serper search credits: $50 for 50,000 after the free 2,500 (serper.dev, as read Dec 9 2026). */
+const SERPER=0.001;
 async function shopRun(area){const todo=window.shopRows?window.shopRows():[],list=todo.slice(0,25);
  const p=sheet(`<h2 id="cthT">Shopping near ${esc(area)}</h2><p class="m" id="shopN">Checking 0 of ${list.length}</p><div id="shopR"></div>`,true).querySelector('.shp');
  if(!list.length){$('#cth').dataset.lock='';p.innerHTML=X+'<h2 id="cthT">Nothing left to buy</h2><p>Every present on this list is bought or marked Won\'t.</p>';return}
  let done=0,cost=0,i=0,fail=0;
- const one=async r=>{try{const j=await callAI({mode:'shop',area,facts:{name:r.name,brand:r.brand,color:r.color}});r.offers=j.offers||[];cost+=j.cost||0}
+ const one=async r=>{try{const j=await callAI({mode:'shop',area,facts:{name:r.name,brand:r.brand,color:r.color}});r.offers=j.offers||[];cost+=(j.cost||0)+(j.serper||0)*SERPER}
   catch(e){r.offers=[];fail++;if(e.code==='busy_today'||e.code==='not_granted'||e.code==='session_expired')i=list.length}
   const n=p.querySelector('#shopN');if(n)n.textContent=`Checking ${++done} of ${list.length}`};
  await Promise.all([0,1,2,3].map(async()=>{while(i<list.length)await one(list[i++])}));
- for(const r of list){const o=r.offers||[];r.loc=o.filter(x=>x.walk_in).sort((a,b)=>a.price-b.price)[0];r.web=o.filter(x=>!x.walk_in).sort((a,b)=>a.price-b.price)[0]}
+ for(const r of list){const o=r.offers||[];r.loc=o.filter(x=>x.in_store).sort((a,b)=>a.price-b.price)[0];r.web=o.filter(x=>!x.in_store).sort((a,b)=>a.price-b.price)[0]}
  const cnt={};for(const r of list)if(r.loc)cnt[r.loc.store]=(cnt[r.loc.store]||0)+1;
  const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,6);let near=[];
- if(top.length)try{near=(await callAI({mode:'stores',area,stores:top})).stores||[]}catch(e){}
+ if(top.length)try{const j=await callAI({mode:'stores',area,stores:top});near=j.stores||[];cost+=(j.serper||0)*SERPER}catch(e){}
  const usd=n=>'$'+Number(n).toFixed(2),lk=(o,t)=>/^https:\/\//.test(o.url||'')?`<a href="${esc(o.url)}" target="_blank" rel="noopener">${t}</a>`:t;
- const by={};for(const r of list)(by[r.who]=by[r.who]||[]).push(r);
+ const by={};for(const r of list)for(const w of r.who)(by[w]=by[w]||[]).push(r);
  const line=r=>{const l=r.loc,w=r.web,b=[];
-  if(l)b.push(lk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===true?' · In stock':l.in_stock===false?' · Out of stock':''));
+  if(l)b.push('In store: '+lk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
   if(w)b.push('Online: '+lk(w,`${esc(w.store)} ${usd(w.price)}`));
   if(l&&w&&Math.abs(l.price-w.price)>=0.01)b.push(l.price<w.price?`Store saves ${usd(w.price-l.price)}`:`Online saves ${usd(l.price-w.price)}`);
   return `<li style="margin:6px 0">${r.star?'<span aria-label="Favorite">&#9734;</span> ':''}${esc(r.name)}<br><span class="m">${b.join(' · ')||(r.offers?'No store or online price found':'Search failed')}</span></li>`};
  const per=Object.keys(by).map(n=>{const rs=by[n].sort((a,b)=>a.r-b.r||(a.loc?a.loc.price:1e9)-(b.loc?b.loc.price:1e9));
   return `<h3>${esc(n)}</h3><ul style="padding-left:18px;margin:0">${rs.map(line).join('')}</ul>`}).join('');
  const st=top.map(c=>{const m=near.find(x=>x.store===c&&x.name);return `<li style="margin:4px 0"><b>${esc(c)}</b>: ${cnt[c]} present${cnt[c]===1?'':'s'}${m?`<br><span class="m">${esc(m.name)}, ${esc(m.address)}</span>`:''}</li>`}).join('');
- $('#cth').dataset.lock='';p.innerHTML=`${X}<h2 id="cthT">Shopping near ${esc(area)}</h2>${st?`<h3>Stores to hit</h3><ul style="padding-left:18px;margin:0">${st}</ul>`:'<p>No store near you lists these presents. Online prices are below.</p>'}${per}
-  <p class="m" style="margin-top:14px">${todo.length>list.length?`Searched the first ${list.length} of ${todo.length} presents, favorites first. `:''}${fail?fail+' search'+(fail===1?'':'es')+' failed. ':''}This search cost ${'$'+cost.toFixed(4)}.</p>
+ $('#cth').dataset.lock='';p.innerHTML=`${X}<h2 id="cthT">Shopping near ${esc(area)}</h2>${st?`<h3>Stores to hit</h3><ul style="padding-left:18px;margin:0">${st}</ul>`:`<p>No store near ${esc(area)} shows these presents in stock on Google Shopping. Online prices are below.</p>`}${per}
+  <p class="m" style="margin-top:14px">${todo.length>list.length?`Searched the first ${list.length} of ${todo.length} presents, favorites first. `:''}${fail?fail+' search'+(fail===1?'':'es')+' failed. ':''}This search cost ${'$'+cost.toFixed(4)}, AI and searches together.</p>
   <button type="button" class="btn ghost" data-ct="shop">Search another area</button>`}
 async function activity(){const s=sheet('<h2 id="cthT">Activity</h2><p class="m">Loading…</p>').querySelector('.shp');
  const {data:d,error}=await sb.rpc('activity_report');

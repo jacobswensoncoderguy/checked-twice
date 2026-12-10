@@ -224,7 +224,7 @@ body.wiz .stick,body.wiz #main,body.wiz #review,body.wiz #deleted,body.wiz foote
 .wopts .tile{min-height:60px}
 .wnav{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}.wnav .sp{flex:1}
 .wnav .btn{min-height:44px}
-.bpb{margin-top:4px;font-size:12.5px;line-height:1.45}.bpb .lbl{font-weight:600;color:var(--mute);margin-right:4px}
+.bpd>summary{font-size:13px;color:var(--ink);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bpd>summary b{color:var(--pine)}.bpb{margin-top:4px;font-size:12.5px;line-height:1.45}.bpb .lbl{font-weight:600;color:var(--mute);margin-right:4px}
 .bpb .shops{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.bpb .shops a{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:999px;text-decoration:none;background:var(--bg)}
 .fbp{font:600 13px Inter,sans-serif;min-height:32px;padding:0 12px;margin-top:4px;border:1.5px solid var(--pine);border-radius:999px;background:transparent;color:var(--pine);cursor:pointer}
 .fbp[disabled]{opacity:.6;cursor:default}
@@ -292,7 +292,7 @@ section.pop.col>.prog{display:none}
 /* What shows: one class per item that is turned off. Hiding only, never adding. */
 html.vh-price .item .price,html.vh-price .found .price,html.vh-price .ctile .cp,html.vh-price .cdk .cdp{display:none!important}
 html.vh-store .item .opt,html.vh-store .cdk .cds{display:none!important}
-html.vh-link .item a[href]:not([href^="/_blob/"]):not(.opt a){display:none!important}
+html.vh-link .item a[href]:not([href^="/_blob/"]):not(.opt a):not(.bpb a):not(.fbp){display:none!important}
 html.vh-link .item .opt a,html.vh-link .cdk .cds a{pointer-events:none;color:inherit;text-decoration:none}
 html.vh-size .item .size,html.vh-size .vsz,html.vh-size .cdk .cdz{display:none!important}
 html.vh-note .item .note,html.vh-note .cdk .cdn{display:none!important}
@@ -1179,8 +1179,10 @@ const sizeLine=p=>{const z=p.sizes,b=[];if(z.shirt)b.push('shirt '+z.shirt);if(z
 /* My wishes (Dec 9): on a shared list, the person linked to this account. Their section comes first and is called My wishes. */
 const MYP=()=>{if(!SHARED())return'';const u=ME(),p=u&&S.people.find(x=>x.member===u);return p?p.id:''};
 /* Jake (Dec 10): what's left to buy, for the "I'm going out shopping" search in ct.js: not bought, not Won't, not your own wishes; favorites first. */
-window.shopRows=()=>{const pm=PM(),me=MYP(),seen=new Set(),o=[];for(const{it,key}of allRows(pm)){if(it.got[key]||it.d==='wont'||seen.has(it.id)||(me&&solo(it,pm,me)))continue;seen.add(it.id);
- const f=vf(it,pm);o.push({name:it.name,brand:it.brand,color:it.color,star:it.star,r:rank(it),who:key!=='_'?pm[key].name:f.length?f.map(id=>pm[id].name).join(' + '):'Not assigned yet'})}return o.sort((a,b)=>a.r-b.r)};
+/* A present each person gets one of is searched once and listed under each person still waiting for it. */
+window.shopRows=()=>{const pm=PM(),me=MYP(),by=new Map();for(const{it,key}of allRows(pm)){if(it.got[key]||it.d==='wont'||(me&&solo(it,pm,me)))continue;
+ const f=vf(it,pm),w=key!=='_'?pm[key].name:f.length?f.map(id=>pm[id].name).join(' + '):'Not assigned yet',r=by.get(it.id);
+ if(r){if(!r.who.includes(w))r.who.push(w)}else by.set(it.id,{name:it.name,brand:it.brand,color:it.color,star:it.star,r:rank(it),who:[w]})}return[...by.values()].sort((a,b)=>a.r-b.r)};
 const secName=(s,pm)=>s===MYP()?'My wishes':s==='_shared'?'Shared presents':s==='_none'?'Assign to a person':(pm[s]?.name||'Someone');
 const whoLabel=(f,mode,pm)=>{if(!f.length)return'Not set';const n=f.map(id=>pm[id].name).join(' + ');return f.length>1?n+(mode==='each'?' (each gets one)':' (shared)'):n};
 
@@ -1214,24 +1216,23 @@ let ADDL=false,SAMPLE_OFF=false,FBWHY='',LASTASK=null;const BPQ=new Set();
 const bpOn=()=>!!SAMPLE&&!SAMPLE_OFF;
 function shopLinks(b){const q=encodeURIComponent(b.q),L=[['Google Shopping','https://www.google.com/search?tbm=shop&q='+q],['eBay','https://www.ebay.com/sch/i.html?_nkw='+q],['Amazon','https://www.amazon.com/s?k='+q],['Walmart','https://www.walmart.com/search?q='+q]];
  if(b.site)L.push([b.site,'https://www.google.com/search?q='+encodeURIComponent('site:'+b.site+' '+b.q)]);return L}
-function bpBlock(it){const b=it.bp,busy=BPQ.has(it.id);let h='';
- if(b&&b.offers){const when=b.at?new Date(b.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
-  h+=`<div class="bpb"><span class="lbl">Lowest prices found</span>${esc(b.label||b.q)}${b.model?` <span class="note" style="display:inline">(model ${esc(b.model)})</span>`:''}${b.conf==='low'?' <span class="tag warn">best guess</span>':''}
-  ${b.offers.length?`<ul class="offs">${b.offers.map(o=>`<li><a href="${esc(o.url)}" target="_blank" rel="noopener"><b>${money(o.price)}</b> ${esc(o.store||'Store')}</a>${o.seller&&o.seller.toLowerCase()!==String(o.store).toLowerCase()?` <span class="note" style="display:inline">sold by ${esc(o.seller)}</span>`:''}${o.legit==='authorized'?' <span class="tag">authorized seller</span>':o.legit==='marketplace'?' <span class="tag warn">marketplace seller</span>':''}${o.stock===false?' <span class="tag warn">out of stock</span>':''}</li>`).join('')}</ul>`:'<div class="note">No prices for this exact item came back from the search. Try the stores below, or add a brand or model under Details.</div>'}
-  <div class="note">From a web search${when?' on '+esc(when):''}. Prices change, so check the store before you buy.${b.note?' '+esc(b.note):''}</div>
-  ${b.q?`<details class="more"><summary>Search more stores</summary><div class="shops">${shopLinks(b).map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div></details>`:''}</div>`}
- else if(b)h+=`<div class="bpb"><span class="lbl">Exact item</span>${esc(b.label||b.q)}${b.model?` <span class="note" style="display:inline">(model ${esc(b.model)})</span>`:''}${b.conf==='low'?' <span class="tag warn">best guess</span>':''}
- <div class="shops">${shopLinks(b).map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div>
- <div class="note">Tap a store to see today's price there. Claude names the item but can't see live prices.${b.note?' '+esc(b.note):''}</div></div>`;
- if(it.found)h+=`<div class="bpb mine"><span class="lbl">Price you found</span><b>${money(it.found.price)}</b> ${it.found.url?aLink(it.found.url,it.found.store||'Link'):esc(it.found.store)}</div>`;
- if(bpOn())h+=`<button type="button" class="fbp" data-act="bp"${b&&b.offers?' data-fresh="1"':''}${busy?' disabled':''}>${busy?'<span class="spin"></span>'+(SAMPLE.price?'Checking prices… up to a minute':'Finding the exact item…'):b&&b.offers?'Check again':b?'Find best price again':'Find best price'}</button>${b&&b.offers&&!busy?'<span class="note" style="display:inline"> Uses one of today\'s checks.</span>':''}`;
- h+=dk('mp|'+it.id,'Add a price I found',`<form class="lpf" data-form="mp" novalidate>
+/* Jake (Dec 10): once a price check has run, the card shows one line (lowest price and store); a tap opens the rest. */
+function bpBlock(it){const b=it.bp,busy=BPQ.has(it.id),mp=()=>dk('mp|'+it.id,'Add a price I found',`<form class="lpf" data-form="mp" novalidate>
 <label>Price ($)<input name="price" inputmode="decimal" value="${it.found?it.found.price:''}" placeholder="0.00" autocomplete="off"></label>
 <label>Store<input name="store" maxlength="80" value="${esc(it.found?.store||'')}" autocomplete="off"></label>
 <label class="full">Link (optional)<input name="url" type="url" inputmode="url" value="${esc(it.found?.url||'')}" placeholder="https://" autocomplete="off"></label>
 ${PHOTO?'<label class="full">Or read it from a screenshot<input name="shot" type="file" accept="image/*"></label>':''}
 <div class="full"><button class="btn" type="submit">Save price</button>${it.found?' <button class="btn ghost sm" type="button" data-act="mpx">Remove</button>':''} <span class="err" role="alert"></span></div></form>`,'more');
- return h}
+ const btn=bpOn()?`<button type="button" class="fbp" data-act="bp"${b&&b.offers?' data-fresh="1"':''}${busy?' disabled':''}>${busy?'<span class="spin"></span>'+(SAMPLE.price?'Checking prices… up to a minute':'Finding the exact item…'):b&&b.offers?'Check again':b?'Find best price again':'Find best price'}</button>${b&&b.offers&&!busy?'<span class="note" style="display:inline"> Uses one of today\'s checks.</span>':''}`:'';
+ if(!b&&!it.found)return btn+mp();
+ const o=b&&b.offers&&b.offers[0],f=it.found,when=b&&b.at?new Date(b.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+ const line=[o?`Lowest <b>${money(o.price)}</b> ${esc(o.store||'Store')}${b.offers.length>1?' · '+b.offers.length+' stores':''}`:b&&b.offers?'No prices found':b?'Exact item found':'',f?`Yours <b>${money(f.price)}</b> ${esc(f.store)}`:''].filter(Boolean).join(' · ');
+ let h=b?`<div class="bpb"><span class="lbl">${b.offers?'Lowest prices found':'Exact item'}</span>${esc(b.label||b.q)}${b.model?` <span class="note" style="display:inline">(model ${esc(b.model)})</span>`:''}${b.conf==='low'?' <span class="tag warn">best guess</span>':''}
+  ${!b.offers?'':b.offers.length?`<ul class="offs">${b.offers.map(o=>`<li><a href="${esc(o.url)}" target="_blank" rel="noopener"><b>${money(o.price)}</b> ${esc(o.store||'Store')}</a>${o.seller&&o.seller.toLowerCase()!==String(o.store).toLowerCase()?` <span class="note" style="display:inline">sold by ${esc(o.seller)}</span>`:''}${o.legit==='authorized'?' <span class="tag">authorized seller</span>':o.legit==='marketplace'?' <span class="tag warn">marketplace seller</span>':''}${o.stock===false?' <span class="tag warn">out of stock</span>':''}</li>`).join('')}</ul>`:'<div class="note">No prices for this exact item came back from the search. Try the stores below, or add a brand or model under Details.</div>'}
+  <div class="note">${b.offers?`From a web search${when?' on '+esc(when):''}. Prices change, so check the store before you buy.`:'Tap a store to see today\'s price there.'}${b.note?' '+esc(b.note):''}</div>
+  ${b.q?`<details class="more"><summary>Search more stores</summary><div class="shops">${shopLinks(b).map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div></details>`:''}</div>`:'';
+ if(f)h+=`<div class="bpb mine"><span class="lbl">Price you found</span><b>${money(f.price)}</b> ${f.url?aLink(f.url,f.store||'Link'):esc(f.store)}</div>`;
+ return (busy?btn:'')+dk('bp|'+it.id,line,h+(busy?'':btn)+mp(),'more bpd')}
 /* Jake (Dec 9): 25 price checks a day each. A notice after half are used and one when 3 are left, each with a reminder that
    a price you found yourself can always be added. A price reused from the 7-day cache doesn't count. */
 const PRICE_CAP=25,OWNP='You can always add a price you found yourself with Add a price I found.';
