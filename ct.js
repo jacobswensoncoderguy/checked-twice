@@ -346,13 +346,15 @@ async function household(){
  ${run?`<h3>Invite someone</h3><p class="m">They open the link and make an account with their email and a password. Adding their mobile number or email helps the app tell you when someone you add to the list is them.</p>
  <form id="ctIv" class="ctrow" style="flex-wrap:wrap"><input id="ctIvP" type="tel" inputmode="tel" maxlength="20" placeholder="Their mobile number (optional)" aria-label="Their mobile number" autocomplete="off"><input id="ctIvE" type="email" inputmode="email" maxlength="200" placeholder="Their email (optional)" aria-label="Their email">${fam?'<select id="ctIvK" aria-label="Their role"><option value="parent">Parent (sees everything)</option><option value="child">Child (sees only their own)</option></select>':''}<button class="shc" type="submit">Make invite link</button></form>
  <div id="ctIvOut"></div>`:''}
- <p class="m"><button type="button" class="lnk" data-ct="who">Who sees what</button> · <button type="button" class="lnk" data-ct="lists">Your lists</button></p>
+ <p class="m"><button type="button" class="lnk" data-ct="who">Who sees what</button> · <button type="button" class="lnk" data-ct="lists">Your lists</button>${ADMIN?' · <button type="button" class="lnk" data-ct="act">Activity</button>':''}</p>
+ <h3>Reminders</h3><div id="ctPushRow"><p class="m">Checking…</p></div>
  <h3>Account</h3><p class="m">Signed in as ${esc(USER.email||'')}</p>
  <div class="shr"><button type="button" id="ctOut">Sign out</button></div>
  ${!owner?'<p class="m"><button type="button" class="lnk" id="ctLeave">Leave this list</button></p>':''}`;
 
  const kb=s.querySelector('#ctKind');if(kb)kb.onclick=async()=>{if(!confirm(`Switch "${hh.name}" to a Friends list? Everyone on it becomes equal: parents stop seeing the presents other people add, and the Parent and Child roles go away. Wishes stay visible to everyone. This can't be switched back.`))return;
   const {error}=await sb.from('households').update({kind:'friends'}).eq('id',HID);if(error){note('Couldn\'t switch it. Try again.');return}location.reload()};
+ pushRow(s.querySelector('#ctPushRow')).catch(()=>{});
  s.querySelectorAll('[data-mk]').forEach(c=>c.onchange=async()=>{const {error}=await sb.rpc('set_member_kind',{p_household:HID,p_user:c.dataset.mk,p_kind:c.value});note(error?'Couldn\'t change that role.':'Role changed. They see the list that way the next time it loads.');household()});
  const ivf=s.querySelector('#ctIv');if(ivf)ivf.onsubmit=async e=>{e.preventDefault();const em=s.querySelector('#ctIvE').value.trim().toLowerCase(),out=s.querySelector('#ctIvOut');
   if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){out.innerHTML='<p class="err">That email doesn\'t look right.</p>';return}
@@ -374,13 +376,14 @@ async function household(){
 /* Lists: each has its own members, invites, people and presents. An invite opens only its own list.
    Archived lists (Jake, Dec 9: "archive lists for later review") stay readable and can't be changed. Only the owner archives or brings one back. */
 function lists(){const c=cur(),open=HH.filter(h=>!h.arch),arch=HH.filter(h=>h.arch);
- const li=h=>`<li><span>${esc(h.name)} <span class="m">${h.lk==='friends'?'friends':'family'}${h.id===HID?', open now':''}</span></span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`;
+ const li=h=>`<li><span>${esc(h.name)} <span class="m">${[h.lk==='friends'?'friends':'family'].filter(k=>!h.name.toLowerCase().endsWith(k)).concat(h.id===HID?['open now']:[]).join(', ')}</span></span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`;
  const s=sheet(`<h2 id="cthT">Your lists</h2>
+ <div class="shr"><span></span><span></span><button type="button" class="shc" id="ctNw">+ New list</button></div><p class="err" id="ctLe" role="alert"></p>
  <ul class="ctul">${open.map(li).join('')||'<li><span class="m">No open lists.</span></li>'}</ul>
  ${arch.length?`<h3>Archived</h3><ul class="ctul">${arch.map(li).join('')}</ul>`:''}
  ${runs()&&!c.arch?`<h3>Rename "${esc(c.name)}"</h3><form id="ctRn" class="ctrow"><input id="ctRnI" maxlength="60" value="${esc(c.name)}" aria-label="List name"><button class="shc" type="submit">Rename</button></form>`:''}
  ${ROLE==='owner'?`<h3>${c.arch?'Bring this list back':'Archive this list'}</h3><p class="m">${c.arch?'Everyone on it can make changes again.':'Keeps everything for later review, for everyone on it. Nothing can be changed until you bring it back, and it doesn\'t count toward your 10 open lists.'}</p><div class="shr"><span></span><span></span><button type="button" class="shc" id="ctAr">${c.arch?'Bring it back':'Archive it'}</button></div>`:''}
- <div class="shr"><span></span><span></span><button type="button" class="shc" id="ctNw">+ New list</button></div><p class="err" id="ctLe" role="alert"></p>`);
+ `);
  s.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{try{localStorage.setItem(HK,b.dataset.sw)}catch(e){}location.reload()});
  const rn=s.querySelector('#ctRn');if(rn)rn.onsubmit=async e=>{e.preventDefault();const n=s.querySelector('#ctRnI').value.trim().slice(0,60);if(!n)return;const {error}=await sb.from('households').update({name:n}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent='Couldn\'t rename it.';return}c.name=n;note('Renamed.');lists();emitProf()};
  const ar=s.querySelector('#ctAr');if(ar)ar.onclick=async()=>{if(!c.arch&&!confirm(`Archive "${c.name}"? Everyone on it can still look at it, but no one can change it until you bring it back.`))return;
@@ -453,17 +456,114 @@ window.claude={use:async k=>{await ready;
  if(k==='sample')return AI;
  return null}};
 
+/* Push reminders (Jake, Dec 10): a fun nudge every few days until Christmas Eve. Turned on only by a tap, never on load.
+   iPhones show them only once Checked Twice is on the Home Screen. Texts carry names and counts, never present names. */
+const pushOK=()=>'serviceWorker' in navigator&&typeof PushManager!=='undefined'&&typeof Notification!=='undefined';
+const pushSub=async()=>pushOK()?(await navigator.serviceWorker.ready).pushManager.getSubscription():null;
+async function pushFn(body){const {data:s}=await sb.auth.getSession();const tok=s?.session?.access_token||SB_KEY;
+ const r=await fetch(SB_URL+'/functions/v1/push',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(body)});return r.json().catch(()=>({}))}
+async function pushOn(){const fail='Couldn\'t turn reminders on. Try again.';
+ if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return 'Your phone didn\'t allow notifications. You can allow them for Checked Twice in your phone\'s Settings, then try again.';
+ const {key}=await pushFn({action:'key'});if(!key)return fail;
+ const k=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-key.length%4)%4)),c=>c.charCodeAt(0));
+ const s=await(await navigator.serviceWorker.ready).pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k}).catch(()=>null);if(!s)return fail;
+ const j=s.toJSON(),{data}=await sb.rpc('push_on',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone});return data?'':fail}
+async function pushOff(){const s=await pushSub().catch(()=>null);await sb.rpc('push_off',{p_endpoint:s?s.endpoint:null});if(s)await s.unsubscribe().catch(()=>{})}
+async function pushIsOn(){const s=await pushSub().catch(()=>null);if(!s)return false;const {data}=await sb.rpc('push_is_on',{p_endpoint:s.endpoint});return !!data}
+const PUSH_TXT='A fun nudge every few days until Christmas Eve about presents you still need to add or check off. It never shows what the presents are.';
+/* The Reminders part of Household: fills itself in once it knows whether this phone can get them. */
+async function pushRow(el){if(!el)return;
+ if(!pushOK()||isIOS()&&!installed()){el.innerHTML=`<p class="m">${isIOS()?'To get reminders on an iPhone, add Checked Twice to your Home Screen first (tap Share, then Add to Home Screen), open it from there and turn them on here.':'This browser can\'t show reminders.'}</p>${isIOS()?'<div class="shr"><span></span><span></span><button type="button" id="ctAdd">Show me how</button></div>':''}`;const ab=el.querySelector('#ctAdd');if(ab)ab.onclick=setupStart;return}
+ const on=await pushIsOn();
+ el.innerHTML=`<p class="m">${on?'On for this device. ':''}${PUSH_TXT}</p><div class="shr"><span></span><span></span><button type="button" id="ctPush">${on?'Turn off':'Turn on reminders'}</button></div>`;
+ el.querySelector('#ctPush').onclick=async e=>{e.target.disabled=true;if(on){ls('ct-push-off','1');await pushOff();note('Reminders are off.')}else{ls('ct-push-off',null);const m=await pushOn();note(m||'Reminders are on. The first one comes within a few days.')}pushRow(el)}}
+/* Phone setup (Jake, Dec 10): after sign-in, a few simple steps put Checked Twice on the Home Screen, tailored to the device
+   they pick, then reminders get turned on from the installed app. Reminders are on by default; they turn them off in Household. */
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const isAndroid=()=>/Android/.test(navigator.userAgent);
+const installed=()=>!!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}};
+let BIP=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();BIP=e});
+const svg=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const OI={phone:svg('<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>'),droid:svg('<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9 5h6"/>'),pc:svg('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
+ share:svg('<path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>'),add:svg('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>'),
+ dots:svg('<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>'),tap:svg('<path d="M9 11V5a2 2 0 0 1 4 0v6"/><path d="M13 9a2 2 0 0 1 4 0v3a7 7 0 0 1-7 7h-.5A5.5 5.5 0 0 1 5 14l-1-2a1.5 1.5 0 0 1 2.6-1.5L9 13"/>'),
+ home:svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'),bell:svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21a2 2 0 0 0 4 0"/>'),link:svg('<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>')};
+function obCSS(){if($('#obCss'))return;const st=document.createElement('style');st.id='obCss';st.textContent=`.ob{text-align:center}.ob h2{font:800 24px/1.15 Archivo,Inter,sans-serif;color:var(--head);margin:6px 0 8px}.ob>p{margin:0 auto 14px;max-width:34ch;color:var(--mute)}
+.obdots{display:flex;gap:6px;justify-content:center;margin:2px 0 6px}.obdots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.obdots i.on{background:var(--cran)}
+.obd{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 4px}.obd button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 6px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);font:600 15px Inter,sans-serif;color:var(--ink)}.obd button:focus-visible,.obd button:hover{border-color:var(--pine)}.obd svg{width:30px;height:30px;color:var(--pine)}
+.ob ol{list-style:none;padding:0;margin:6px 0 14px;display:grid;gap:10px;text-align:left}.ob li{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card);font-size:15px;line-height:1.35}.ob li svg{flex:none;width:28px;height:28px;color:var(--pine)}.ob li b{color:var(--ink)}.ob li .n{flex:none;font:800 13px Archivo,sans-serif;color:#fff;background:var(--cran);width:22px;height:22px;border-radius:50%;display:grid;place-items:center}
+.obgo{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;min-height:50px;line-height:50px;border-radius:12px;background:var(--pine);color:#fff;font:700 16px Inter,sans-serif;text-align:center}.oblater{all:unset;cursor:pointer;display:inline-block;margin:12px auto 0;color:var(--mute);font-size:14px;text-decoration:underline}.obbig{width:56px;height:56px;color:var(--gold);margin:4px auto 0;display:block}.obu{word-break:break-all;font-weight:600;color:var(--ink)}`;document.head.append(st)}
+function obShow(h){obCSS();const s=sheet(`<div class="ob">${h}</div>`,true);return s.querySelector('.ob')}
+const obDots=(n,of)=>`<div class="obdots" aria-hidden="true">${Array.from({length:of},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`;
+const obClose=()=>{const s=$('#cth');if(s)s.hidden=true};
+/* Step 1: which device. */
+window.ctSetup=()=>setupStart();
+function setupStart(){const o=obShow(`${obDots(1,3)}<h2 id="cthT">Put Checked Twice on your phone</h2><p>It opens like an app and gives you a fun nudge before Christmas. Which device are you using?</p>
+ <div class="obd"><button type="button" data-dv="ios">${OI.phone}iPhone</button><button type="button" data-dv="android">${OI.droid}Android</button><button type="button" data-dv="pc">${OI.pc}Computer</button></div><button type="button" class="oblater" data-ob="later">Maybe later</button>`);
+ o.onclick=e=>{const b=e.target.closest('[data-dv],[data-ob]');if(!b)return;if(b.dataset.ob){TOUR=0;return obClose()}setupSteps(b.dataset.dv)}}
+/* Step 2: that device's steps, and only those. */
+function setupSteps(dv){const url=location.origin+location.pathname,here=dv==='ios'?isIOS():dv==='android'?isAndroid():!isIOS()&&!isAndroid();
+ const li=(i,ic,t)=>`<li><span class="n">${i}</span>${ic}<span>${t}</span></li>`;let h,go='Done';
+ const elsewhere=dv!=='pc'&&!here?`<p>Open this page on your ${dv==='ios'?'iPhone in <b>Safari</b>':'Android phone in <b>Chrome</b>'}:<br><span class="obu">${esc(url)}</span></p>`:'';
+ if(dv==='ios'){const notSafari=here&&/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|FBAN|FBAV|Instagram/.test(navigator.userAgent);
+  h=notSafari?`<h2 id="cthT">Open it in Safari first</h2><p>Adding to the Home Screen works best from Safari.</p><ol>${li(1,OI.link,'Tap <b>Copy link</b> below.')}${li(2,OI.home,'Open <b>Safari</b>, paste the link and go.')}${li(3,OI.tap,'This guide shows again there. Sign in if asked.')}</ol>`
+  :`<h2 id="cthT">Add it to your Home Screen</h2>${elsewhere||'<p>Four quick taps in Safari.</p>'}<ol>${li(1,OI.share,'Tap the <b>Share</b> button at the bottom of Safari (top right on an iPad).')}${li(2,OI.add,'Scroll down and tap <b>Add to Home Screen</b>.')}${li(3,OI.tap,'Tap <b>Add</b> in the top corner.')}${li(4,OI.home,'Open <b>Checked Twice</b> from your Home Screen. Sign in once more if it asks.')}</ol>`;
+  if(notSafari)go='Copy link'}
+ else if(dv==='android'){h=`<h2 id="cthT">Add it to your Home Screen</h2>${elsewhere||'<p>A few quick taps in Chrome.</p>'}${here&&BIP?'':`<ol>${li(1,OI.dots,'Tap the <b>menu</b> (three dots) at the top right of Chrome.')}${li(2,OI.add,'Tap <b>Add to Home screen</b> or <b>Install app</b>.')}${li(3,OI.tap,'Tap <b>Install</b>.')}${li(4,OI.home,'Open <b>Checked Twice</b> from your Home Screen.')}</ol>`}`;if(here&&BIP)go='Install Checked Twice'}
+ else h=`<h2 id="cthT">You're set on this computer</h2><p>Checked Twice works right here in your browser.${TOUR&&pushOK()?'':' To get reminders, open it on your phone and add it to your Home Screen.'}</p>`;
+ const o=obShow(`${obDots(2,3)}${h}<button type="button" class="obgo" data-ob="go">${go}</button><button type="button" class="oblater" data-ob="back">Pick another device</button>`);
+ o.onclick=async e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='back')return setupStart();
+  if(go==='Copy link'){try{await navigator.clipboard.writeText(url);b.textContent='Copied. Now open Safari'}catch(x){b.textContent=url}return}
+  if(BIP&&go!=='Done'){BIP.prompt();const r=await BIP.userChoice.catch(()=>({}));BIP=null;if(r.outcome==='accepted'){ls('ct-a2hs','done');obClose();note('Added. Open Checked Twice from your Home Screen.');return}return setupSteps(dv)}
+  if(TOUR){TOUR=0;if(pushOK()&&!ls('ct-push-off'))return remindStep()}obClose()}}
+/* Step 3, in the installed app: reminders are on by default, and the phone needs one tap to allow them. */
+function remindStep(){const o=obShow(`${obDots(3,3)}${OI.bell.replace('<svg','<svg class="obbig"')}<h2 id="cthT">Reminders are on</h2><p>${PUSH_TXT}</p><button type="button" class="obgo" data-ob="go">Allow reminders</button><p class="m" style="margin:8px 0 0">${isIOS()||isAndroid()?'Your phone':'Your browser'} will ask you to allow notifications. You can turn reminders off any time in Household.</p><button type="button" class="oblater" data-ob="later">Not now</button>`);
+ o.onclick=async e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='later'){obClose();return}b.disabled=true;const m=await pushOn();obClose();note(m||'All set. Your first reminder comes within a few days.')}}
+const askAdd=()=>{const o=obShow(`${OI.home.replace('<svg','<svg class="obbig"')}<h2 id="cthT">Add Checked Twice to your Home Screen?</h2><p>Would you like to add Checked Twice as an app on your phone's Home Screen? It takes four taps.</p><button type="button" class="obgo" data-ob="go">Yes, show me how</button><button type="button" class="oblater" data-ob="later">Not now</button>`);
+ o.onclick=e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='later')obClose();else setupStart()}};
+/* Runs once per app open, after the list shows. */
+/* The guided tour of the real buttons, once, after the phone setup: for a new account (first 2 days) and once for the owner. */
+function guideCheck(){if(ls('ct-tour:seen')||!window.ctTour)return;if(!ADMIN&&!(Date.now()-Date.parse(USER&&USER.created_at||0)<1728e5))return;ctTour.start()}
+const setupCheck=async()=>{if(await setupRun()!=='wait')guideCheck()};
+async function setupRun(){const sh=$('#cth');if(sh&&!sh.hidden){setTimeout(()=>setupCheck().catch(()=>{}),3000);return 'wait'}/* wait for list setup or any open sheet */
+ if(ADMIN&&!ls('ct-setup')){ls('ct-setup','1');if(!ls('ct-a2hs'))ls('ct-a2hs',installed()?'done':'1');TOUR=1;setupStart();return}/* the owner sees the whole setup once (Jake, Dec 10) */
+ if(installed()){ls('ct-a2hs','done');
+  if(!pushOK()||ls('ct-push-off'))return;
+  if(Notification.permission==='granted'){if(!(await pushIsOn().catch(()=>true)))pushOn().catch(()=>{});return}
+  if(Notification.permission==='default'){const n=+(ls('ct-push-n')||0);if(n<3){ls('ct-push-n',String(n+1));remindStep()}}return}
+ if(pushOK()&&Notification.permission==='granted'&&!ls('ct-push-off')&&!(await pushIsOn().catch(()=>true)))pushOn().catch(()=>{});
+ const st=ls('ct-a2hs');if(st==='done')return;const n=+(st||0),phone=isIOS()||isAndroid();
+ if(n===0){ls('ct-a2hs','1');setupStart();return}
+ if(phone&&n<4){ls('ct-a2hs',String(n+1));askAdd()}}
+
+/* Owner-only Activity page. The server answers only the app's owner; everyone else never sees the button. */
+let TOUR=0,ADMIN=false;
+async function activity(){const s=sheet('<h2 id="cthT">Activity</h2><p class="m">Loading…</p>').querySelector('.shp');
+ const {data:d,error}=await sb.rpc('activity_report');
+ if(error||!d){s.innerHTML=X+'<h2 id="cthT">Activity</h2><p class="err">Couldn\'t load activity. Try again.</p>';return}
+ const day=t=>t?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):'never',when=t=>t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'never',usd=n=>'$'+Number(n||0).toFixed(2),pl=(n,w)=>n+' '+w+(n===1?'':'s');
+ const tile=(v,l)=>`<div style="background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;padding:10px"><div style="font:800 22px Archivo,sans-serif">${v}</div><div class="m">${l}</div></div>`;
+ s.innerHTML=`${X}<h2 id="cthT">Activity</h2><p class="m">Only you can see this page. No list names or presents, just counts.</p>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0">${tile(d.signups,'sign-ups')}${tile(d.new_day+' / '+d.new_week,'new in 24 hours / 7 days')}${tile(d.active_week,'signed in this week')}${tile(usd(d.ai_cost),'AI cost to date, '+usd(d.ai_cost_week)+' this week')}</div>
+ <ul class="ctul">${(d.people||[]).map(p=>`<li style="display:block"><b>${esc(p.email||'No email')}</b><br><span class="m">Joined ${day(p.joined)} · last in ${when(p.last_in)} · last change ${when(p.last_change)}</span><br><span class="m">${pl(p.presents,'present')} added · on ${pl(p.lists,'list')} · ${pl(p.ai_calls,'AI call')}, ${usd(p.ai_cost)}</span></li>`).join('')}</ul>
+ ${Number(d.ai_cost_anon)>0?`<p class="m">People not signed in, or since removed: ${usd(d.ai_cost_anon)} of AI cost.</p>`:''}
+ <h3>Reminders</h3><p class="m">Sends this phone the reminder you would get now, if reminders are on for it.</p><div class="shr"><span></span><span></span><button type="button" id="ctPt">Send test reminder</button></div>`;
+ s.querySelector('#ctPt').onclick=async e=>{e.target.disabled=true;const r=await pushFn({action:'test'}).catch(()=>({}));e.target.disabled=false;
+  note(r.sent?'Sent. It should show on this phone in a moment.':r.none?'Turn reminders on for this phone first, in Household, then try again.':r.gone?'This phone stopped accepting reminders. Turn them on again in Household.':'Couldn\'t send it. Try again.')}}
+
 async function start(session){
  USER=session.user;ungate();
  try{await pickHousehold()}catch(e){gate(`<h1>Checked Twice</h1><p>Couldn't open your list: ${esc(e.message||e)}.</p><button class="btn" onclick="location.reload()">Try again</button> <button class="btn ghost" id="ctSo">Sign out</button>`);$('#ctSo').onclick=async()=>{await sb.auth.signOut();location.reload()};return}
  AI=await aiStatus()?SAMPLE:null;
  loadMembers().catch(()=>{});
+ sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data},()=>{}).then(()=>setTimeout(()=>setupCheck().catch(()=>{}),1500));
  ok()}
 let started=false;
 sb.auth.onAuthStateChange((ev,session)=>{
  if(session&&!started){started=true;setTimeout(()=>start(session),0)}
  else if(!session&&started&&ev==='SIGNED_OUT'){location.reload()}});
 sb.auth.getSession().then(({data})=>{if(!data.session&&!started)signInScreen()});
-document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ct]');if(!t)return;e.preventDefault();({hh:household,lists,who:whoSees})[t.dataset.ct]?.()});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ct]');if(!t)return;e.preventDefault();({hh:household,lists,who:whoSees,act:activity})[t.dataset.ct]?.()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

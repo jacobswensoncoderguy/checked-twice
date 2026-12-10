@@ -206,7 +206,7 @@ header .logo{margin-right:8px}.ttl{display:flex;flex-direction:column;gap:2px}.t
 table.rvt{width:100%;border-collapse:collapse;font-size:13px}table.rvt th,table.rvt td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}table.rvt .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .review h2{font-size:22px;color:var(--head);margin-bottom:8px}
 .load{padding:30px max(3vw,12px);color:var(--mute)}
-.item.wish{grid-template-columns:minmax(0,1fr)}.mywish p{margin:4px 0}.mywish .hintbox{margin-top:8px}.phb{float:right;margin:0 0 6px 8px;border:0;padding:0;background:none;cursor:pointer}.phb img{display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;background:var(--line)}
+.item.wish{grid-template-columns:minmax(0,1fr)}.mywish p{margin:4px 0}.mywish .hintbox{margin-top:8px}.phb{float:right;margin:0 0 6px 8px;border:0;padding:0;background:none;cursor:pointer}.phb img{display:block;width:64px;height:64px;object-fit:contain;border-radius:8px;background:#fff}.phc{font-size:13px;margin:2px 0 4px;display:flex;gap:12px;align-items:center}.phc label{cursor:pointer;color:var(--pine);text-decoration:underline}.phc button{all:unset;cursor:pointer;color:var(--bad);text-decoration:underline}html.vh-photo .item .phc{display:none!important}
 .hintbox{background:var(--card);border-left:4px solid var(--gold);border-radius:8px;padding:10px 12px;font-size:13px}
 footer{color:var(--mute);font-size:12px}
 body.wiz .stick,body.wiz #main,body.wiz #review,body.wiz #deleted,body.wiz footer,body.wiz header .top{display:none}
@@ -233,9 +233,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 @media(max-width:700px){.top{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.pvg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.af,.lpf,.dlg .f2{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.meter i,.chev{transition:none}.spin{animation:none}}
-.a2{padding:10px max(3vw,12px) 0}.a2in{max-width:1100px;margin:0 auto;display:flex;gap:12px;align-items:flex-start;background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:12px;padding:10px 12px}
-.a2 .a2lg{width:40px;height:40px;border-radius:10px;margin:0}.a2tx{flex:1}.a2tx b{font-weight:600}.a2tx p{margin:2px 0 0;font-size:14px;line-height:1.45}
-.a2sh{display:inline-block;vertical-align:-3px;color:#0a84ff}.a2x{all:unset;cursor:pointer;width:36px;height:36px;display:grid;place-items:center;border-radius:8px;color:var(--mute);flex:0 0 auto}.a2x:focus-visible,.a2l:focus-visible{outline:2px solid var(--gold)}
+.a2l:focus-visible{outline:2px solid var(--gold)}
 .a2l{all:unset;cursor:pointer;text-decoration:underline;font-weight:600}
 .shb{all:unset;box-sizing:border-box;cursor:pointer;margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font:600 14px Inter,sans-serif;flex:0 0 auto}.shb:focus-visible{outline:2px solid var(--gold)}.shb svg{color:#fff}
 .shs{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}.shs[hidden]{display:none}
@@ -254,6 +252,8 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 .shp h3{font:600 15px Inter,sans-serif;margin:16px 0 6px}.strow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.strow input,.strow select{flex:1 1 140px;min-width:0}.stck{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:15px}.ctul{list-style:none;padding:0;margin:0}.ctul li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .ctrow{display:flex;gap:8px}.ctrow input{flex:1;min-width:0;font:16px Inter,sans-serif;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
 .ctsw{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}.ctsw input{width:18px;height:18px}
+/* Lists button under the title (cloud): the list that's open now; a tap switches, renames or starts a list. */
+.lsb{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;align-self:flex-start;max-width:100%;min-height:36px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font:600 14px Inter,sans-serif}.lsb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lsb:focus-visible{outline:2px solid #fff;outline-offset:2px}.lsb[hidden]{display:none}.lsb:not([hidden])+.tl{display:none}.ttl{min-width:0}
 .cthb{all:unset;cursor:pointer;display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.5);font-weight:600;font-size:14px}
 /* Dec 9: an archived list reads only. */
 body.ro #main form,body.ro #main details:has(form),body.ro #main details[data-k^="add|"],body.ro .del,body.ro #qadd,body.ro [data-go=addperson],body.ro [data-go=clear],body.ro [data-act=person],body.ro [data-act=addfor],body.ro .fbp,body.ro .rdadd,body.ro [data-restore],body.ro [data-purge]{display:none!important}
@@ -357,7 +357,7 @@ html.vc header h1{font-size:20px}
 .cwr .ctile{border-radius:12px;box-shadow:none}
 .cwr .cname{min-height:0;padding:5px 6px 7px;font-size:12px}
 .cwr .cname .cp{font-size:11px}
-.cwr .cph>button svg{width:24px;height:24px}
+.cwr .cph>.cpo svg{width:24px;height:24px}
 .cwr .cwrap b{display:none}
 .cdadd{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:10px 0 0;border:2px dashed var(--line);border-radius:14px;color:var(--pine);font:700 15px Inter,system-ui,sans-serif;cursor:pointer}
 .cdadd svg{width:22px;height:22px}
@@ -395,10 +395,8 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 .cam svg{width:26px;height:26px}
 .cbp .cpn{margin:0 0 10px;font-weight:600;color:var(--mute)}
 .cpl{list-style:none;margin:0 0 14px;padding:0}
-.cpc{margin:0 0 16px;padding-left:20px}
-.cpc li{margin:0 0 6px;overflow-wrap:anywhere}
 .cpr{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
-.cpr img,.cpi{flex:none;width:112px;height:112px;border-radius:12px;object-fit:cover;background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:700}
+.cpr img,.cpi{flex:none;width:112px;height:112px;border-radius:12px;object-fit:contain;background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:700}
 .cpr>div{min-width:0;flex:1}
 .cpr b{display:block;overflow-wrap:anywhere}
 .cpr span{display:block;color:var(--mute);font-size:14px}
@@ -407,14 +405,16 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 .cpb button,.cpls button{min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);color:var(--ink);font:600 14px Inter,system-ui,sans-serif;cursor:pointer;text-align:left}
 .cpb .cpy{background:var(--pine);border-color:var(--pine);color:var(--bg)}
 .cpls{display:flex;flex-direction:column;gap:6px;margin:0 0 8px}
-.cpls small{display:block;color:var(--mute);font-weight:400}
+.cpls button[aria-pressed=true]{border:2px solid var(--pine);background:var(--card);color:var(--ink)}
+.cpls button{display:flex;align-items:center;gap:10px}.cpls svg{flex:none;width:20px;height:20px;color:var(--pine)}.cpbx{flex:none;width:18px;height:18px;border:2px solid var(--line);border-radius:5px}
+.cpwf{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 10px;border-bottom:1px solid var(--line)}
+.cpwf button{min-height:40px;padding:0 10px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mute);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.cpwf button[aria-pressed=true]{border-bottom-color:var(--pine);color:var(--ink)}
 .cpp{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:14px}
 .cpnl{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;color:var(--mute)}
 .cpnl input{min-height:50px;border-radius:14px;border:1px solid var(--line);padding:0 14px;font:17px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);min-width:0}
-.cpgo,.cpf .cpy{width:100%;min-height:56px;border:0;border-radius:28px;background:var(--cran);color:#fff;font:600 17px Inter,system-ui,sans-serif;cursor:pointer;text-align:center}
+.cpgo{width:100%;min-height:56px;border:0;border-radius:28px;background:var(--cran);color:#fff;font:600 17px Inter,system-ui,sans-serif;cursor:pointer;text-align:center}
 .cpgo:disabled{opacity:.45;cursor:default}
-.cpf{flex-direction:column}
-.cpf button{width:100%;min-height:52px;text-align:center}
 .cbp button:focus-visible,.cbp input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .caf label{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;font-weight:600;font-size:14px;color:var(--mute)}
 .caf input{min-height:50px;border-radius:14px;border:1px solid var(--line);padding:0 14px;font:17px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);min-width:0}
@@ -431,8 +431,8 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 /* Dec 9 (design lead): a name starts top-left, 22px up to 14 letters, 17px when longer, and stops at 3 lines with an ellipsis. The card grows to fit it, so nothing is cut off. */
 .cnm>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font:inherit}
 .cname .cbad{position:static;box-shadow:none;background:var(--line);padding:2px 8px;font-size:11px;margin-top:2px}
-.cph>button{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;height:100%;margin:0;padding:0;border:0;background:none;color:var(--mute);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
-.cph img{width:100%;height:100%;object-fit:cover;display:block}
+.cph>.cpo{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;height:100%;margin:0;padding:0;border:0;background:none;color:var(--mute);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.cph img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}
 .cph svg{width:40px;height:40px}
 .cbad{position:absolute;left:8px;top:8px;padding:4px 9px;border-radius:999px;background:var(--bg);color:var(--ink);font:700 12px Inter,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.18);pointer-events:none}
 .ctile.wont .cph{opacity:.45}
@@ -444,7 +444,7 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 /* Dec 9 (Jake): name cards short enough that 6 fit on a phone screen, or 8 when more than 6 are showing. Photo cards keep their size. */
 .cmain .ctile.nm .cph{aspect-ratio:auto;min-height:96px}
 .cmain.g8 .ctile.nm .cph{min-height:50px}
-.cmain .ctile.nm .cph>button{position:static;display:block;min-height:inherit}
+.cmain .ctile.nm .cph>.cpo{position:static;display:block;min-height:inherit}
 .cmain .ctile.nm .cnm{position:static;display:block;text-align:left;padding:12px 12px 4px}
 .cmain.g8 .ctile.nm .cnm{padding:8px 10px 2px}
 .cnm.cl{font-size:17px}
@@ -460,7 +460,7 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 .cpsh[aria-expanded=true] svg{transform:rotate(90deg)}
 .cchips{display:flex;gap:6px;margin:0 0 12px 46px}
 .cchips i{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:7px;overflow:hidden;background:var(--pt,var(--card));color:var(--pc,var(--ink));font:800 11px Inter,system-ui,sans-serif;font-style:normal}
-.cchips i img{width:100%;height:100%;object-fit:cover}
+.cchips i img{width:100%;height:100%;object-fit:contain;background:#fff}
 .cchips i.got{background:linear-gradient(90deg,transparent 12px,var(--gold) 12px,var(--gold) 17px,transparent 17px),linear-gradient(0deg,transparent 12px,var(--gold) 12px,var(--gold) 17px,transparent 17px),var(--pp,var(--pc,var(--red)))}
 .cchips em{display:flex;align-items:center;padding:0 4px;color:var(--mute);font:600 12px Inter,system-ui,sans-serif;font-style:normal}
 .cstc{display:flex;justify-content:flex-end;margin:-6px 0 2px}.cstc button{border:0;background:none;color:var(--pine);font:700 14px Inter,system-ui,sans-serif;cursor:pointer;padding:6px 0}
@@ -478,12 +478,13 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 .cwrap.see::before{display:none}
 .cwrap.see::after{top:10%;height:14px}
 .cwrap.see svg{top:calc(10% + 7px);width:44%;transform:translate(-50%,-58%)}
+.cwrap b{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:1;padding:2px 10px;border-radius:999px;background:rgba(255,255,255,.92);color:#1d1416;font:700 12px Inter,system-ui,sans-serif}
 .vdlg .vlh{margin:0 0 6px;font-weight:700}.vdlg .vlay{margin:0 0 14px}
 .cgrid.crs{grid-template-columns:1fr!important;gap:0;border-top:1px solid var(--line)}
 .cgrid .crw{border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none}
 .cgrid .crw .cname{flex-direction:row;align-items:center;gap:12px;min-height:64px;padding:8px 2px;font-size:15px}
 .cth{position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:10px;overflow:hidden;background:var(--pt,var(--card));color:var(--pc,var(--ink));font:800 15px Archivo,Inter,system-ui,sans-serif}
-.cth img{width:100%;height:100%;object-fit:cover}
+.cth img{width:100%;height:100%;object-fit:contain;background:#fff}
 .cth .cwrap::before{width:6px;left:calc(50% - 3px)}.cth .cwrap::after{height:6px;top:calc(50% - 3px)}.cth .cwrap.see::after{top:6%}.cth .cwrap b{display:none}
 .crt{flex:1;min-width:0;display:flex;flex-direction:column}
 .crw .cn{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -509,7 +510,7 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 .cdh .cct{flex:1;text-align:center;font-weight:600;color:var(--mute);font-size:14px}
 .cdb{flex:1;overflow:auto;padding:14px 16px 8px;max-width:520px;width:100%;margin:0 auto;box-sizing:border-box}
 .cdph{position:relative;aspect-ratio:1/1;border-radius:22px;overflow:hidden;background:var(--card);touch-action:pan-y}
-.cdph img{width:100%;height:100%;object-fit:cover;display:block}
+.cdph img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}
 .cdph>span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--mute);font:600 16px Inter,system-ui,sans-serif}
 .cdph svg{width:56px;height:56px}
 .cdph>span{background:var(--pt,var(--card));color:var(--pc,var(--mute))}
@@ -624,9 +625,9 @@ const wrapH=x=>`<span class="cwrap${x.ph&&on('photo')?' see':''}">${IC.bow}<b>Wr
 const fileIn=(cls,lab,name)=>`<label class="${cls}">${IC.cam}<span>${lab}</span><input type="file" accept="image/*" data-cup aria-label="${esc(lab+': '+name)}"></label>`;
 /* A present with no photo is a card in its person's color with its name set large. Add or Change photo lives in the full-screen view on every present the person may add a photo to, whatever What shows says: Photos only hides the pictures. */
 function phHtml(x,big){const p=on('photo')&&x.ph;
- if(p)return big?`<img alt="" src="${esc(x.ph)}">`:`<button type="button" data-copen tabindex="-1" aria-hidden="true"><img alt="" src="${esc(x.ph)}"></button>`;
+ if(p)return big?`<img alt="" src="${esc(x.ph)}">`:`<span class="cpo" data-copen aria-hidden="true"><img alt="" src="${esc(x.ph)}"></span>`;
  if(big)return `<span>${IC.gift}</span>`;
- return `<button type="button" data-copen tabindex="-1" aria-hidden="true"><span class="cnm${x.name.length>14?' cl':''}"><b>${esc(x.name)}</b></span></button>`}
+ return `<span class="cpo" data-copen aria-hidden="true"><span class="cnm${x.name.length>14?' cl':''}"><b>${esc(x.name)}</b></span></span>`}
 /* Rows layout: one present per line, its picture (or its person's color and initials, or its paper once wrapped), its name, then its price. */
 function row(x,st){return `<div class="ctile crw ${x.pp}${x.got?' got':''}${x.wont?' wont':''}" data-ck="${esc(x.k)}"><button type="button" class="cname" data-copen><span class="cth" aria-hidden="true">${on('photo')&&x.ph?`<img alt="" src="${esc(x.ph)}">`:x.got?'':`<b>${esc(ini(x.name,2))}</b>`}${x.got?wrapH(x):''}</span><span class="crt">${FIL?'':`<span class="cwho">${esc(x.sec)}</span>`}<span class="cn">${esc(x.name)}</span>${mks(x)}</span>${x.price?`<span class="cp">${esc(x.price)}</span>`:''}${st?`<span class="csr">, ${st}</span>`:''}</button></div>`}
 /* Favorite and tags (Dec 9): read from the page's row, shown small on cards and rows, set from the full-screen card. */
@@ -723,7 +724,7 @@ function onDeck(e){const b=e.target.closest('button');if(!b)return;
  if(b.dataset.cm){const x=ALL[idx(CUR)],el=x&&find(x.k),m=b.dataset.cm,c=el&&el.querySelector(m==='star'?'[data-ctl] [data-act=star]':`[data-ctl] [data-act=tag][data-tag="${cssq(m)}"]`);if(c)c.click();else say('That present changed. Have another look.');return}
  const a=b.dataset.ca;if(!a)return;const i=idx(CUR),x=ALL[i],nx=ALL.slice(i+1).find(y=>!y.got&&!y.wont&&!y.wish);
  if(a==='later'){if(nx){CUR=nx.k;UNDO=null;drawDeck()}else step(1);return}
- if(a==='phrm'){const el=find(x.k),c=el&&el.querySelector('[data-phrm]');if(c)c.click();else say('That present changed. Have another look.');return}
+ if(a==='phrm'){const el=find(x.k),c=el&&el.querySelector('[data-phrm]');if(c){c.dataset.sure='1';c.click()}else say('That present changed. Have another look.');return}
  if(a==='undo'){const u=UNDO;UNDO=null;if(u){press(u.k,u.back);CUR=u.k}tick();return}
  const back={buy:'unbuy',unbuy:'buy',wont:'will',will:'wont'}[a];
  if(!press(x.k,a)){say('That present changed. Have another look.');return}
@@ -795,33 +796,41 @@ function sendAdd(){const v=n=>{const i=cas.querySelector('.caf input[name="'+n+'
   const who=(adders().find(x=>x.id===AD.who)||{}).n||'';closeAdd();say('Added for '+who+': '+name);AD.m='type';
   for(const i of cas.querySelectorAll('.caf input'))i.value='';tick()},300)}
 
-/* Match photos (Jake, Dec 9): pick several photos at once. Claude reads each one and the app pairs it with a present by name.
-   A picture that shows several products (an order screen, a receipt, a store page) is split into one row per product, each cut out
-   of the picture by the box Claude gives (Jake, Dec 9). Sure matches are paired; the rest ask: Add as new present, or Assign to a person
-   and present. When the picture proves a purchase, its price and store are saved as bought. Nothing is saved until Confirm pairing.
-   Only presents the person may add a photo to are offered, and photos and purchases are saved through each present's own controls. */
+/* Add photos (Jake, Dec 9): pick several photos at once. Claude reads each one; a picture with several products (an order screen,
+   a receipt, a store page) becomes one row per product, cut out of the picture by the box Claude gives. The app pairs each row with
+   presents by name on the device (no extra AI). A clear match is set; when two presents are equally likely it asks. One Change picker
+   per row: tick one or more presents (the same gift on several lists), or a new present for one or more people. One photo goes on each.
+   Presents that already have a photo, or are taken by another row, are not offered (Jake, Dec 9). When the picture proves a purchase,
+   each present is saved as bought at that price and store. Nothing is saved until Save, through each present's own controls. */
 let PR=null,cbp=null,pin=null,PDEF='';
 const STOP=new Set('the and for with men mens women womens kids boys girls size pack new from set'.split(' '));
-const toks=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w.length>2&&!STOP.has(w));
-/* A bought present may show what was bought as its name and the original wish as "suggested: …" or "listed as …"; either name can match. */
-function score(a,x){const A=new Set(a),one=t=>{const B=[...new Set(toks(t))];if(!A.size||!B.length)return 0;let n=0;for(const w of B)if(A.has(w))n++;return n/Math.min(A.size,B.length)};
- const was=(/^(?:suggested|listed as):?\s*(.+)$/i.exec(x.note||'')||[])[1];return Math.max(one(x.name+' '+x.sub),was?one(was):0)}
+const COL=new Set('black white grey gray cream red blue green navy brown tan khaki pink purple orange yellow olive beige charcoal'.split(' '));
+const SYN=[[/\bt[\s-]?shirts?\b|\btees\b/g,'tee'],[/\bcamouflage\b/g,'camo'],[/\b(?:quarter|1\/4)[\s-]?zip\b/g,'quarterzip'],[/\bcolou?r[\s-]?block(?:ed)?\b/g,'colorblock'],[/\bhooded sweatshirt\b/g,'hoodie'],[/\bair ?pods\b|\bear ?buds\b/g,'earbuds'],[/\bsweat ?pants\b/g,'sweatpants']];
+const toks=s=>{let t=String(s||'').toLowerCase();for(const[a,b]of SYN)t=t.replace(a,b);return t.replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w.length>2&&!STOP.has(w)).map(w=>w.length>3&&/[^s]s$/.test(w)?w.slice(0,-1):w)};
+/* Each present scores by how much of its own name the photo's words cover, weighted so rare words count more than common ones and colors
+   count little. A bought present may show what was bought as its name and the wish as "suggested: …" or "listed as …"; either can match. */
+function match(a,pool){const A=new Set(a),df=new Map(),T=pool.map(x=>{const w=(/^(?:suggested|listed as):?\s*(.+)$/i.exec(x.note||'')||[])[1];return[toks(x.name+' '+(x.sub||'')),w?toks(w):[]]});
+ for(const t of T)for(const w of new Set(t.flat()))df.set(w,(df.get(w)||0)+1);
+ const one=t=>{let m=0,n=0;for(const w of new Set(t)){const v=COL.has(w)?.3:1/Math.sqrt(df.get(w)||1);n+=v;if(A.has(w))m+=v}return n?[m*m/n,m/n]:[0,0]};
+ return pool.map((x,i)=>{const p=one(T[i][0]),q=one(T[i][1]),[s,c]=p[0]>=q[0]?p:q;return{k:x.k,s,c,n:[...new Set(T[i][0])].sort().join(' ')}}).filter(o=>o.s>0).sort((p,q)=>q.s-p.s)}
 const until=(f,ms)=>new Promise(r=>{const t0=Date.now();(function p(){if(f())return r(true);if(Date.now()-t0>ms)return r(false);setTimeout(p,200)})()});
 /* box: where one product sits in the picture, as fractions {left,top,right,bottom}. Cut it out with a little margin; a missing or odd box keeps the whole picture. */
 const bx=b=>{const v=Array.isArray(b)?b:b&&typeof b==='object'?[b.left,b.top,b.right,b.bottom]:[];const[l,t,r,d]=v.map(Number);return [l,t,r,d].every(n=>isFinite(n)&&n>=0&&n<=1)&&r-l>.03&&d-t>.03?[l,t,r,d]:null};
 /* A product picture is roughly square and has color in it; a line of text is wide, or mostly one background color (checked on a 64 x 64 sample). */
 function pic(c){const r=c.width/c.height;if(r>2.5||r<.4)return false;try{const t=document.createElement('canvas'),g=t.getContext('2d');t.width=t.height=64;g.imageSmoothingEnabled=false;g.drawImage(c,0,0,64,64);
  const d=g.getImageData(0,0,64,64).data,n=new Map();let top=0;for(let i=0;i<d.length;i+=4){const q=(d[i]>>5)*64+(d[i+1]>>5)*8+(d[i+2]>>5),v=(n.get(q)||0)+1;n.set(q,v);if(v>top)top=v}return top/4096<.78}catch(e){return true}}
-/* A box that covers most of the picture, or no box for a one-product picture, keeps the whole picture, unless that is mostly text (a store page or receipt). */
+/* Cut the box out; if that is mostly text (a store page or receipt), give z instead. */
 function crop(f,b,z){return new Promise(res=>{if(!b)return res(z);setTimeout(()=>res(z),4000);const u=URL.createObjectURL(f),im=new Image();
  im.onload=()=>{try{const W=im.naturalWidth,H=im.naturalHeight,m=.02,x=Math.max(0,b[0]-m)*W,y=Math.max(0,b[1]-m)*H,w=Math.min(1,b[2]+m)*W-x,h=Math.min(1,b[3]+m)*H-y,s=Math.min(1,1200/Math.max(w,h,1)),c=document.createElement('canvas');
   c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));c.getContext('2d').drawImage(im,x,y,w,h,0,0,c.width,c.height);if(!pic(c)){URL.revokeObjectURL(u);return res(z)}
   c.toBlob(bl=>res(bl?new File([bl],'item.jpg',{type:'image/jpeg'}):z),'image/jpeg',.85)}catch(e){res(z)}URL.revokeObjectURL(u)};im.onerror=()=>{URL.revokeObjectURL(u);res(z)};im.src=u})}
 const money=v=>{const n=typeof v==='number'?v:parseFloat(String(v??'').replace(/[$,\s]/g,''));return isFinite(n)&&n>=0?Math.round(n*100)/100:null};
 function thumb(f){return new Promise(res=>{setTimeout(()=>res(''),4000);const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{try{const s=240/Math.max(im.naturalWidth,im.naturalHeight,1),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.7))}catch(e){res('')}URL.revokeObjectURL(u)};im.onerror=()=>{URL.revokeObjectURL(u);res('')};im.src=u})}
-/* Your own wishes (My wishes) are never offered: everyone on the list sees them, so a photo of a present bought for someone could show on a wish they can see (reviewer, Dec 9). */
-/* "Assign to a person" (no one picked yet) shows to every member, so a new present from a photo never goes there, and a bought item is never paired there (reviewer, Dec 9). */
-const MYW='My wishes',NONE='sec-_none',cands=bt=>EVERY.filter(x=>x.up&&!x.wish&&x.sec!==MYW&&!(bt&&x.sid===NONE)),padd=()=>adders().filter(y=>y.n!==MYW&&y.id!==NONE);
+/* Your own wishes (My wishes) are never offered: everyone on the list sees them, so a photo of a present bought for someone could show on a wish they can see (reviewer, Dec 9).
+   "Assign to a person" (no one picked yet) shows to every member, so a new present from a photo never goes there, and a bought item is never paired there (reviewer, Dec 9).
+   A present with a photo is offered only to a bought row whose purchase it still needs; its photo stays. */
+const MYW='My wishes',NONE='sec-_none',padd=()=>adders().filter(y=>y.n!==MYW&&y.id!==NONE);
+const avail=r=>{const tk=new Set(PR.rows.filter(y=>y!==r&&y.st!=='skip').flatMap(y=>y.ks));return EVERY.filter(x=>x.up&&!x.wish&&x.sec!==MYW&&!tk.has(x.k)&&(r.bt?x.sid!==NONE&&!(x.got&&x.ph):!x.ph))};
 window.ctMatch=x=>{PDEF=typeof x==='string'?x:(x&&x.closest&&(x.closest('section.boy')||{}).id)||'';closeAdd();pickPhotos()};
 function pickPhotos(){if(!pin){pin=document.createElement('input');pin.type='file';pin.accept='image/*';pin.multiple=true;pin.hidden=true;pin.setAttribute('aria-label','Pick photos to match');document.body.append(pin);
   pin.addEventListener('change',()=>{const fs=[...pin.files].filter(f=>/^image\//.test(f.type||'image/'));pin.value='';if(fs.length)openPair(fs)})}pin.click()}
@@ -829,87 +838,87 @@ async function openPair(fs){const over=fs.length>20;fs=fs.slice(0,20);
  if(!cbp){cbp=document.createElement('div');cbp.className='cas cbp';cbp.hidden=true;document.body.append(cbp);
   cbp.addEventListener('click',onPair);cbp.addEventListener('input',e=>{const i=e.target.closest('[data-cpnm]');if(i&&PR&&PR.pick)PR.pick.nm=i.value});
   cbp.addEventListener('keydown',e=>{if(e.key==='Escape'&&!(PR&&PR.busy))closePair()})}
- PR={rows:fs.map((f,i)=>({f,pi:i,lb:'Photo '+(i+1),t:'',st:'read',k:'',nm:'',sid:'',alt:[]})),n:fs.length,done:0,pick:null,conf:false,busy:false,over,def:PDEF};if(P.v!=='clean')EVERY=every(rows().map(read));
+ PR={rows:fs.map((f,i)=>({f,src:f,pi:i,lb:'Photo '+(i+1),t:'',st:'read',ks:[],sids:[],sc:[],nm:''})),n:fs.length,done:0,pick:null,busy:'',over,def:PDEF};if(P.v!=='clean')EVERY=every(rows().map(read));
  cbp.__f=document.activeElement;cbp.hidden=false;drawPair();const h=cbp.querySelector('h2');if(h){h.tabIndex=-1;h.focus()}
- const see=typeof window.ctSee==='function'?window.ctSee:null,used=new Map();
+ const see=typeof window.ctSee==='function'?window.ctSee:null;
  for(const r0 of PR.rows.slice()){const P0=PR;let got=null;if(see){try{got=await see(r0.f)}catch(e){got=null}}if(PR!==P0)return;
   const its=(got&&Array.isArray(got.items)?got.items:got&&typeof got==='object'?[got]:[]).filter(g=>g&&typeof g==='object').slice(0,30),many=its.length>1,parts=[];
-  for(const[j,g]of(its.length?its:[{}]).entries()){const b=bx(g.box);parts.push({...r0,g,src:r0.f,lb:many?r0.lb+', item '+(j+1):r0.lb,f:!its.length?r0.f:many||b&&(b[2]-b[0])*(b[3]-b[1])<.6?await crop(r0.f,b,null):await crop(r0.f,[0,0,1,1],null)})}
+  /* The cut-out is the photo. If it can't be cut out cleanly, a one-product picture keeps the whole picture; a product in a busy picture or on a receipt gets none. */
+  for(const[j,g]of(its.length?its:[{}]).entries()){const b=bx(g.box),z=many||g.bought===true?null:r0.f;
+   parts.push({...r0,g,ks:[],sids:[],lb:many?r0.lb+', item '+(j+1):r0.lb,f:!its.length?r0.f:b&&(many||(b[2]-b[0])*(b[3]-b[1])<.6)?await crop(r0.f,b,z):many?null:z||await crop(r0.f,[0,0,1,1],null)})}
   if(PR!==P0)return;PR.rows.splice(PR.rows.indexOf(r0),1,...parts);PR.done++;drawPair();
-  for(const r of parts){r.t=r.f?await thumb(r.f):'';if(PR!==P0)return;const g=r.g;delete r.g;const a=toks([g.name,g.brand,g.color].join(' '));r.nm=String(g.name||'').trim().slice(0,120);
-  r.pr=money(g.price);r.so=String(g.store||'').trim().slice(0,80);r.br=String(g.brand||'').trim().slice(0,60);r.co=String(g.color||'').trim().slice(0,40);r.bt=g.bought===true;
-  const sc=cands(r.bt).map(x=>({x,s:score(a,x)})).filter(o=>o.s>0).sort((p,q)=>q.s-p.s),b=sc[0],c=sc[1];
-  r.alt=sc.filter(o=>o.s>=.34).slice(0,2).map(o=>o.x.k);
-  if(b&&b.s>=.6&&(!c||b.s-c.s>=.2)&&!(used.get(b.x.k)>=b.s)){if(used.has(b.x.k)){const o=PR.rows.find(y=>y.k===b.x.k&&y.st==='sure');if(o)o.st='unsure',o.k=''}used.set(b.x.k,b.s);r.st='sure';r.k=b.x.k}else r.st='unsure'}
+  for(const r of parts){r.t=r.f?await thumb(r.f):'';if(PR!==P0)return;const g=r.g;delete r.g;r.nm=String(g.name||'').trim().slice(0,120);
+   r.pr=money(g.price);r.so=String(g.store||'').trim().slice(0,80);r.br=String(g.brand||'').trim().slice(0,60);r.co=String(g.color||'').trim().slice(0,40);r.bt=g.bought===true;
+   r.sc=match(toks([g.name,g.brand,g.color].join(' ')),avail(r));const b=r.sc[0],tw=b?r.sc.filter(o=>o.n===b.n&&o.s===b.s):[],c=r.sc.find(o=>!tw.includes(o));
+   /* The same gift on several lists (same name) gets the photo on each, unless the picture is a purchase: then it asks which. */
+   if(b&&b.c>=.6&&b.s>=1&&(!c||b.s>=1.5*c.s)&&(tw.length===1||!r.bt))r.ks=tw.map(o=>o.k);r.st='ok'}
   drawPair()}}
 function closePair(){if(!cbp||cbp.hidden)return;cbp.hidden=true;PR=null;const f=cbp.__f;cbp.__f=null;if(f&&f.isConnected&&f.focus)f.focus()}
-const xOf=k=>EVERY.find(x=>x.k===k),NOPH=' No photo will be saved for this one.';
-const buyTx=(r,x)=>r.bt&&!(x&&x.got)?(' Will be saved as bought'+(r.pr!=null?' for $'+r.pr.toFixed(2):'')+(r.so?' at '+r.so:'')).replace(/\.?$/,'.'):'';
-function pLine(r,i){const x=r.k&&xOf(r.k),btn=(d,l,c)=>`<button type="button" data-${d}="${i}"${c?' class="'+c+'"':''}>${l}</button>`,o=pOne(r,i,x,btn);
- if(r.st==='read'||r.st==='skip')return o;o.a+=(r.src&&r.f!==r.src?btn('cpwh','Use whole picture'):'')+(r.f?btn('cpnp','No photo'):'');return o}
-function pOne(r,i,x,btn){
- if(r.st==='read')return{b:'Reading…',d:'',a:''};
- if(r.st==='skip')return{b:'Skipped',d:'This photo won\'t be saved.',a:btn('cpun','Undo')};
- if(r.st==='new'){const w=padd().find(y=>y.id===r.sid);return{b:'New present for '+(w?w.n:'')+': '+r.nm,d:(r.bt?buyTx(r).trim():'Added as a present to get.')+(r.f?'':NOPH),a:btn('cpas','Change')+btn('cpsk','Skip')}}
- if(r.st==='sure'&&x)return{b:x.sec+': '+x.name,d:(r.f?(x.ph?'Matched. Replaces its photo.':'Matched.'):'Matched.'+NOPH)+buyTx(r,x)+(r.bt&&x.got?' Already bought, so its purchase stays as it is.':''),a:btn('cpas','Change')+btn('cpsk','Skip')};
- const alt=r.alt.map(xOf).filter(Boolean);
- return{b:'Not sure which present',d:(r.nm?'Looks like: '+r.nm+(r.pr!=null?', $'+r.pr.toFixed(2):''):'I couldn\'t read this one.')+(r.bt?' Bought.':'')+(r.f?'':NOPH),a:alt.map(y=>`<button type="button" data-cpk="${i}" data-k="${esc(y.k)}">${esc(y.sec+': '+y.name)}</button>`).join('')+btn('cpnw','Add as new present')+btn('cpas','Assign to…')+btn('cpsk','Skip')}}
-const pRest=()=>PR.rows.filter(r=>r.st==='unsure'&&r.nm);
-function pPick(i){const p=PR.pick;if(!p||p.i!==i)return'';
- if(p.m==='new'||p.m==='all'){const a=padd();return`<div class="cpp"><p class="cal">Add as a new present for</p><div class="cafor">${a.map(y=>`<button type="button" class="${y.pp}" data-cpsid="${esc(y.id)}" aria-pressed="${y.id===p.sid}">${esc(y.n)}</button>`).join('')}</div>
-${p.m==='all'?'':`<label class="cpnl">What is it?<input data-cpnm maxlength="120" value="${esc(p.nm)}"></label>`}<div class="cpb"><button type="button" class="cpy" data-${p.m==='all'?'cpallok':'cpnew="'+i+'"'}${p.sid?'':' disabled'}>${p.sid?(p.m==='all'?'Add '+pRest().length+' ':'Add ')+'for '+esc((a.find(y=>y.id===p.sid)||{}).n||''):'Pick who it\'s for'}</button><button type="button" data-cpcl>Cancel</button></div></div>`}
- const cs=cands(PR.rows[i]&&PR.rows[i].bt),secs=[];for(const x of cs)if(!secs.some(s=>s.id===x.sid))secs.push({id:x.sid,n:x.sec,pp:x.pp});
- return`<div class="cpp"><p class="cal">Assign to</p><div class="cafor">${secs.map(s=>`<button type="button" class="${s.pp}" data-cpsid="${esc(s.id)}" aria-pressed="${s.id===p.sid}">${esc(s.n)}</button>`).join('')}</div>
-${p.sid?`<div class="cpls">${cs.filter(x=>x.sid===p.sid).map(x=>`<button type="button" data-cpk="${i}" data-k="${esc(x.k)}">${esc(x.name)}${x.ph?'<small>Has a photo</small>':''}</button>`).join('')}</div>`:''}<div class="cpb"><button type="button" data-cpcl>Cancel</button></div></div>`}
-function drawPair(fx){if(!cbp||!PR)return;const rs=PR.rows,rd=rs.filter(r=>r.st==='read').length,sure=rs.filter(r=>r.st==='sure').length,un=rs.filter(r=>r.st==='unsure').length;
- const st=rd?`Reading photo ${Math.min(PR.done+1,PR.n)} of ${PR.n}…`:PR.busy?PR.busy:`${sure} matched${un?`, ${un} need${un===1?'s':''} you`:''}.`+(PR.over?' I took the first 20 photos.':'');
- const plan=rs.map(r=>{const x=r.k&&xOf(r.k),bt=esc(buyTx(r,x).replace(/^ Will be saved as bought/,', bought').replace(/\.$/,''));return r.st==='sure'&&x?`<li>${esc(r.lb)} goes on ${esc(x.sec+': '+x.name)}${r.f?(x.ph?' (replaces its photo)':''):' (no photo)'}${bt}</li>`:r.st==='new'?`<li>${esc(r.lb)} becomes a new present for ${esc((padd().find(y=>y.id===r.sid)||{}).n||'')}: ${esc(r.nm)}${r.f?'':' (no photo)'}${bt}</li>`:`<li>${esc(r.lb)} is not saved</li>`}).join('');
- cbp.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="cbpH"><div class="cah"><h2 id="cbpH">${PR.conf?'Confirm pairing':'Add photos'}</h2>${PR.busy?'':`<button type="button" data-cpx aria-label="Close">${IC.x}</button>`}</div>
-${PR.conf?`<p>Nothing is saved until you confirm.</p><ul class="cpc">${plan}</ul><div class="cpb cpf"><button type="button" class="cpy" data-cpok>Confirm pairing</button><button type="button" data-cpbk>Go back</button></div>`:
-`<p class="cpn" role="status">${esc(st)}</p>${!rd&&!PR.busy&&pRest().length>1&&padd().length?(PR.pick&&PR.pick.i===-1?pPick(-1):`<div class="cpb"><button type="button" data-cpall>Add the ${pRest().length} unsure ones as new presents</button></div>`):''}<ul class="cpl">${rs.map((r,i)=>{const l=pLine(r,i);return`<li class="cpr cp-${r.st}">${r.t?`<img alt="${esc(r.lb)}" src="${esc(r.t)}">`:`<span class="cpi">${i+1}</span>`}<div><b>${esc(l.b)}</b>${l.d?`<span>${esc(l.d)}</span>`:''}${PR.busy?'':`<div class="cpb">${l.a}</div>${pPick(i)}`}</div></li>`}).join('')}</ul>
-${PR.busy?'':`<button type="button" class="cpgo" data-cpgo${rd||!rs.some(r=>r.st==='sure'||r.st==='new')?' disabled':''}>Confirm pairing</button>`}`}</div>`;
+/* Removing a photo can't be undone, so every Remove photo button (row or card) takes a second tap within 5 seconds. */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-phrm],[data-ca="phrm"]');if(!b||b.dataset.sure==='1')return;e.preventDefault();e.stopImmediatePropagation();
+ const t=b.textContent;b.dataset.sure='1';b.textContent='Tap again to remove';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent=t}},5000)},true);
+const xOf=k=>EVERY.find(x=>x.k===k),pnm=s=>(padd().find(y=>y.id===s)||{}).n||'',n2=r=>r.ks.length+r.sids.length;
+function pOne(r,i){const btn=(d,l)=>`<button type="button" data-${d}="${i}">${l}</button>`;
+ if(r.st==='read')return{c:'read',b:'Reading…',d:'',a:''};
+ if(r.st==='skip')return{c:'skip',b:'Skipped',d:'This photo won\'t be saved.',a:btn('cpun','Undo')};
+ const xs=r.ks.map(xOf).filter(Boolean),n=xs.length+r.sids.length,$p=r.pr!=null?' for $'+r.pr.toFixed(2):'',at=r.so?' at '+r.so:'';
+ if(!n)return{c:'unsure',b:'Which present is this?',d:(r.nm?'Looks like: '+r.nm+(r.pr!=null?', $'+r.pr.toFixed(2):'')+(r.bt?', bought':'')+'.':'I couldn\'t read this one.'),a:btn('cpch','Choose')+btn('cpsk','Skip')};
+ const nb=xs.filter(x=>!x.got).length+r.sids.length;
+ return{c:'set',b:xs.map(x=>x.sec+': '+x.name).concat(r.sids.map(s=>'New for '+pnm(s)+': '+r.nm)).join(' and '),
+  d:[r.f?'':'No photo will be saved.',r.bt&&nb?'Will be saved as bought'+$p+at+(nb>1?', split between the '+nb:'')+'.':'',r.bt&&nb<n?'Already bought, so its purchase stays as it is.':''].filter(Boolean).join(' '),a:btn('cpch','Change')+btn('cpsk','Skip')}}
+/* The picker: the closest presents first (or one person's), each a tick; then New present for one or more people. */
+function pPick(i){const p=PR.pick;if(!p||p.i!==i)return'';const r=PR.rows[i],cs=avail(r),by=new Map(r.sc.map(o=>[o.k,o.s])),secs=[];for(const x of cs)if(!secs.some(s=>s.id===x.sid))secs.push({id:x.sid,n:x.sec,pp:x.pp});
+ const best=cs.filter(x=>by.has(x.k)||p.ks.has(x.k)).sort((a,b)=>(by.get(b.k)||0)-(by.get(a.k)||0)).slice(0,6),list=p.who==='best'?best:cs.filter(x=>x.sid===p.who),chip=(d,v,l,c,on)=>`<button type="button"${c?` class="${c}"`:''} data-${d}="${esc(v)}" aria-pressed="${on}">${esc(l)}</button>`;
+ return`<div class="cpp"><p class="cal">Tick each present this photo is for</p><div class="cpwf" role="group" aria-label="Show presents for">${best.length?chip('cpwho','best','Closest','',p.who==='best'):''}${secs.map(s=>chip('cpwho',s.id,s.n,'',p.who===s.id)).join('')}</div>
+<div class="cpls">${list.map(x=>chip('cptk',x.k,(p.who==='best'?x.sec+': ':'')+x.name,'',p.ks.has(x.k)).replace('">',`">${p.ks.has(x.k)?IC.ok:'<i class="cpbx"></i>'}`)).join('')||'<p class="cal">No presents left here without a photo.</p>'}</div>
+<p class="cal">Or add it as a new present for</p><div class="cafor">${padd().map(y=>chip('cpnp',y.id,'+ '+y.n,y.pp,p.sids.has(y.id))).join('')}</div>
+${p.sids.size?`<label class="cpnl">What is it?<input data-cpnm maxlength="120" value="${esc(p.nm)}"></label>`:''}<div class="cpb"><button type="button" class="cpy" data-cpdone>Done</button><button type="button" data-cpcl>Cancel</button></div></div>`}
+function drawPair(fx){if(!cbp||!PR)return;const rs=PR.rows,rd=rs.filter(r=>r.st==='read').length,go=rs.filter(r=>r.st==='ok'&&n2(r)).length,un=rs.filter(r=>r.st==='ok'&&!n2(r)).length;
+ const st=rd?`Reading photo ${Math.min(PR.done+1,PR.n)} of ${PR.n}…`:PR.busy||`${go} ready to save${un?`, ${un} need${un===1?'s':''} you`:''}.`+(PR.over?' I took the first 20 photos.':'');
+ cbp.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="cbpH"><div class="cah"><h2 id="cbpH">Add photos</h2>${PR.busy?'':`<button type="button" data-cpx aria-label="Close">${IC.x}</button>`}</div>
+<p class="cpn" role="status">${esc(st)}</p><ul class="cpl">${rs.map((r,i)=>{const l=pOne(r,i);return`<li class="cpr cp-${l.c}">${r.t?`<img alt="${esc(r.lb)}" src="${esc(r.t)}">`:`<span class="cpi">${i+1}</span>`}<div><b>${esc(l.b)}</b>${l.d&&!PR.busy?`<span>${esc(l.d)}</span>`:''}${PR.busy?'':`<div class="cpb">${l.a}</div>${pPick(i)}`}</div></li>`}).join('')}</ul>
+${PR.busy?'':`<button type="button" class="cpgo" data-cpgo${rd||!go?' disabled':''}>Save</button>`}</div>`;
  if(fx){const b=cbp.querySelector(fx);if(b)b.focus()}}
 /* A new present goes to the person the photos were opened for, then the board's filter, then whoever another product from the same picture went to (one order is often for one person). */
-function defSid(o){const a=padd(),sib=o&&PR.rows.find(y=>y!==o&&y.pi===o.pi&&(y.st==='sure'||y.st==='new')),ss=sib&&(sib.st==='new'?sib.sid:(xOf(sib.k)||{}).sid);
+function defSid(o){const a=padd(),sib=PR.rows.find(y=>y!==o&&y.pi===o.pi&&y.st==='ok'&&n2(y)),ss=sib&&(sib.sids[0]||(xOf(sib.ks[0])||{}).sid);
  return(a.find(y=>y.id===PR.def)||a.find(y=>y.id===FIL)||a.find(y=>y.id===ss)||(a.length===1?a[0]:null)||{}).id||''}
-function onPair(e){if(!PR)return;if(e.target===cbp&&!PR.busy){closePair();return}const b=e.target.closest('button');if(!b||PR.busy)return;const d=b.dataset,r=i=>PR.rows[+i];
+function onPair(e){if(!PR)return;if(e.target===cbp&&!PR.busy){closePair();return}const b=e.target.closest('button');if(!b||PR.busy)return;const d=b.dataset,r=i=>PR.rows[+i],p=PR.pick,tg=(s,v)=>{s.has(v)?s.delete(v):s.add(v)};
  if(d.cpx!=null){closePair();return}
- if(d.cpsk!=null){r(d.cpsk).st='skip';r(d.cpsk).k='';PR.pick=null}
- else if(d.cpun!=null){const o=r(d.cpun);o.st=o.k?'sure':'unsure'}
- else if(d.cpas!=null){PR.pick={i:+d.cpas,m:'as',sid:''}}
- else if(d.cpnw!=null){
-  PR.pick={i:+d.cpnw,m:'new',sid:defSid(r(d.cpnw)),nm:r(d.cpnw).nm}}
- else if(d.cpall!=null){PR.pick={i:-1,m:'all',sid:defSid(null)}}
- else if(d.cpallok!=null){const p=PR.pick;if(!p||!p.sid)return;for(const o of pRest()){o.st='new';o.sid=p.sid;o.k=''}PR.pick=null}
- else if(d.cpwh!=null||d.cpnp!=null){const o=r(d.cpwh??d.cpnp);o.f=d.cpwh!=null?o.src:null;o.t='';if(o.f)thumb(o.f).then(u=>{if(PR&&PR.rows.includes(o)&&o.f){o.t=u;drawPair()}})}
- else if(d.cpsid!=null&&PR.pick){PR.pick.sid=d.cpsid}
- else if(d.cpcl!=null){PR.pick=null}
- else if(d.cpk!=null){const o=r(d.cpk);for(const y of PR.rows)if(y!==o&&y.st==='sure'&&y.k===d.k){y.st='unsure';y.k=''}o.st='sure';o.k=d.k;PR.pick=null}
- else if(d.cpnew!=null){const o=r(d.cpnew),p=PR.pick,nm=(p.nm||'').trim();if(!nm||!p.sid){const i=cbp.querySelector('[data-cpnm]');if(i)i.focus();return}o.st='new';o.sid=p.sid;o.nm=nm.slice(0,120);o.k='';PR.pick=null}
- else if(d.cpgo!=null){PR.conf=true;PR.pick=null;drawPair('[data-cpok]');return}
- else if(d.cpbk!=null){PR.conf=false;drawPair('[data-cpgo]');return}
- else if(d.cpok!=null){applyPair();return}
- else return;
- drawPair(b.dataset.cpsid!=null?'[data-cpsid="'+cssq(b.dataset.cpsid)+'"]':null)}
+ if(d.cpsk!=null){r(d.cpsk).st='skip';PR.pick=null}
+ else if(d.cpun!=null)r(d.cpun).st='ok';
+ else if(d.cpch!=null){const o=r(d.cpch),ds=o.sids.length||o.ks.length?'':defSid(o),cs=avail(o);
+  PR.pick={i:+d.cpch,ks:new Set(o.ks),sids:new Set(o.sids),nm:o.nm,who:o.sc.some(s=>cs.some(x=>x.k===s.k))||o.ks.length?'best':(cs.find(x=>x.sid===ds)||cs[0]||{}).sid||'best'}}
+ else if(d.cpgo!=null){applyPair();return}
+ else if(!p)return;
+ else if(d.cpwho!=null)p.who=d.cpwho;
+ else if(d.cptk!=null)tg(p.ks,d.cptk);
+ else if(d.cpnp!=null)tg(p.sids,d.cpnp);
+ else if(d.cpcl!=null)PR.pick=null;
+ else if(d.cpdone!=null){const nm=(p.nm||'').trim();if(p.sids.size&&!nm){const i=cbp.querySelector('[data-cpnm]');if(i)i.focus();return}
+  const o=r(p.i);o.ks=[...p.ks];o.sids=[...p.sids];if(nm)o.nm=nm.slice(0,120);PR.pick=null;drawPair(`[data-cpch="${p.i}"]`);return}
+ drawPair(['cpwho','cptk','cpnp'].map(n=>d[n]!=null?`[data-${n}="${cssq(d[n])}"]`:'').find(Boolean)||(d.cpch!=null?'.cpp [data-cptk],.cpp [data-cpwho]':null))}
 const phSrc=k=>{const e=find(k),i=e&&e.querySelector('.phb img');return i?i.getAttribute('src')||'':''};
 async function attach(k,f){const was=phSrc(k);if(!upOf(find(k)))return false;upload(k,f);return until(()=>{const s=phSrc(k);return!!s&&s!==was},25000)}
 /* A purchase is saved through the present's own Log purchase form, as if typed there (quiet: no follow-up note per present). */
-async function paid(k,r){const el=find(k),f=el&&el.querySelector('form.lpf[data-form="lp"],form.lpf[data-lp]');if(!f)return false;
- const set=(nm,v)=>{const e=f.elements[nm];if(e)e.value=v};if(r.pr!=null)set('price',r.pr.toFixed(2));if(r.so)set('store',r.so);const rc=f.elements.rc;if(rc&&r.src)try{const dt=new DataTransfer();dt.items.add(r.src);rc.files=dt.files}catch(e){}f.dataset.quiet='1';
+async function paid(k,r,pr){const el=find(k),f=el&&el.querySelector('form.lpf[data-form="lp"],form.lpf[data-lp]');if(!f)return false;
+ const set=(nm,v)=>{const e=f.elements[nm];if(e)e.value=v};if(pr!=null)set('price',pr);if(r.so)set('store',r.so);const rc=f.elements.rc;if(rc&&r.src)try{const dt=new DataTransfer();dt.items.add(r.src);rc.files=dt.files}catch(e){}f.dataset.quiet='1';
  if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
  return until(()=>{const e=find(k);return!!e&&e.matches('.bought,.done')},15000)}
-async function applyPair(){const P0=PR,todo=PR.rows.filter(r=>r.st==='sure'||r.st==='new');let ok=0,add=0,bad=0,got=0,nb=0,n=0;PR.conf=false;
- for(const r of todo){if(PR!==P0)return;PR.busy=`Saving ${++n} of ${todo.length}…`;drawPair();
-  if(r.st==='new'){const f=adderForm(r.sid);if(!f){bad++;continue}const before=new Set(rows().map(x=>x.k));
+async function applyPair(){const P0=PR,todo=PR.rows.filter(r=>r.st==='ok'&&n2(r)),was=new Map();let ok=0,add=0,bad=0,bt=0,nb=0,n=0;PR.pick=null;
+ for(const r of todo)for(const k of r.ks){const x=xOf(k);was.set(k,{ph:!!(x&&x.ph),got:!!(x&&x.got)})}
+ /* One message for the whole batch: the page's own per-present notes (and their Undo) stay quiet until it ends. */
+ const H=document.documentElement;H.dataset.batch='1';const t0=$('#toast');if(t0)t0.hidden=true;try{
+ for(const r of todo){const ks=[...r.ks];if(PR!==P0)return;PR.busy=`Saving ${++n} of ${todo.length}…`;drawPair();
+  for(const sid of r.sids){const f=adderForm(sid);if(!f){bad++;continue}const before=new Set(rows().map(x=>x.k));
    const set=(nm,v)=>{const e=f.elements[nm];if(e)e.value=v};set('name',r.nm);set('price',r.pr!=null?r.pr.toFixed(2):'');set('url','');set('store',r.so||'');set('brand',r.br||'');set('color',r.co||'');set('status','will');
    f.querySelectorAll('input[name=star],input[name=tag]').forEach(c=>{c.checked=false});
    if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
-   let nk='';await until(()=>{const x=rows().find(y=>!before.has(y.k)&&(y.s.id||'')===r.sid);if(x)nk=x.k;return!!nk},15000);
-   if(!nk){bad++;continue}add++;r.k=nk}
-  const e0=r.st==='sure'&&find(r.k),had=!!e0&&e0.matches('.bought,.done');
-  if(r.f){if(await attach(r.k,r.f))ok++;else bad++}PEND=null;
-  if(r.bt&&!had){if(await paid(r.k,r))got++;else nb++}}
- if(PR!==P0)return;closePair();tick();say(`Saved ${ok} photo${ok===1?'':'s'}`+(add?`, added ${add} present${add===1?'':'s'}`:'')+(got?`, marked ${got} bought`:'')+(bad?`. ${bad} didn't save; add ${bad===1?'it':'them'} from the card.`:'.')+(nb?` ${nb} couldn't be marked bought; use Log purchase on ${nb===1?'it':'them'}.`:''))}
+   let nk='';await until(()=>{const x=rows().find(y=>!before.has(y.k)&&(y.s.id||'')===sid);if(x)nk=x.k;return!!nk},15000);
+   if(!nk){bad++;continue}add++;ks.push(nk);was.set(nk,{ph:false,got:false})}
+  /* One purchase price, split across the presents it is saved on, so Spent counts it once. */
+  const nbk=ks.filter(k=>!(was.get(k)||{}).got),c=r.pr!=null?Math.round(r.pr*100):null,sh=i=>c==null?null:((Math.floor(c/nbk.length)+(i<c%nbk.length?1:0))/100).toFixed(2);
+  for(const k of ks){const w=was.get(k)||{};if(r.f&&!w.ph){if(await attach(k,r.f))ok++;else bad++}PEND=null;if(r.bt&&!w.got){if(await paid(k,r,sh(nbk.indexOf(k))))bt++;else nb++}}}}finally{delete H.dataset.batch}
+ if(PR!==P0)return;closePair();tick();say(([ok?`Saved ${ok} photo${ok===1?'':'s'}`:'',add?`added ${add} present${add===1?'':'s'}`:'',bt?`marked ${bt} bought`:''].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())||'Nothing saved')+(bad?`. ${bad} didn't save; add ${bad===1?'it':'them'} from the card.`:'.')+(nb?` ${nb} couldn't be marked bought; use Log purchase on ${nb===1?'it':'them'}.`:''))}
 
 const pick=l=>{for(const s of l){const e=$(s);if(e&&e.getClientRects().length)return e}for(const s of l){const e=$(s);if(e)return e}return null};
 const B=[['list','List',IC.list],
@@ -951,10 +960,58 @@ function mount(){const w=$('header .wrap');if(!w||$('.vbar'))return;
 apply();
 if(document.readyState==='loading')addEventListener('DOMContentLoaded',mount);else mount();
 })();
+/* ct-guide: the guided tour (Jake, Dec 8 and Dec 10). Step by step, a ring around the real control and a card that says what it does,
+   with Back, Next and Skip. Steps whose control isn't on the page are left out. In the app with accounts, ct.js starts it once for a new
+   account after the phone setup; in the other versions it starts once per browser on the first visit. Stores only ct-tour:seen. */
+(()=>{
+const KEY='ct-tour:seen',$=s=>document.querySelector(s),mark=()=>{try{localStorage.setItem(KEY,'1')}catch(e){}};
+const seen=()=>{try{return localStorage.getItem(KEY)==='1'}catch(e){return true}};
+const vis=el=>{if(!el||el.closest('details:not([open])')&&!el.closest('summary'))return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=='hidden'};
+const pick=l=>{for(const s of l)for(const el of document.querySelectorAll(s))if(vis(el))return el;return null};
+const STEPS=[
+ {t:'Welcome to Checked Twice',p:'Here is a quick look at where everything is. It takes a minute, and you can skip any time.'},
+ {s:['#qadd'],t:'Add a present',p:'Tap + Add to type a present, paste a list or a link, or add one from a photo.'},
+ {s:['[data-go="match"]'],t:'Add photos',p:'Snap or pick pictures of presents. Each one is matched to the present on your list, or added as a new one.'},
+ {s:['#main [data-act="got"]','#main [data-act="col"]'],t:'Check it off',p:'Tap a name to open that person\'s list, then tick a present when it is bought. Its price moves to Spent, and you can untick it to undo.'},
+ {s:['.vsw'],t:'Detailed or Clean',p:'Detailed shows every detail. Clean shows photo cards with progress for each person. Switch any time.'},
+ {s:['.lsb[data-ct="lists"]'],t:'Your lists',p:'Keep separate lists, like one for family and one for friends. Switch lists or start a new one here.'},
+ {s:['[data-ct="hh"]','.shb'],t:'Share and invite',p:'Invite someone to help with your list, or send the app to friends so they can start their own.'},
+ {s:['summary[aria-label="How this page works"]'],t:'Tips any time',p:'Tap the i for a tip on every button.'}
+];
+let ring,card,list=[],i=0;
+function css(){if($('#cttCss'))return;const st=document.createElement('style');st.id='cttCss';st.textContent=`.ctt-ring{position:fixed;z-index:2147483000;border-radius:14px;box-shadow:0 0 0 9999px rgba(29,20,22,.62);outline:3px solid #E3A82B;outline-offset:2px;pointer-events:none;transition:all .25s ease}.ctt-ring.full{top:50%;left:50%;width:0;height:0;outline:0}
+.ctt-card{position:fixed;z-index:2147483001;left:16px;right:16px;max-width:420px;margin:0 auto;background:#FBF7F3;color:#1d1416;border-radius:20px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.28);font:15px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}
+.ctt-card h2{margin:0;font:800 20px/1.2 Archivo,system-ui,sans-serif}.ctt-card p{margin:0}.ctt-top{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:#A3181F}
+.ctt-dots{display:flex;gap:6px}.ctt-dots i{width:8px;height:8px;border-radius:4px;background:#ead9d6}.ctt-dots i.on{background:#A3181F}.ctt-dots i.cur{width:22px}
+.ctt-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ctt-card button{min-height:46px;border-radius:14px;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.ctt-b{border:1px solid #ead9d6;background:#fff;color:#1d1416}.ctt-b:disabled{opacity:.45;cursor:default}.ctt-n{border:0;background:#1E4A38;color:#fff}.ctt-x{min-height:44px!important;border:0;background:transparent;color:#6b5c5f;font-weight:500!important;padding:0 6px;text-decoration:underline}
+@media (prefers-reduced-motion:reduce){.ctt-ring{transition:none}}`;document.head.append(st)}
+function blocked(){const g=$('#ctg'),s=$('#cth');return !!(g&&!g.hidden)||!!(s&&!s.hidden)||!!$('dialog[open]')||vis($('#ov'))||!!$('#main .load')||!vis($('#main'))}
+function close(){mark();ring&&ring.remove();card&&card.remove();ring=card=null;removeEventListener('resize',place);removeEventListener('scroll',place,true);document.removeEventListener('keydown',key,true)}
+function key(e){if(!card)return;if(e.key==='Escape'){e.preventDefault();close()}else if(e.key==='ArrowRight'){e.preventDefault();go(i+1)}else if(e.key==='ArrowLeft'){e.preventDefault();go(i-1)}}
+const target=()=>list[i]&&list[i].s?pick(list[i].s):null;
+function place(){if(!card)return;const el=target(),pad=6;
+ if(!el){ring.className='ctt-ring full';Object.assign(card.style,{top:'50%',bottom:'',transform:'translateY(-50%)'});return}
+ const r=el.getBoundingClientRect();ring.className='ctt-ring';Object.assign(ring.style,{top:r.top-pad+'px',left:r.left-pad+'px',width:r.width+pad*2+'px',height:Math.min(r.height,innerHeight*.6)+pad*2+'px'});
+ card.style.transform='';if(r.top+r.height/2<innerHeight/2){card.style.top=Math.min(r.bottom+pad+14,innerHeight-card.offsetHeight-12)+'px';card.style.bottom=''}
+ else{card.style.bottom=Math.min(innerHeight-r.top+pad+14,innerHeight-card.offsetHeight-12)+'px';card.style.top=''}}
+function go(n){if(n<0)return;if(n>=list.length)return close();i=n;const st=list[i],el=target();
+ if(el)el.scrollIntoView({block:'center',behavior:window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+ card.innerHTML=`<div class="ctt-top"><span>Step ${i+1} of ${list.length}</span><button type="button" class="ctt-x" data-k="x">Skip tour</button></div><h2 id="cttH">${st.t}</h2><p>${st.p}</p><div class="ctt-dots" aria-hidden="true">${list.map((_,k)=>`<i class="${k<=i?'on':''}${k===i?' cur':''}"></i>`).join('')}</div><div class="ctt-row"><button type="button" class="ctt-b" data-k="b"${i?'':' disabled'}>Back</button><button type="button" class="ctt-n" data-k="n">${i===list.length-1?'Done':'Next'}</button></div>`;
+ card.querySelector('[data-k="n"]').focus();setTimeout(place,350);place()}
+function start(){if(card)return;css();list=STEPS.filter(st=>!st.s||pick(st.s));ring=document.createElement('div');card=document.createElement('div');
+ card.className='ctt-card';card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-labelledby','cttH');
+ card.onclick=e=>{const k=e.target.closest('[data-k]');if(!k||k.disabled)return;const v=k.dataset.k;if(v==='x')close();else go(i+(v==='n'?1:-1))};
+ document.body.append(ring,card);addEventListener('resize',place);addEventListener('scroll',place,true);document.addEventListener('keydown',key,true);go(0)}
+/* when: wait until the list shows and nothing else is open */
+function when(cb,n=0){if(n>600)return;if(blocked()||document.hidden)return setTimeout(()=>when(cb,n+1),1000);cb()}
+window.ctTour={start:()=>when(start),blocked,reset:()=>{try{localStorage.removeItem(KEY)}catch(e){}}};
+setTimeout(()=>{if(!window.CT&&!seen())when(()=>{if(!seen())start()})},1500);
+})();
 </script>
 
 <header class="band"><div class="wrap">
-<div class="hd"><span class="logo" aria-hidden="true"></span><div class="ttl"><h1>Checked Twice</h1><p class="tl">Every gift, every kid, one list.</p></div><button type="button" class="shb" data-share><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Share</button><details class="info"><summary aria-label="How this page works">i</summary><div><ul>
+<div class="hd"><span class="logo" aria-hidden="true"></span><div class="ttl"><h1>Checked Twice</h1><button type="button" class="lsb" data-ct="lists" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span id="lsbN"></span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><p class="tl">Every gift, every kid, one list.</p></div><button type="button" class="shb" data-share><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Share</button><details class="info"><summary aria-label="How this page works">i</summary><div><ul>
 <li>Your household shares this list. Use <b>Household and sharing</b> to invite someone to help. Anyone else who opens the link starts their own list.</li>
 <li><b>Only for my eyes</b>: under Edit details, hide a present from the rest of the household. To hide a person and their presents, tick Only for my eyes when you add or edit them.</li>
 <li><b>Will buy / Won't</b> on each present updates the totals.</li>
@@ -984,7 +1041,6 @@ if(document.readyState==='loading')addEventListener('DOMContentLoaded',mount);el
  </div></details>
 </div>
 </div></header>
-<div id="a2hs" class="a2" hidden><div class="a2in" role="region" aria-label="Add to Home Screen"><span class="logo a2lg" aria-hidden="true"></span><div class="a2tx"><b>Add Checked Twice to your phone's home screen as an app</b><p id="a2how"></p></div><button type="button" class="a2x" aria-label="Close">&#10005;</button></div></div>
 
 <div class="start band" id="start"><div class="wrap" id="startIn"></div></div>
 
@@ -1006,7 +1062,7 @@ if(document.readyState==='loading')addEventListener('DOMContentLoaded',mount);el
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button type="button" class="x" id="dlgX" aria-label="Close">&#10005;</button></div><div id="dlgB"></div></div></div>
 
 <script src="supabase.js"></script>
-<script src="ct.js?v=17"></script>
+<script src="ct.js?v=19"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1083,7 +1139,7 @@ function toLocal(why){if(MODE==='local')return;for(const u of UNSUB)try{u()}catc
 
 /* ---------- undo ---------- */
 const UNDO=[];let tT=0;
-function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#undo').hidden=!canUndo||!UNDO.length;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>$('#toast').hidden=true,8000)}
+function toast(msg,canUndo){if(document.documentElement.dataset.batch)return;$('#tmsg').textContent=msg;$('#undo').hidden=!canUndo||!UNDO.length;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>$('#toast').hidden=true,8000)}
 const RO=()=>MODE==='cloud'&&!!(window.CT&&CT.list&&CT.list().archived);
 function mutate(fn,msg,undoable=true){if(!READY)return false;if(RO()){render();toast('This list is archived, so nothing can be changed. Its owner can bring it back from Your lists.',false);return false}const before=JSON.stringify(S);fn(S);if(JSON.stringify(S)===before)return false;
  if(undoable){UNDO.push(diffOf(JSON.parse(before),S));if(UNDO.length>30)UNDO.shift()}persist();render();if(msg)toast(msg,undoable);return true}
@@ -1251,7 +1307,7 @@ function limLeft(lim,t){return t>lim?money(t-lim)+' over':money(lim-t)+' left'}
 function limLine(lim,got,wb){const t=got+wb,over=t>lim;return `<p class="lim${over?' over':''}">Spent ${money(got)} of ${money(lim)} limit · ${limLeft(lim,t)}${wb?' after what you plan to buy':''}</p><div class="limb${over?' over':''}" aria-hidden="true"><i style="width:${lim>0?Math.min(100,t/lim*100):100}%"></i></div>`}
 function secsHtml(secs,pm){const used=new Set(S.people.map(gi)),me=MYP();let last=-1;if(FILT)secs=secs.filter(s=>s===me||rowsFor(s,pm).some(r=>fits(r.it)));return secs.map(s=>{const p=pm[s];let h='';if(p&&s!==me&&used.size>1&&gi(p)!==last){last=gi(p);h=`<h2 class="wrap grpt">${GRPN[GRPS[last]]}</h2>`}return h+section(s,pm)}).join('')}
 function sectionsList(pm){const me=MYP(),s=S.people.filter(p=>p.id!==me).map((p,i)=>[gi(p),i,p.id]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);if(me)s.unshift(me);if(S.people.length>1||rowsFor('_shared',pm).length)s.push('_shared');s.push('_none');return s}
-function showWhere(){const el=$('#where');if(!el)return;let h='',m='';
+function showWhere(){const el=$('#where'),lb=$('.lsb');if(lb){const n=MODE==='cloud'&&READY&&window.CT?CT.listName():'';lb.hidden=!n;if(n){$('#lsbN').textContent=n;lb.setAttribute('aria-label','Lists. Open now: '+n+'. Switch list, rename it or start a new one.')}}if(!el)return;let h='',m='';
  if(MODE==='cloud'){const w=window.CT?CT.where():{h:'Shared list',m:''};h=w.h;m=w.m}
  else if(MODE==='local'){h='Saved in this browser only';m=(WHY==='nowrite'?'Your account can\'t save to this list, so ':'')+'your list stays in this browser on this device. Other people who open the link start their own empty list. To move it, use Copy list as text under Review, then Import from Notes on the other device.'}
  else h='Opening your list…';
@@ -1382,11 +1438,11 @@ async function saveRc(id,k,d,own){if(MODE==='cloud')await PREF.collection('rc').
 /* A photo added to a bought present (its row, its card, or the step after marking it bought). Same shrink and size cap as Edit details. */
 document.addEventListener('change',async e=>{const t=e.target,id=t.dataset&&t.dataset.phup,f=t.files&&t.files[0];if(!id||!f)return;t.value='';if(!S.items[id])return;
  const pid=phSpot(id);if(!pid){toast('Only the person who marked this present bought can add its photo.',false);return}
- toast('Saving photo…',false);try{const d=await shrink(f);await savePh(pid,d);const v=Date.now();PHC.set(pid+':'+v,d);mutate(s=>{if(s.items[id])s.items[id][pid===id?'ph':'gph']=v},'Photo saved')}
+ toast('Saving photo…',false);try{const d=await shrink(f);await savePh(pid,d);const v=Date.now();PHC.set(pid+':'+v,d);mutate(s=>{if(s.items[id])s.items[id][pid===id?'ph':'gph']=v},'Photo saved',false)}
  catch(x){toast(x&&x.code==='refused'?'Only the person who marked this present bought can add its photo.':'Couldn\'t save that photo. Try a JPEG or PNG.',false)}});
 /* Remove photo deletes the stored picture too, so it can't be opened again. */
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-phrm]');if(!b)return;const id=b.dataset.phrm,pid=phSpot(id);if(!pid||!S.items[id])return;b.disabled=true;
- if(!await dropPh(pid)){b.disabled=false;toast('Couldn\'t remove the photo. Try again.',false);return}mutate(s=>{if(s.items[id])s.items[id][pid===id?'ph':'gph']=0},'Photo removed')});
+ if(!await dropPh(pid)){b.disabled=false;toast('Couldn\'t remove the photo. Try again.',false);return}mutate(s=>{if(s.items[id])s.items[id][pid===id?'ph':'gph']=0},'Photo removed',false)});
 const PHC=new Map(),phRef=id=>PREF.collection('ph').doc(id),PHRE=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 async function savePh(id,d){if(MODE==='cloud')await phRef(id).set({img:d,at:Date.now()});else localStorage.setItem(PK(id),d)}
 async function dropPh(id){try{if(MODE==='cloud')await phRef(id).delete();else localStorage.removeItem(PK(id));return true}catch(e){return false}}
@@ -1743,25 +1799,10 @@ render();
 <div class="shu"><input id="shU" readonly aria-label="Link to this page"><button type="button" class="shc" id="shCopy">Copy link</button></div><p class="m" id="shMsg" role="status"></p>
 <div class="shr"><button type="button" id="shNative">More&#8230;</button><a id="shSms" href="#">Text</a><a id="shMail" href="#">Email</a></div>
 <div class="shh"><h3>Add Checked Twice to your phone's home screen as an app</h3><p id="shHow"></p><p class="m">A share sheet opened from a page doesn't offer Add to Home Screen, so use your browser's own Share or menu button.</p></div></div></div>
-<script>{const C={"k": "ct-a2hs-off", "url": location.origin+location.pathname, "title": "Checked Twice", "text": "Checked Twice: a Christmas gift list that starts fresh for you. Add the people you shop for and track every present.", "note": "Anyone with this link can sign in and start their own list. To let someone help with yours, use Household and sharing instead."};
-const b=document.getElementById('a2hs'),how=document.getElementById('a2how'),sh=document.getElementById('shs'),msg=document.getElementById('shMsg'),ua=navigator.userAgent||'',ipad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),ios=/iPhone|iPod/.test(ua)||ipad,and=/Android/i.test(ua);
-const SH='<svg class="a2sh" viewBox="0 0 24 24" width="18" height="18" role="img" aria-label="Share icon"><path d="M12 3v12M8 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-const fin=' scroll down, tap <b>Add to Home Screen</b>, then tap <b>Add</b>. It opens like an app from then on.';
-const crios=/CriOS/.test(ua)||!!window.__gCrWeb,oth=/FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);let ALT=false,DP=null;
-const NB='<b>Use your browser\'s own button in its address bar</b>, not the Share button at the top of Checked Twice. That one only sends the link. ';
-const solo=(()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}catch(e){return false}})();
-const chromeI='In <b>Chrome</b>, tap <b>Share</b> '+SH+' in the address bar (or tap <b>&#8943;</b>, then <b>Share</b>), then'+fin+' <button type="button" class="a2l" data-a2alt>Using Safari?</button>';
-const safariI='In <b>Safari</b>, tap <b>Share</b> '+SH+(ipad?' at the top':'')+' (on newer iPhones, tap <b>&#8943;</b> first, then <b>Share</b>), then'+fin+' <button type="button" class="a2l" data-a2alt>Using Chrome?</button>';
-const iosT=()=>oth&&!ALT?'Open your browser\'s menu, tap <b>Share</b> '+SH+', then'+fin+' <button type="button" class="a2l" data-a2alt>Using Safari?</button>':(crios!==ALT?chromeI:safariI);
-const txt=()=>solo?'Checked Twice is already on your Home Screen. To add it on another phone, open the page there in Safari or Chrome and use <b>Share</b> '+SH+', then <b>Add to Home Screen</b>.':ios?iosT():and&&DP?'Tap <b>Install</b> to put Checked Twice on your home screen as an app. <button type="button" class="btn sm" data-a2inst>Install</button>':and?'In <b>Chrome</b>, tap the menu <b>&#8942;</b>, choose <b>Add to Home screen</b> or <b>Install app</b>, and name it Checked Twice.':'On your phone, open this page in Safari or Chrome, then choose <b>Add to Home Screen</b> from the browser\'s Share or &#8942; menu.';
-const show=()=>{how.innerHTML=((ios||and)&&!solo&&!(and&&DP)?NB:'')+txt();b.hidden=false};let off=false;try{off=localStorage.getItem(C.k)==='1'}catch(e){}
-if((ios||and)&&!off&&!solo)show();
-b.addEventListener('click',e=>{const t=e.target.closest('[data-a2alt],[data-a2inst]');if(!t)return;
- if(t.matches('[data-a2alt]')){ALT=!ALT;show();return}
- if(DP){const d=DP;DP=null;d.prompt();d.userChoice.then(r=>{if(r&&r.outcome==='accepted')b.hidden=true;else show()}).catch(()=>show())}});
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();DP=e;if(!off&&!solo)show()});
-addEventListener('appinstalled',()=>{b.hidden=true;DP=null});
-b.querySelector('.a2x').addEventListener('click',()=>{b.hidden=true;try{localStorage.setItem(C.k,'1')}catch(e){}});
+<script>{/* Cloud app: adding to the Home Screen is the step-by-step setup in ct.js (Dec 10), so the old banner is gone. */
+const C={"url": location.origin+location.pathname, "title": "Checked Twice", "text": "Checked Twice: a Christmas gift list that starts fresh for you. Add the people you shop for and track every present.", "note": "Anyone with this link can sign in and start their own list. To let someone help with yours, use Household and sharing instead."};
+const sh=document.getElementById('shs'),msg=document.getElementById('shMsg'),ios=/iPhone|iPod|iPad/.test(navigator.userAgent||'')||(/Macintosh/.test(navigator.userAgent||'')&&navigator.maxTouchPoints>1);
+const txt=()=>'To put Checked Twice on your phone like an app, tap <button type="button" class="a2l" data-a2hs>Add to Home Screen</button> for step-by-step help.';
 const body=C.text+' '+C.url,canNative=()=>{try{return !!(navigator.share&&(!navigator.canShare||navigator.canShare({title:C.title,text:C.text,url:C.url})))}catch(e){return false}};
 let last=null;const open=()=>{last=document.activeElement;document.getElementById('shU').value=C.url;document.getElementById('shN').textContent=C.note;
  document.getElementById('shSms').href='sms:'+(ios?'&':'?')+'body='+encodeURIComponent(body);document.getElementById('shMail').href='mailto:?subject='+encodeURIComponent(C.title)+'&body='+encodeURIComponent(body);
@@ -1770,7 +1811,7 @@ const close=()=>{sh.hidden=true;if(last&&last.focus)last.focus()};
 async function native(){try{await navigator.share({title:C.title,text:C.text,url:C.url});return 'ok'}catch(e){return e&&e.name==='AbortError'?'cancel':'fail'}}
 document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-a2hs],[data-share],[data-shx],#shCopy,#shNative,#shSms,#shMail');
  if(!t){if(e.target===sh)close();return}
- if(t.matches('[data-a2hs]')){e.preventDefault();const d=t.closest('details');if(d)d.open=false;show();b.scrollIntoView({block:'nearest'});return}
+ if(t.matches('[data-a2hs]')){e.preventDefault();const d=t.closest('details');if(d)d.open=false;close();window.ctSetup&&ctSetup();return}
  if(t.matches('[data-share]')){if(canNative()){const r=await native();if(r!=='fail')return}open();return}
  if(t.matches('[data-shx]')){close();return}
  if(t.id==='shNative'){const r=await native();if(r==='fail')msg.textContent='Your browser blocked its share sheet here. Use Copy link, Text or Email.';return}
