@@ -377,10 +377,11 @@ function lists(){const c=cur(),open=HH.filter(h=>!h.arch),arch=HH.filter(h=>h.ar
  const li=h=>`<li><span>${esc(h.name)} <span class="m">${h.lk==='friends'?'friends':'family'}${h.id===HID?', open now':''}</span></span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`;
  const s=sheet(`<h2 id="cthT">Your lists</h2>
  <ul class="ctul">${open.map(li).join('')||'<li><span class="m">No open lists.</span></li>'}</ul>
+ <div class="shr"><span></span><span></span><button type="button" class="shc" id="ctNw">+ New list</button></div><p class="err" id="ctLe" role="alert"></p>
  ${arch.length?`<h3>Archived</h3><ul class="ctul">${arch.map(li).join('')}</ul>`:''}
  ${runs()&&!c.arch?`<h3>Rename "${esc(c.name)}"</h3><form id="ctRn" class="ctrow"><input id="ctRnI" maxlength="60" value="${esc(c.name)}" aria-label="List name"><button class="shc" type="submit">Rename</button></form>`:''}
  ${ROLE==='owner'?`<h3>${c.arch?'Bring this list back':'Archive this list'}</h3><p class="m">${c.arch?'Everyone on it can make changes again.':'Keeps everything for later review, for everyone on it. Nothing can be changed until you bring it back, and it doesn\'t count toward your 10 open lists.'}</p><div class="shr"><span></span><span></span><button type="button" class="shc" id="ctAr">${c.arch?'Bring it back':'Archive it'}</button></div>`:''}
- <div class="shr"><span></span><span></span><button type="button" class="shc" id="ctNw">+ New list</button></div><p class="err" id="ctLe" role="alert"></p>`);
+ `);
  s.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{try{localStorage.setItem(HK,b.dataset.sw)}catch(e){}location.reload()});
  const rn=s.querySelector('#ctRn');if(rn)rn.onsubmit=async e=>{e.preventDefault();const n=s.querySelector('#ctRnI').value.trim().slice(0,60);if(!n)return;const {error}=await sb.from('households').update({name:n}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent='Couldn\'t rename it.';return}c.name=n;note('Renamed.');lists();emitProf()};
  const ar=s.querySelector('#ctAr');if(ar)ar.onclick=async()=>{if(!c.arch&&!confirm(`Archive "${c.name}"? Everyone on it can still look at it, but no one can change it until you bring it back.`))return;
