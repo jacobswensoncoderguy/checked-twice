@@ -458,7 +458,7 @@ window.claude={use:async k=>{await ready;
 
 /* Push reminders (Jake, Dec 10): a fun nudge every few days until Christmas Eve. Turned on only by a tap, never on load.
    iPhones show them only once Checked Twice is on the Home Screen. Texts carry names and counts, never present names. */
-const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const pushOK=()=>'serviceWorker' in navigator&&typeof PushManager!=='undefined'&&typeof Notification!=='undefined';
 const pushSub=async()=>pushOK()?(await navigator.serviceWorker.ready).pushManager.getSubscription():null;
 async function pushFn(body){const {data:s}=await sb.auth.getSession();const tok=s?.session?.access_token||SB_KEY;
  const r=await fetch(SB_URL+'/functions/v1/push',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(body)});return r.json().catch(()=>({}))}
@@ -475,7 +475,7 @@ const PUSH_TXT='A fun nudge every few days until Christmas Eve about presents yo
 async function pushRow(el){if(!el)return;
  if(!pushOK()||isIOS()&&!installed()){el.innerHTML=`<p class="m">${isIOS()?'To get reminders on an iPhone, add Checked Twice to your Home Screen first (tap Share, then Add to Home Screen), open it from there and turn them on here.':'This browser can\'t show reminders.'}</p>${isIOS()?'<div class="shr"><span></span><span></span><button type="button" id="ctAdd">Show me how</button></div>':''}`;const ab=el.querySelector('#ctAdd');if(ab)ab.onclick=setupStart;return}
  const on=await pushIsOn();
- el.innerHTML=`<p class="m">${on?'On for this phone. ':''}${PUSH_TXT}</p><div class="shr"><span></span><span></span><button type="button" id="ctPush">${on?'Turn off':'Turn on reminders'}</button></div>`;
+ el.innerHTML=`<p class="m">${on?'On for this device. ':''}${PUSH_TXT}</p><div class="shr"><span></span><span></span><button type="button" id="ctPush">${on?'Turn off':'Turn on reminders'}</button></div>`;
  el.querySelector('#ctPush').onclick=async e=>{e.target.disabled=true;if(on){ls('ct-push-off','1');await pushOff();note('Reminders are off.')}else{ls('ct-push-off',null);const m=await pushOn();note(m||'Reminders are on. The first one comes within a few days.')}pushRow(el)}}
 /* Phone setup (Jake, Dec 10): after sign-in, a few simple steps put Checked Twice on the Home Screen, tailored to the device
    they pick, then reminders get turned on from the installed app. Reminders are on by default; they turn them off in Household. */
@@ -498,6 +498,7 @@ function obShow(h){obCSS();const s=sheet(`<div class="ob">${h}</div>`,true);retu
 const obDots=(n,of)=>`<div class="obdots" aria-hidden="true">${Array.from({length:of},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`;
 const obClose=()=>{const s=$('#cth');if(s)s.hidden=true};
 /* Step 1: which device. */
+window.ctSetup=()=>setupStart();
 function setupStart(){const o=obShow(`${obDots(1,3)}<h2 id="cthT">Put Checked Twice on your phone</h2><p>It opens like an app and gives you a fun nudge before Christmas. Which device are you using?</p>
  <div class="obd"><button type="button" data-dv="ios">${OI.phone}iPhone</button><button type="button" data-dv="android">${OI.droid}Android</button><button type="button" data-dv="pc">${OI.pc}Computer</button></div><button type="button" class="oblater" data-ob="later">Maybe later</button>`);
  o.onclick=e=>{const b=e.target.closest('[data-dv],[data-ob]');if(!b)return;if(b.dataset.ob){TOUR=0;return obClose()}setupSteps(b.dataset.dv)}}
@@ -510,23 +511,23 @@ function setupSteps(dv){const url=location.origin+location.pathname,here=dv==='i
   :`<h2 id="cthT">Add it to your Home Screen</h2>${elsewhere||'<p>Four quick taps in Safari.</p>'}<ol>${li(1,OI.share,'Tap the <b>Share</b> button at the bottom of Safari (top right on an iPad).')}${li(2,OI.add,'Scroll down and tap <b>Add to Home Screen</b>.')}${li(3,OI.tap,'Tap <b>Add</b> in the top corner.')}${li(4,OI.home,'Open <b>Checked Twice</b> from your Home Screen. Sign in once more if it asks.')}</ol>`;
   if(notSafari)go='Copy link'}
  else if(dv==='android'){h=`<h2 id="cthT">Add it to your Home Screen</h2>${elsewhere||'<p>A few quick taps in Chrome.</p>'}${here&&BIP?'':`<ol>${li(1,OI.dots,'Tap the <b>menu</b> (three dots) at the top right of Chrome.')}${li(2,OI.add,'Tap <b>Add to Home screen</b> or <b>Install app</b>.')}${li(3,OI.tap,'Tap <b>Install</b>.')}${li(4,OI.home,'Open <b>Checked Twice</b> from your Home Screen.')}</ol>`}`;if(here&&BIP)go='Install Checked Twice'}
- else h=`<h2 id="cthT">You're set on this computer</h2><p>Checked Twice works right here in your browser. To get reminders, open it on your phone and add it to your Home Screen.</p>`;
+ else h=`<h2 id="cthT">You're set on this computer</h2><p>Checked Twice works right here in your browser.${TOUR&&pushOK()?'':' To get reminders, open it on your phone and add it to your Home Screen.'}</p>`;
  const o=obShow(`${obDots(2,3)}${h}<button type="button" class="obgo" data-ob="go">${go}</button><button type="button" class="oblater" data-ob="back">Pick another device</button>`);
  o.onclick=async e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='back')return setupStart();
   if(go==='Copy link'){try{await navigator.clipboard.writeText(url);b.textContent='Copied. Now open Safari'}catch(x){b.textContent=url}return}
   if(BIP&&go!=='Done'){BIP.prompt();const r=await BIP.userChoice.catch(()=>({}));BIP=null;if(r.outcome==='accepted'){ls('ct-a2hs','done');obClose();note('Added. Open Checked Twice from your Home Screen.');return}return setupSteps(dv)}
   if(TOUR){TOUR=0;if(pushOK()&&!ls('ct-push-off'))return remindStep()}obClose()}}
 /* Step 3, in the installed app: reminders are on by default, and the phone needs one tap to allow them. */
-function remindStep(){const o=obShow(`${obDots(3,3)}${OI.bell.replace('<svg','<svg class="obbig"')}<h2 id="cthT">Reminders are on</h2><p>${PUSH_TXT}</p><button type="button" class="obgo" data-ob="go">Allow reminders</button><p class="m" style="margin:8px 0 0">Your phone will ask you to allow notifications. You can turn reminders off any time in Household.</p><button type="button" class="oblater" data-ob="later">Not now</button>`);
+function remindStep(){const o=obShow(`${obDots(3,3)}${OI.bell.replace('<svg','<svg class="obbig"')}<h2 id="cthT">Reminders are on</h2><p>${PUSH_TXT}</p><button type="button" class="obgo" data-ob="go">Allow reminders</button><p class="m" style="margin:8px 0 0">${isIOS()||isAndroid()?'Your phone':'Your browser'} will ask you to allow notifications. You can turn reminders off any time in Household.</p><button type="button" class="oblater" data-ob="later">Not now</button>`);
  o.onclick=async e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='later'){obClose();return}b.disabled=true;const m=await pushOn();obClose();note(m||'All set. Your first reminder comes within a few days.')}}
 const askAdd=()=>{const o=obShow(`${OI.home.replace('<svg','<svg class="obbig"')}<h2 id="cthT">Add Checked Twice to your Home Screen?</h2><p>Would you like to add Checked Twice as an app on your phone's Home Screen? It takes four taps.</p><button type="button" class="obgo" data-ob="go">Yes, show me how</button><button type="button" class="oblater" data-ob="later">Not now</button>`);
  o.onclick=e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='later')obClose();else setupStart()}};
 /* Runs once per app open, after the list shows. */
 /* The guided tour of the real buttons, once, after the phone setup: for a new account (first 2 days) and once for the owner. */
-function guideCheck(){if(ls('ct-guide')||!window.ctTour)return;if(!ADMIN&&!(Date.now()-Date.parse(USER&&USER.created_at||0)<1728e5))return;ls('ct-guide','1');ctTour.start()}
+function guideCheck(){if(ls('ct-tour:seen')||!window.ctTour)return;if(!ADMIN&&!(Date.now()-Date.parse(USER&&USER.created_at||0)<1728e5))return;ctTour.start()}
 const setupCheck=async()=>{if(await setupRun()!=='wait')guideCheck()};
 async function setupRun(){const sh=$('#cth');if(sh&&!sh.hidden){setTimeout(()=>setupCheck().catch(()=>{}),3000);return 'wait'}/* wait for list setup or any open sheet */
- if(ADMIN&&!ls('ct-tour')){ls('ct-tour','1');if(!ls('ct-a2hs'))ls('ct-a2hs',installed()?'done':'1');TOUR=1;setupStart();return}/* the owner sees the whole setup once (Jake, Dec 10) */
+ if(ADMIN&&!ls('ct-setup')){ls('ct-setup','1');if(!ls('ct-a2hs'))ls('ct-a2hs',installed()?'done':'1');TOUR=1;setupStart();return}/* the owner sees the whole setup once (Jake, Dec 10) */
  if(installed()){ls('ct-a2hs','done');
   if(!pushOK()||ls('ct-push-off'))return;
   if(Notification.permission==='granted'){if(!(await pushIsOn().catch(()=>true)))pushOn().catch(()=>{});return}

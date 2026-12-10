@@ -33,7 +33,7 @@ export function message(d: Due): string {
     `Santa's checking twice. ${s(d.open, "present")} you added ${d.open === 1 ? "isn't" : "aren't"} marked bought yet.`,
     who.length > 1 ? `${sleeps}. Still ${s(d.open, "present")} to tick off for ${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}.` : `The elves counted ${s(d.open, "present")} still to tick off. ${sleeps}.`,
   ];
-  return lines[d.days % lines.length];
+  return lines[((d.days % lines.length) + lines.length) % lines.length];
 }
 
 let server: webpush.ApplicationServer | null = null;
