@@ -857,7 +857,7 @@ function pOne(r,i){const btn=(d,l)=>`<button type="button" data-${d}="${i}">${l}
 /* The picker: the closest presents first (or one person's), each a tick; then New present for one or more people. */
 function pPick(i){const p=PR.pick;if(!p||p.i!==i)return'';const r=PR.rows[i],cs=avail(r),by=new Map(r.sc.map(o=>[o.k,o.s])),secs=[];for(const x of cs)if(!secs.some(s=>s.id===x.sid))secs.push({id:x.sid,n:x.sec,pp:x.pp});
  const best=cs.filter(x=>by.has(x.k)||p.ks.has(x.k)).sort((a,b)=>(by.get(b.k)||0)-(by.get(a.k)||0)).slice(0,6),list=p.who==='best'?best:cs.filter(x=>x.sid===p.who),chip=(d,v,l,c,on)=>`<button type="button"${c?` class="${c}"`:''} data-${d}="${esc(v)}" aria-pressed="${on}">${esc(l)}</button>`;
- return`<div class="cpp"><p class="cal">Which present is this?</p><div class="cafor">${best.length?chip('cpwho','best','Closest','',p.who==='best'):''}${secs.map(s=>chip('cpwho',s.id,s.n,s.pp,p.who===s.id)).join('')}</div>
+ return`<div class="cpp"><p class="cal">Tick each present this photo is for</p><div class="cafor">${best.length?chip('cpwho','best','Closest','',p.who==='best'):''}${secs.map(s=>chip('cpwho',s.id,s.n,s.pp,p.who===s.id)).join('')}</div>
 <div class="cpls">${list.map(x=>chip('cptk',x.k,(p.who==='best'?x.sec+': ':'')+x.name,'',p.ks.has(x.k))).join('')||'<p class="cal">No presents left here without a photo.</p>'}</div>
 <p class="cal">Or a new present for</p><div class="cafor">${padd().map(y=>chip('cpnp',y.id,y.n,y.pp,p.sids.has(y.id))).join('')}</div>
 ${p.sids.size?`<label class="cpnl">What is it?<input data-cpnm maxlength="120" value="${esc(p.nm)}"></label>`:''}<div class="cpb"><button type="button" class="cpy" data-cpdone>Done</button><button type="button" data-cpcl>Cancel</button></div></div>`}
