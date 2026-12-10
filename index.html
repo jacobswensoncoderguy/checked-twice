@@ -1062,7 +1062,7 @@ setTimeout(()=>{if(!window.CT&&!seen())when(()=>{if(!seen())start()})},1500);
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button type="button" class="x" id="dlgX" aria-label="Close">&#10005;</button></div><div id="dlgB"></div></div></div>
 
 <script src="supabase.js"></script>
-<script src="ct.js?v=20"></script>
+<script src="ct.js?v=21"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1289,7 +1289,7 @@ const secInfo={_shared:'<details class="info"><summary aria-label="About Shared 
 function wishTop(n){
  return `<div class="mywish"><p><b>Who can see my wishes:</b> everyone on this list.</p><p class="m">They see these under your name and can mark them bought. You never see what anyone buys or adds for you, so surprises stay surprises.</p>
  <p><button type="button" class="btn sm" data-act="share">Share my list</button></p>
- ${n?'':`<div class="hintbox"><b>Start here:</b> tap <b>+ Add a wish</b> below and type the first thing you'd like, with a link if you have one. Then tap <b>Share my list</b> to invite the people you want to see it.</div>`}</div>`}
+ ${n?'':`<div class="hintbox"><b>Start here:</b> tap <b>+ Add a wish</b> above and type the first thing you'd like, with a link if you have one. Then tap <b>Share my list</b> to invite the people you want to see it.</div>`}</div>`}
 /* A wish is a present for you alone; one for you and someone else is an ordinary present (Dec 9 review). */
 const solo=(it,pm,me)=>vf(it,pm).join()===me;
 function section(sec,pm){const all=rowsFor(sec,pm),rows=all.filter(r=>fits(r.it)),open=rows.filter(r=>!r.it.got[r.key]),done=rows.filter(r=>r.it.got[r.key]),p=pm[sec],pop=!p,mw=sec===MYP(),wl=mw?all.filter(r=>solo(r.it,pm,sec)):[];
@@ -1297,10 +1297,10 @@ function section(sec,pm){const all=rowsFor(sec,pm),rows=all.filter(r=>fits(r.it)
  const hint=pop?(!OPN[sec]?`${all.length} present${all.length===1?'':'s'} · ${money(got+wb)} · Open`:'Close'):(!OPN[sec]?'Show':'Hide');
  return `${pop&&OPN[sec]?`<div class="scrim" data-act="col" data-sec="${esc(sec)}"></div>`:''}<section class="band wrap boy${pop?' pop':''}${!OPN[sec]?' col':pop?' popsheet':''}" id="sec-${esc(sec)}" data-sec="${esc(sec)}">
  <h2><button type="button" class="tog" data-act="col" aria-expanded="${!OPN[sec]?'false':'true'}"><span class="chev" aria-hidden="true">&#9660;</span><span>${esc(secName(sec,pm))}</span>${mw?`<span class="gtag">${esc(p.name)}</span>`:p?`<span class="gtag">${GRPN[p.grp]||'Family'}${p.pv&&MODE==='cloud'?' · Only for my eyes':''}${!p.pv&&p.hf&&p.hf.length&&MODE==='cloud'?' · Hidden from '+esc(window.CT&&CT.memberName?CT.memberName(p.hf[0]):'a member'):''}</span>`:''}<span class="hint">${hint}</span></button>${mw?'':p?personInfo(p):secInfo[sec]}</h2>
- ${mw?wishTop(wl.length):p?`<p class="sub">${esc(ageSizes(p)||'No sizes yet')} · <button type="button" class="lnk" data-act="person" data-pid="${esc(sec)}">Edit</button></p>`:''}
+ ${mw?addForm(sec,pm)+wishTop(wl.length):p?`<p class="sub">${esc(ageSizes(p)||'No sizes yet')} · <button type="button" class="lnk" data-act="person" data-pid="${esc(sec)}">Edit</button></p>`:''}
  ${mw?(wl.length?`<p class="sum">${wl.length} wish${wl.length===1?'':'es'} · ${money(wl.reduce((a,r)=>a+(r.it.price||0),0))}</p>`:''):`<p class="sum">${sec==='_none'?`Not yet assigned: ${money(got+wb)}`:`Bought ${money(got)} · Will buy ${money(wb)} · Total ${money(got+wb)} (before tax)`}</p>${p&&p.lim!=null?limLine(p.lim,got,wb):''}`}
  <div>${mw?rows.map(r=>solo(r.it,pm,sec)?wishCard(r.it,r.key):r.it.got[r.key]?mini(r.it,r.key,pm):card(r.it,r.key,pm)).join(''):done.map(r=>mini(r.it,r.key,pm)).join('')+open.map(r=>card(r.it,r.key,pm)).join('')}${rows.length<all.length?`<p class="note">Showing ${rows.length} of ${all.length}. The totals count all of them.</p>`:''}${all.length||mw?'':'<p class="note">No presents yet.</p>'}</div>
- ${sec==='_none'?'':addForm(sec,pm)}
+ ${sec==='_none'||mw?'':addForm(sec,pm)}
  </section>`}
 /* Spending limit: bought plus still to buy, against the person's limit. Shared presents don't count toward it. */
 function limLeft(lim,t){return t>lim?money(t-lim)+' over':money(lim-t)+' left'}
