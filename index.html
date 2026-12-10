@@ -1178,6 +1178,9 @@ const ageSizes=p=>[p.age?'Age '+p.age:'',sizeLine(p)].filter(Boolean).join(' · 
 const sizeLine=p=>{const z=p.sizes,b=[];if(z.shirt)b.push('shirt '+z.shirt);if(z.pants)b.push('pants '+z.pants);if(z.shoe)b.push('shoes '+z.shoe);if(z.other)b.push(z.other);return b.length?'Sizes: '+b.join(' · '):''};
 /* My wishes (Dec 9): on a shared list, the person linked to this account. Their section comes first and is called My wishes. */
 const MYP=()=>{if(!SHARED())return'';const u=ME(),p=u&&S.people.find(x=>x.member===u);return p?p.id:''};
+/* Jake (Dec 10): what's left to buy, for the "I'm going out shopping" search in ct.js: not bought, not Won't, not your own wishes; favorites first. */
+window.shopRows=()=>{const pm=PM(),me=MYP(),seen=new Set(),o=[];for(const{it,key}of allRows(pm)){if(it.got[key]||it.d==='wont'||seen.has(it.id)||(me&&solo(it,pm,me)))continue;seen.add(it.id);
+ const f=vf(it,pm);o.push({name:it.name,brand:it.brand,color:it.color,star:it.star,r:rank(it),who:key!=='_'?pm[key].name:f.length?f.map(id=>pm[id].name).join(' + '):'Not assigned yet'})}return o.sort((a,b)=>a.r-b.r)};
 const secName=(s,pm)=>s===MYP()?'My wishes':s==='_shared'?'Shared presents':s==='_none'?'Assign to a person':(pm[s]?.name||'Someone');
 const whoLabel=(f,mode,pm)=>{if(!f.length)return'Not set';const n=f.map(id=>pm[id].name).join(' + ');return f.length>1?n+(mode==='each'?' (each gets one)':' (shared)'):n};
 
