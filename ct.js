@@ -500,7 +500,7 @@ const obClose=()=>{const s=$('#cth');if(s)s.hidden=true};
 /* Step 1: which device. */
 function setupStart(){const o=obShow(`${obDots(1,3)}<h2 id="cthT">Put Checked Twice on your phone</h2><p>It opens like an app and gives you a fun nudge before Christmas. Which device are you using?</p>
  <div class="obd"><button type="button" data-dv="ios">${OI.phone}iPhone</button><button type="button" data-dv="android">${OI.droid}Android</button><button type="button" data-dv="pc">${OI.pc}Computer</button></div><button type="button" class="oblater" data-ob="later">Maybe later</button>`);
- o.onclick=e=>{const b=e.target.closest('[data-dv],[data-ob]');if(!b)return;if(b.dataset.ob)return obClose();setupSteps(b.dataset.dv)}}
+ o.onclick=e=>{const b=e.target.closest('[data-dv],[data-ob]');if(!b)return;if(b.dataset.ob){TOUR=0;return obClose()}setupSteps(b.dataset.dv)}}
 /* Step 2: that device's steps, and only those. */
 function setupSteps(dv){const url=location.origin+location.pathname,here=dv==='ios'?isIOS():dv==='android'?isAndroid():!isIOS()&&!isAndroid();
  const li=(i,ic,t)=>`<li><span class="n">${i}</span>${ic}<span>${t}</span></li>`;let h,go='Done';
@@ -515,14 +515,18 @@ function setupSteps(dv){const url=location.origin+location.pathname,here=dv==='i
  o.onclick=async e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='back')return setupStart();
   if(go==='Copy link'){try{await navigator.clipboard.writeText(url);b.textContent='Copied. Now open Safari'}catch(x){b.textContent=url}return}
   if(BIP&&go!=='Done'){BIP.prompt();const r=await BIP.userChoice.catch(()=>({}));BIP=null;if(r.outcome==='accepted'){ls('ct-a2hs','done');obClose();note('Added. Open Checked Twice from your Home Screen.');return}return setupSteps(dv)}
-  obClose()}}
+  if(TOUR){TOUR=0;if(pushOK()&&!ls('ct-push-off'))return remindStep()}obClose()}}
 /* Step 3, in the installed app: reminders are on by default, and the phone needs one tap to allow them. */
 function remindStep(){const o=obShow(`${obDots(3,3)}${OI.bell.replace('<svg','<svg class="obbig"')}<h2 id="cthT">Reminders are on</h2><p>${PUSH_TXT}</p><button type="button" class="obgo" data-ob="go">Allow reminders</button><p class="m" style="margin:8px 0 0">Your phone will ask you to allow notifications. You can turn reminders off any time in Household.</p><button type="button" class="oblater" data-ob="later">Not now</button>`);
  o.onclick=async e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='later'){obClose();return}b.disabled=true;const m=await pushOn();obClose();note(m||'All set. Your first reminder comes within a few days.')}}
 const askAdd=()=>{const o=obShow(`${OI.home.replace('<svg','<svg class="obbig"')}<h2 id="cthT">Add Checked Twice to your Home Screen?</h2><p>Would you like to add Checked Twice as an app on your phone's Home Screen? It takes four taps.</p><button type="button" class="obgo" data-ob="go">Yes, show me how</button><button type="button" class="oblater" data-ob="later">Not now</button>`);
  o.onclick=e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='later')obClose();else setupStart()}};
 /* Runs once per app open, after the list shows. */
-async function setupCheck(){const sh=$('#cth');if(sh&&!sh.hidden){setTimeout(()=>setupCheck().catch(()=>{}),3000);return}/* wait for list setup or any open sheet */
+/* The guided tour of the real buttons, once, after the phone setup: for a new account (first 2 days) and once for the owner. */
+function guideCheck(){if(ls('ct-guide')||!window.ctTour)return;if(!ADMIN&&!(Date.now()-Date.parse(USER&&USER.created_at||0)<1728e5))return;ls('ct-guide','1');ctTour.start()}
+const setupCheck=async()=>{if(await setupRun()!=='wait')guideCheck()};
+async function setupRun(){const sh=$('#cth');if(sh&&!sh.hidden){setTimeout(()=>setupCheck().catch(()=>{}),3000);return 'wait'}/* wait for list setup or any open sheet */
+ if(ADMIN&&!ls('ct-tour')){ls('ct-tour','1');if(!ls('ct-a2hs'))ls('ct-a2hs',installed()?'done':'1');TOUR=1;setupStart();return}/* the owner sees the whole setup once (Jake, Dec 10) */
  if(installed()){ls('ct-a2hs','done');
   if(!pushOK()||ls('ct-push-off'))return;
   if(Notification.permission==='granted'){if(!(await pushIsOn().catch(()=>true)))pushOn().catch(()=>{});return}
@@ -533,7 +537,7 @@ async function setupCheck(){const sh=$('#cth');if(sh&&!sh.hidden){setTimeout(()=
  if(phone&&n<4){ls('ct-a2hs',String(n+1));askAdd()}}
 
 /* Owner-only Activity page. The server answers only the app's owner; everyone else never sees the button. */
-let ADMIN=false;
+let TOUR=0,ADMIN=false;
 async function activity(){const s=sheet('<h2 id="cthT">Activity</h2><p class="m">Loading…</p>').querySelector('.shp');
  const {data:d,error}=await sb.rpc('activity_report');
  if(error||!d){s.innerHTML=X+'<h2 id="cthT">Activity</h2><p class="err">Couldn\'t load activity. Try again.</p>';return}
@@ -552,7 +556,7 @@ async function start(session){
  try{await pickHousehold()}catch(e){gate(`<h1>Checked Twice</h1><p>Couldn't open your list: ${esc(e.message||e)}.</p><button class="btn" onclick="location.reload()">Try again</button> <button class="btn ghost" id="ctSo">Sign out</button>`);$('#ctSo').onclick=async()=>{await sb.auth.signOut();location.reload()};return}
  AI=await aiStatus()?SAMPLE:null;
  loadMembers().catch(()=>{});
- sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data}).catch(()=>{});setTimeout(()=>setupCheck().catch(()=>{}),1500);
+ sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data},()=>{}).then(()=>setTimeout(()=>setupCheck().catch(()=>{}),1500));
  ok()}
 let started=false;
 sb.auth.onAuthStateChange((ev,session)=>{
