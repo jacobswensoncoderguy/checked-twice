@@ -398,6 +398,10 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 .cpb .cpy{background:var(--pine);border-color:var(--pine);color:var(--bg)}
 .cpls{display:flex;flex-direction:column;gap:6px;margin:0 0 8px}
 .cpls button[aria-pressed=true]{border:2px solid var(--pine);background:var(--card);color:var(--ink)}
+.cpls button{display:flex;align-items:center;gap:10px}.cpls svg{flex:none;width:20px;height:20px;color:var(--pine)}.cpbx{flex:none;width:18px;height:18px;border:2px solid var(--line);border-radius:5px}
+.cpwf{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 10px;border-bottom:1px solid var(--line)}
+.cpwf button{min-height:40px;padding:0 10px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mute);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.cpwf button[aria-pressed=true]{border-bottom-color:var(--pine);color:var(--ink)}
 .cpp{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:14px}
 .cpnl{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;color:var(--mute)}
 .cpnl input{min-height:50px;border-radius:14px;border:1px solid var(--line);padding:0 14px;font:17px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);min-width:0}
@@ -853,13 +857,13 @@ function pOne(r,i){const btn=(d,l)=>`<button type="button" data-${d}="${i}">${l}
  if(!n)return{c:'unsure',b:'Which present is this?',d:(r.nm?'Looks like: '+r.nm+(r.pr!=null?', $'+r.pr.toFixed(2):'')+(r.bt?', bought':'')+'.':'I couldn\'t read this one.'),a:btn('cpch','Choose')+btn('cpsk','Skip')};
  const nb=xs.filter(x=>!x.got).length+r.sids.length;
  return{c:'set',b:xs.map(x=>x.sec+': '+x.name).concat(r.sids.map(s=>'New for '+pnm(s)+': '+r.nm)).join(' and '),
-  d:[r.f?'':'No photo will be saved.',r.bt&&nb?(n>1?'Each saved':'Saved')+' as bought'+$p+at+'.':'',r.bt&&nb<n?'Already bought, so its purchase stays as it is.':''].filter(Boolean).join(' '),a:btn('cpch','Change')+btn('cpsk','Skip')}}
+  d:[r.f?'':'No photo will be saved.',r.bt&&nb?'Will be saved as bought'+$p+at+(nb>1?', split between the '+nb:'')+'.':'',r.bt&&nb<n?'Already bought, so its purchase stays as it is.':''].filter(Boolean).join(' '),a:btn('cpch','Change')+btn('cpsk','Skip')}}
 /* The picker: the closest presents first (or one person's), each a tick; then New present for one or more people. */
 function pPick(i){const p=PR.pick;if(!p||p.i!==i)return'';const r=PR.rows[i],cs=avail(r),by=new Map(r.sc.map(o=>[o.k,o.s])),secs=[];for(const x of cs)if(!secs.some(s=>s.id===x.sid))secs.push({id:x.sid,n:x.sec,pp:x.pp});
  const best=cs.filter(x=>by.has(x.k)||p.ks.has(x.k)).sort((a,b)=>(by.get(b.k)||0)-(by.get(a.k)||0)).slice(0,6),list=p.who==='best'?best:cs.filter(x=>x.sid===p.who),chip=(d,v,l,c,on)=>`<button type="button"${c?` class="${c}"`:''} data-${d}="${esc(v)}" aria-pressed="${on}">${esc(l)}</button>`;
- return`<div class="cpp"><p class="cal">Tick each present this photo is for</p><div class="cafor">${best.length?chip('cpwho','best','Closest','',p.who==='best'):''}${secs.map(s=>chip('cpwho',s.id,s.n,s.pp,p.who===s.id)).join('')}</div>
-<div class="cpls">${list.map(x=>chip('cptk',x.k,(p.who==='best'?x.sec+': ':'')+x.name,'',p.ks.has(x.k))).join('')||'<p class="cal">No presents left here without a photo.</p>'}</div>
-<p class="cal">Or a new present for</p><div class="cafor">${padd().map(y=>chip('cpnp',y.id,y.n,y.pp,p.sids.has(y.id))).join('')}</div>
+ return`<div class="cpp"><p class="cal">Tick each present this photo is for</p><div class="cpwf" role="group" aria-label="Show presents for">${best.length?chip('cpwho','best','Closest','',p.who==='best'):''}${secs.map(s=>chip('cpwho',s.id,s.n,'',p.who===s.id)).join('')}</div>
+<div class="cpls">${list.map(x=>chip('cptk',x.k,(p.who==='best'?x.sec+': ':'')+x.name,'',p.ks.has(x.k)).replace('">',`">${p.ks.has(x.k)?IC.ok:'<i class="cpbx"></i>'}`)).join('')||'<p class="cal">No presents left here without a photo.</p>'}</div>
+<p class="cal">Or add it as a new present for</p><div class="cafor">${padd().map(y=>chip('cpnp',y.id,'+ '+y.n,y.pp,p.sids.has(y.id))).join('')}</div>
 ${p.sids.size?`<label class="cpnl">What is it?<input data-cpnm maxlength="120" value="${esc(p.nm)}"></label>`:''}<div class="cpb"><button type="button" class="cpy" data-cpdone>Done</button><button type="button" data-cpcl>Cancel</button></div></div>`}
 function drawPair(fx){if(!cbp||!PR)return;const rs=PR.rows,rd=rs.filter(r=>r.st==='read').length,go=rs.filter(r=>r.st==='ok'&&n2(r)).length,un=rs.filter(r=>r.st==='ok'&&!n2(r)).length;
  const st=rd?`Reading photo ${Math.min(PR.done+1,PR.n)} of ${PR.n}…`:PR.busy||`${go} ready to save${un?`, ${un} need${un===1?'s':''} you`:''}.`+(PR.over?' I took the first 20 photos.':'');
@@ -888,8 +892,8 @@ function onPair(e){if(!PR)return;if(e.target===cbp&&!PR.busy){closePair();return
 const phSrc=k=>{const e=find(k),i=e&&e.querySelector('.phb img');return i?i.getAttribute('src')||'':''};
 async function attach(k,f){const was=phSrc(k);if(!upOf(find(k)))return false;upload(k,f);return until(()=>{const s=phSrc(k);return!!s&&s!==was},25000)}
 /* A purchase is saved through the present's own Log purchase form, as if typed there (quiet: no follow-up note per present). */
-async function paid(k,r){const el=find(k),f=el&&el.querySelector('form.lpf[data-form="lp"],form.lpf[data-lp]');if(!f)return false;
- const set=(nm,v)=>{const e=f.elements[nm];if(e)e.value=v};if(r.pr!=null)set('price',r.pr.toFixed(2));if(r.so)set('store',r.so);const rc=f.elements.rc;if(rc&&r.src)try{const dt=new DataTransfer();dt.items.add(r.src);rc.files=dt.files}catch(e){}f.dataset.quiet='1';
+async function paid(k,r,pr){const el=find(k),f=el&&el.querySelector('form.lpf[data-form="lp"],form.lpf[data-lp]');if(!f)return false;
+ const set=(nm,v)=>{const e=f.elements[nm];if(e)e.value=v};if(pr!=null)set('price',pr);if(r.so)set('store',r.so);const rc=f.elements.rc;if(rc&&r.src)try{const dt=new DataTransfer();dt.items.add(r.src);rc.files=dt.files}catch(e){}f.dataset.quiet='1';
  if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
  return until(()=>{const e=find(k);return!!e&&e.matches('.bought,.done')},15000)}
 async function applyPair(){const P0=PR,todo=PR.rows.filter(r=>r.st==='ok'&&n2(r)),was=new Map();let ok=0,add=0,bad=0,bt=0,nb=0,n=0;PR.pick=null;
@@ -903,7 +907,9 @@ async function applyPair(){const P0=PR,todo=PR.rows.filter(r=>r.st==='ok'&&n2(r)
    if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
    let nk='';await until(()=>{const x=rows().find(y=>!before.has(y.k)&&(y.s.id||'')===sid);if(x)nk=x.k;return!!nk},15000);
    if(!nk){bad++;continue}add++;ks.push(nk);was.set(nk,{ph:false,got:false})}
-  for(const k of ks){const w=was.get(k)||{};if(r.f&&!w.ph){if(await attach(k,r.f))ok++;else bad++}PEND=null;if(r.bt&&!w.got){if(await paid(k,r))bt++;else nb++}}}}finally{delete H.dataset.batch}
+  /* One purchase price, split across the presents it is saved on, so Spent counts it once. */
+  const nbk=ks.filter(k=>!(was.get(k)||{}).got),c=r.pr!=null?Math.round(r.pr*100):null,sh=i=>c==null?null:((Math.floor(c/nbk.length)+(i<c%nbk.length?1:0))/100).toFixed(2);
+  for(const k of ks){const w=was.get(k)||{};if(r.f&&!w.ph){if(await attach(k,r.f))ok++;else bad++}PEND=null;if(r.bt&&!w.got){if(await paid(k,r,sh(nbk.indexOf(k))))bt++;else nb++}}}}finally{delete H.dataset.batch}
  if(PR!==P0)return;closePair();tick();say(([ok?`Saved ${ok} photo${ok===1?'':'s'}`:'',add?`added ${add} present${add===1?'':'s'}`:'',bt?`marked ${bt} bought`:''].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())||'Nothing saved')+(bad?`. ${bad} didn't save; add ${bad===1?'it':'them'} from the card.`:'.')+(nb?` ${nb} couldn't be marked bought; use Log purchase on ${nb===1?'it':'them'}.`:''))}
 
 const pick=l=>{for(const s of l){const e=$(s);if(e&&e.getClientRects().length)return e}for(const s of l){const e=$(s);if(e)return e}return null};
