@@ -177,7 +177,7 @@ async function writeItem(id,d){
   if(JSON.stringify(data).length>190000)throw Object.assign(new Error('too big'),{code:'quota_exceeded'});
   const {error}=await sb.from('items').upsert(row,{onConflict:'household_id,id'});
   if(error)throw errOf(error);
-  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:isMine?Object.keys(row.hides):old?.hx||[],hs:old?.hs||{},mine:isMine,cb:old?old.cb:USER.id});if(!exists)cache.mine.add(id)
+  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:isMine?Object.keys(row.hides):old?.hx||[],hs:old?.hs||{},mine:isMine,cb:old?old.cb:USER.id});if(!exists){cache.mine.add(id);/* the page drew it before the save; draw it again so its + Photo shows */setTimeout(emitItems,0)}
  }finally{busy.items--}}
 
 /* ---------- live updates ---------- */
