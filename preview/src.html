@@ -229,7 +229,7 @@ body.wiz .stick,body.wiz #main,body.wiz #review,body.wiz #deleted,body.wiz foote
 .tags{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}.t-star{background:#f7ecc9;color:#6b5100}.t-santa{background:#f6d6d3;color:#8a1c12}.t-white{background:#e3e8ef;color:#2b3a52}.t-fav{background:#e3efe7;color:#1e4a38}
 .tagset{border:0;padding:0;margin:0;display:flex;gap:12px;flex-wrap:wrap}.tagset legend{font-weight:600;font-size:13px;margin-bottom:4px}
 .flt{display:flex;gap:6px;overflow-x:auto;padding:6px 12px}.flt[hidden]{display:none}.flt button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:4px 10px;font:600 13px Inter,sans-serif;white-space:nowrap;cursor:pointer}.flt button.on{background:var(--pine);color:#fff;border-color:var(--pine)}
-.bpb{margin-top:4px;font-size:12.5px;line-height:1.45}.bpb .lbl{font-weight:600;color:var(--mute);margin-right:4px}
+.bpd>summary{font-size:13px;color:var(--ink);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bpd>summary b{color:var(--pine)}.bpb{margin-top:4px;font-size:12.5px;line-height:1.45}.bpb .lbl{font-weight:600;color:var(--mute);margin-right:4px}
 .bpb .shops{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.bpb .shops a{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:999px;text-decoration:none;background:var(--bg)}
 .fbp{display:inline-flex;align-items:center;text-decoration:none;font:600 13px Inter,sans-serif;min-height:32px;padding:0 12px;margin-top:4px;border:1.5px solid var(--pine);border-radius:999px;background:transparent;color:var(--pine);cursor:pointer}
 .fbp[disabled]{opacity:.6;cursor:default}
@@ -284,7 +284,7 @@ section.pop.col>.prog{display:none}
 /* What shows: one class per item that is turned off. Hiding only, never adding. */
 html.vh-price .item .price,html.vh-price .found .price,html.vh-price .ctile .cp,html.vh-price .cdk .cdp{display:none!important}
 html.vh-store .item .opt,html.vh-store .cdk .cds{display:none!important}
-html.vh-link .item a[href]:not([href^="/_blob/"]):not(.opt a){display:none!important}
+html.vh-link .item a[href]:not([href^="/_blob/"]):not(.opt a):not(.bpb a):not(.fbp){display:none!important}
 html.vh-link .item .opt a,html.vh-link .cdk .cds a{pointer-events:none;color:inherit;text-decoration:none}
 html.vh-size .item .size,html.vh-size .vsz,html.vh-size .cdk .cdz{display:none!important}
 html.vh-note .item .note,html.vh-note .cdk .cdn{display:none!important}
@@ -1200,9 +1200,9 @@ function shopLinks(b){const q=encodeURIComponent(b.q),L=[['Google Shopping','htt
  if(b.site)L.push([b.site,'https://www.google.com/search?q='+encodeURIComponent('site:'+b.site+' '+b.q)]);return L}
 function LIVE(f){const p=new URLSearchParams();for(const[k,v]of Object.entries(f))if(typeof v==='string'&&v.trim())p.set(k,v.trim().slice(0,k==='link'||k==='notes'?400:140));return'https://jacobswensoncoderguy.github.io/checked-twice/price.html?'+p}
 function bpBlock(it){const b=it.bp,busy=BPQ.has(it.id);let h='';
- if(b)h+=`<div class="bpb"><span class="lbl">Exact item</span>${esc(b.label||b.q)}${b.model?` <span class="note" style="display:inline">(model ${esc(b.model)})</span>`:''}${b.conf==='low'?' <span class="tag warn">best guess</span>':''}
+ if(b)h+=dk('bp|'+it.id,'Earlier store search',`<div class="bpb"><span class="lbl">Exact item</span>${esc(b.label||b.q)}${b.model?` <span class="note" style="display:inline">(model ${esc(b.model)})</span>`:''}${b.conf==='low'?' <span class="tag warn">best guess</span>':''}
  <div class="shops">${shopLinks(b).map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div>
- <div class="note">Store searches from an earlier check.${b.note?' '+esc(b.note):''}</div></div>`;
+ <div class="note">Store searches from an earlier check.${b.note?' '+esc(b.note):''}</div></div>`,'more bpd');
  h+=`<a class="fbp" href="${esc(LIVE({name:it.name,brand:it.brand,color:it.color,size:it.size,store:it.store,link:it.url,notes:it.note}))}" target="_blank" rel="noopener">Find best price</a> <span class="note" style="display:inline">opens today's prices in Checked Twice</span>`;
  return h}
 async function bestPrice(id){const it=S.items[id];if(!it||!bpOn()||BPQ.has(id))return;BPQ.add(id);render();
