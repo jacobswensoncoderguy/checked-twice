@@ -1383,11 +1383,11 @@ async function saveRc(id,k,d,own){if(MODE==='cloud')await PREF.collection('rc').
 /* A photo added to a bought present (its row, its card, or the step after marking it bought). Same shrink and size cap as Edit details. */
 document.addEventListener('change',async e=>{const t=e.target,id=t.dataset&&t.dataset.phup,f=t.files&&t.files[0];if(!id||!f)return;t.value='';if(!S.items[id])return;
  const pid=phSpot(id);if(!pid){toast('Only the person who marked this present bought can add its photo.',false);return}
- toast('Saving photo…',false);try{const d=await shrink(f);await savePh(pid,d);const v=Date.now();PHC.set(pid+':'+v,d);mutate(s=>{if(s.items[id])s.items[id][pid===id?'ph':'gph']=v},'Photo saved')}
+ toast('Saving photo…',false);try{const d=await shrink(f);await savePh(pid,d);const v=Date.now();PHC.set(pid+':'+v,d);mutate(s=>{if(s.items[id])s.items[id][pid===id?'ph':'gph']=v},'Photo saved',false)}
  catch(x){toast(x&&x.code==='refused'?'Only the person who marked this present bought can add its photo.':'Couldn\'t save that photo. Try a JPEG or PNG.',false)}});
 /* Remove photo deletes the stored picture too, so it can't be opened again. */
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-phrm]');if(!b)return;const id=b.dataset.phrm,pid=phSpot(id);if(!pid||!S.items[id])return;b.disabled=true;
- if(!await dropPh(pid)){b.disabled=false;toast('Couldn\'t remove the photo. Try again.',false);return}mutate(s=>{if(s.items[id])s.items[id][pid===id?'ph':'gph']=0},'Photo removed')});
+ if(!await dropPh(pid)){b.disabled=false;toast('Couldn\'t remove the photo. Try again.',false);return}mutate(s=>{if(s.items[id])s.items[id][pid===id?'ph':'gph']=0},'Photo removed',false)});
 const PHC=new Map(),phRef=id=>PREF.collection('ph').doc(id),PHRE=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 async function savePh(id,d){if(MODE==='cloud')await phRef(id).set({img:d,at:Date.now()});else localStorage.setItem(PK(id),d)}
 async function dropPh(id){try{if(MODE==='cloud')await phRef(id).delete();else localStorage.removeItem(PK(id));return true}catch(e){return false}}
