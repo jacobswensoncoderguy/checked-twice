@@ -977,7 +977,7 @@ if(document.readyState==='loading')addEventListener('DOMContentLoaded',mount);el
 (()=>{
 const KEY='ct-tour:seen',$=s=>document.querySelector(s),mark=()=>{try{localStorage.setItem(KEY,'1')}catch(e){}};
 const seen=()=>{try{return localStorage.getItem(KEY)==='1'}catch(e){return true}};
-const vis=el=>{if(!el)return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=='hidden'};
+const vis=el=>{if(!el||el.closest('details:not([open])')&&!el.closest('summary'))return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=='hidden'};
 const pick=l=>{for(const s of l)for(const el of document.querySelectorAll(s))if(vis(el))return el;return null};
 const STEPS=[
  {t:'Welcome to Checked Twice',p:'Here is a quick look at where everything is. It takes a minute, and you can skip any time.'},
@@ -1060,7 +1060,7 @@ setTimeout(()=>{if(!window.CT&&!seen())when(()=>{if(!seen())start()})},1500);
 </nav>
 </div>
 
-<main>
+<main id="main">
 <div class="band wrap" id="need">
  <details class="box">
   <summary>Need from you before ordering</summary>
