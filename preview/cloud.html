@@ -5,7 +5,7 @@
 (()=>{try{if(localStorage.getItem('ct-demo')!=='p17cloud'){localStorage.clear();localStorage.setItem('ct-demo','p17cloud');localStorage.setItem('giftlist-share-v1:anon',"{\"people\": [{\"id\": \"p1\", \"name\": \"Sam\", \"age\": \"\", \"note\": \"\", \"sizes\": {\"shirt\": \"M\", \"pants\": \"\", \"shoe\": \"\", \"other\": \"\"}, \"grp\": \"family\", \"ord\": 0}, {\"id\": \"p2\", \"name\": \"Riley\", \"age\": \"\", \"note\": \"\", \"sizes\": {\"shirt\": \"M\", \"pants\": \"\", \"shoe\": \"\", \"other\": \"\"}, \"grp\": \"family\", \"ord\": 1}, {\"id\": \"p3\", \"name\": \"Alex\", \"age\": \"\", \"note\": \"\", \"sizes\": {\"shirt\": \"L\", \"pants\": \"\", \"shoe\": \"\", \"other\": \"\"}, \"grp\": \"family\", \"ord\": 2}], \"tax\": 0, \"items\": {\"x1\": {\"name\": \"Oversized hoodie, black\", \"price\": 40, \"store\": \"Sample Shop\", \"url\": \"\", \"note\": \"\", \"size\": \"\", \"for\": [\"p1\"], \"mode\": \"shared\", \"d\": \"will\", \"got\": {}, \"t\": 1796847999999}, \"x2\": {\"name\": \"Wireless earbuds\", \"price\": 59, \"store\": \"Sample Shop\", \"url\": \"\", \"note\": \"\", \"size\": \"\", \"for\": [\"p2\"], \"mode\": \"shared\", \"d\": \"will\", \"got\": {}, \"t\": 1796847999998}, \"x3\": {\"name\": \"Graphic tee\", \"price\": 15, \"store\": \"Sample Store\", \"url\": \"\", \"note\": \"\", \"size\": \"\", \"for\": [\"p3\"], \"mode\": \"shared\", \"d\": \"will\", \"got\": {}, \"t\": 1796847999997}, \"x4\": {\"name\": \"Beanie\", \"price\": 15, \"store\": \"Sample Store\", \"url\": \"\", \"note\": \"\", \"size\": \"\", \"for\": [\"p2\"], \"mode\": \"shared\", \"d\": \"will\", \"got\": {}, \"t\": 1796847999996}}}");}}catch(e){}
 const RD={order:{"items": [{"name": "Oversized hoodie, black", "brand": "", "color": "Black", "price": 17.64, "store": "Sample Shop", "bought": true, "box": {"left": 0.033, "top": 0.092, "right": 0.322, "bottom": 0.308}}, {"name": "Wireless earbuds", "brand": "", "color": "White", "price": 49.99, "store": "Sample Shop", "bought": true, "box": {"left": 0.033, "top": 0.375, "right": 0.322, "bottom": 0.592}}, {"name": "Cross pendant necklace, silver", "brand": "", "color": "Silver", "price": 1.49, "store": "Sample Shop", "bought": true, "box": {"left": 0.033, "top": 0.658, "right": 0.322, "bottom": 0.875}}]},tie:{"items": [{"name": "Striped business tie, brown", "brand": "", "color": "Brown", "price": 3.1, "store": "Sample Shop", "bought": true, "box": {"left": 0.282, "top": 0.138, "right": 0.978, "bottom": 0.414}}]},receipt:{"items": [{"name": "Graphic tee", "brand": "", "color": "", "price": 15, "store": "Sample Store", "bought": true}, {"name": "Beanie", "brand": "", "color": "", "price": 15, "store": "Sample Store", "bought": true}]}};
 const dims=f=>new Promise(r=>{let u=f;if(f&&typeof f==='object'&&!(f instanceof Blob))u=f.data?('data:'+(f.mediaType||'image/png')+';base64,'+f.data):(f.url||'');else if(f instanceof Blob)u=URL.createObjectURL(f);const i=new Image();i.onload=()=>r([i.naturalWidth,i.naturalHeight]);i.onerror=()=>r([1,1]);i.src=u});
-const sample={limits:async()=>({images:{max:10}}),json:async(p,o)=>{await new Promise(r=>setTimeout(r,900));const [w,h]=await dims(o&&o.images&&o.images[0]);const a=w/h;return JSON.parse(JSON.stringify(a>2?RD.tie:a<.6?RD.receipt:RD.order))}};
+const sample={limits:async()=>({images:{max:10}}),json:async(p,o)=>{await new Promise(r=>setTimeout(r,900));const [w,h]=await dims(o&&o.images&&o.images[0]);const a=w/h;return JSON.parse(JSON.stringify(a>2?RD.tie:a<.6?RD.receipt:RD.order))}};sample.read=o=>sample.json('',o);
 const assets={upload:async f=>{const id='pv'+Math.random().toString(36).slice(2,12);const d=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});localStorage.setItem('pvb:'+id,d);return{id}},delete:async id=>{localStorage.removeItem('pvb:'+id)}};
 window.pvb=id=>localStorage.getItem('pvb:'+id)||'';
 window.claude={use:async n=>n==='sample'?sample:n==='assets'?assets:null};})();</script>
@@ -366,7 +366,7 @@ html.vc header h1{font-size:20px}
 .cwr .ctile{border-radius:12px;box-shadow:none}
 .cwr .cname{min-height:0;padding:5px 6px 7px;font-size:12px}
 .cwr .cname .cp{font-size:11px}
-.cwr .cph>button svg{width:24px;height:24px}
+.cwr .cph>.cpo svg{width:24px;height:24px}
 .cwr .cwrap b{display:none}
 .cdadd{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:10px 0 0;border:2px dashed var(--line);border-radius:14px;color:var(--pine);font:700 15px Inter,system-ui,sans-serif;cursor:pointer}
 .cdadd svg{width:22px;height:22px}
@@ -440,7 +440,7 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 /* Dec 9 (design lead): a name starts top-left, 22px up to 14 letters, 17px when longer, and stops at 3 lines with an ellipsis. The card grows to fit it, so nothing is cut off. */
 .cnm>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font:inherit}
 .cname .cbad{position:static;box-shadow:none;background:var(--line);padding:2px 8px;font-size:11px;margin-top:2px}
-.cph>button{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;height:100%;margin:0;padding:0;border:0;background:none;color:var(--mute);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.cph>.cpo{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;height:100%;margin:0;padding:0;border:0;background:none;color:var(--mute);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 .cph img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}
 .cph svg{width:40px;height:40px}
 .cbad{position:absolute;left:8px;top:8px;padding:4px 9px;border-radius:999px;background:var(--bg);color:var(--ink);font:700 12px Inter,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.18);pointer-events:none}
@@ -453,7 +453,7 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 /* Dec 9 (Jake): name cards short enough that 6 fit on a phone screen, or 8 when more than 6 are showing. Photo cards keep their size. */
 .cmain .ctile.nm .cph{aspect-ratio:auto;min-height:96px}
 .cmain.g8 .ctile.nm .cph{min-height:50px}
-.cmain .ctile.nm .cph>button{position:static;display:block;min-height:inherit}
+.cmain .ctile.nm .cph>.cpo{position:static;display:block;min-height:inherit}
 .cmain .ctile.nm .cnm{position:static;display:block;text-align:left;padding:12px 12px 4px}
 .cmain.g8 .ctile.nm .cnm{padding:8px 10px 2px}
 .cnm.cl{font-size:17px}
@@ -634,9 +634,9 @@ const wrapH=x=>`<span class="cwrap${x.ph&&on('photo')?' see':''}">${IC.bow}<b>Wr
 const fileIn=(cls,lab,name)=>`<label class="${cls}">${IC.cam}<span>${lab}</span><input type="file" accept="image/*" data-cup aria-label="${esc(lab+': '+name)}"></label>`;
 /* A present with no photo is a card in its person's color with its name set large. Add or Change photo lives in the full-screen view on every present the person may add a photo to, whatever What shows says: Photos only hides the pictures. */
 function phHtml(x,big){const p=on('photo')&&x.ph;
- if(p)return big?`<img alt="" src="${esc(x.ph)}">`:`<button type="button" data-copen tabindex="-1" aria-hidden="true"><img alt="" src="${esc(x.ph)}"></button>`;
+ if(p)return big?`<img alt="" src="${esc(x.ph)}">`:`<span class="cpo" data-copen aria-hidden="true"><img alt="" src="${esc(x.ph)}"></span>`;
  if(big)return `<span>${IC.gift}</span>`;
- return `<button type="button" data-copen tabindex="-1" aria-hidden="true"><span class="cnm${x.name.length>14?' cl':''}"><b>${esc(x.name)}</b></span></button>`}
+ return `<span class="cpo" data-copen aria-hidden="true"><span class="cnm${x.name.length>14?' cl':''}"><b>${esc(x.name)}</b></span></span>`}
 /* Rows layout: one present per line, its picture (or its person's color and initials, or its paper once wrapped), its name, then its price. */
 function row(x,st){return `<div class="ctile crw ${x.pp}${x.got?' got':''}${x.wont?' wont':''}" data-ck="${esc(x.k)}"><button type="button" class="cname" data-copen><span class="cth" aria-hidden="true">${on('photo')&&x.ph?`<img alt="" src="${esc(x.ph)}">`:x.got?'':`<b>${esc(ini(x.name,2))}</b>`}${x.got?wrapH(x):''}</span><span class="crt">${FIL?'':`<span class="cwho">${esc(x.sec)}</span>`}<span class="cn">${esc(x.name)}</span>${mks(x)}</span>${x.price?`<span class="cp">${esc(x.price)}</span>`:''}${st?`<span class="csr">, ${st}</span>`:''}</button></div>`}
 /* Favorite and tags (Dec 9): read from the page's row, shown small on cards and rows, set from the full-screen card. */
@@ -733,7 +733,7 @@ function onDeck(e){const b=e.target.closest('button');if(!b)return;
  if(b.dataset.cm){const x=ALL[idx(CUR)],el=x&&find(x.k),m=b.dataset.cm,c=el&&el.querySelector(m==='star'?'[data-ctl] [data-act=star]':`[data-ctl] [data-act=tag][data-tag="${cssq(m)}"]`);if(c)c.click();else say('That present changed. Have another look.');return}
  const a=b.dataset.ca;if(!a)return;const i=idx(CUR),x=ALL[i],nx=ALL.slice(i+1).find(y=>!y.got&&!y.wont&&!y.wish);
  if(a==='later'){if(nx){CUR=nx.k;UNDO=null;drawDeck()}else step(1);return}
- if(a==='phrm'){const el=find(x.k),c=el&&el.querySelector('[data-phrm]');if(c)c.click();else say('That present changed. Have another look.');return}
+ if(a==='phrm'){const el=find(x.k),c=el&&el.querySelector('[data-phrm]');if(c){c.dataset.sure='1';c.click()}else say('That present changed. Have another look.');return}
  if(a==='undo'){const u=UNDO;UNDO=null;if(u){press(u.k,u.back);CUR=u.k}tick();return}
  const back={buy:'unbuy',unbuy:'buy',wont:'will',will:'wont'}[a];
  if(!press(x.k,a)){say('That present changed. Have another look.');return}
@@ -853,17 +853,21 @@ async function openPair(fs){const over=fs.length>20;fs=fs.slice(0,20);
   if(b&&b.s>=.6&&(!c||b.s-c.s>=.2)&&!(used.get(b.x.k)>=b.s)){if(used.has(b.x.k)){const o=PR.rows.find(y=>y.k===b.x.k&&y.st==='sure');if(o)o.st='unsure',o.k=''}used.set(b.x.k,b.s);r.st='sure';r.k=b.x.k}else r.st='unsure'}
   drawPair()}}
 function closePair(){if(!cbp||cbp.hidden)return;cbp.hidden=true;PR=null;const f=cbp.__f;cbp.__f=null;if(f&&f.isConnected&&f.focus)f.focus()}
+/* Removing a photo can't be undone, so every Remove photo button (row or card) takes a second tap within 5 seconds. */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-phrm],[data-ca="phrm"]');if(!b||b.dataset.sure==='1')return;e.preventDefault();e.stopImmediatePropagation();
+ const t=b.textContent;b.dataset.sure='1';b.textContent='Tap again to remove';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent=t}},5000)},true);
 const xOf=k=>EVERY.find(x=>x.k===k),NOPH=' No photo will be saved for this one.';
-const buyTx=(r,x)=>r.bt&&!(x&&x.got)?(' Will be saved as bought'+(r.pr!=null?' for $'+r.pr.toFixed(2):'')+(r.so?' at '+r.so:'')).replace(/\.?$/,'.'):'';
+/* got: bought before Confirm pairing (frozen while it saves, so rows don't flip mid-save). */
+const hadB=(r,x)=>r.had??!!(x&&x.got),buyTx=(r,x)=>r.bt&&!hadB(r,x)?(' Will be saved as bought'+(r.pr!=null?' for $'+r.pr.toFixed(2):'')+(r.so?' at '+r.so:'')).replace(/\.?$/,'.'):'';
 function pLine(r,i){const x=r.k&&xOf(r.k),btn=(d,l,c)=>`<button type="button" data-${d}="${i}"${c?' class="'+c+'"':''}>${l}</button>`,o=pOne(r,i,x,btn);
  if(r.st==='read'||r.st==='skip')return o;o.a+=(r.src&&r.f!==r.src?btn('cpwh','Use whole picture'):'')+(r.f?btn('cpnp','No photo'):'');return o}
 function pOne(r,i,x,btn){
  if(r.st==='read')return{b:'Reading…',d:'',a:''};
  if(r.st==='skip')return{b:'Skipped',d:'This photo won\'t be saved.',a:btn('cpun','Undo')};
  if(r.st==='new'){const w=padd().find(y=>y.id===r.sid);return{b:'New present for '+(w?w.n:'')+': '+r.nm,d:(r.bt?buyTx(r).trim():'Added as a present to get.')+(r.f?'':NOPH),a:btn('cpas','Change')+btn('cpsk','Skip')}}
- if(r.st==='sure'&&x)return{b:x.sec+': '+x.name,d:(r.f?(x.ph?'Matched. Replaces its photo.':'Matched.'):'Matched.'+NOPH)+buyTx(r,x)+(r.bt&&x.got?' Already bought, so its purchase stays as it is.':''),a:btn('cpas','Change')+btn('cpsk','Skip')};
+ if(r.st==='sure'&&x)return{b:x.sec+': '+x.name,d:(r.f?(x.ph?'Matched. Replaces its photo.':'Matched.'):'Matched.'+NOPH)+buyTx(r,x)+(r.bt&&hadB(r,x)?' Already bought, so its purchase stays as it is.':''),a:btn('cpas','Change')+btn('cpsk','Skip')};
  const alt=r.alt.map(xOf).filter(Boolean);
- return{b:'Not sure which present',d:(r.nm?'Looks like: '+r.nm+(r.pr!=null?', $'+r.pr.toFixed(2):''):'I couldn\'t read this one.')+(r.bt?' Bought.':'')+(r.f?'':NOPH),a:alt.map(y=>`<button type="button" data-cpk="${i}" data-k="${esc(y.k)}">${esc(y.sec+': '+y.name)}</button>`).join('')+btn('cpnw','Add as new present')+btn('cpas','Assign to…')+btn('cpsk','Skip')}}
+ return{b:'Not sure which present',d:(r.nm?'Looks like: '+r.nm+(r.pr!=null?', $'+r.pr.toFixed(2):'')+(r.bt?', bought':'')+'.':'I couldn\'t read this one.')+(r.f?'':NOPH),a:alt.map(y=>`<button type="button" data-cpk="${i}" data-k="${esc(y.k)}">${esc(y.sec+': '+y.name)}</button>`).join('')+btn('cpnw','Add as new present')+btn('cpas','Assign to…')+btn('cpsk','Skip')}}
 const pRest=()=>PR.rows.filter(r=>r.st==='unsure'&&r.nm);
 function pPick(i){const p=PR.pick;if(!p||p.i!==i)return'';
  if(p.m==='new'||p.m==='all'){const a=padd();return`<div class="cpp"><p class="cal">Add as a new present for</p><div class="cafor">${a.map(y=>`<button type="button" class="${y.pp}" data-cpsid="${esc(y.id)}" aria-pressed="${y.id===p.sid}">${esc(y.n)}</button>`).join('')}</div>
@@ -871,8 +875,8 @@ ${p.m==='all'?'':`<label class="cpnl">What is it?<input data-cpnm maxlength="120
  const cs=cands(PR.rows[i]&&PR.rows[i].bt),secs=[];for(const x of cs)if(!secs.some(s=>s.id===x.sid))secs.push({id:x.sid,n:x.sec,pp:x.pp});
  return`<div class="cpp"><p class="cal">Assign to</p><div class="cafor">${secs.map(s=>`<button type="button" class="${s.pp}" data-cpsid="${esc(s.id)}" aria-pressed="${s.id===p.sid}">${esc(s.n)}</button>`).join('')}</div>
 ${p.sid?`<div class="cpls">${cs.filter(x=>x.sid===p.sid).map(x=>`<button type="button" data-cpk="${i}" data-k="${esc(x.k)}">${esc(x.name)}${x.ph?'<small>Has a photo</small>':''}</button>`).join('')}</div>`:''}<div class="cpb"><button type="button" data-cpcl>Cancel</button></div></div>`}
-function drawPair(fx){if(!cbp||!PR)return;const rs=PR.rows,rd=rs.filter(r=>r.st==='read').length,sure=rs.filter(r=>r.st==='sure').length,un=rs.filter(r=>r.st==='unsure').length;
- const st=rd?`Reading photo ${Math.min(PR.done+1,PR.n)} of ${PR.n}…`:PR.busy?PR.busy:`${sure} matched${un?`, ${un} need${un===1?'s':''} you`:''}.`+(PR.over?' I took the first 20 photos.':'');
+function drawPair(fx){if(!cbp||!PR)return;const rs=PR.rows,rd=rs.filter(r=>r.st==='read').length,sure=rs.filter(r=>r.st==='sure').length,nw=rs.filter(r=>r.st==='new').length,un=rs.filter(r=>r.st==='unsure').length;
+ const st=rd?`Reading photo ${Math.min(PR.done+1,PR.n)} of ${PR.n}…`:PR.busy?PR.busy:`${[sure?sure+' matched':'',nw?nw+' new':''].filter(Boolean).join(', ')||'Nothing matched yet'}${un?`, ${un} need${un===1?'s':''} you`:''}.`+(PR.over?' I took the first 20 photos.':'');
  const plan=rs.map(r=>{const x=r.k&&xOf(r.k),bt=esc(buyTx(r,x).replace(/^ Will be saved as bought/,', bought').replace(/\.$/,''));return r.st==='sure'&&x?`<li>${esc(r.lb)} goes on ${esc(x.sec+': '+x.name)}${r.f?(x.ph?' (replaces its photo)':''):' (no photo)'}${bt}</li>`:r.st==='new'?`<li>${esc(r.lb)} becomes a new present for ${esc((padd().find(y=>y.id===r.sid)||{}).n||'')}: ${esc(r.nm)}${r.f?'':' (no photo)'}${bt}</li>`:`<li>${esc(r.lb)} is not saved</li>`}).join('');
  cbp.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="cbpH"><div class="cah"><h2 id="cbpH">${PR.conf?'Confirm pairing':'Add photos'}</h2>${PR.busy?'':`<button type="button" data-cpx aria-label="Close">${IC.x}</button>`}</div>
 ${PR.conf?`<p>Nothing is saved until you confirm.</p><ul class="cpc">${plan}</ul><div class="cpb cpf"><button type="button" class="cpy" data-cpok>Confirm pairing</button><button type="button" data-cpbk>Go back</button></div>`:
@@ -908,7 +912,10 @@ async function paid(k,r){const el=find(k),f=el&&el.querySelector('form.lpf[data-
  const set=(nm,v)=>{const e=f.elements[nm];if(e)e.value=v};if(r.pr!=null)set('price',r.pr.toFixed(2));if(r.so)set('store',r.so);const rc=f.elements.rc;if(rc&&r.src)try{const dt=new DataTransfer();dt.items.add(r.src);rc.files=dt.files}catch(e){}f.dataset.quiet='1';
  if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
  return until(()=>{const e=find(k);return!!e&&e.matches('.bought,.done')},15000)}
-async function applyPair(){const P0=PR,todo=PR.rows.filter(r=>r.st==='sure'||r.st==='new');let ok=0,add=0,bad=0,got=0,nb=0,n=0;PR.conf=false;
+async function applyPair(){const P0=PR,todo=PR.rows.filter(r=>r.st==='sure'||r.st==='new');let ok=0,add=0,bad=0,bt=0,nb=0,n=0;PR.conf=false;
+ for(const r of todo){const x=r.st==='sure'&&xOf(r.k);r.had=!!(x&&x.got)}
+ /* One message for the whole batch: the page's own per-present notes (and their Undo) stay quiet until it ends. */
+ const H=document.documentElement;H.dataset.batch='1';const t0=$('#toast');if(t0)t0.hidden=true;try{
  for(const r of todo){if(PR!==P0)return;PR.busy=`Saving ${++n} of ${todo.length}…`;drawPair();
   if(r.st==='new'){const f=adderForm(r.sid);if(!f){bad++;continue}const before=new Set(rows().map(x=>x.k));
    const set=(nm,v)=>{const e=f.elements[nm];if(e)e.value=v};set('name',r.nm);set('price',r.pr!=null?r.pr.toFixed(2):'');set('url','');set('store',r.so||'');set('brand',r.br||'');set('color',r.co||'');set('status','will');
@@ -916,10 +923,9 @@ async function applyPair(){const P0=PR,todo=PR.rows.filter(r=>r.st==='sure'||r.s
    if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
    let nk='';await until(()=>{const x=rows().find(y=>!before.has(y.k)&&(y.s.id||'')===r.sid);if(x)nk=x.k;return!!nk},15000);
    if(!nk){bad++;continue}add++;r.k=nk}
-  const e0=r.st==='sure'&&find(r.k),had=!!e0&&e0.matches('.bought,.done');
   if(r.f){if(await attach(r.k,r.f))ok++;else bad++}PEND=null;
-  if(r.bt&&!had){if(await paid(r.k,r))got++;else nb++}}
- if(PR!==P0)return;closePair();tick();say(`Saved ${ok} photo${ok===1?'':'s'}`+(add?`, added ${add} present${add===1?'':'s'}`:'')+(got?`, marked ${got} bought`:'')+(bad?`. ${bad} didn't save; add ${bad===1?'it':'them'} from the card.`:'.')+(nb?` ${nb} couldn't be marked bought; use Log purchase on ${nb===1?'it':'them'}.`:''))}
+  if(r.bt&&!r.had){if(await paid(r.k,r))bt++;else nb++}}}finally{delete H.dataset.batch}
+ if(PR!==P0)return;closePair();tick();say(([ok?`Saved ${ok} photo${ok===1?'':'s'}`:'',add?`added ${add} present${add===1?'':'s'}`:'',bt?`marked ${bt} bought`:''].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())||'Nothing saved')+(bad?`. ${bad} didn't save; add ${bad===1?'it':'them'} from the card.`:'.')+(nb?` ${nb} couldn't be marked bought; use Log purchase on ${nb===1?'it':'them'}.`:''))}
 
 const pick=l=>{for(const s of l){const e=$(s);if(e&&e.getClientRects().length)return e}for(const s of l){const e=$(s);if(e)return e}return null};
 const B=[['list','List',IC.list],
@@ -1091,7 +1097,7 @@ function toLocal(why){if(MODE==='local')return;for(const u of UNSUB)try{u()}catc
 
 /* ---------- undo ---------- */
 const UNDO=[];let tT=0;
-function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#undo').hidden=!canUndo||!UNDO.length;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>$('#toast').hidden=true,8000)}
+function toast(msg,canUndo){if(document.documentElement.dataset.batch)return;$('#tmsg').textContent=msg;$('#undo').hidden=!canUndo||!UNDO.length;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>$('#toast').hidden=true,8000)}
 const RO=()=>MODE==='cloud'&&!!(window.CT&&CT.list&&CT.list().archived);
 function mutate(fn,msg,undoable=true){if(!READY)return false;if(RO()){render();toast('This list is archived, so nothing can be changed. Its owner can bring it back from Your lists.',false);return false}const before=JSON.stringify(S);fn(S);if(JSON.stringify(S)===before)return false;
  if(undoable){UNDO.push(diffOf(JSON.parse(before),S));if(UNDO.length>30)UNDO.shift()}persist();render();if(msg)toast(msg,undoable);return true}
