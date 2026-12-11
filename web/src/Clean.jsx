@@ -161,7 +161,7 @@ export function Every() {
 /* After a purchase: add a photo of what was bought? The purchase is already saved; No photo needed closes it. */
 export function BuyFlow({ S }) {
   const c = useC(), b = c.buy, it = b && S.items[b.id], [e, setE] = useState(''), [busy, setBusy] = useState(false), ref = useRef(null)
-  useEffect(() => { setE(''); ref.current?.focus() }, [b?.step, b?.id])
+  useEffect(() => { setE(''); ref.current?.focus(); ref.current?.select?.() }, [b?.step, b?.id]) // the price is selected, so typing replaces it
   useEffect(() => { if (b && (!it || it.got[b.k])) endBuy(false) })
   if (!b || !it) return null
   const pre = b.pre, price0 = pre?.price ?? it.price, store0 = pre ? pre.store : it.store
