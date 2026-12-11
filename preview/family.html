@@ -570,6 +570,7 @@ html.vc .rdnav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;gr
 .item.u{padding-right:40px}
 .item>.del{min-width:36px;min-height:36px;display:grid;place-items:center;color:var(--mute)}.item>.del svg{width:20px;height:20px}
 /* Taylor (Dec 11): sort button on each list, its menu, group labels, and the one confirm box every app uses */
+section.col h2 .srt{display:none}
 .srt{flex:none;width:40px;height:40px;min-height:40px;display:inline-grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--pine);cursor:pointer;padding:0;margin-left:6px}
 .srt svg{width:20px;height:20px}
 .ctsp{position:absolute;z-index:60;width:250px;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:8px}
@@ -1435,7 +1436,7 @@ const SO=window.ctSort,nmOf=r=>r[2],srt=(rows,draw)=>SO?SO.list(rows,nmOf,pr,dra
 document.addEventListener('ctsort',()=>render());
 const render=()=>{for(const b of ['h','f','o','l','a','x']){const ss=allS().filter(r=>own(r)===b),el=document.getElementById('list-'+b),h=el.closest('section')?.querySelector('h2');
  el.innerHTML=srt(ss.filter(r=>!isGot(r[1])),card)+az([...ss.filter(r=>isGot(r[1])),...allB().filter(r=>own(r)===b)],r=>r.length>7?paidS(r):paidB(r)).map(r=>mini(r,r.length>7?'s':'b')).join('');
- if(h&&SO&&!h.querySelector('[data-ctsort]'))(h.querySelector('details.info')||h.lastChild).insertAdjacentHTML(h.querySelector('details.info')?'beforebegin':'afterend',SO.btn())}
+ const sb=h&&h.querySelector('[data-ctsort]'),many=ss.filter(r=>!isGot(r[1])).length>1;if(sb&&!many)sb.remove();else if(h&&SO&&many&&!sb)(h.querySelector('details.info')||h.lastChild).insertAdjacentHTML(h.querySelector('details.info')?'beforebegin':'afterend',SO.btn())}
  for(const b of BOYS)document.getElementById('sz-'+b).textContent=sizeLine(b);
  const gone=goneRows(),mine=gone.filter(byMe),pg=PURGE==='*'?mine:gone.filter(r=>r[1]===PURGE);if(PURGE&&!pg.length)PURGE=null;
  document.getElementById('deleted').hidden=!gone.length;
