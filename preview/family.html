@@ -1261,7 +1261,7 @@ const P0={};for(const r of S)if(P0[r[1]])r[9]=P0[r[1]];
 // bought: boy,id,name,store,pre-tax price,note
 const B=[
 ['h','hb1','Knit sweater, grey L','Sample Store',25,'']];
-const SPENT=25,CAR=500,TAX=.06;
+const SPENT=26.5,CAR=500,TAX=.06;
 const K='boys-gifts-v1';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
 /* Dec 9: the shared list lives in the db collection 'list', one doc per item, so everyone with edit access (Taylor and Casey) sees and edits the same list. Browser storage is only a cache. */
 const sid=k=>String(k).replace(/[^A-Za-z0-9_]/g,c=>'-'+c.charCodeAt(0).toString(16));
