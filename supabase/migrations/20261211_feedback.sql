@@ -3,7 +3,7 @@
 create table if not exists public.feedback (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  user_id uuid not null default auth.uid() references auth.users(id) on delete set null,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   household uuid references public.households(id) on delete set null,
   name text check (length(name) <= 80),
   kind text not null check (kind in ('problem', 'idea')),
