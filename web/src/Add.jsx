@@ -3,6 +3,7 @@ import { useState, useSyncExternalStore, useEffect } from 'react'
 import { Check, Camera, ClipboardList, FileText } from 'lucide-react'
 import { Button, Dialog, Input, cn } from './components/ui'
 import { getS, mutate, toast, shared } from './store'
+import { say, Stuck } from './oops'
 import { PM, live, vf, keysOf, fixI, num, nid, https, str, nameOf, rowsFor } from './model'
 import { wizAdded } from './Setup'
 import { readAI, aiErr, useAI, canPhoto, phOf, addPhoto, saveRc } from './services'
@@ -70,7 +71,7 @@ async function read(o, def, then) {
   const S = getS(), pm = PM(S), forced = def && !def.startsWith('_') ? pm[def]?.name : ''
   try { const r = await readAI({ ...o, forced, def, signal: ctl.signal }); if (!r || !Array.isArray(r.items)) throw { code: 'invalid_json' }
     const e = toReview(cleanAI(r), def, o.images ? 'photo' : 'claude', { last: o, def }); if (e) set({ ...A, busy: false, err: e }) }
-  catch (x) { const c = x?.code, m = aiErr(c); if (o.text && c !== 'cancelled') { const e = toReview(parseText(o.text, S), def, 'fallback', { why: m, def }); if (e) set({ ...A, busy: false, err: e }) } else set({ ...A, busy: false, err: m }) }
+  catch (x) { const c = x?.code, m = aiErr(c) || say(x, 'read it'); if (o.text && c !== 'cancelled') { const e = toReview(parseText(o.text, S), def, 'fallback', { why: m, def }); if (e) set({ ...A, busy: false, err: e }) } else set({ ...A, busy: false, err: m }) }
 }
 
 function RecipSel({ value, onChange, ai }) {
@@ -83,7 +84,7 @@ function RecipSel({ value, onChange, ai }) {
 }
 function Paste({ a }) {
   const ai = useAI(), [t, setT] = useState(''), [def, setDef] = useState(a.sec.startsWith('_') && a.sec !== '_shared' ? '' : a.sec), [useC, setUseC] = useState(true)
-  const go = () => { const x = t.trim().slice(0, MAXT); if (!x) return set({ ...A, err: 'Paste a list first.' }); if (ai.on && useC) read({ text: x }, def); else { const e = toReview(parseText(x, getS()), def, 'text', { def }); if (e) set({ ...A, err: e }) } }
+  const go = () => { const x = t.trim().slice(0, MAXT); if (!x) return set({ ...A, err: 'Paste or type your list in the box first.' }); if (ai.on && useC) read({ text: x }, def); else { const e = toReview(parseText(x, getS()), def, 'text', { def }); if (e) set({ ...A, err: e }) } }
   return <div className="flex flex-col gap-3">
     <p>One present per line. Prices like $25, https links and the word <b>bought</b> are picked up. To switch person, put a name on its own line, like <b>Sam:</b></p>
     <p className="text-sm text-mute">In Notes, open the list, select all, copy, then paste here. Or pick a saved text file.</p>
@@ -94,7 +95,7 @@ function Paste({ a }) {
     <Busy a={a} /><div className="flex flex-wrap items-center gap-2"><Button disabled={a.busy} onClick={go}>Read list</Button></div>
   </div>
 }
-const Busy = ({ a }) => <>{a.busy && <p className="text-mute" role="status">Claude is reading it. This can take up to a minute. <Button variant="link" onClick={() => a.ctl?.abort()}>Stop</Button></p>}<p role="alert" className="text-sm font-semibold text-bad">{a.err}</p></>
+const Busy = ({ a }) => <>{a.busy && <p className="text-mute" role="status">Claude is reading it. This can take up to a minute. <Button variant="link" onClick={() => a.ctl?.abort()}>Stop</Button></p>}{a.err !== 'Stopped.' ? <Stuck msg={a.err} /> : <p className="text-sm text-mute">{a.err}</p>}</>
 
 function Review({ a }) {
   const S = getS(), [rows, setRows] = useState(a.rows), [news, setNews] = useState(a.news), [sz, setSz] = useState(a.sizes), [e, setE] = useState(''), [np, setNp] = useState(null)

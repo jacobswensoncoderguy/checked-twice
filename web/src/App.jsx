@@ -16,6 +16,7 @@ import { useView, on } from './view'
 import { SantaBtn, SantaBar, SantaDlg, useMySanta } from './Santa'
 import { purgeFiles } from './services'
 import { Feedback } from './Feedback'
+import { canTell, tell, say, Stuck, badField } from './oops'
 import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank, bdOk, soonBdays, nextBd } from './model'
 
 const FILTERS = [['', 'All'], ['star', 'Favorites'], ...TAGS]
@@ -35,7 +36,7 @@ const HOW = ['Your household shares this list. Use Household and sharing to invi
   'Find best price shows the lowest prices found for the exact item, with I bought it here to log a purchase at that store.', 'Prices are what you or Claude entered. Claude buys nothing.']
 
 export default function App() {
-  const { S, ready, mode, why, save, toast, canUndo } = useApp(), pm = PM(S), [, tick] = useState(0)
+  const { S, ready, mode, why, save, toast, canUndo, help } = useApp(), pm = PM(S), [, tick] = useState(0)
   const [filt, setFilt] = useState(''), [openSecs, setOpenSecs] = useState({}), [person, setPerson] = useState(null)
   const wz = useWiz(), myP = myId(S), CT = mode === 'cloud' ? window.CT : null, V = useView(), clean = V.v === 'clean'
   const ssTo = useMySanta(S, myP)
@@ -54,7 +55,7 @@ export default function App() {
   const gone = Object.values(S.items).filter(it => it.gone).sort((a, b) => b.gone - a.gone)
   const anyT = live(S).some(it => it.star || it.tags.length), ro = !!CT?.list?.()?.archived
   const setOpen = s => setOpenSecs(o => ({ ...o, [s]: !o[s] })), openSec = s => setOpenSecs(o => ({ ...o, [s]: 1 }))
-  const saveMsg = { busy: 'Saving…', err: "Last change didn't save. Check your connection and try again.", quota: 'Storage is full: delete some presents or receipt photos.', full: "This browser's storage is full." }[save]
+  const saveMsg = { busy: 'Saving…', err: "Last change didn't save yet: you're offline or the connection dropped. It keeps trying; check your Wi-Fi or signal.", quota: 'This list is out of room: delete a few old presents or receipt photos.', full: "This browser's storage is full: delete a few old presents or receipt photos, or free up space on this phone." }[save]
   const w = CT ? CT.where() : { h: mode === 'demo' ? 'Sample list' : mode === 'local' ? 'Saved in this browser only' : !ready ? 'Opening your list…' : fam ? 'Shared with everyone who opens this link' : 'Saved to your Claude account', m: mode === 'local' ? (why === 'nowrite' ? "Your account can't save to this list, so " : '') + 'your list stays in this browser on this device. Other people who open the link start their own empty list.' : !ready ? '' : fam ? 'Everyone with the link sees the same list. People and presents marked Only for my eyes stay yours.' : "It's there on any device you sign in on. Other people who open this link start their own empty list and can't see yours." }
   const x = CT?.exchange?.(), xk = [x?.ss && 'Secret Santa', x?.we && 'White Elephant'].filter(Boolean)
   const xs = clean && ready ? presents(S, pm, secs, myP, filt, ro) : []
@@ -117,19 +118,19 @@ export default function App() {
     {clean && <><Deck /><Every /><AddSheet adders={adders} S={S} /><BottomBar onFind={onFind} onAdd={() => adders.length ? openSheet() : openAdd('')} /></>}</>}
     <PersonDlg pid={person} S={S} close={() => setPerson(null)} />
     <BuyFlow S={S} /><SantaDlg S={S} myP={myP} /><Ask /><AddDlg /><ShareSheet /><div id="ov" hidden />
-    {ready && !wz && <Feedback name={pm[myP]?.name || CT?.memberName?.(CT.uid()) || ''} lift={clean} />}
+    {ready && <Feedback name={pm[myP]?.name || CT?.memberName?.(CT.uid()) || ''} lift={clean} show={!wz} />}
     <AnimatePresence>{toast && <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} role="status"
       className="ctoast fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-xl bg-ink px-4 py-3 text-bg shadow-xl">
-      <span className="flex-1">{toast}</span>{canUndo && <Button size="sm" variant="ghost" className="shrink-0 whitespace-nowrap border-bg/40 text-bg" onClick={() => { undoLast() }}><Undo2 size={16} />Undo</Button>}</motion.div>}</AnimatePresence>
+      <span className="flex-1">{toast}{help && canTell() && <> <button type="button" className="font-semibold text-gold underline" onClick={() => { hideToast(); tell(toast) }}>Still stuck? Tell us</button></>}</span>{canUndo && <Button size="sm" variant="ghost" className="shrink-0 whitespace-nowrap border-bg/40 text-bg" onClick={() => { undoLast() }}><Undo2 size={16} />Undo</Button>}</motion.div>}</AnimatePresence>
   </>
 }
 /* One-line bar (Dec 10): add yourself to this list to keep your own wishes on it. */
 function AddMe() {
   const [e, setE] = useState(''), [busy, setBusy] = useState(false)
   return <div id="addme" className={cn(W, 'mb-3 rounded-xl border border-line bg-card px-3 py-1')}><Opener k="mywish" label={<span className="inline-flex items-center gap-1"><Plus size={18} />Add your own wish list</span>}>{() =>
-    <form noValidate className="flex flex-wrap items-center gap-2" onSubmit={async ev => { ev.preventDefault(); const nm = ev.target.elements.name.value.trim(); if (!nm) return setE('Type your name first.'); setBusy(true)
-      try { await window.CT.addMe(nm); hint('Added you. Now add your first wish under My wishes.') } catch (x) { setBusy(false); setE("Couldn't add you. Try again.") } }}>
-      <Input name="name" maxLength={40} placeholder="Your name" aria-label="Your name" autoComplete="given-name" className="w-48" /><Button size="sm" type="submit" disabled={busy}>Add me</Button><span role="alert" className="w-full text-sm font-semibold text-bad">{e}</span>
+    <form noValidate className="flex flex-wrap items-center gap-2" onSubmit={async ev => { ev.preventDefault(); const nm = ev.target.elements.name.value.trim(); if (!nm) return badField(ev.target, 'name', setE, 'Type your name in the box first.'); setBusy(true)
+      try { await window.CT.addMe(nm); hint('Added you. Now add your first wish under My wishes.') } catch (x) { setBusy(false); setE(say(x, 'add you')) } }}>
+      <Input name="name" maxLength={40} placeholder="Your name" aria-label="Your name" autoComplete="given-name" className="w-48" /><Button size="sm" type="submit" disabled={busy}>Add me</Button><Stuck msg={e} className="w-full" />
       <p className="w-full text-sm text-mute">Everyone else sees your wishes. You never see what they buy you.</p></form>}</Opener></div>
 }
 /* Removed (Jake, Dec 11): at the bottom, each with Put back and Delete forever. */
@@ -179,8 +180,8 @@ function BdayAsk({ S, myP, CT }) {
 function PersonDlg({ pid, S, close }) {
   const p = pid ? S.people.find(x => x.id === pid) : null, z = p?.sizes || {}, [e, setE] = useState('')
   const sub = ev => { ev.preventDefault(); const v = Object.fromEntries([...new FormData(ev.target)].map(([k, x]) => [k, String(x).trim()])), lim = num(v.lim)
-    if (!v.name) return setE('Add a name.'); if (Number.isNaN(lim)) return setE('Spending limit must be a number, like 200.')
-    if (S.people.some(x => x.id !== pid && !x.pv && !(x.hf && x.hf.length) && x.name.toLowerCase() === v.name.toLowerCase())) return setE('That name is already on your list.')
+    const f = ev.target; if (!v.name) return badField(f, 'name', setE, 'Type a name for this person.'); if (Number.isNaN(lim)) return badField(f, 'lim', setE, 'Type the spending limit as a number, like 200.')
+    if (S.people.some(x => x.id !== pid && !x.pv && !(x.hf && x.hf.length) && x.name.toLowerCase() === v.name.toLowerCase())) return badField(f, 'name', setE, 'That name is already on your list. Add a last initial, like Sam R.')
     const grp = GRPS.includes(v.grp) ? v.grp : 'family', sizes = { shirt: v.shirt, pants: v.pants, shoe: v.shoe, other: v.other }
     mutate(s => { if (pid) { const x = s.people.find(x => x.id === pid); Object.assign(x, { name: v.name, age: v.age, sizes, note: v.note, grp }); if (bdOk(v.bd)) x.bd = v.bd; else delete x.bd; if (fam) x.pv = v.pv === 'on'; if (lim != null) x.lim = lim; else delete x.lim }
       else s.people.push({ id: nid('p'), name: v.name, age: v.age, sizes, note: v.note, grp, ...(bdOk(v.bd) ? { bd: v.bd } : {}), ...(lim != null ? { lim } : {}), ...(fam && v.pv === 'on' ? { pv: true } : {}) }) }, pid ? 'Saved' : 'Added ' + v.name)
@@ -199,6 +200,6 @@ function PersonDlg({ pid, S, close }) {
       <Field label="Group"><select name="grp" defaultValue={p?.grp || 'family'} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal">{GRPS.map(g => <option key={g} value={g}>{GRPN[g]}</option>)}</select></Field>
       <Field label="Spending limit ($)"><Input name="lim" inputMode="decimal" defaultValue={p?.lim ?? ''} placeholder="200" /></Field>
       {fam && <label className="col-span-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="pv" defaultChecked={p?.pv} className="size-5 accent-pine" />Only for my eyes: this person and their presents stay in your own part of the list</label>}
-      <div className="col-span-2 flex flex-wrap items-center gap-2"><Button type="submit">{p ? 'Save' : 'Add person'}</Button>{p && <Button variant="ghost" onClick={del}>Remove person</Button>}{e && <span role="alert" className="text-sm font-semibold text-bad">{e}</span>}</div>
+      <div className="col-span-2 flex flex-wrap items-center gap-2"><Button type="submit">{p ? 'Save' : 'Add person'}</Button>{p && <Button variant="ghost" onClick={del}>Remove person</Button>}<Stuck msg={e} /></div>
     </form></Dialog>
 }

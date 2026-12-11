@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { fixP, fixI, fixS, fnum, fixSS } from './model.js'
 import { unflat, build, buildPv } from './fam.js'
+import { say } from './oops'
 /* The Boys' list (family build): one list the owners share at fam/root, plus each person's own private part
    (people and presents marked Only for my eyes) at their own profile, which nobody else can read. */
 const FAM = import.meta.env.MODE === 'family'
@@ -23,7 +24,9 @@ const LK = () => (FAM ? 'boys-list-v2:' : 'giftlist-share-v1:') + UID
 const profOf = S => ({ v: 2, people: S.people, tax: S.tax, ss: S.ss })
 
 let tT = 0
-export function toast(msg, undo = false) { clearTimeout(tT); set({ toast: msg, canUndo: undo && UNDO.length > 0 }); tT = setTimeout(() => set({ toast: null }), 8000) }
+export function toast(msg, undo = false, help = false) { clearTimeout(tT); set({ toast: msg, canUndo: undo && UNDO.length > 0, help }); tT = setTimeout(() => set({ toast: null }), help ? 12000 : 8000) }
+/* an error toast: what went wrong, the fix, and Still stuck? Tell us */
+export const oopsToast = (e, what) => toast(say(e, what), false, true)
 export const hideToast = () => set({ toast: null })
 
 function persist() {
@@ -51,8 +54,8 @@ async function run(ref, q) {
       if (c === 'invalid_argument' || c === 'not_granted' || c === 'revoked') { q.busy = false; toLocal('nowrite'); return }
       if (c === 'unavailable') {
         let ok = false; for (const ms of [800, 2000, 5000, 10000]) { await sleep(ms + Math.random() * 500); try { await go(); ok = true; break } catch (e2) { if (e2 && e2.code !== 'unavailable') break } }
-        if (!ok) { set({ save: 'err' }); toast("Couldn't save your last change. Check your connection. It will try again in a moment."); if (q.next === undefined) q.next = d; q.busy = false; setTimeout(() => { if (!q.busy && q.next !== undefined) run(ref, q) }, 15000); return }
-      } else if (c === 'refused') { set({ save: 'ok' }); toast(e.why || "That change wasn't saved: this list doesn't let you change that. Showing what is saved."); window.CT?.hidChanged?.().catch(() => { }) }
+        if (!ok) { set({ save: 'err' }); toast("Your last change didn't save yet. You're offline or the connection dropped. It will try again by itself; check your Wi-Fi or signal.", false, true); if (q.next === undefined) q.next = d; q.busy = false; setTimeout(() => { if (!q.busy && q.next !== undefined) run(ref, q) }, 15000); return }
+      } else if (c === 'refused') { set({ save: 'ok' }); toast(e.why || "That change wasn't saved: this list doesn't let you change that. Ask whoever runs the list. Showing what is saved.", false, true); window.CT?.hidChanged?.().catch(() => { }) }
       else set({ save: c === 'quota_exceeded' ? 'quota' : 'err' })
     }
   }
@@ -141,6 +144,7 @@ export async function sendFeedback(f) { if (window.CT?.feedback) return window.C
   if (!DB || UID === 'anon') throw Object.assign(new Error('nodb'), { code: 'nodb' })
   const ref = DB.doc('feedback/' + UID), id = 'f' + Date.now().toString(36)
   await ref.collection('items').doc(id).set({ ...f, at: Date.now(), status: 'new' }); await ref.set({ name: f.name || '', last: Date.now() }) }
+export const canFeedback = () => !!(window.CT?.feedback || window.pvFeedback || (DB && UID !== 'anon'))
 /* this account's id on the two shared pages ('anon' when not saving to an account) */
 export const uidOf = () => UID
 export const useLocalOnly = () => toLocal('chosen')

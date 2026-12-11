@@ -7,6 +7,7 @@ import { Button } from './components/ui'
 import { ask, closeAsk } from './ask'
 import { mutate, me, shared, getS, toast } from './store'
 import { ym, away, vf, PM } from './model'
+import { say, Stuck } from './oops'
 
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 export const monthName = v => MON[+v.slice(5) - 1] + ' ' + v.slice(0, 4)
@@ -23,7 +24,7 @@ function MoveBody({ id }) {
   const who = () => { const pm = PM(getS()); return vf(it, pm).map(p => pm[p]) }
   const move = async h => { setBusy(h.id); setErr('')
     try { await CT.moveItem(id, h.id, who()); closeAsk(); toast('Moved to ' + h.name + '.') }
-    catch (e) { setErr(e?.code === 'refused' ? "This list doesn't let you take that present off it, so it stayed here." : "Couldn't move it. Check your connection and try again.") }
+    catch (e) { setErr(e?.code === 'refused' ? "This present stayed here: this list doesn't let you take it off. Ask whoever runs the list to move it." : say(e, 'move it') + ' It is still on this list.') }
     setBusy('') }
   const fresh = () => { closeAsk(); const msg = CT.newList({ mv: id, who: who() }); if (msg) toast(msg) }
   return <div className="flex flex-col gap-4">
@@ -35,7 +36,7 @@ function MoveBody({ id }) {
       <p className="text-sm text-mute">It keeps its price, bought mark, photo, category and notes. The people it's for are matched by name, and added to that list if they aren't on it.</p>
       <div className="flex flex-wrap gap-2">{lists.map(h => <Button key={h.id} variant="ghost" disabled={!!busy} onClick={() => move(h)}>{busy === h.id ? 'Moving…' : h.name}</Button>)}
         <Button variant="ghost" disabled={!!busy} onClick={fresh}>+ New list</Button></div>
-      {err && <p role="alert" className="text-sm text-bad">{err}</p>}</section>}
+      <Stuck msg={err} /></section>}
   </div>
 }
 

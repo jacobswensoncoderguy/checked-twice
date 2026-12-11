@@ -8,6 +8,7 @@ import { mutate, shared, getS, uidOf } from './store'
 import { Button, Dialog, cn } from './components/ui'
 import { ask } from './ask'
 import { ssPick } from './model'
+import { say, Stuck } from './oops'
 
 const W = 'mx-auto w-[min(760px,calc(100%-24px))]'
 const site = () => shared() && !!window.CT?.ss
@@ -65,13 +66,13 @@ export function SantaBar({ S, myP, ss, list }) { const d = useDraw(S); useEffect
 export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setSt] = useState({}), still = useReducedMotion()
   const close = () => { dlg = null; setSt({}); emit() }, err = m => setSt(s => ({ ...s, busy: false, err: m }))
   const people = S.people.filter(p => !p.pv), pick = st.pick || people.map(p => p.id)
-  const start = async () => { setSt(s => ({ ...s, busy: true })); try { await act.start(pick); await refresh(); dlg = 'draw'; setSt({}) } catch (e) { err("Couldn't start the draw. Try again.") } }
+  const start = async () => { setSt(s => ({ ...s, busy: true })); try { await act.start(pick); await refresh(); dlg = 'draw'; setSt({}) } catch (e) { err(say(e, 'start the draw')) } }
   const stop = async () => { if (!await ask({ title: 'End the Secret Santa draw?', body: 'Everyone\'s drawn names are cleared, and nobody can see them again.', yes: 'End the draw', danger: true })) return
-    try { await act.stop(); await refresh(); close() } catch (e) { err("Couldn't end the draw. Try again.") } }
+    try { await act.stop(); await refresh(); close() } catch (e) { err(say(e, 'end the draw')) } }
   const draw = async id => { setSt({ busy: true, who: id }); hold = true; try { const to = await act.draw(id); refresh()
       const keep = () => { hold = false; if (site()) { if (id === myP) mt = { id, to } } else try { localStorage.setItem(WK(), id) } catch (e) { } emit() }
       setSt({ who: id, to, spin: !still }); if (still) keep(); else setTimeout(() => { keep(); setSt(s => s.to === to ? { ...s, spin: false } : s) }, 1800) }
-    catch (e) { hold = false; emit(); err(e.message === 'none' ? 'No names are left to draw.' : "Couldn't draw a name. Try again.") } }
+    catch (e) { hold = false; emit(); err(say(e.message === 'none' ? { why: 'No names are left to draw' } : e, 'draw a name')) } }
   /* on the site you draw for yourself, or for someone with no account yet (pass the phone) */
   const fixed = site() && d?.ids.includes(myP) ? myP : '', uid = site() ? window.CT.uid() : ''
   const mayFor = id => !site() || !S.people.find(p => p.id === id)?.member || S.people.find(p => p.id === id)?.member === uid
@@ -86,12 +87,12 @@ export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setS
         {pick.length < 3 && <p className="text-sm text-mute">Pick at least 3 people.</p>}
         <Button disabled={pick.length < 3 || st.busy} onClick={start}>Start the draw</Button></div>)}
     {dlg === 'draw' && d && (st.to ? <Reveal S={S} d={d} st={st} done={close} />
-      : fixed ? <p className="text-mute">{st.err || 'Drawing…'}</p>
+      : fixed ? (st.err ? <Stuck msg={st.err} /> : <p className="text-mute">Drawing…</p>)
       : <div className="flex flex-col gap-2"><p className="text-mute">Who are you? Tap your own name.{site() ? '' : ' Keep to your own: anyone could tap someone else\'s.'}</p>
         {d.ids.filter(mayFor).map(id => <Button key={id} variant="ghost" disabled={st.busy} className="justify-between" onClick={() => draw(id)}><span>{nm(S, d, id)}</span><span className="text-sm font-normal text-mute">{d.drawn.includes(id) ? 'See my name again' : 'Draw'}</span></Button>)}
         {site() && d.ids.some(id => !mayFor(id)) && <p className="text-sm text-mute">People with their own account draw on their own phone.</p>}</div>)}
     {dlg === 'draw' && !d && <p>There's no Secret Santa draw on this list right now.</p>}
-    {st.err && !fixed && <p role="alert" className="mt-2 text-sm text-bad">{st.err}</p>}
+    {!fixed && <Stuck msg={st.err} className="mt-2" />}
   </Dialog> }
 
 /* the shuffle: names flick past for a moment, then the drawn name stays */

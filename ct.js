@@ -33,17 +33,18 @@ function signInScreen(msg,mode){
  const f=g.querySelector('#ctE'),em=g.querySelector('#ctEm'),pw=g.querySelector('#ctPw');let last='';try{last=localStorage.getItem('ct-email')||''}catch(e){}em.value=last;
  g.querySelector('#ctSw').onclick=()=>signInScreen('',up?'in':'up');
  f.addEventListener('submit',async e=>{e.preventDefault();const v=em.value.trim().toLowerCase(),p=pw.value,er=g.querySelector('#ctEr');
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){er.textContent='Enter your email address.';return}
-  if(p.length<8){er.textContent='Use a password of at least 8 characters.';return}
+  const no=(el,t)=>{er.textContent=t;el.setAttribute('aria-invalid','true');el.focus();el.oninput=()=>el.removeAttribute('aria-invalid')};
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return no(em,'Type your whole email address, like name@gmail.com.');
+  if(p.length<8)return no(pw,'Your password needs at least 8 characters. Add a few more.');
   const b=f.querySelector('button[type=submit]');b.disabled=true;er.textContent='';
   try{localStorage.setItem('ct-email',v)}catch(e){}
   if(up){
    const {data,error}=await sb.auth.signUp({email:v,password:p});b.disabled=false;
-   if(error){er.textContent=/registered|exists/i.test(error.message)?'That email already has an account. Tap Sign in below.':/password/i.test(error.message)?'That password won\'t work: '+error.message:'Couldn\'t make the account: '+error.message;return}
+   if(error){const m=error.message||'';if(/registered|exists/i.test(m))return no(em,'That email already has an account. Tap Sign in below, or use another email.');if(/weak|pwned|password/i.test(m))return no(pw,'That password is too easy to guess. Use a longer one with a mix of words and numbers.');er.textContent=/rate|too many/i.test(m)?'Too many tries in a row. Wait a minute, then try again.':oops(error,'make the account');return}
    if(!data.session){er.textContent='Your account was made, but this list still needs email confirmation switched off before you can get in. Ask whoever runs it.';return}
   }else{
    const {error}=await sb.auth.signInWithPassword({email:v,password:p});b.disabled=false;
-   if(error){er.textContent=/invalid/i.test(error.message)?'That email and password don\'t match. Check them, or make an account.':/confirm/i.test(error.message)?'This account still needs email confirmation switched off. Ask whoever runs the list.':'Couldn\'t sign in: '+error.message;return}
+   if(error){const m=error.message||'';if(/invalid/i.test(m))return no(pw,'That email and password don\'t match. Check the email for typos and type the password again, or tap Make an account if you\'re new.');er.textContent=/confirm/i.test(m)?'This account still needs email confirmation switched off. Ask whoever runs the list.':/rate|too many/i.test(m)?'Too many tries in a row. Wait a minute, then try again.':oops(error,'sign in');return}
   }
   /* onAuthStateChange carries on from here */})}
 
@@ -58,7 +59,7 @@ const runs=()=>{const h=cur();return h.lk==='friends'?ROLE==='owner':h.me==='par
 async function pickHousehold(){
  const inv=pendingInvite();let joined=null,invErr='';
  if(inv){const {data,error}=await sb.rpc('accept_invite',{p_token:inv});clearInvite();
-  if(error)invErr=/different email/i.test(error.message)?'That invite was sent to a different email address. Sign out and sign in with the invited email, or ask for a new invite.':'That invite link has already been used or has expired. Ask for a new one.';
+  if(error)invErr=/different email/i.test(error.message)?'That invite was sent to a different email address. Sign out and sign in with the invited email, or ask for a new invite.':'That invite link has already been used or has expired. Ask whoever sent it for a new link.';
   else joined=data}
  await loadHouseholds();
  if(!HH.length){await setupList(true);await loadHouseholds();try{HID=localStorage.getItem(HK)}catch(e){}}
@@ -67,11 +68,13 @@ async function pickHousehold(){
  try{localStorage.setItem(HK,HID)}catch(e){}
  ROLE=HH.find(h=>h.id===HID)?.role||'manager';
  if(joined)note('You joined '+(HH.find(h=>h.id===joined)?.name||'the list')+'.');
- if(invErr)note(invErr)}
-function note(t){const n=document.createElement('div');n.className='ctn';n.setAttribute('role','status');n.textContent=t;document.body.append(n);setTimeout(()=>n.remove(),9000)}
+ if(invErr)note(invErr,1)}
+function note(t,help){const n=document.createElement('div');n.className='ctn';n.setAttribute('role',help?'alert':'status');n.textContent=t;if(help&&window.ctOops?.can()){const b=document.createElement('button');b.className='lnk';b.textContent='Still stuck? Tell us';b.onclick=()=>{n.remove();window.ctOops.tell(t)};n.append(' ',b)}document.body.append(n);setTimeout(()=>n.remove(),help?14000:9000)}
+/* every error says what went wrong and how to fix it, in the same words as the app (oops.jsx) */
+const oops=(e,w)=>window.ctOops?window.ctOops.say(e instanceof Error&&e.code?e:errOf(e),w):'Couldn\'t '+w+'. Check your connection, then try again.',bad=(e,w)=>note(oops(e,w),1);
 
 /* ---------- data: profile (people and tax) ---------- */
-const errOf=e=>{const m=String(e&&(e.message||e.msg)||e||'');const x=new Error(m);x.code=/fetch|network|Failed to|timeout|ECONN|5\d\d/i.test(m)?'unavailable':/JWT|token|session/i.test(m)?'session_expired':/row-level security|permission denied|archived|not allowed|only for me|unhide/i.test(m)?'refused':'failed';return x};
+const errOf=e=>{const m=String(e&&(e.message||e.msg)||e||'');const x=new Error(m);x.code=/fetch|network|Failed to|timeout|ECONN|5\d\d/i.test(m)?'unavailable':/JWT|token|session/i.test(m)?'session_expired':/row-level security|permission denied|archived|not allowed|only for me|unhide/i.test(m)?'refused':'failed';if(e&&e.code==='P0001')x.why=m;return x};
 const cache={tax:null,ex:null,people:[],names:[],items:new Map(),mine:new Set()};
 let MEM=[],MEMOK=false;/* other members of this list: {id,email,phones[]}; MEMOK once loaded */
 const busy={prof:0,items:0};
@@ -341,7 +344,7 @@ function setupList(first,bl){return new Promise(done=>{
   W.st++;draw()}
  async function make(){const b=s.querySelector('[data-s=next]');b.disabled=true;err('Making your list…');
   const {data:hid,error}=await sb.rpc('create_household',{p_name:W.name,p_kind:W.lk});
-  if(error){b.disabled=false;err(/open lists|10/i.test(error.message||'')?'You have 10 open lists. Archive one to start another.':'Couldn\'t make the list. Try again.');return}
+  if(error){b.disabled=false;err(/open lists|10/i.test(error.message||'')?'You have 10 open lists. Archive one you are done with, in Lists, then start this one.':oops(error,'make the list'));return}
   const grp=W.lk==='friends'?'friends':'family',id=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   const rows=W.rows.filter(r=>r.name.trim()).map(r=>({...r,pid:id()}));
   const pe=await sb.from('people').insert([{household_id:hid,id:id(),data:{name:W.me.trim().slice(0,40),grp,member:USER.id,ord:0}},...rows.map((r,i)=>({household_id:hid,id:r.pid,data:{name:r.name.trim().slice(0,40),grp,ord:i+1,...(/^(\d{4}-)?\d\d-\d\d$/.test(r.bd||'')?{bd:r.bd,bl:'y'}:{})}}))]);
@@ -360,7 +363,7 @@ function sendInvites(s,name,inv,warn,fin,mk){
  <ul class="ctul">${inv.map((x,i)=>`<li><span>${esc(x.r.name)} <span class="m" data-st="${i}"></span></span><span class="strow">${x.c.phone?`<button type="button" class="lnk" data-sv="sms" data-i="${i}">Text</button>`:''}${x.c.email?`<button type="button" class="lnk" data-sv="mail" data-i="${i}">Email</button>`:''}<button type="button" class="lnk" data-sv="sh" data-i="${i}">${navigator.share?'Share':'Copy link'}</button></span></li>`).join('')||'<li><span class="m">No one else yet. Invite people any time from Household and sharing.</span></li>'}</ul>
  ${warn?`<p class="err">${esc(warn)}</p>`:''}<div class="shr"><span></span><span></span><button type="button" class="shc" id="stDone">Open the list</button></div>`;
  s.querySelectorAll('[data-sv]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.i,x=inv[i],st=s.querySelector(`[data-st="${i}"]`),had=!!x.link;
-  b.disabled=true;try{await mk(x)}catch(e){b.disabled=false;st.textContent='couldn\'t make the invite. Try again.';return}b.disabled=false;st.textContent='link made';
+  b.disabled=true;try{await mk(x)}catch(e){b.disabled=false;st.textContent='';bad(e,'make the invite');return}b.disabled=false;st.textContent='link made';
   const m=invMsg(name,x.link),v=b.dataset.sv;
   if(v==='sms'){location.href=`sms:${x.c.phone}${ios()?'&':'?'}body=${encodeURIComponent(m)}`;return}
   if(v==='mail'){location.href=`mailto:${x.c.email}?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(m)}`;return}
@@ -393,25 +396,25 @@ async function household(){
  ${!owner?'<p class="m"><button type="button" class="lnk" id="ctLeave">Leave this list</button></p>':''}`;
 
  const kb=s.querySelector('#ctKind');if(kb)kb.onclick=async()=>{if(!confirm(`Switch "${hh.name}" to a Friends list? Everyone on it becomes equal: parents stop seeing the presents other people add, and the Parent and Child roles go away. Wishes stay visible to everyone. This can't be switched back.`))return;
-  const {error}=await sb.from('households').update({kind:'friends'}).eq('id',HID);if(error){note('Couldn\'t switch it. Try again.');return}location.reload()};
+  const {error}=await sb.from('households').update({kind:'friends'}).eq('id',HID);if(error){bad(error,'switch it to Friends');return}location.reload()};
  pushRow(s.querySelector('#ctPushRow')).catch(()=>{});
- s.querySelectorAll('[data-mk]').forEach(c=>c.onchange=async()=>{const {error}=await sb.rpc('set_member_kind',{p_household:HID,p_user:c.dataset.mk,p_kind:c.value});note(error?'Couldn\'t change that role.':'Role changed. They see the list that way the next time it loads.');household()});
+ s.querySelectorAll('[data-mk]').forEach(c=>c.onchange=async()=>{const {error}=await sb.rpc('set_member_kind',{p_household:HID,p_user:c.dataset.mk,p_kind:c.value});error?bad(error,'change that role'):note('Role changed. They see the list that way the next time it loads.');household()});
  const ivf=s.querySelector('#ctIv');if(ivf)ivf.onsubmit=async e=>{e.preventDefault();const em=s.querySelector('#ctIvE').value.trim().toLowerCase(),out=s.querySelector('#ctIvOut');
   if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){out.innerHTML='<p class="err">That email doesn\'t look right.</p>';return}
   const pr=s.querySelector('#ctIvP').value.trim(),ph=pr?(pr.startsWith('+')?'+':'')+pr.replace(/\D/g,''):'';
   if(ph&&!/^\+?[0-9]{7,15}$/.test(ph)){out.innerHTML='<p class="err">That mobile number doesn\'t look right.</p>';return}
   const {data,error}=await sb.from('invites').insert({household_id:HID,email:em||null,phone:ph||null,role:'manager',kind:s.querySelector('#ctIvK')?.value||'parent',created_by:USER.id}).select('token').single();
-  if(error){out.innerHTML='<p class="err">Couldn\'t make the invite. Try again.</p>';return}
+  if(error){out.innerHTML='<p class="err" role="alert"></p>';out.firstChild.textContent=oops(error,'make the invite');return}
   const link=shareUrl()+'?invite='+data.token,msg=invMsg(hh.name,link);
   out.innerHTML=`<div class="shu"><input readonly value="${esc(link)}" aria-label="Invite link"><button type="button" class="shc" id="ctCp">Copy</button></div>
   <div class="shr"><button type="button" id="ctSh">More…</button><a href="sms:${esc(ph)}${ios()?'&':'?'}body=${encodeURIComponent(msg)}">Text</a><a href="mailto:${esc(em)}?subject=${encodeURIComponent(hh.name)}&body=${encodeURIComponent(msg)}">Email</a></div>
   <p class="m">The link works once and ends in 14 days.${em?' Only '+esc(em)+' can use it.':' Anyone who has it can join, so send it only to the person you mean.'}</p>`;
   out.querySelector('#ctCp').onclick=async()=>{try{await navigator.clipboard.writeText(link);note('Link copied.')}catch(x){out.querySelector('input').select()}};
   out.querySelector('#ctSh').hidden=!navigator.share;out.querySelector('#ctSh').onclick=()=>navigator.share({title:hh.name,text:msg}).catch(()=>{})};
- s.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this person from the list? They will no longer see it.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',b.dataset.rm);note(error?'Couldn\'t remove them.':'Removed.');household()});
+ s.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this person from the list? They will no longer see it.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',b.dataset.rm);error?bad(error,'remove them'):note('Removed.');household()});
  s.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{await sb.from('invites').delete().eq('id',b.dataset.cancel);household()});
  s.querySelector('#ctOut').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(HK)}catch(e){}location.reload()};
- const lv=s.querySelector('#ctLeave');if(lv)lv.onclick=async()=>{if(!confirm('Leave this list? You will need a new invite to come back.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',USER.id);if(error){note('Couldn\'t leave it.');return}try{localStorage.removeItem(HK)}catch(e){}location.reload()}}
+ const lv=s.querySelector('#ctLeave');if(lv)lv.onclick=async()=>{if(!confirm('Leave this list? You will need a new invite to come back.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',USER.id);if(error){bad(error,'leave the list');return}try{localStorage.removeItem(HK)}catch(e){}location.reload()}}
 
 /* Lists: each has its own members, invites, people and presents. An invite opens only its own list.
    Archived lists (Jake, Dec 9: "archive lists for later review") stay readable and can't be changed. Only the owner archives or brings one back. */
@@ -425,9 +428,9 @@ function lists(){const c=cur(),open=HH.filter(h=>!h.arch),arch=HH.filter(h=>h.ar
  ${ROLE==='owner'?`<h3>${c.arch?'Bring this list back':'Archive this list'}</h3><p class="m">${c.arch?'Everyone on it can make changes again.':'Keeps everything for later review, for everyone on it. Nothing can be changed until you bring it back, and it doesn\'t count toward your 10 open lists.'}</p><div class="shr"><span></span><span></span><button type="button" class="shc" id="ctAr">${c.arch?'Bring it back':'Archive it'}</button></div>`:''}
  `);
  s.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{try{localStorage.setItem(HK,b.dataset.sw)}catch(e){}location.reload()});
- const rn=s.querySelector('#ctRn');if(rn)rn.onsubmit=async e=>{e.preventDefault();const n=s.querySelector('#ctRnI').value.trim().slice(0,60);if(!n)return;const {error}=await sb.from('households').update({name:n}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent='Couldn\'t rename it.';return}c.name=n;note('Renamed.');lists();emitProf()};
+ const rn=s.querySelector('#ctRn');if(rn)rn.onsubmit=async e=>{e.preventDefault();const n=s.querySelector('#ctRnI').value.trim().slice(0,60);if(!n)return;const {error}=await sb.from('households').update({name:n}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent=oops(error,'rename it');return}c.name=n;note('Renamed.');lists();emitProf()};
  const ar=s.querySelector('#ctAr');if(ar)ar.onclick=async()=>{if(!c.arch&&!confirm(`Archive "${c.name}"? Everyone on it can still look at it, but no one can change it until you bring it back.`))return;
-  const {error}=await sb.from('households').update({archived:!c.arch}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent='Couldn\'t change that. Try again.';return}location.reload()};
+  const {error}=await sb.from('households').update({archived:!c.arch}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent=oops(error,'change that');return}location.reload()};
  s.querySelector('#ctNw').onclick=()=>{if(open.length>=10){s.querySelector('#ctLe').textContent='You have 10 open lists. Archive one to start another.';return}setupList(false)}}
 
 /* Who sees what on this list, from this account's view. Hides other members set from you never reach this device. */
@@ -459,7 +462,7 @@ async function setVis(pid,v){
  await fetchProfile();const d=merged(),p=d.people.find(x=>x.id===pid);if(!p)return;
  if(!!p.pv===v.pv&&canon(p.hf||[])===canon(v.hf))return;
  p.pv=v.pv;p.hf=v.hf;
- try{await writeProfile(d)}catch(e){note(/unhide|only for me/i.test(e.message)?e.message:'Couldn\'t change that. Try again.');await fetchProfile();emitProf();return}
+ try{await writeProfile(d)}catch(e){note(/unhide|only for me/i.test(e.message)?e.message:oops(e,'change who sees them'),1);await fetchProfile();emitProf();return}
  await fetchItems();emitItems();emitProf();
  note(v.pv?`${p.name} and their presents are now only for your eyes.`:v.hf.length?`${p.name} and their presents are now hidden from ${memberName(v.hf[0])}. Everyone else on the list still sees them.`:`${p.name} is shared with the list.`)}
 
@@ -510,7 +513,7 @@ const pushOK=()=>'serviceWorker' in navigator&&typeof PushManager!=='undefined'&
 const pushSub=async()=>pushOK()?(await navigator.serviceWorker.ready).pushManager.getSubscription():null;
 async function pushFn(body){const {data:s}=await sb.auth.getSession();const tok=s?.session?.access_token||SB_KEY;
  const r=await fetch(SB_URL+'/functions/v1/push',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(body)});return r.json().catch(()=>({}))}
-async function pushOn(){const fail='Couldn\'t turn reminders on. Try again.';
+async function pushOn(){const fail='Couldn\'t turn reminders on. Check your connection, close the app all the way, open it again, then tap Turn on reminders in Household.';
  if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return 'Your phone didn\'t allow notifications. You can allow them for Checked Twice in your phone\'s Settings, then try again.';
  const {key}=await pushFn({action:'key'});if(!key)return fail;
  const k=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-key.length%4)%4)),c=>c.charCodeAt(0));
@@ -524,7 +527,7 @@ async function pushRow(el){if(!el)return;
  if(!pushOK()||isIOS()&&!installed()){el.innerHTML=`<p class="m">${isIOS()?'To get reminders on an iPhone, add Checked Twice to your Home Screen first, open it from there and turn them on here.':'This browser can\'t show reminders.'}</p>${isIOS()?'<div class="shr"><span></span><span></span><button type="button" id="ctAdd">Show me how</button></div>':''}`;const ab=el.querySelector('#ctAdd');if(ab)ab.onclick=setupStart;return}
  const on=await pushIsOn();
  el.innerHTML=`<p class="m">${on?'On for this device. ':''}${PUSH_TXT}</p><div class="shr"><span></span><span></span><button type="button" id="ctPush">${on?'Turn off':'Turn on reminders'}</button></div>`;
- el.querySelector('#ctPush').onclick=async e=>{e.target.disabled=true;if(on){ls('ct-push-off','1');await pushOff();note('Reminders are off.')}else{ls('ct-push-off',null);const m=await pushOn();note(m||'Reminders are on. The first one comes within a few days.')}pushRow(el)}}
+ el.querySelector('#ctPush').onclick=async e=>{e.target.disabled=true;if(on){ls('ct-push-off','1');await pushOff();note('Reminders are off.')}else{ls('ct-push-off',null);const m=await pushOn().catch(()=>'Couldn\'t turn reminders on. Check your connection, then try again.');note(m||'Reminders are on. The first one comes within a few days.',!!m)}pushRow(el)}}
 /* Phone setup (Jake, Dec 10): after sign-in, a few simple steps put Checked Twice on the Home Screen, tailored to the device
    they pick, then reminders get turned on from the installed app. Reminders are on by default; they turn them off in Household. */
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
@@ -579,7 +582,7 @@ function setupSteps(dv,br){const url=location.origin+location.pathname,dvHere=dv
   if(TOUR){TOUR=0;if(pushOK()&&!ls('ct-push-off'))return remindStep()}obClose()}}
 /* Step 3, in the installed app: reminders are on by default, and the phone needs one tap to allow them. */
 function remindStep(){const o=obShow(`${obDots(4,4)}${OI.bell.replace('<svg','<svg class="obbig"')}<h2 id="cthT">One tap for reminders</h2><p>${PUSH_TXT}</p><button type="button" class="obgo" data-ob="go">Allow reminders</button><p class="m" style="margin:8px 0 0">${isIOS()||isAndroid()?'Your phone':'Your browser'} will ask you to allow notifications. You can turn reminders off any time in Household.</p><button type="button" class="oblater" data-ob="later">Not now</button>`);
- o.onclick=async e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='later'){obClose();return}b.disabled=true;const m=await pushOn();obClose();note(m||'All set. Your first reminder comes within a few days.')}}
+ o.onclick=async e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='later'){obClose();return}b.disabled=true;const m=await pushOn().catch(()=>'Couldn\'t turn reminders on. Check your connection, then tap Turn on reminders in Household.');obClose();note(m||'All set. Your first reminder comes within a few days.',!!m)}}
 const askAdd=()=>{const o=obShow(`${OI.home.replace('<svg','<svg class="obbig"')}<h2 id="cthT">Add Checked Twice to your Home Screen?</h2><p>Would you like to add Checked Twice as an app on your phone's Home Screen? It takes a few taps.</p><button type="button" class="obgo" data-ob="go">Yes, show me how</button><button type="button" class="oblater" data-ob="later">Not now</button>`);
  o.onclick=e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='later')obClose();else setupStart()}};
 /* Runs once per app open, after the list shows. */
@@ -634,11 +637,11 @@ const SERPER=0.001;
 async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shopRows?window.shopRows():[],list=todo.slice(0,25);
  if(!list.length){sheet('<h2 id="cthT">Nothing left to buy</h2><p>Every present on this list is bought or removed.</p>');return}
  SJ={area,done:0,n:list.length,now:'',hid:false};SRES='';shopWheel(true);
- let cost=0,i=0,fail=0,where={loc:'',zip:''};
+ let cost=0,i=0,fail=0,lastE=null,where={loc:'',zip:''};
  try{const j=await callAI({mode:'where',area});where=j||where;cost+=SERPER}catch(e){}
  const one=async r=>{SJ.now=r.name;shopTick();
   try{const j=await callAI({mode:'shop',area,loc:where.loc,zip:where.zip,facts:{name:r.name,brand:r.brand,color:r.color,size:r.size,store:r.store,link:r.link,notes:r.notes}});r.offers=j.offers||[];cost+=(j.cost||0)+(j.serper||0)*SERPER}
-  catch(e){r.offers=null;fail++;if(e.code==='busy_today'||e.code==='not_granted'||e.code==='session_expired')i=list.length}
+  catch(e){r.offers=null;fail++;lastE=e;if(e.code==='busy_today'||e.code==='not_granted'||e.code==='session_expired')i=list.length}
   SJ.done++;shopTick()};
  await Promise.all([0,1,2,3].map(async()=>{while(i<list.length)await one(list[i++])}));
  SJ.now='';shopTick();
@@ -661,13 +664,13 @@ async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shop
  const st=top.map(c=>{const m=near.find(x=>x.store===c&&x.name);return `<li style="margin:4px 0"><b>${esc(c)}</b>: ${cnt[c]} present${cnt[c]===1?'':'s'}${m?`<br><span class="m">${esc(m.name)}, ${esc(m.address)}</span>`:''}</li>`}).join('');
  const nl=Object.keys(items).length;
  const html=`<h2 id="cthT">Shopping near ${esc(area)}</h2><p>${nl===1?'1 present has a store price near you. It\'s marked on your list.':nl?`${nl} presents have a store price near you. They\'re marked on your list.`:''}</p>${st?`<h3>Stores to hit</h3><ul style="padding-left:18px;margin:0">${st}</ul>`:`<p>No store near ${esc(area)} shows these presents in stock. Online prices are below.</p>`}${per}
-  <p class="m" style="margin-top:14px">${todo.length>list.length?`Searched the first ${list.length} of ${todo.length} presents, favorites first. `:''}${fail?fail+' search'+(fail===1?'':'es')+' failed. ':''}This search cost ${'$'+cost.toFixed(4)}, AI and searches together.</p>
+  <p class="m" style="margin-top:14px">${todo.length>list.length?`Searched the first ${list.length} of ${todo.length} presents, favorites first. `:''}${fail?esc(fail+' search'+(fail===1?'':'es')+' failed. '+(lastE?.code==='busy_today'?'Claude\'s search limit for today is used up. Try again tomorrow.':oops(lastE,'search'))+' '):''}This search cost ${'$'+cost.toFixed(4)}, AI and searches together.</p>
   <button type="button" class="btn ghost" data-ct="shop">Search another area</button>`;
  SJ=null;const w=$('#shopW');if(w)w.hidden=true;
  const c=$('#cth');if(c&&!c.hidden){SRES=html;shopLbl('Shopping results are ready')}else{shopLbl();sheet(html)}}
 async function activity(){const s=sheet('<h2 id="cthT">Activity</h2><p class="m">Loading…</p>').querySelector('.shp');
  const {data:d,error}=await sb.rpc('activity_report');
- if(error||!d){s.innerHTML=X+'<h2 id="cthT">Activity</h2><p class="err">Couldn\'t load activity. Try again.</p>';return}
+ if(error||!d){s.innerHTML=X+'<h2 id="cthT">Activity</h2><p class="err" role="alert">Couldn\'t load activity. Check your connection, then close this and open Activity again.</p>';return}
  const day=t=>t?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):'never',when=t=>t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'never',usd=n=>'$'+Number(n||0).toFixed(2),pl=(n,w)=>n+' '+w+(n===1?'':'s');
  const tile=(v,l)=>`<div style="background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;padding:10px"><div style="font:800 22px Archivo,sans-serif">${v}</div><div class="m">${l}</div></div>`;
  s.innerHTML=`${X}<h2 id="cthT">Activity</h2><p class="m">Only you can see this page. No list names or presents, just counts.</p>
@@ -676,11 +679,11 @@ async function activity(){const s=sheet('<h2 id="cthT">Activity</h2><p class="m"
  ${Number(d.ai_cost_anon)>0?`<p class="m">People not signed in, or since removed: ${usd(d.ai_cost_anon)} of AI cost.</p>`:''}
  <h3>Reminders</h3><p class="m">Sends this phone the reminder you would get now, if reminders are on for it.</p><div class="shr"><span></span><span></span><button type="button" id="ctPt">Send test reminder</button></div>`;
  s.querySelector('#ctPt').onclick=async e=>{e.target.disabled=true;const r=await pushFn({action:'test'}).catch(()=>({}));e.target.disabled=false;
-  note(r.sent?'Sent. It should show on this phone in a moment.':r.none?'Turn reminders on for this phone first, in Household, then try again.':r.gone?'This phone stopped accepting reminders. Turn them on again in Household.':'Couldn\'t send it. Try again.')}}
+  note(r.sent?'Sent. It should show on this phone in a moment.':r.none?'Turn reminders on for this phone first, in Household, then try again.':r.gone?'This phone stopped accepting reminders. Turn them on again in Household.':'Couldn\'t send it. Check your connection, then try again.')}}
 
 async function start(session){
  USER=session.user;ungate();
- try{await pickHousehold()}catch(e){gate(`<h1>Checked Twice</h1><p>Couldn't open your list: ${esc(e.message||e)}.</p><button class="btn" onclick="location.reload()">Try again</button> <button class="btn ghost" id="ctSo">Sign out</button>`);$('#ctSo').onclick=async()=>{await sb.auth.signOut();location.reload()};return}
+ try{await pickHousehold()}catch(e){gate(`<h1>Checked Twice</h1><p>${esc(oops(e,'open your list'))} If it keeps happening, sign out and sign in again.</p><button class="btn" onclick="location.reload()">Try again</button> <button class="btn ghost" id="ctSo">Sign out</button>`);$('#ctSo').onclick=async()=>{await sb.auth.signOut();location.reload()};return}
  AI=await aiStatus()?SAMPLE:null;
  loadMembers().catch(()=>{});
  sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data},()=>{}).then(()=>sb.rpc('can_shop')).then(r=>{SHOP=ADMIN||!!(r&&r.data);shopBtn()},()=>{}).then(()=>setTimeout(()=>setupCheck().catch(()=>{}),1500));

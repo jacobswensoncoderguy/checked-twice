@@ -1,6 +1,7 @@
 /* Clean view (design lead and Jake, Dec 9 to 11), ported from the shared block: one summary line, people as circles with progress rings,
    the presents still to get as cards (or rows) per person, wrapped presents in each person's own paper, one present at a time,
    Every present, the Bought interview, one + to add, and the bottom bar. Same rules and records as Detailed. */
+import { badField, Stuck } from './oops'
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { X, ChevronLeft, ChevronRight, Camera, Gift, Star, Check, List, Search, Plus, Share2, CircleHelp, Link2, PenLine, Images, SlidersHorizontal } from 'lucide-react'
 import { Dialog, Button, cn } from './components/ui'
@@ -171,14 +172,14 @@ export function BuyFlow({ S }) {
     const ok = mutate(s => { const x = s.items[it.id]; if (!x) return; if (https(pre?.url)) { x.url = pre.url; x.store = String(pre.store || '').slice(0, 80) } x.got[b.k] = { price: b.price !== undefined ? b.price : price0 ?? null, store: b.store ?? store0 ?? '', what: '', at: Date.now(), rc: false } }, 'Moved to Completed purchases')
     if (ok && file) { const was = phOf(it)?.[1]; await addPhoto(it.id, file); const now = getS().items[it.id]; if (now && phOf(now)?.[1] !== was) toast('Moved to Completed purchases, with its photo', true) }
     setBusy(false); endBuy(!!ok) }
-  const step1 = ev => { ev.preventDefault(); const f = ev.target, price = num(f.elements.price.value.trim()); if (Number.isNaN(price)) return setE('Price must be a number, like 24.99.')
+  const step1 = ev => { ev.preventDefault(); const f = ev.target, price = num(f.elements.price.value.trim()); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.')
     set({ buy: { ...b, price, store: f.elements.store.value.trim().slice(0, 80), step: 2 } }) }
   const pick = ev => { const fl = ev.target.files?.[0]; ev.target.value = ''; if (fl) save(fl) }
   return <div className="cpq" onClick={ev => ev.target === ev.currentTarget && !busy && endBuy(false)} onKeyDown={ev => ev.key === 'Escape' && !busy && endBuy(false)}>
     <div role="dialog" aria-modal="true" aria-labelledby="cbyH"><div className="cbyt"><span>Step {b.step} of 2</span><button type="button" className="cbyx" aria-label="Close, leave it unbought" disabled={busy} onClick={() => endBuy(false)}><X /></button></div>
       {b.step === 1 ? <form onSubmit={step1} noValidate><h2 id="cbyH">Confirm the price</h2><p>{it.name}. Include shipping and any fees.</p>
         <div className="cbyf"><label>Price paid ($)<input ref={ref} name="price" inputMode="decimal" defaultValue={price0 ?? ''} placeholder="0.00" autoComplete="off" /></label><label>Store<input name="store" maxLength={80} defaultValue={store0 || ''} autoComplete="off" /></label></div>
-        {e && <p role="alert" className="cbye">{e}</p>}
+        <Stuck msg={e} className="cbye" />
         <div className="cpa"><button type="submit" className="cbyp">Confirm</button><button type="button" onClick={() => set({ buy: { ...b, step: 2 } })}>Skip{price0 != null ? ', keep ' + money(price0) : ''}</button></div></form>
       : <><h2 id="cbyH">Add a picture</h2><p>A photo of the present, the order or the receipt. It shows on its card, for the same people who can see the present.</p>
         <div className="cpa"><label><Camera /><span>{busy ? 'Saving…' : 'Take a photo'}</span><input ref={ref} type="file" accept="image/*" capture="environment" disabled={busy} onChange={pick} /></label><label><span>Choose from photos</span><input type="file" accept="image/*" disabled={busy} onChange={pick} /></label><button type="button" disabled={busy} onClick={() => save(null)}>Skip, no picture</button></div></>}
@@ -193,7 +194,7 @@ export function AddSheet({ adders, S }) {
   if (!a || !adders.length) return null
   const w = adders.find(x => x.id === a.who) || adders[0], upd = p => set({ add: { ...a, ...p } }), close = () => set({ add: null })
   const sub = ev => { ev.preventDefault(); const f = ev.target, v = k => (f.elements[k]?.value || '').trim(), name = v('name'), price = num(v('price')), url = v('url')
-    if (!name) { setE('Type what the present is.'); return f.elements.name.focus() } if (Number.isNaN(price)) return setE('Price must be a number, like 24.99.'); if (url && !https(url)) return setE('Link must start with https://')
+    if (!name) return badField(f, 'name', setE, 'Type what the present is.'); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.'); if (url && !https(url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
     const sec = w.id; mutate(s => { const id = nid('i'), it = fixI(id, { name, price, url, for: sec === '_shared' ? s.people.map(p => p.id) : sec.startsWith('_') ? [] : [sec], mode: 'shared', t: Date.now(), star: a.t.includes('star'), tags: a.t }); if (it) s.items[id] = it }, 'Added for ' + w.n + ': ' + name)
     close() }
   return <div className="cas" onClick={ev => ev.target === ev.currentTarget && close()} onKeyDown={ev => ev.key === 'Escape' && close()}>

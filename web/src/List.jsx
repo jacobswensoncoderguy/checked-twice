@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
+import { say, Stuck, badField } from './oops'
 import { motion, AnimatePresence } from 'motion/react'
 import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag, Gift } from 'lucide-react'
 import { Button, Switch, Popover, PopoverTrigger, PopoverContent, Field, Input, cn } from './components/ui'
@@ -44,7 +45,8 @@ export const Opener = ({ k, label, children, className }) => { const [o, setO] =
   return <div className={className}><button type="button" onClick={t} aria-expanded={o} className="inline-flex min-h-9 min-w-0 max-w-full items-center gap-1 text-sm font-semibold text-pine">{label}<ChevronDown size={16} className={cn('shrink-0 transition-transform', o && 'rotate-180')} /></button>
     <AnimatePresence initial={false}>{o && <motion.div {...H} className="overflow-hidden"><div className="pb-1 pt-2">{children(() => { open[k] = false; setO(false) })}</div></motion.div>}</AnimatePresence></div> }
 
-const Err = ({ e }) => e ? <span role="alert" className="text-sm font-semibold text-bad">{e}</span> : null
+/* progress lines (ending in …) and prompts stay plain; anything else is an error with Still stuck? Tell us */
+const Err = ({ e }) => !e ? null : /…$|^Check the price/.test(e) ? <span role="status" className="text-sm text-mute">{e}</span> : <Stuck msg={e} />
 const vals = f => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]))
 const TagSet = ({ it }) => <fieldset className="col-span-full flex flex-wrap gap-x-4 gap-y-1"><legend className="mb-1 text-sm font-semibold">Tags</legend>
   <label className="flex min-h-9 items-center gap-1.5"><input type="checkbox" name="star" defaultChecked={it?.star} className="size-4 accent-pine" />Favorite</label>
@@ -57,9 +59,9 @@ const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2'
 function BuyForm({ it, k, g, done }) {
   const [e, setE] = useState(''), [busy, setBusy] = useState(false)
   const sub = async ev => { ev.preventDefault(); const f = ev.target, v = vals(f), price = num(v.price)
-    if (!v.what) return setE('Say what you bought.'); if (Number.isNaN(price)) return setE('Price must be a number, like 24.99.'); if (price === null) return setE('Add the price you paid. Type 0 if it was free.')
+    if (!v.what) return badField(f, 'what', setE, 'Type what you bought.'); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.'); if (price === null) return badField(f, 'price', setE, 'Type the price you paid. Type 0 if it was free.')
     const file = f.elements.rc?.files?.[0]; let rc = !!it.got[k]?.rc
-    if (file) { setBusy(true); setE('Saving photo…'); try { await saveRc(it.id, k, file); rc = true; setE('') } catch (x) { setBusy(false); return setE("Couldn't save that photo. Try a JPEG or PNG, or save without it.") } }
+    if (file) { setBusy(true); setE('Saving photo…'); try { await saveRc(it.id, k, file); rc = true; setE('') } catch (x) { setBusy(false); return setE(say(x, 'save that photo') + ' Or take the photo off and tap Save.') } }
     done(); mutate(s => { const x = s.items[it.id]; if (!x) return; x.got[k] = { price, store: v.store.slice(0, 80), what: v.what === x.name ? '' : v.what.slice(0, 140), at: Date.now(), rc } }, 'Saved') }
   return <form onSubmit={sub} noValidate className={grid}>
     <Field label="What you bought" className="col-span-full"><Input name="what" maxLength={140} defaultValue={g.what || it.name} /></Field>
@@ -71,8 +73,8 @@ function BuyForm({ it, k, g, done }) {
 }
 function EditForm({ it, done }) {
   const [e, setE] = useState('')
-  const sub = ev => { ev.preventDefault(); const v = vals(ev.target), price = num(v.price)
-    if (!v.name) return setE('Give the present a name.'); if (Number.isNaN(price)) return setE('Price must be a number, like 24.99.'); if (v.url && !https(v.url)) return setE('Link must start with https://')
+  const sub = ev => { ev.preventDefault(); const f = ev.target, v = vals(f), price = num(v.price)
+    if (!v.name) return badField(f, 'name', setE, 'Type a name for the present.'); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.'); if (v.url && !https(v.url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
     done(); mutate(s => { const x = s.items[it.id]; Object.assign(x, { name: v.name.slice(0, 140), brand: v.brand.slice(0, 60), color: v.color.slice(0, 40), price, store: v.store.slice(0, 80), url: v.url, note: v.note.slice(0, 400), ...tagVals(v) })
       if (fam) x.pv = v.mine === 'on'; if (v.who) { x.pv = v.who === 'me'; x.hx = v.who.startsWith('x:') ? [v.who.slice(2)] : [] } }, 'Saved') }
   const CT = window.CT, kid = CT?.kid?.(), who = shared() && it.mine && CT
@@ -171,11 +173,11 @@ function AddPrice({ it, photo }) {
   const [e, setE] = useState(''), [busy, setBusy] = useState(false), F = it.found
   const shot = async (ev, f) => { const file = ev.target.files?.[0]; ev.target.value = ''; if (!file) return; setBusy(true); setE('Reading the screenshot…')
     try { const r = await readAI({ images: [file], hint: 'This is a screenshot of a price for ' + it.name + '. Give one row with its price, store and link.' }), x = (r?.items || [])[0]
-      if (!x || typeof x.price !== 'number') setE('No price found in that screenshot. Type it in instead.')
+      if (!x || typeof x.price !== 'number') setE('No price showed in that screenshot. Type the price in the box below.')
       else { f.elements.price.value = x.price; if (x.store) f.elements.store.value = str(x.store, 80); if (https(x.url)) f.elements.url.value = x.url; setE('Check the price, store and link, then tap Save price.') } }
-    catch (x) { setE("Couldn't read that screenshot. Type the price instead.") } setBusy(false) }
+    catch (x) { setE(say(x, 'read that screenshot') + ' Or type the price in the box below.') } setBusy(false) }
   return <Opener k={'mp|' + it.id} label="Add a price">{done => <form noValidate className={grid} onSubmit={ev => { ev.preventDefault(); const v = vals(ev.target), price = num(v.price)
-      if (price == null || Number.isNaN(price)) return setE('Type the price you found, like 24.99.'); if (v.url && !https(v.url)) return setE('Link must start with https://')
+      const f = ev.target; if (price == null || Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price you found, like 24.99.'); if (v.url && !https(v.url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
       done(); mutate(s => { s.items[it.id].found = { price, store: v.store.slice(0, 80), url: v.url, at: Date.now() } }, 'Price saved') }}>
     <Field label="Price ($)"><Input name="price" inputMode="decimal" defaultValue={F?.price ?? ''} placeholder="0.00" autoComplete="off" /></Field>
     <Field label="Store"><Input name="store" maxLength={80} defaultValue={F?.store} autoComplete="off" /></Field>
@@ -216,7 +218,7 @@ export function Mini({ it, k, S, pm }) {
     .then(ok => ok && mutate(s => { delete s.items[it.id]?.got[k] }, nm + " is back under Haven't Bought Yet"))
   return <motion.div layout="position" id={`it-${it.id}-${k}`} className="vgot relative mb-1.5 flex flex-col rounded-xl border border-line bg-mini py-1.5 pl-2.5 pr-11">
     <div className="flex min-w-0 items-center gap-2"><Switch checked onCheckedChange={sw} aria-label={'Bought: ' + nm} label="" className="min-h-8 gap-0" /><Thumb it={it} className="order-last m-0 [&_img]:size-10" />
-      <Opener className="min-w-0 flex-1" k={'mr|' + it.id + '|' + k} label={<span className="flex min-w-0 items-baseline gap-2 text-ink"><b className="truncate">{nm}</b>{g.store && <span className="vstore truncate text-xs text-mute">{g.store}</span>}<span className="vprice ml-auto font-bold tabular-nums">{money(paid(it, k))}</span></span>}>{done => <div className="flex flex-col gap-2">
+      <Opener className="min-w-0 flex-1" k={'mr|' + it.id + '|' + k} label={<span className="flex min-w-0 items-baseline gap-2 text-ink"><b className="min-w-0 truncate">{nm}</b>{g.store && <span className="vstore max-w-[30%] shrink-0 truncate text-xs text-mute">{g.store}</span>}<span className="vprice ml-auto font-bold tabular-nums">{money(paid(it, k))}</span></span>}>{done => <div className="flex flex-col gap-2">
         {g.what && g.what !== it.name && <p className="text-mute">listed as {it.name}</p>}
         <div className="flex flex-wrap items-center gap-3">{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink font-semibold text-pine underline">link</a>}
           {g.rc && <button type="button" className="inline-flex items-center gap-1 font-semibold text-pine underline" onClick={() => showPic('Receipt', getRc(it.id, k), 'Receipt photo', "This receipt photo couldn't be found on this device.")}><Receipt size={15} />Receipt</button>}</div>
@@ -230,7 +232,7 @@ function AddForm({ sec, pm, S, mine }) {
   const ai = useAI()
   const [e, setE] = useState(''), who = sec === '_shared' ? ' everyone shares' : sec === '_none' ? '' : ' for ' + (pm[sec]?.name || '')
   const sub = ev => { ev.preventDefault(); const f = ev.target, v = vals(f), price = num(v.price)
-    if (!v.name) return setE('Give the present a name.'); if (Number.isNaN(price)) return setE('Price must be a number, like 24.99.'); if (v.url && !https(v.url)) return setE('Link must start with https://')
+    if (!v.name) return badField(f, 'name', setE, 'Type a name for the present.'); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.'); if (v.url && !https(v.url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
     mutate(s => { const id = nid('i'), it = fixI(id, { name: v.name, price, store: v.store, url: v.url, for: sec === '_shared' ? s.people.map(p => p.id) : sec.startsWith('_') ? [] : [sec], mode: 'shared', t: Date.now(), ...tagVals(v) }); if (v.status === 'bought') it.got._ = { price, store: v.store, what: '', at: Date.now(), rc: false }; s.items[id] = it }, 'Added ' + v.name)
     f.reset(); setE(''); f.elements.name.focus() }
   return <Opener k={'add|' + sec} label={<span className="inline-flex items-center gap-1"><Plus size={18} />{mine ? 'Add a wish' : 'Add a present' + who}</span>} className="mt-1">{() =>
