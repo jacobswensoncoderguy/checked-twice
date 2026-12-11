@@ -1,6 +1,6 @@
 /* The guided tour (same steps and look as the live page): a ring around the real control and a card that says what it does,
    with Back, Next and Skip. Steps whose control isn't on the page are left out. In the app with accounts, ct.js starts it once
-   for a new account after the phone setup; in the other versions it starts once per browser on the first visit. Stores only ct-tour:seen. */
+   for a new account after the phone setup; in the other versions it starts from Take the tour in How this page works. Stores only ct-tour:seen. */
 const KEY = 'ct-tour:seen', $ = s => document.querySelector(s)
 const mark = () => { try { localStorage.setItem(KEY, '1') } catch (e) {} }
 const seen = () => { try { return localStorage.getItem(KEY) === '1' } catch (e) { return true } }
@@ -58,7 +58,9 @@ function start() {
 /* wait until the list shows, nothing else is open, and the person has stopped tapping for 4 s, so it never jumps in mid-task (review, Dec 11) */
 let act = 0; for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { act = Date.now() }, true)
 function when(cb, n = 0) { if (n > 600) return; if (blocked() || document.hidden || Date.now() - act < 4000) return setTimeout(() => when(cb, n + 1), 1000); cb() }
-window.ctTour = { start: () => when(start), blocked, reset: () => { try { localStorage.removeItem(KEY) } catch (e) {} } }
+window.ctTour = { start: () => when(start), now: () => setTimeout(start, 250), blocked, reset: () => { try { localStorage.removeItem(KEY) } catch (e) {} } }
 /* ?tour in the address shows it again (for a second look, and for testing) */
 if (/[?&]tour\b/.test(location.search)) window.ctTour.reset()
-setTimeout(() => { if (!window.CT && !seen()) when(() => { if (!seen()) start() }) }, 1500)
+/* Dec 11 (reviewer, Jake's list): the tour no longer opens by itself in the Gift List and the Boys' list, where it covered the Share sheet
+   and the sign-in note; Take the tour in How this page works starts it. ?tour still starts it at once, for testing. */
+if (!window.CT && /[?&]tour\b/.test(location.search)) setTimeout(() => when(start), 1500)
