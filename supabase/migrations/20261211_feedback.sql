@@ -16,5 +16,6 @@ create table if not exists public.feedback (
 alter table public.feedback enable row level security;
 revoke all on public.feedback from public, anon, authenticated;
 grant insert (household, name, kind, body, page, version, shot) on public.feedback to authenticated;
+drop policy if exists feedback_add on public.feedback;
 create policy feedback_add on public.feedback for insert to authenticated
   with check (user_id = (select auth.uid()) and status = 'new' and (household is null or private.is_member(household)));
