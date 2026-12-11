@@ -483,7 +483,7 @@ window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,
  exchange:()=>{const x=cache.ex;return x&&typeof x==='object'?{ss:x.ss===true,we:x.we===true,budget:typeof x.budget==='number'&&x.budget>0?x.budget:null,date:typeof x.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:null}:null},
  kid:()=>{const h=cur();return h.lk==='family'&&h.me==='child'},
  /* Secret Santa draw (Dec 11): the server keeps who drew whom; this only asks for the state and your own name. */
- ss:{state:()=>rpcOf('ss_state',{p_household:HID}),start:ids=>rpcOf('ss_start',{p_household:HID,p_people:ids}),stop:()=>rpcOf('ss_stop',{p_household:HID}),draw:pid=>rpcOf('ss_draw',{p_household:HID,p_person:pid})},
+ ss:{state:()=>rpcOf('ss_state',{p_household:HID}),start:ids=>rpcOf('ss_start',{p_household:HID,p_people:ids}),stop:()=>rpcOf('ss_stop',{p_household:HID}),draw:(pid,code)=>rpcOf('ss_draw',{p_household:HID,p_person:pid,p_code:code||null})},
  /* Start over may remove: presents you added, plus, for the list's owner, early presents saved before creators were recorded. */
  mayClear:id=>cache.mine.has(id)||(ROLE==='owner'&&!!cache.nobody?.has(id)),
  /* Who is signed in, so a deleted present records who deleted it. Delete forever needs no check here: the list's rules decide (a child sees and removes only their own presents; parents may remove anything they see, a child's wish included). */

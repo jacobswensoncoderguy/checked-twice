@@ -48,7 +48,7 @@ export const Opener = ({ k, label, children, className }) => { const [o, setO] =
 /* progress lines (ending in …) and prompts stay plain; anything else is an error with Still stuck? Tell us */
 const Err = ({ e }) => !e ? null : /…$|^Check the price/.test(e) ? <span role="status" className="text-sm text-mute">{e}</span> : <Stuck msg={e} />
 const vals = f => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]))
-const TagSet = ({ it }) => <fieldset className="col-span-full flex flex-wrap items-center gap-x-3 text-sm"><legend className="float-left mr-1 font-semibold">Tags</legend>
+const TagSet = ({ it }) => <fieldset className="col-span-full grid grid-cols-2 gap-x-3 text-sm min-[480px]:flex min-[480px]:flex-wrap"><legend className="sr-only">Tags</legend>
   <label className="flex min-h-9 items-center gap-1"><input type="checkbox" name="star" defaultChecked={it?.star} className="size-4 accent-pine" />Favorite</label>
   {TAGS.map(t => <label key={t[0]} className="flex min-h-9 items-center gap-1"><input type="checkbox" name={'tag:' + t[0]} defaultChecked={it?.tags.includes(t[0])} className="size-4 accent-pine" />{t[1]}</label>)}</fieldset>
 const tagVals = v => ({ star: v.star === 'on', tags: TAGS.filter(t => v['tag:' + t[0]] === 'on').map(t => t[0]) })
@@ -202,8 +202,9 @@ export function Card({ it, k, S, pm, sec }) {
     <Opener k={'fs|' + it.id + '|' + k} label={<span><span className={f.length ? 'vwho' : 'text-bad'}>{f.length ? 'For ' + whoLabel(f, it.mode, pm) : "Pick who it's for"}</span><span className="vsize"> · {it.size ? 'Size ' + it.size : 'Add size'}</span></span>}>{() => <div className="flex flex-col gap-2">
       <Field label="Size" className="max-w-56"><Input defaultValue={it.size} maxLength={40} placeholder={own ? sizeLine(own).slice(0, 40) || 'fill in' : 'fill in'} onBlur={e => mutate(s => { s.items[it.id].size = e.target.value.trim().slice(0, 40) })} /></Field>
       <ForPick it={it} k={k} S={S} pm={pm} /></div>}</Opener>
-    {/* Details is the edit form plus one row of actions; brand, store and notes show once, in their fields (Jake, Dec 11) */}
-    <Opener k={'more|' + it.id + '|' + k} label="Details">{done => <div className="flex flex-col gap-2">
+    {/* Details is the edit form plus one row of actions; brand, store and notes show once, in their fields (Jake, Dec 11).
+       It reaches past the space kept for the bin, so the fields use the card's full width (reviewer, Dec 11). */}
+    <Opener k={'more|' + it.id + '|' + k} label="Details" className="-mr-[34px]">{done => <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold"><PhotoCtl it={it} />{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink text-pine underline">Open link</a>}
         {!ai.on && <a className="vlink text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}<MoveB it={it} /></div>
       <EditForm it={it} done={done} /></div>}</Opener>
@@ -258,7 +259,7 @@ function WishCard({ it, k, pm }) {
       <label className="vsize flex items-center gap-1.5">Size<Input defaultValue={it.size} maxLength={40} placeholder="fill in" className="min-h-9 w-28" onBlur={e => mutate(s => { s.items[it.id].size = e.target.value.trim().slice(0, 40) })} /></label></div>
     {(it.store || it.url) && <div className="vstore text-sm"><span className="mr-2 text-xs font-bold uppercase text-mute">Store</span>{https(it.url) ? <a href={it.url} target="_blank" rel="noopener" className="vlink-a font-semibold text-pine underline">{it.store || 'Link'}</a> : it.store}</div>}
     <PhotoCtl it={it} />
-    <Opener k={'more|' + it.id + '|' + k} label="Details">{done => <EditForm it={it} done={done} />}</Opener>
+    <Opener k={'more|' + it.id + '|' + k} label="Details" className="-mr-[34px]">{done => <EditForm it={it} done={done} />}</Opener>
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
   </motion.div>
 }
