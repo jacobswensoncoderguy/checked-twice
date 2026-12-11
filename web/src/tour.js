@@ -58,4 +58,6 @@ function start() {
 /* wait until the list shows and nothing else is open */
 function when(cb, n = 0) { if (n > 600) return; if (blocked() || document.hidden) return setTimeout(() => when(cb, n + 1), 1000); cb() }
 window.ctTour = { start: () => when(start), blocked, reset: () => { try { localStorage.removeItem(KEY) } catch (e) {} } }
+/* ?tour in the address shows it again (for a second look, and for testing) */
+if (/[?&]tour\b/.test(location.search)) window.ctTour.reset()
 setTimeout(() => { if (!window.CT && !seen()) when(() => { if (!seen()) start() }) }, 1500)
