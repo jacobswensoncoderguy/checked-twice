@@ -555,38 +555,65 @@ let TOUR=0,ADMIN=false,SHOP=false;
    still to buy, and gives each person a short list: favorites first, then the best store price nearby, with the best online price
    beside it, and the stores worth a stop. Every price shows its store and links to its listing; nothing is guessed. */
 function shopBtn(){if(!SHOP||$('#shopGo'))return;const h=$('header .hd');if(!h)return;
- h.insertAdjacentHTML('afterend','<button type="button" id="shopGo" class="cthb" data-ct="shop"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>I\'m going out shopping</button>')}
-function shopping(){const a=ls('ct.shopArea')||'';
- const s=sheet(`<h2 id="cthT">Where are you shopping?</h2><p class="m">A ZIP code or a place in town.</p><form class="shu" id="shopF"><input id="shopA" maxlength="80" autocomplete="postal-code" placeholder="ZIP code, or a place like The Village Meridian" value="${esc(a)}" required><button class="shc">Go</button></form>`);
- s.querySelector('#shopF').addEventListener('submit',e=>{e.preventDefault();const v=s.querySelector('#shopA').value.trim();if(v){ls('ct.shopArea',v);shopRun(v)}});
+ h.insertAdjacentHTML('afterend','<button type="button" id="shopGo" class="cthb" data-ct="shop"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg><span id="shopGoT">I\'m going out shopping</span></button>')}
+/* One search at a time. While it runs, the wheel can be hidden and the search keeps going; the button shows its progress. */
+let SJ=null,SRES='';
+const shopLbl=t=>{const b=$('#shopGoT');if(b)b.textContent=t||"I'm going out shopping"};
+function shopWheel(show){let w=$('#shopW');
+ if(!w){w=document.createElement('div');w.id='shopW';w.className='shs';w.setAttribute('role','dialog');w.setAttribute('aria-label','Shopping search');
+  w.innerHTML='<div class="shp shwb"><div class="shwr"><svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--line,#e5ddd5)" stroke-width="8"/><circle id="shopArc" cx="50" cy="50" r="44" fill="none" stroke="#1E4A38" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .4s"/></svg><b id="shopWN"></b></div><p id="shopWA" class="m"></p><p id="shopWT" aria-live="polite"></p><button type="button" class="btn ghost" id="shopWH">Hide, keep searching</button></div>';
+  w.addEventListener('click',e=>{if(e.target===w||e.target.id==='shopWH')shopWheel(false)});document.body.append(w)}
+ if(show!==undefined){w.hidden=!show;if(SJ)SJ.hid=!show}shopTick()}
+function shopTick(){if(!SJ)return;const w=$('#shopW'),k=`${SJ.done} of ${SJ.n}`;shopLbl('Searching '+k+'…');if(!w)return;
+ w.querySelector('#shopWN').textContent=k;w.querySelector('#shopWA').textContent='Shopping near '+SJ.area;
+ w.querySelector('#shopWT').textContent=SJ.now?'Checking '+SJ.now:'Finding stores';w.querySelector('#shopArc').setAttribute('stroke-dashoffset',String(276.5*(1-SJ.done/Math.max(1,SJ.n))))}
+function shopping(){if(SJ)return shopWheel(true);if(SRES){const h=SRES;SRES='';shopLbl();return sheet(h)}const a=ls('ct.shopArea')||'';
+ const s=sheet(`<h2 id="cthT">Where are you shopping?</h2><p class="m">A ZIP code or a place in town.</p><form class="shu" id="shopF"><input id="shopA" maxlength="80" autocomplete="postal-code" placeholder="ZIP code, or a place like The Village Meridian" value="${esc(a)}" required><button class="shc">Go</button></form>${shopLoc()?'<p class="m">Store prices from your last search are marked on your list. <button type="button" class="lnk" id="shopClr">Clear them</button></p>':''}`);
+ s.querySelector('#shopF').addEventListener('submit',e=>{e.preventDefault();const v=s.querySelector('#shopA').value.trim();if(v){ls('ct.shopArea',v);$('#cth').hidden=true;shopRun(v)}});
+ const c=s.querySelector('#shopClr');if(c)c.onclick=()=>{ls('ct.shopLoc',null);dispatchEvent(new Event('ct-shop'));$('#cth').hidden=true};
  setTimeout(()=>s.querySelector('#shopA').focus(),50)}
+/* Jake (Dec 11): presents with a store price near him are marked on the list, and come first in each Will buy list
+   (better than online first). Kept on this device for 12 hours; only the person who searched sees them. */
+const shopLoc=()=>{try{const d=JSON.parse(ls('ct.shopLoc')||'null');return d&&Date.now()-d.at<432e5?d:null}catch(e){return null}};
+const usd=n=>'$'+Number(n).toFixed(2),slk=(o,t)=>/^https:\/\//.test(o.url||'')?`<a href="${esc(o.url)}" target="_blank" rel="noopener">${t}</a>`:t;
+window.shopRank=id=>{const d=shopLoc(),m=d&&d.items[id];return !m?2:m.better?0:1};
+window.shopMark=id=>{const d=shopLoc(),m=d&&d.items[id];if(!m)return'';
+ return `<div class="shm${m.better?' best':''}">${m.better?'Best price near you':'In store near you'}: ${slk(m.loc,`${esc(m.loc.store)} ${usd(m.loc.price)}`)}${m.web?` · ${m.better?`saves ${usd(m.web.price-m.loc.price)} vs online`:`online ${esc(m.web.store)} ${usd(m.web.price)}`}`:''}</div>`};
 /* Serper search credits: $50 for 50,000 after the free 2,500 (serper.dev, as read Dec 9 2026). */
 const SERPER=0.001;
-async function shopRun(area){const todo=window.shopRows?window.shopRows():[],list=todo.slice(0,25);
- const p=sheet(`<h2 id="cthT">Shopping near ${esc(area)}</h2><p class="m" id="shopN">Checking 0 of ${list.length}</p><div id="shopR"></div>`,true).querySelector('.shp');
- if(!list.length){$('#cth').dataset.lock='';p.innerHTML=X+'<h2 id="cthT">Nothing left to buy</h2><p>Every present on this list is bought or marked Won\'t.</p>';return}
- let done=0,cost=0,i=0,fail=0;
- const one=async r=>{try{const j=await callAI({mode:'shop',area,facts:{name:r.name,brand:r.brand,color:r.color}});r.offers=j.offers||[];cost+=(j.cost||0)+(j.serper||0)*SERPER}
-  catch(e){r.offers=[];fail++;if(e.code==='busy_today'||e.code==='not_granted'||e.code==='session_expired')i=list.length}
-  const n=p.querySelector('#shopN');if(n)n.textContent=`Checking ${++done} of ${list.length}`};
+async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shopRows?window.shopRows():[],list=todo.slice(0,25);
+ if(!list.length){sheet(X+'<h2 id="cthT">Nothing left to buy</h2><p>Every present on this list is bought or marked Won\'t.</p>');return}
+ SJ={area,done:0,n:list.length,now:'',hid:false};SRES='';shopWheel(true);
+ let cost=0,i=0,fail=0,where={loc:'',zip:''};
+ try{const j=await callAI({mode:'where',area});where=j||where;cost+=SERPER}catch(e){}
+ const one=async r=>{SJ.now=r.name;shopTick();
+  try{const j=await callAI({mode:'shop',area,loc:where.loc,zip:where.zip,facts:{name:r.name,brand:r.brand,color:r.color,size:r.size,store:r.store,link:r.link,notes:r.notes}});r.offers=j.offers||[];cost+=(j.cost||0)+(j.serper||0)*SERPER}
+  catch(e){r.offers=null;fail++;if(e.code==='busy_today'||e.code==='not_granted'||e.code==='session_expired')i=list.length}
+  SJ.done++;shopTick()};
  await Promise.all([0,1,2,3].map(async()=>{while(i<list.length)await one(list[i++])}));
+ SJ.now='';shopTick();
  for(const r of list){const o=r.offers||[];r.loc=o.filter(x=>x.in_store).sort((a,b)=>a.price-b.price)[0];r.web=o.filter(x=>!x.in_store).sort((a,b)=>a.price-b.price)[0]}
  const cnt={};for(const r of list)if(r.loc)cnt[r.loc.store]=(cnt[r.loc.store]||0)+1;
  const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,6);let near=[];
  if(top.length)try{const j=await callAI({mode:'stores',area,stores:top});near=j.stores||[];cost+=(j.serper||0)*SERPER}catch(e){}
- const usd=n=>'$'+Number(n).toFixed(2),lk=(o,t)=>/^https:\/\//.test(o.url||'')?`<a href="${esc(o.url)}" target="_blank" rel="noopener">${t}</a>`:t;
+ const items={};for(const r of list)if(r.loc&&r.id)items[r.id]={loc:r.loc,web:r.web||null,better:!r.web||r.loc.price<=r.web.price};
+ ls('ct.shopLoc',JSON.stringify({area,at:Date.now(),items}));dispatchEvent(new Event('ct-shop'));
  const by={};for(const r of list)for(const w of r.who)(by[w]=by[w]||[]).push(r);
  const line=r=>{const l=r.loc,w=r.web,b=[];
-  if(l)b.push('In store: '+lk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
-  if(w)b.push('Online: '+lk(w,`${esc(w.store)} ${usd(w.price)}`));
+  if(l)b.push('In store: '+slk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
+  if(w)b.push('Online: '+slk(w,`${esc(w.store)} ${usd(w.price)}`));
   if(l&&w&&Math.abs(l.price-w.price)>=0.01)b.push(l.price<w.price?`Store saves ${usd(w.price-l.price)}`:`Online saves ${usd(l.price-w.price)}`);
-  return `<li style="margin:6px 0">${r.star?'<span aria-label="Favorite">&#9734;</span> ':''}${esc(r.name)}<br><span class="m">${b.join(' · ')||(r.offers?'No store or online price found':'Search failed')}</span></li>`};
- const per=Object.keys(by).map(n=>{const rs=by[n].sort((a,b)=>a.r-b.r||(a.loc?a.loc.price:1e9)-(b.loc?b.loc.price:1e9));
+  if(!b.length)b.push(r.offers?'No store or online price found'+(r.price!=null&&r.store?`. Your saved price: ${esc(r.store)} ${usd(r.price)}`:''):'Search failed');
+  return `<li style="margin:6px 0">${r.star?'<span aria-label="Favorite">&#9734;</span> ':''}${esc(r.name)}<br><span class="m">${b.join(' · ')}</span></li>`};
+ const per=Object.keys(by).map(n=>{const rs=by[n].sort((a,b)=>(a.loc?0:1)-(b.loc?0:1)||a.r-b.r||(a.loc?a.loc.price:1e9)-(b.loc?b.loc.price:1e9));
   return `<h3>${esc(n)}</h3><ul style="padding-left:18px;margin:0">${rs.map(line).join('')}</ul>`}).join('');
  const st=top.map(c=>{const m=near.find(x=>x.store===c&&x.name);return `<li style="margin:4px 0"><b>${esc(c)}</b>: ${cnt[c]} present${cnt[c]===1?'':'s'}${m?`<br><span class="m">${esc(m.name)}, ${esc(m.address)}</span>`:''}</li>`}).join('');
- $('#cth').dataset.lock='';p.innerHTML=`${X}<h2 id="cthT">Shopping near ${esc(area)}</h2>${st?`<h3>Stores to hit</h3><ul style="padding-left:18px;margin:0">${st}</ul>`:`<p>No store near ${esc(area)} shows these presents in stock on Google Shopping. Online prices are below.</p>`}${per}
+ const nl=Object.keys(items).length;
+ const html=`${X}<h2 id="cthT">Shopping near ${esc(area)}</h2><p>${nl?`${nl} present${nl===1?' has':'s have'} a store price near you. They're marked on your list and come first in each Will buy list.`:''}</p>${st?`<h3>Stores to hit</h3><ul style="padding-left:18px;margin:0">${st}</ul>`:`<p>No store near ${esc(area)} lists these presents in stock on Google Shopping. Online prices are below.</p>`}${per}
   <p class="m" style="margin-top:14px">${todo.length>list.length?`Searched the first ${list.length} of ${todo.length} presents, favorites first. `:''}${fail?fail+' search'+(fail===1?'':'es')+' failed. ':''}This search cost ${'$'+cost.toFixed(4)}, AI and searches together.</p>
-  <button type="button" class="btn ghost" data-ct="shop">Search another area</button>`}
+  <button type="button" class="btn ghost" data-ct="shop">Search another area</button>`;
+ SJ=null;const w=$('#shopW');if(w)w.hidden=true;
+ const c=$('#cth');if(c&&!c.hidden){SRES=html;shopLbl('Shopping results are ready')}else{shopLbl();sheet(html)}}
 async function activity(){const s=sheet('<h2 id="cthT">Activity</h2><p class="m">Loading…</p>').querySelector('.shp');
  const {data:d,error}=await sb.rpc('activity_report');
  if(error||!d){s.innerHTML=X+'<h2 id="cthT">Activity</h2><p class="err">Couldn\'t load activity. Try again.</p>';return}
