@@ -5,6 +5,9 @@
 'use strict';
 const SB_URL='https://jqnjkipqkijndesrhnxe.supabase.co';
 const SB_KEY='sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H';
+/* A password reset link comes back with ?code=... (or an error) to the same browser that asked for it. Read it before the client tidies the address. */
+const RL=(()=>{const q=new URLSearchParams(location.search+'&'+location.hash.slice(1));let t=0;try{t=+localStorage.getItem('ct-reset')||0}catch(e){}
+ const asked=t&&Date.now()-t<36e5;return{on:asked&&q.has('code'),bad:asked&&(q.has('error_code')||q.has('error'))}})();
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -29,9 +32,9 @@ function signInScreen(msg,mode){
  <label>Password<input id="ctPw" type="password" autocomplete="${up?'new-password':'current-password'}" required minlength="8" maxlength="72"></label>
  <button class="btn" type="submit">${up?'Make my account':'Sign in'}</button><p class="err" role="alert" id="ctEr">${esc(msg||'')}</p></form>
  <p class="m">${up?'Already have an account?':'New here?'} <button type="button" class="lnk" id="ctSw">${up?'Sign in':'Make an account'}</button></p>
- ${up?'':'<p class="m">Forgot your password? Ask whoever runs your list to remove you, then make a new account from a fresh invite link.</p>'}`);
+ ${up?'':'<p class="m"><button type="button" class="lnk" id="ctFg">Forgot your password?</button></p>'}`);
  const f=g.querySelector('#ctE'),em=g.querySelector('#ctEm'),pw=g.querySelector('#ctPw');let last='';try{last=localStorage.getItem('ct-email')||''}catch(e){}em.value=last;
- g.querySelector('#ctSw').onclick=()=>signInScreen('',up?'in':'up');
+ g.querySelector('#ctSw').onclick=()=>signInScreen('',up?'in':'up');if(!up)g.querySelector('#ctFg').onclick=()=>forgotScreen(em.value.trim());
  f.addEventListener('submit',async e=>{e.preventDefault();const v=em.value.trim().toLowerCase(),p=pw.value,er=g.querySelector('#ctEr');
   const no=(el,t)=>{er.textContent=t;el.setAttribute('aria-invalid','true');el.focus();el.oninput=()=>el.removeAttribute('aria-invalid')};
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return no(em,'Type your whole email address, like name@gmail.com.');
@@ -47,6 +50,41 @@ function signInScreen(msg,mode){
    if(error){const m=error.message||'';if(/invalid/i.test(m))return no(pw,'That email and password don\'t match. Check the email for typos and type the password again, or tap Make an account if you\'re new.');er.textContent=/confirm/i.test(m)?'This account still needs email confirmation switched off. Ask whoever runs the list.':/rate|too many/i.test(m)?'Too many tries in a row. Wait a minute, then try again.':oops(error,'sign in');return}
   }
   /* onAuthStateChange carries on from here */})}
+
+function badField(er,el,t){er.textContent=t;el.setAttribute('aria-invalid','true');el.focus();el.oninput=()=>el.removeAttribute('aria-invalid')}
+function forgotScreen(v){
+ const g=gate(`<h1>Reset your password</h1><p class="m">Type the email you sign in with. We'll email you a link to set a new password. Open it on this phone, in this browser.</p>
+ <form id="ctF" novalidate><label>Email<input id="ctEm" type="email" inputmode="email" autocomplete="email" required maxlength="200"></label>
+ <button class="btn" type="submit">Email me a link</button><p class="err" role="alert" id="ctEr"></p></form>
+ <p class="m"><button type="button" class="lnk" id="ctBk">Back to sign in</button></p>`);
+ const f=g.querySelector('#ctF'),em=g.querySelector('#ctEm'),er=g.querySelector('#ctEr');em.value=v||'';
+ g.querySelector('#ctBk').onclick=()=>signInScreen('','in');
+ f.addEventListener('submit',async e=>{e.preventDefault();const v=em.value.trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return badField(er,em,'Type your whole email address, like name@gmail.com.');
+  const b=f.querySelector('button');b.disabled=true;er.textContent='';
+  try{localStorage.setItem('ct-reset',String(Date.now()));localStorage.setItem('ct-email',v)}catch(e){}
+  const {error}=await sb.auth.resetPasswordForEmail(v,{redirectTo:location.origin+location.pathname});b.disabled=false;
+  if(error){const m=(error.code||'')+' '+(error.message||'');
+   er.textContent=/not_authorized|not authorized/i.test(m)?'This list can\'t send email yet, so the link didn\'t go out. Ask whoever runs your list to help you get back in.':/rate|too many|429/i.test(m)?'Too many tries in a row. Wait a few minutes, then try again.':oops(error,'send the link');return}
+  gate(`<h1>Check your email</h1><p class="m">If ${esc(v)} has an account, a link to set a new password is on its way. Open it on this phone, in this browser. If it isn't there in a few minutes, look in spam.</p>
+  <p class="m"><button type="button" class="lnk" id="ctBk">Back to sign in</button></p>`).querySelector('#ctBk').onclick=()=>signInScreen('','in')})}
+function newPwScreen(session){
+ const g=gate(`<h1>Set a new password</h1><p class="m">Pick a new password for ${esc(session.user?.email||'your account')}.</p>
+ <form id="ctN" novalidate><label>New password<input id="ctP1" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
+ <label>Type it again<input id="ctP2" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
+ <button class="btn" type="submit">Save my new password</button><p class="err" role="alert" id="ctEr"></p></form>`);
+ const f=g.querySelector('#ctN'),p1=g.querySelector('#ctP1'),p2=g.querySelector('#ctP2'),er=g.querySelector('#ctEr');p1.focus();
+ f.addEventListener('submit',async e=>{e.preventDefault();
+  if(p1.value.length<8)return badField(er,p1,'Your password needs at least 8 characters. Add a few more.');
+  if(p2.value!==p1.value)return badField(er,p2,'The two passwords don\'t match. Type the same one in both boxes.');
+  const b=f.querySelector('button');b.disabled=true;er.textContent='';
+  const {error}=await sb.auth.updateUser({password:p1.value});b.disabled=false;
+  if(error){const m=(error.code||'')+' '+(error.message||'');
+   if(/same_password|different from the old/i.test(m))return badField(er,p1,'That\'s your old password. Pick a new one.');
+   if(/weak|pwned/i.test(m))return badField(er,p1,'That password is too easy to guess. Use a longer one with a mix of words and numbers.');
+   er.textContent=/session|expired|jwt/i.test(m)?'This reset link has run out. Go back and ask for a new one.':oops(error,'save your password');return}
+  try{localStorage.removeItem('ct-reset')}catch(e){}
+  started=true;start(session);setTimeout(()=>note('Your new password is saved.'),400)})}
 
 /* ---------- households ---------- */
 async function loadHouseholds(){
@@ -689,10 +727,12 @@ async function start(session){
  sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data},()=>{}).then(()=>sb.rpc('can_shop')).then(r=>{SHOP=ADMIN||!!(r&&r.data);shopBtn()},()=>{}).then(()=>setTimeout(()=>setupCheck().catch(()=>{}),1500));
  ok()}
 let started=false;
+let resetting=false;
 sb.auth.onAuthStateChange((ev,session)=>{
- if(session&&!started){started=true;setTimeout(()=>start(session),0)}
+ if(session&&!started&&!resetting&&(ev==='PASSWORD_RECOVERY'||RL.on)){resetting=true;newPwScreen(session);return}
+ if(session&&!started&&!resetting){started=true;setTimeout(()=>start(session),0)}
  else if(!session&&started&&ev==='SIGNED_OUT'){location.reload()}});
-sb.auth.getSession().then(({data})=>{if(!data.session&&!started)signInScreen()});
+sb.auth.getSession().then(({data})=>{if(!data.session&&!started&&!resetting)signInScreen(RL.on||RL.bad?'That reset link has run out or was already used. Tap Forgot your password? to get a new one.':'')});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ct]');if(!t)return;e.preventDefault();({hh:household,lists,who:whoSees,act:activity,shop:shopping})[t.dataset.ct]?.()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

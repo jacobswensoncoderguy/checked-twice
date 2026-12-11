@@ -1,7 +1,7 @@
 /* The list's state and saving, ported from src.html. Storage is window.claude.use('db'|'user'): the Claude artifact runtime
    on the two artifacts, ct.js (Supabase) on the site. Same records, same paths, so the new app opens today's lists. */
 import { useSyncExternalStore } from 'react'
-import { fixP, fixI, fixS, fnum, fixSS } from './model.js'
+import { fixP, fixI, fixS, fnum, fixSS, nid } from './model.js'
 import { unflat, build, buildPv } from './fam.js'
 import { say } from './oops'
 /* The Boys' list (family build): one list the owners share at fam/root, plus each person's own private part
@@ -123,7 +123,7 @@ export async function start(seed) {
     UNSUB.push(db.collection('prices').onSnapshot(q => { const m = {}; for (const d of q.docs) { const v = d.data(); if (v && typeof v === 'object') m[d.id] = v } set({ cl: m }) }, () => { })) }
   const push = () => { if (R.some(r => !r.P || !r.I)) return
     const people = R.flatMap(r => r.own ? r.P.people.map(p => ({ ...p, pv: true })) : r.P.people), items = Object.assign({}, ...R.map(r => r.I))
-    set({ S: { people, tax: R[0].P.tax, ...(R[0].P.ss ? { ss: R[0].P.ss } : {}), items } }); if (R.every(r => r.liveP && r.liveI) && !st.ready && st.mode === 'cloud') { clearTimeout(timer); set({ ready: true, why: '' }) } }
+    set({ S: { people, tax: R[0].P.tax, ...(R[0].P.ss ? { ss: R[0].P.ss } : {}), items } }); if (R.every(r => r.liveP && r.liveI) && !st.ready && st.mode === 'cloud') { clearTimeout(timer); set({ ready: true, why: '' }); adopt() } }
   for (const r of R) {
     UNSUB.push(r.ref.onSnapshot(s => { if (st.mode !== 'cloud') return; const d = s.exists ? s.data() : null
       /* first open of the new Boys' list: move the old records over once (the profile is written last, so it marks the move done) */
@@ -131,6 +131,27 @@ export async function start(seed) {
       r.P = { people: (Array.isArray(d?.people) ? d.people : []).map(fixP).filter(Boolean), tax: fnum(d?.tax), ss: r.own ? undefined : fixSS(d?.ss) }; r.base.prof = JSON.stringify({ v: 2, ...r.P }); if (!s.metadata.fromCache) r.liveP = true; push() }, fail))
     UNSUB.push(r.ref.collection('items').onSnapshot(qs => { if (st.mode !== 'cloud') return; const m = {}, b = {}; for (const d of qs.docs) { const it = fixI(d.id, d.data()); if (it) { m[d.id] = it; b[d.id] = JSON.stringify(it) } } r.I = m; r.base.items = b; if (!qs.metadata.fromCache) r.liveI = true; push() }, fail))
   }
+}
+/* A list kept in this browser before you were signed in moves into your account the first time you open it signed in here,
+   skipping people and presents you already have (Dec 11: a list typed in before sign-in looked lost). Gift List only:
+   the Boys' list and the site are shared with other people, so nothing moves there without you choosing it. */
+function adopt() {
+  if (FAM || window.CT) return
+  const keys = ['anon', UID].map(u => 'giftlist-share-v1:' + u), L = { people: [], items: {} }
+  for (const k of keys) try { const r = localStorage.getItem(k); if (r) { const x = fixS(JSON.parse(r)); L.people.push(...x.people); Object.assign(L.items, x.items) } } catch (e) { }
+  if (!L.people.length && !Object.keys(L.items).length) return
+  let np = 0, ni = 0
+  const ok = mutate(S => {
+    const nm = x => String(x || '').trim().toLowerCase(), map = {}
+    for (const p of L.people) { const hit = S.people.find(q => nm(q.name) === nm(p.name)); if (hit) { map[p.id] = hit.id; continue }
+      const id = S.people.some(q => q.id === p.id) ? nid('p') : p.id; map[p.id] = id; S.people.push({ ...p, id }); np++ }
+    for (const [id0, it] of Object.entries(L.items)) { const f = it.for.map(x => map[x]).filter(Boolean), fk = [...f].sort().join()
+      if (Object.values(S.items).some(x => nm(x.name) === nm(it.name) && [...x.for].sort().join() === fk)) continue
+      const id = S.items[id0] ? nid('i') : id0; const got = {}; for (const [k, g] of Object.entries(it.got)) { const k2 = k === '_' ? '_' : map[k]; if (k2) got[k2] = { ...g, rc: false } }
+      S.items[id] = { ...it, id, for: f, got, ph: 0, gph: 0 }; ni++ }
+  }, '', false)
+  for (const k of keys) try { localStorage.removeItem(k) } catch (e) { }
+  if (ok && (np || ni)) toast(`Moved ${np} ${np === 1 ? 'person' : 'people'} and ${ni} ${ni === 1 ? 'present' : 'presents'} from this browser into your account.`)
 }
 async function move(r) { const S = await r.make(), items = r.ref.collection('items')
   await Promise.all(Object.keys(S.items).map(id => { const it = fixI(id, S.items[id]); return it ? items.doc(id).set(it) : null }))
