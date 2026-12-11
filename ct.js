@@ -554,7 +554,7 @@ let TOUR=0,ADMIN=false,SHOP=false;
 /* Jake (Dec 10): "I'm going out shopping", for the owner and the accounts listed in private.shoppers (public.can_shop()). Asks where (a ZIP code or a place in town), searches every present
    still to buy, and gives each person a short list: favorites first, then the best store price nearby, with the best online price
    beside it, and the stores worth a stop. Every price shows its store and links to its listing; nothing is guessed. */
-function shopBtn(){if(!SHOP||$('#shopGo'))return;const h=$('header .hd');if(!h)return;
+function shopBtn(n=0){if(!SHOP||$('#shopGo'))return;const h=$('header .hd');if(!h){if(n<40)setTimeout(()=>shopBtn(n+1),250);return}
  h.insertAdjacentHTML('afterend','<button type="button" id="shopGo" class="cthb" data-ct="shop"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg><span id="shopGoT">I\'m going out shopping</span></button>')}
 /* One search at a time. While it runs, the wheel can be hidden and the search keeps going; the button shows its progress. */
 let SJ=null,SRES='';

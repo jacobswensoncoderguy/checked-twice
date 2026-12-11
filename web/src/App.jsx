@@ -66,7 +66,7 @@ export default function App() {
           <span className="ml-auto" /><button type="button" data-share className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold"><Link2 size={17} />Share</button>
           <Tip label="How this page works"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li></ul></Tip>
         </div>
-        <p className="ctl mt-1 text-sm text-white/85">Every gift, every kid, one list.</p>
+        <p className="csub mt-1 text-sm text-white/85">{fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'}</p>
         <div className="ctop"><div className="vtotal"><div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {[['Total', money(total)], ['Spent', money(t.spent)], ['To buy', money(t.plan)]].map(([l, v]) => <div key={l} className="rounded-xl bg-white/12 px-2 py-2"><div className="text-xs font-semibold uppercase tracking-wide text-white/80">{l}</div><div className="font-display text-lg font-extrabold tabular-nums">{v}</div></div>)}
         </div>

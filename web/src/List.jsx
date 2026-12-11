@@ -38,7 +38,7 @@ function SortBtn() {
 }
 
 export const Opener = ({ k, label, children, className }) => { const [o, setO] = useState(!!open[k]); const t = () => { open[k] = !o; setO(!o) }
-  return <div className={className}><button type="button" onClick={t} aria-expanded={o} className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-pine">{label}<ChevronDown size={16} className={cn('transition-transform', o && 'rotate-180')} /></button>
+  return <div className={className}><button type="button" onClick={t} aria-expanded={o} className="inline-flex min-h-9 min-w-0 max-w-full items-center gap-1 text-sm font-semibold text-pine">{label}<ChevronDown size={16} className={cn('shrink-0 transition-transform', o && 'rotate-180')} /></button>
     <AnimatePresence initial={false}>{o && <motion.div {...H} className="overflow-hidden"><div className="pb-1 pt-2">{children(() => { open[k] = false; setO(false) })}</div></motion.div>}</AnimatePresence></div> }
 
 const Err = ({ e }) => e ? <span role="alert" className="text-sm font-semibold text-bad">{e}</span> : null
@@ -198,7 +198,7 @@ export function Mini({ it, k, S, pm }) {
   const sw = () => ask({ title: 'Move back to To buy?', body: nm + ' leaves Completed purchases and goes back on the to-buy list.', yes: 'Move back' })
     .then(ok => ok && mutate(s => { delete s.items[it.id]?.got[k] }, 'Back on the to-buy list: ' + nm))
   return <motion.div layout="position" id={`it-${it.id}-${k}`} className="vgot relative mb-1.5 flex flex-col rounded-xl border border-line bg-mini py-1.5 pl-2.5 pr-11">
-    <div className="flex items-center gap-2"><Switch checked onCheckedChange={sw} aria-label={'Bought: ' + nm} label="" className="min-h-8 gap-0" /><Thumb it={it} className="order-last m-0 [&_img]:size-10" />
+    <div className="flex min-w-0 items-center gap-2"><Switch checked onCheckedChange={sw} aria-label={'Bought: ' + nm} label="" className="min-h-8 gap-0" /><Thumb it={it} className="order-last m-0 [&_img]:size-10" />
       <Opener className="min-w-0 flex-1" k={'mr|' + it.id + '|' + k} label={<span className="flex min-w-0 items-baseline gap-2 text-ink"><b className="truncate">{nm}</b>{g.store && <span className="vstore truncate text-xs text-mute">{g.store}</span>}<span className="vprice ml-auto font-bold tabular-nums">{money(paid(it, k))}</span></span>}>{done => <div className="flex flex-col gap-2">
         {g.what && g.what !== it.name && <p className="text-mute">listed as {it.name}</p>}
         <div className="flex flex-wrap items-center gap-3">{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink font-semibold text-pine underline">link</a>}

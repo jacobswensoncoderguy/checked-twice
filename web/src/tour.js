@@ -18,7 +18,7 @@ const STEPS = [
   { s: ['[aria-label="How this page works"]'], t: 'Tips any time', p: 'Tap the i for a tip on every button.' }
 ]
 const CSS = `.ctt-ring{position:fixed;z-index:2147483000;border-radius:14px;box-shadow:0 0 0 9999px rgba(29,20,22,.62);outline:3px solid #E3A82B;outline-offset:2px;pointer-events:none;transition:all .25s ease}.ctt-ring.full{top:50%;left:50%;width:0;height:0;outline:0}
-.ctt-card{position:fixed;z-index:2147483001;left:16px;right:16px;max-width:420px;margin:0 auto;background:#FBF7F3;color:#1d1416;border-radius:20px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.28);font:15px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}
+body:has(#cth:not([hidden])) :is(.ctt-card,.ctt-ring){visibility:hidden}.ctt-card{position:fixed;z-index:2147483001;left:16px;right:16px;max-width:420px;margin:0 auto;background:#FBF7F3;color:#1d1416;border-radius:20px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.28);font:15px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}
 .ctt-card h2{margin:0;font:800 20px/1.2 Archivo,system-ui,sans-serif}.ctt-card p{margin:0}.ctt-top{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:#A3181F}
 .ctt-dots{display:flex;gap:6px}.ctt-dots i{width:8px;height:8px;border-radius:4px;background:#ead9d6}.ctt-dots i.on{background:#A3181F}.ctt-dots i.cur{width:22px}
 .ctt-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ctt-card button{min-height:46px;border-radius:14px;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}

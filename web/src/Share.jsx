@@ -48,7 +48,7 @@ export function ShareSheet() {
     <p role="status" className="mt-1 min-h-5 text-sm text-mute">{msg}</p>
     <div className="flex flex-wrap gap-2">{canNative() && <button type="button" className={a} onClick={async () => { if (await native() === 'fail') setMsg('Your browser blocked its share sheet here. Use Copy link, Text or Email.') }}>More…</button>}
       <a className={a} onClick={tried} href={'sms:' + (ios ? '&' : '?') + 'body=' + encodeURIComponent(body)}>Text</a><a className={a} onClick={tried} href={'mailto:?subject=' + encodeURIComponent(C.title) + '&body=' + encodeURIComponent(body)}>Email</a></div>
-    <h3 className="mt-4 font-bold">Add Checked Twice to your phone's home screen as an app</h3>
+    <h3 className="mt-5 border-t border-line pt-4 font-bold leading-snug">Add Checked Twice to your phone's home screen as an app</h3>
     {SITE ? <p className="text-sm">To put Checked Twice on your phone like an app, tap <button type="button" data-a2hs className="font-semibold text-pine underline">Add to Home Screen</button> for step-by-step help.</p>
       : <div className="text-sm"><How /><p className="text-mute">A share sheet opened from a page doesn't offer Add to Home Screen, so use your browser's own Share or menu button.</p></div>}
   </Dialog>

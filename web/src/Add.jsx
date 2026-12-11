@@ -1,6 +1,6 @@
 /* Adding many presents at once: Paste a list, Add photos, and the Check before adding step. Same rules as the live page. */
 import { useState, useSyncExternalStore, useEffect } from 'react'
-import { Check, Camera, ClipboardList } from 'lucide-react'
+import { Check, Camera, ClipboardList, FileText } from 'lucide-react'
 import { Button, Dialog, Input, cn } from './components/ui'
 import { getS, mutate, toast, shared } from './store'
 import { PM, live, vf, keysOf, fixI, num, nid, https, str, nameOf, rowsFor } from './model'
@@ -88,7 +88,7 @@ function Paste({ a }) {
     <p>One present per line. Prices like $25, https links and the word <b>bought</b> are picked up. To switch person, put a name on its own line, like <b>Sam:</b></p>
     <p className="text-sm text-mute">In Notes, open the list, select all, copy, then paste here. Or pick a saved text file.</p>
     <textarea value={t} onChange={e => setT(e.target.value)} rows={7} className="rounded-lg border border-line bg-bg p-3" placeholder={'Sam:\n- Nike tights size M $32\n- Boise State long sleeve\n\nRiley:\n- Baggy jeans 28x30'} />
-    <input type="file" accept=".txt,text/plain,.md" aria-label="Pick a text file" onChange={async e => { const f = e.target.files[0]; if (f) setT((await f.text()).slice(0, MAXT)) }} />
+    <label className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-full border border-line px-4 font-semibold text-pine"><FileText size={18} />Pick a text file<input type="file" accept=".txt,text/plain,.md" className="sr-only" onChange={async e => { const f = e.target.files[0]; e.target.value = ''; if (f) setT((await f.text()).slice(0, MAXT)) }} /></label>
     <RecipSel value={def} onChange={setDef} ai={ai.on} />
     {ai.on && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={useC} onChange={e => setUseC(e.target.checked)} className="size-[18px]" />Have Claude read it (best for messy lists)</label>}
     <Busy a={a} /><div className="flex flex-wrap items-center gap-2"><Button disabled={a.busy} onClick={go}>Read list</Button></div>
