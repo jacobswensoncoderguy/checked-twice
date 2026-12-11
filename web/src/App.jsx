@@ -165,7 +165,7 @@ function BdayAsk({ S, myP, CT }) {
   const cls = 'inline-flex min-h-9 items-center rounded-full bg-pine px-3 text-sm font-semibold text-white'
   return <div role="status" className={cn(W, 'mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-gold bg-gold/10 py-2 pl-3 pr-2')}>
     <Cake size={20} className="shrink-0 text-head" aria-hidden="true" />
-    <p className="min-w-0 flex-1 text-sm"><b>{p.name}'s birthday is {bdOn(nextBd(p.bd))}.</b> Start a birthday list?</p>
+    <p className="min-w-0 flex-1 text-sm"><b>{p.name}'s birthday is on {bdOn(nextBd(p.bd))}.</b> Start a birthday list?</p>
     <span className="flex gap-2">{CT ? <button type="button" className={cls} onClick={yes}>Start a birthday list</button>
       : <a className={cls} href={SITE + '#bl=' + encodeURIComponent(p.name) + '&bd=' + p.bd} target="_blank" rel="noopener" onClick={yes}>Start a birthday list</a>}
       <Button size="sm" variant="ghost" onClick={() => mark('n')}>Not now</Button></span></div>

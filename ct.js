@@ -223,7 +223,7 @@ function filesGone(id,was){const k=Object.keys(was.got||{});sb.storage.from('pho
    It goes with its price, bought marks, photo, receipts, category and notes. The people it's for are matched by name on that list,
    and added there when missing. The copy is made first; if this list then won't let you take it off, the copy is taken back. */
 async function moveItem(id,toHid,who,fresh){
- const d=cache.items.get(id),to=HH.find(h=>h.id===toHid)||fresh;
+ const d=viewItem(id),to=HH.find(h=>h.id===toHid)||fresh; // as you see it: on someone else's wish, your bought marks and photo
  if(!d||id.startsWith(WP)||!to||to.arch||toHid===HID)throw Object.assign(new Error('move'),{code:'failed'});
  const {pv,mine,hx,hs,kid,cb,...data}=d,key=v=>String(v||'').trim().toLowerCase();
  const {data:tp,error:pe}=await sb.from('people').select('id,data').eq('household_id',toHid);if(pe)throw errOf(pe);
@@ -233,12 +233,13 @@ async function moveItem(id,toHid,who,fresh){
   const nid='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);map[p.id]=nid;
   add.push({household_id:toHid,id:nid,data:{name:String(p.name).slice(0,40),grp:to.lk==='friends'?'friends':'family',ord:ord++,...(p.sizes?{sizes:p.sizes}:{}),...(/^(\d{4}-)?\d\d-\d\d$/.test(p.bd||'')?{bd:p.bd,bl:p.bl||'y'}:{})}})}
  const got={};for(const k of Object.keys(data.got||{}))got[k==='_'?'_':map[k]||k]=data.got[k];
- const row={household_id:toHid,id,data:{...data,for:(data.for||[]).map(x=>map[x]).filter(Boolean),got,lt:'',lb:''}};if(mine)row.is_private=!!pv;
+ const row={household_id:toHid,id,data:{...data,for:(data.for||[]).map(x=>map[x]).filter(Boolean), got,lt:'',lb:'',ph:data.ph||data.gph||0,gph:0}};if(mine)row.is_private=!!pv;
  if(add.length){const {error}=await sb.from('people').insert(add);if(error)throw errOf(error)}
  {const {error}=await sb.from('items').upsert(row,{onConflict:'household_id,id'});if(error)throw errOf(error)}
  /* photo and receipts: copied under the other list's folder (best effort) */
  const safe=x=>String(x).replace(/[^\w.~-]/g,'_');
- try{const {data:b}=await sb.storage.from('photos').download(phPath(id));if(b)await sb.storage.from('photos').upload(`${toHid}/${safe(id)}.jpg`,b,{upsert:true,contentType:'image/jpeg'})}catch(e){}
+ const src=data.ph?id:data.gph?WP+id:'';
+ if(src)try{const {data:b}=await sb.storage.from('photos').download(phPath(src));if(b)await sb.storage.from('photos').upload(`${toHid}/${safe(id)}.jpg`,b,{upsert:true,contentType:'image/jpeg'})}catch(e){}
  for(const k of Object.keys(data.got||{}))for(const f of ['shared',USER.id]){try{const {data:b}=await sb.storage.from('receipts').download(`${HID}/${f}/${rcName(id+'.'+k)}`);
   if(b)await sb.storage.from('receipts').upload(`${toHid}/${f}/${rcName(id+'.'+(k==='_'?'_':map[k]||k))}`,b,{upsert:true,contentType:b.type||'image/jpeg'})}catch(e){}}
  const {data:gone,error}=await sb.from('items').delete().eq('household_id',HID).in('id',[id,WP+id]).select('id');
