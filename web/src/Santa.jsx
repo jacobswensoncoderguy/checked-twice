@@ -13,13 +13,15 @@ import { say, Stuck } from './oops'
 const W = 'mx-auto w-[min(760px,calc(100%-24px))]'
 const site = () => shared() && !!window.CT?.ss
 /* the site's draw as last read: undefined = not read or not available yet (before the server part is on), null = none */
-let srv, ver = 0, dlg = null; const subs = new Set(), emit = () => { ver++; subs.forEach(f => f()) }
+let srv, ver = 0, dlg = null, me = false; const subs = new Set(), emit = () => { ver++; subs.forEach(f => f()) }
 const useVer = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => ver)
 const refresh = async () => { if (!site()) return; try { srv = await window.CT.ss.state() } catch (e) { srv = undefined } emit() }
 /* On the two artifacts the label is remembered per account on this phone, and cleared whenever someone opens the draw, so
    passing the phone around never shows one person's match to the next (reviewer, Dec 11). */
 const WK = () => 'ct-ss-who:' + uidOf(), forget = () => { try { localStorage.removeItem(WK()) } catch (e) { } }
-const openSS = m => { if (m === 'draw' && !site()) forget(); dlg = m; emit(); refresh() }
+/* me: open straight to your own name (See my name); otherwise the draw lists everyone you may draw for, so the
+   phone can be passed to people with no account even when you're in the draw too (live check, Dec 11) */
+const openSS = (m, self = false) => { if (m === 'draw' && !site()) forget(); dlg = m; me = self; emit(); refresh() }
 
 /* { ids, drawn, names } or null; undefined while the site's draw can't be read */
 function useDraw(S) { useVer()
@@ -61,7 +63,7 @@ export function SantaBar({ S, myP, ss, list }) { const d = useDraw(S); useEffect
   return <div className={cn(W, 'mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-gold/60 bg-card p-3')}>
     <Gift size={20} className="shrink-0 text-cran" aria-hidden="true" />
     <span className="min-w-40 flex-1"><b>Secret Santa draw</b> · {all ? 'everyone has drawn' : `${d.drawn.length} of ${d.ids.length} have drawn`}</span>
-    <Button size="sm" onClick={() => openSS('draw')}>{mine || all ? 'See my name' : 'Draw a name'}</Button></div> }
+    <Button size="sm" onClick={() => openSS('draw', mine)}>{mine || all ? 'See my name' : 'Draw a name'}</Button></div> }
 
 export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setSt] = useState({}), still = useReducedMotion()
   const close = () => { dlg = null; setSt({}); emit() }, err = m => setSt(s => ({ ...s, busy: false, err: m }))
@@ -74,8 +76,8 @@ export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setS
       setSt({ who: id, to, spin: !still }); if (still) keep(); else setTimeout(() => { keep(); setSt(s => s.to === to ? { ...s, spin: false } : s) }, 1800) }
     catch (e) { hold = false; emit(); err(say(e.message === 'none' ? { why: 'No names are left to draw' } : e, 'draw a name')) } }
   /* on the site you draw for yourself, or for someone with no account yet (pass the phone) */
-  const fixed = site() && d?.ids.includes(myP) ? myP : '', uid = site() ? window.CT.uid() : ''
-  const mayFor = id => !site() || !S.people.find(p => p.id === id)?.member || S.people.find(p => p.id === id)?.member === uid
+  const uid = site() ? window.CT.uid() : '', mayFor = id => !site() || !S.people.find(p => p.id === id)?.member || S.people.find(p => p.id === id)?.member === uid
+  const fixed = site() && d?.ids.includes(myP) && (me || !d.ids.some(id => id !== myP && mayFor(id))) ? myP : ''
   useEffect(() => { if (dlg === 'draw' && fixed && !st.who && !st.busy && !st.err) draw(fixed) }, [dlg, fixed])
   const open = !!dlg && d !== undefined
   return <Dialog open={open} onOpenChange={o => !o && close()} title={dlg === 'setup' ? 'Secret Santa draw' : st.to ? (st.spin ? 'Drawing a name…' : "You're Secret Santa for") : 'Draw a name'}>

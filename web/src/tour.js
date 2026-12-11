@@ -24,11 +24,11 @@ body:has(#cth:not([hidden])) :is(.ctt-card,.ctt-ring){visibility:hidden}.ctt-car
 .ctt-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ctt-card button{min-height:46px;border-radius:14px;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
 .ctt-b{border:1px solid #ead9d6;background:#fff;color:#1d1416}.ctt-b:disabled{opacity:.45;cursor:default}.ctt-n{border:0;background:#1E4A38;color:#fff}.ctt-x{min-height:44px!important;border:0;background:transparent;color:#6b5c5f;font-weight:500!important;padding:0 6px;text-decoration:underline}
 @media (prefers-reduced-motion:reduce){.ctt-ring{transition:none}}`
-let ring, card, list = [], i = 0
+let ring, card, list = [], i = 0, pz, off = false
 /* Wait while the list loads, setup runs, or any panel, sheet or dialog is open. #ctg and #cth are ct.js's phone setup sheets. */
 function blocked() { const g = $('#ctg'), h = $('#cth'), ov = $('#ov'); return !!(g && !g.hidden) || !!(h && !h.hidden) || !!(ov && !ov.hidden) || !!$('[role="dialog"]:not(.ctt-card),dialog[open]') || !!$('#main[data-busy]') || !vis($('#main')) }
-function close() { mark(); ring?.remove(); card?.remove(); ring = card = null; removeEventListener('resize', place); removeEventListener('scroll', place, true); document.removeEventListener('keydown', key, true) }
-function key(e) { if (!card) return; const k = { Escape: () => close(), ArrowRight: () => go(i + 1), ArrowLeft: () => go(i - 1) }[e.key]; if (k) { e.preventDefault(); k() } }
+function close() { mark(); clearInterval(pz); ring?.remove(); card?.remove(); ring = card = null; off = false; removeEventListener('resize', place); removeEventListener('scroll', place, true); document.removeEventListener('keydown', key, true) }
+function key(e) { if (!card || off) return; const k = { Escape: () => close(), ArrowRight: () => go(i + 1), ArrowLeft: () => go(i - 1) }[e.key]; if (k) { e.preventDefault(); k() } }
 const target = () => list[i]?.s ? pick(list[i].s) : null
 function place() {
   if (!card) return; const el = target(), pad = 6
@@ -54,6 +54,9 @@ function start() {
   card.className = 'ctt-card'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'cttH')
   card.onclick = e => { const k = e.target.closest('[data-k]'); if (!k || k.disabled) return; const v = k.dataset.k; v === 'x' ? close() : go(i + (v === 'n' ? 1 : -1)) }
   document.body.append(ring, card); addEventListener('resize', place); addEventListener('scroll', place, true); document.addEventListener('keydown', key, true); go(0)
+  /* step aside while any sheet or dialog is open over the page (the ring lets taps through), and come back after,
+     so it never covers a form, an error or Still stuck (review, Dec 11) */
+  pz = setInterval(() => { const b = blocked(); if (b === off) return; off = b; for (const el of [ring, card]) el.style.display = b ? 'none' : ''; if (!b) { place(); card.querySelector('[data-k="n"]')?.focus() } }, 250)
 }
 /* wait until the list shows, nothing else is open, and the person has stopped tapping for 4 s, so it never jumps in mid-task (review, Dec 11) */
 let act = 0; for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { act = Date.now() }, true)

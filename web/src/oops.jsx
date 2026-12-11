@@ -38,15 +38,22 @@ export const onTell = f => (L.add(f), () => L.delete(f))
 export const tell = msg => L.forEach(f => f(msg))
 export const canTell = () => L.size > 0 && canFeedback()
 
+/* when the message already shows under its field (badField), this line keeps only "Still stuck?" and says the message to screen readers */
+const inField = m => typeof document !== 'undefined' && [...document.querySelectorAll('[data-err]')].some(x => x.dataset.err === m)
 export function Stuck({ msg, className = '' }) {
   if (!msg) return null
-  return <p role="alert" className={'text-sm font-semibold text-bad ' + className}>{msg}{canTell() && <> <button type="button" className="font-semibold text-pine underline" onClick={() => tell(msg)}>Still stuck? Tell us</button></>}</p>
+  const f = inField(msg)
+  return <p role="alert" className={'text-sm font-semibold text-bad ' + className}><span className={f ? 'sr-only' : ''}>{msg}</span>{canTell() && <>{f ? '' : ' '}<button type="button" className="font-semibold text-pine underline" onClick={() => tell(msg)}>Still stuck? Tell us</button></>}</p>
 }
 if (typeof window !== 'undefined') window.ctOops = { say, tell, can: canTell }
 
 /* point at the field to fix: red outline, cursor in it, and the message */
 export function badField(form, name, setE, msg) {
-  form?.querySelectorAll('[aria-invalid]').forEach(x => x.removeAttribute('aria-invalid'))
-  const el = form?.elements?.[name]; if (el && el.setAttribute) { el.setAttribute('aria-invalid', 'true'); el.addEventListener('input', () => el.removeAttribute('aria-invalid'), { once: true }); el.focus() }
+  if (form) for (const x of [form, ...form.querySelectorAll('[data-err],[aria-invalid]')]) { x.removeAttribute('aria-invalid'); delete x.dataset.err }
+  const el = form?.elements?.[name]
+  if (el && el.setAttribute) { const w = el.closest('label') || el.parentElement
+    el.setAttribute('aria-invalid', 'true'); w.dataset.err = msg
+    el.addEventListener('input', () => { el.removeAttribute('aria-invalid'); delete w.dataset.err }, { once: true })
+    el.focus({ preventScroll: true }); el.scrollIntoView?.({ block: 'center' }) }
   setE(msg)
 }

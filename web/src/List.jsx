@@ -48,11 +48,12 @@ export const Opener = ({ k, label, children, className }) => { const [o, setO] =
 /* progress lines (ending in …) and prompts stay plain; anything else is an error with Still stuck? Tell us */
 const Err = ({ e }) => !e ? null : /…$|^Check the price/.test(e) ? <span role="status" className="text-sm text-mute">{e}</span> : <Stuck msg={e} />
 const vals = f => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]))
-const TagSet = ({ it }) => <fieldset className="col-span-full flex flex-wrap gap-x-4 gap-y-1"><legend className="mb-1 text-sm font-semibold">Tags</legend>
-  <label className="flex min-h-9 items-center gap-1.5"><input type="checkbox" name="star" defaultChecked={it?.star} className="size-4 accent-pine" />Favorite</label>
-  {TAGS.map(t => <label key={t[0]} className="flex min-h-9 items-center gap-1.5"><input type="checkbox" name={'tag:' + t[0]} defaultChecked={it?.tags.includes(t[0])} className="size-4 accent-pine" />{t[1]}</label>)}</fieldset>
+const TagSet = ({ it }) => <fieldset className="col-span-full flex flex-wrap items-center gap-x-3 text-sm"><legend className="float-left mr-1 font-semibold">Tags</legend>
+  <label className="flex min-h-9 items-center gap-1"><input type="checkbox" name="star" defaultChecked={it?.star} className="size-4 accent-pine" />Favorite</label>
+  {TAGS.map(t => <label key={t[0]} className="flex min-h-9 items-center gap-1"><input type="checkbox" name={'tag:' + t[0]} defaultChecked={it?.tags.includes(t[0])} className="size-4 accent-pine" />{t[1]}</label>)}</fieldset>
 const tagVals = v => ({ star: v.star === 'on', tags: TAGS.filter(t => v['tag:' + t[0]] === 'on').map(t => t[0]) })
-const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2'
+/* two columns on phones too, so short fields pair up and forms fit on fewer screens (Jake, Dec 11) */
+const grid = 'grid grid-cols-2 gap-2'
 
 /* Completed purchase (Jake, Dec 11): confirm saves it, with what you paid including shipping and tax, and a receipt photo if you like.
    From I bought it here it starts filled in with that store's price and link. */
@@ -191,7 +192,6 @@ const MoveB = ({ it }) => <button type="button" className="self-start text-sm fo
 /* A present still to buy (Jake, Dec 11): name and price, the Bought switch, then who it's for and the details tucked away. */
 export function Card({ it, k, S, pm, sec }) {
   const ai = useAI(), f = vf(it, pm), own = k !== '_' ? pm[k] : f.length === 1 ? pm[f[0]] : null
-  const sub = [it.brand, it.color].filter(Boolean).join(' · ')
   return <motion.div layout="position" id={`it-${it.id}-${k}`} className="relative mb-1.5 rounded-xl border border-line bg-card py-2 pl-2.5 pr-11">
     <Thumb it={it} />
     <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span></h3>
@@ -202,12 +202,11 @@ export function Card({ it, k, S, pm, sec }) {
     <Opener k={'fs|' + it.id + '|' + k} label={<span><span className={f.length ? 'vwho' : 'text-bad'}>{f.length ? 'For ' + whoLabel(f, it.mode, pm) : "Pick who it's for"}</span><span className="vsize"> · {it.size ? 'Size ' + it.size : 'Add size'}</span></span>}>{() => <div className="flex flex-col gap-2">
       <Field label="Size" className="max-w-56"><Input defaultValue={it.size} maxLength={40} placeholder={own ? sizeLine(own).slice(0, 40) || 'fill in' : 'fill in'} onBlur={e => mutate(s => { s.items[it.id].size = e.target.value.trim().slice(0, 40) })} /></Field>
       <ForPick it={it} k={k} S={S} pm={pm} /></div>}</Opener>
+    {/* Details is the edit form plus one row of actions; brand, store and notes show once, in their fields (Jake, Dec 11) */}
     <Opener k={'more|' + it.id + '|' + k} label="Details">{done => <div className="flex flex-col gap-2">
-      {sub && <div className="text-mute">{sub}</div>}
-      {(it.store || it.url) && <div className="vstore"><span className="mr-2 text-xs font-bold uppercase text-mute">Store</span>{https(it.url) ? <a href={it.url} target="_blank" rel="noopener" className="vlink-a font-semibold text-pine underline">{it.store || 'Link'}</a> : it.store}</div>}
-      {it.note && <p className="vnote text-mute">{it.note}</p>}<PhotoCtl it={it} />
-      {!ai.on && <a className="vlink text-sm font-semibold text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}
-      <MoveB it={it} /><EditForm it={it} done={done} /></div>}</Opener>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold"><PhotoCtl it={it} />{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink text-pine underline">Open link</a>}
+        {!ai.on && <a className="vlink text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}<MoveB it={it} /></div>
+      <EditForm it={it} done={done} /></div>}</Opener>
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
   </motion.div>
 }
@@ -259,7 +258,7 @@ function WishCard({ it, k, pm }) {
       <label className="vsize flex items-center gap-1.5">Size<Input defaultValue={it.size} maxLength={40} placeholder="fill in" className="min-h-9 w-28" onBlur={e => mutate(s => { s.items[it.id].size = e.target.value.trim().slice(0, 40) })} /></label></div>
     {(it.store || it.url) && <div className="vstore text-sm"><span className="mr-2 text-xs font-bold uppercase text-mute">Store</span>{https(it.url) ? <a href={it.url} target="_blank" rel="noopener" className="vlink-a font-semibold text-pine underline">{it.store || 'Link'}</a> : it.store}</div>}
     <PhotoCtl it={it} />
-    <Opener k={'more|' + it.id + '|' + k} label="Details">{done => <div className="flex flex-col gap-2">{it.note && <p className="vnote text-mute">{it.note}</p>}<EditForm it={it} done={done} /></div>}</Opener>
+    <Opener k={'more|' + it.id + '|' + k} label="Details">{done => <EditForm it={it} done={done} />}</Opener>
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
   </motion.div>
 }
