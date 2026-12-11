@@ -1,0 +1,20 @@
+@import "tailwindcss";
+/* Brand (design canvas, Dec 9): red, pine green, gold, cream; Archivo headings, Inter body. Light and dark follow the device. */
+@theme {
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-display: Archivo, Inter, sans-serif;
+  --color-bg: light-dark(#ffffff, #141011);
+  --color-ink: light-dark(#1d1416, #f3ecec);
+  --color-mute: light-dark(#6b5c5f, #b9a9ac);
+  --color-card: light-dark(#fbf7f6, #1f1819);
+  --color-line: light-dark(#ead9d6, #3a2c2e);
+  --color-cran: #a61e22;
+  --color-pine: light-dark(#1d4a37, #5fae8a);
+  --color-gold: #e3a92b;
+  --color-bad: light-dark(#b3141c, #ff8078);
+  --color-head: light-dark(#a61e22, #ffa09a);
+  --color-mini: light-dark(#f6f8f6, #1a1f1c);
+}
+:root { color-scheme: light dark }
+body { margin: 0; background: var(--color-bg); color: var(--color-ink); font: 14px/1.4 var(--font-sans); overflow-x: clip }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.05; text-wrap: balance; margin: 0 }

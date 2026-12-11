@@ -1,0 +1,113 @@
+/* The list's state and saving, ported from src.html. Storage is window.claude.use('db'|'user'): the Claude artifact runtime
+   on the two artifacts, ct.js (Supabase) on the site. Same records, same paths, so the new app opens today's lists. */
+import { useSyncExternalStore } from 'react'
+import { fixP, fixI, fixS, fnum } from './model.js'
+
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const clone = o => JSON.parse(JSON.stringify(o))
+const SJ = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort((m, n) => m[0] < n[0] ? -1 : 1)) : x)
+
+let st = { S: { people: [], tax: null, items: {} }, mode: null, why: '', ready: false, save: 'ok', toast: null, canUndo: false }
+const subs = new Set()
+const set = p => { st = { ...st, ...p }; subs.forEach(f => f()) }
+export const useApp = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => st)
+export const getS = () => st.S
+
+let UID = 'anon', PREF = null, BASE = { prof: '', items: {} }
+const UNSUB = [], UNDO = [], Q = {}
+const LK = () => 'giftlist-share-v1:' + UID
+const profOf = S => ({ v: 2, people: S.people, tax: S.tax })
+
+let tT = 0
+export function toast(msg, undo = false) { clearTimeout(tT); set({ toast: msg, canUndo: undo && UNDO.length > 0 }); tT = setTimeout(() => set({ toast: null }), 8000) }
+export const hideToast = () => set({ toast: null })
+
+function persist() {
+  const S = st.S
+  if (st.mode === 'local') { try { localStorage.setItem(LK(), JSON.stringify(S)); set({ save: 'ok' }) } catch (e) { set({ save: 'full' }) } return }
+  if (st.mode !== 'cloud') return
+  const prof = profOf(S), pj = JSON.stringify(prof); if (pj !== BASE.prof) { BASE.prof = pj; put(PREF, prof) }
+  const items = PREF.collection('items'), seen = new Set()
+  for (const id of Object.keys(S.items)) { seen.add(id); const j = JSON.stringify(S.items[id]); if (BASE.items[id] !== j) { BASE.items[id] = j; put(items.doc(id), S.items[id]) } }
+  for (const id of Object.keys(BASE.items)) if (!seen.has(id)) { delete BASE.items[id]; put(items.doc(id), null) }
+}
+function put(ref, data) { const q = Q[ref.path] || (Q[ref.path] = { busy: false, next: undefined }); q.next = data === null ? null : clone(data); if (!q.busy) run(ref, q) }
+async function run(ref, q) {
+  q.busy = true; set({ save: 'busy' })
+  while (q.next !== undefined && st.mode === 'cloud') {
+    const d = q.next; q.next = undefined; const go = () => d === null ? ref.delete() : ref.set(d)
+    try { await go() } catch (e) {
+      const c = e && e.code
+      if (c === 'invalid_argument' || c === 'not_granted' || c === 'revoked') { q.busy = false; toLocal('nowrite'); return }
+      if (c === 'unavailable') {
+        let ok = false; for (const ms of [800, 2000, 5000, 10000]) { await sleep(ms + Math.random() * 500); try { await go(); ok = true; break } catch (e2) { if (e2 && e2.code !== 'unavailable') break } }
+        if (!ok) { set({ save: 'err' }); toast("Couldn't save your last change. Check your connection. It will try again in a moment."); if (q.next === undefined) q.next = d; q.busy = false; setTimeout(() => { if (!q.busy && q.next !== undefined) run(ref, q) }, 15000); return }
+      } else if (c === 'refused') { set({ save: 'ok' }); toast(e.why || "That change wasn't saved: this list doesn't let you change that. Showing what is saved."); window.CT?.hidChanged?.().catch(() => { }) }
+      else set({ save: c === 'quota_exceeded' ? 'quota' : 'err' })
+    }
+  }
+  q.busy = false; if (!Object.values(Q).some(x => x.busy) && st.save === 'busy') set({ save: 'ok' })
+}
+function toLocal(why) {
+  if (st.mode === 'local') return; UNSUB.splice(0).forEach(u => { try { u() } catch (e) { } })
+  let S = st.S; try { const prior = localStorage.getItem(LK()); if (prior && !Object.keys(S.items).length && !S.people.length) S = fixS(JSON.parse(prior)) } catch (e) { }
+  set({ mode: 'local', why, ready: true, S }); persist(); if (why === 'nowrite') toast("Your account can't save here, so your list is saved in this browser instead.")
+}
+
+/* Undo puts back only what your own last change touched (Dec 9). */
+function diffOf(b, a) {
+  const c = [], cp = v => v === undefined ? undefined : clone(v)
+  for (const id of new Set([...Object.keys(b.items), ...Object.keys(a.items)])) if (SJ(b.items[id]) !== SJ(a.items[id])) c.push({ k: 'i', id, b: cp(b.items[id]), a: cp(a.items[id]) })
+  const bp = Object.fromEntries(b.people.map((p, i) => [p.id, [p, i]])), ap = Object.fromEntries(a.people.map(p => [p.id, p]))
+  for (const id of new Set([...Object.keys(bp), ...Object.keys(ap)])) if (SJ(bp[id]?.[0]) !== SJ(ap[id])) c.push({ k: 'p', id, b: cp(bp[id]?.[0]), a: cp(ap[id]), at: bp[id]?.[1] ?? 0 })
+  const bo = b.people.map(p => p.id).join(), ao = a.people.map(p => p.id).join(); if (bo !== ao) c.push({ k: 'o', b: bo, a: ao })
+  if (SJ(b.tax) !== SJ(a.tax)) c.push({ k: 't', b: b.tax, a: a.tax }); return c
+}
+export function mutate(fn, msg, undoable = true) {
+  if (!st.ready) return false; const before = st.S, S = clone(before); fn(S); if (SJ(S) === SJ(before)) return false
+  if (undoable) { UNDO.push(diffOf(before, S)); if (UNDO.length > 30) UNDO.shift() }
+  set({ S }); persist(); if (msg) toast(msg, undoable); return true
+}
+export function undoLast() {
+  const c = UNDO.pop(); if (!c) return; const S = clone(st.S); let kept = 0
+  for (const x of c) {
+    if (x.k === 'i') { if (SJ(S.items[x.id]) !== SJ(x.a)) { kept++; continue } if (x.b === undefined) delete S.items[x.id]; else S.items[x.id] = x.b }
+    else if (x.k === 'p') {
+      const i = S.people.findIndex(p => p.id === x.id); if (SJ(i < 0 ? undefined : S.people[i]) !== SJ(x.a)) { kept++; continue }
+      if (x.b === undefined) S.people.splice(i, 1); else if (i < 0) S.people.splice(Math.min(x.at, S.people.length), 0, x.b); else S.people[i] = x.b
+    } else if (x.k === 'o') { if (S.people.map(p => p.id).join() === x.a) { const o = x.b.split(','); S.people.sort((m, n) => o.indexOf(m.id) - o.indexOf(n.id)) } }
+    else if (x.k === 't') { if (SJ(S.tax) !== SJ(x.a)) { kept++; continue } S.tax = x.b }
+  }
+  set({ S }); persist(); if (kept) toast(`Undone. ${kept} change${kept === 1 ? '' : 's'} someone else made since then stayed as they are.`); else hideToast()
+}
+/* Delete forever can't be undone, so those presents leave Undo too. */
+export function dropUndo(ids) { for (let j = UNDO.length - 1; j >= 0; j--) { UNDO[j] = UNDO[j].filter(x => !(x.k === 'i' && ids.includes(x.id))); if (!UNDO[j].length) UNDO.splice(j, 1) } }
+
+export const shared = () => st.mode === 'cloud' && !!window.CT
+export const me = () => shared() && window.CT.uid ? window.CT.uid() : ''
+
+function loadLocal(why) { let S = st.S; try { const r = localStorage.getItem(LK()); if (r) S = fixS(JSON.parse(r)) } catch (e) { } set({ mode: 'local', why, ready: true, S }) }
+export async function start(seed) {
+  if (seed) { set({ mode: 'demo', ready: true, S: fixS(seed) }); return }
+  const use = window.claude && window.claude.use
+  if (!use) return loadLocal('noclaude')
+  const within = (p, ms) => Promise.race([p.catch(() => null), sleep(ms).then(() => null)])
+  const [db, user] = await Promise.all([within(use('db'), 15000), within(use('user'), 15000)])
+  let id = null, canW = null; if (user) { try { id = await user.id() } catch (e) { } try { canW = await user.can('data.write') } catch (e) { } }
+  UID = id && /^[\w.~:@+-]{1,120}$/.test(id) ? id : 'anon'
+  if (!db || !id || canW === false) return loadLocal(!db || !id ? 'nodb' : 'nowrite')
+  set({ mode: 'cloud' }); PREF = db.doc('data/users/' + id + '/profile')
+  let liveP = false, liveI = false, P = null, I = null
+  const timer = setTimeout(() => { if (!st.ready) set({ why: 'slow' }) }, 10000)
+  const push = () => { if (P && I) set({ S: { people: P.people, tax: P.tax, items: I } }); if (liveP && liveI && !st.ready && st.mode === 'cloud') { clearTimeout(timer); set({ ready: true, why: '' }) } }
+  const fail = e => { if (st.mode === 'cloud' && !st.ready) { clearTimeout(timer); toLocal(e && e.code === 'invalid_argument' ? 'nowrite' : 'nodb') } }
+  UNSUB.push(PREF.onSnapshot(s => { if (st.mode !== 'cloud') return; const d = s.exists ? s.data() : null; P = { people: (Array.isArray(d?.people) ? d.people : []).map(fixP).filter(Boolean), tax: fnum(d?.tax) }; BASE.prof = JSON.stringify({ v: 2, ...P }); if (!s.metadata.fromCache) liveP = true; push() }, fail))
+  UNSUB.push(PREF.collection('items').onSnapshot(qs => { if (st.mode !== 'cloud') return; const m = {}, b = {}; for (const d of qs.docs) { const it = fixI(d.id, d.data()); if (it) { m[d.id] = it; b[d.id] = JSON.stringify(it) } } I = m; BASE.items = b; if (!qs.metadata.fromCache) liveI = true; push() }, fail))
+}
+export const useLocalOnly = () => toLocal('chosen')
+
+/* Small per-device memory: open sections, sort mode, folded groups. */
+export function useLs(key, init) {
+  const read = () => { try { const v = localStorage.getItem(key); return v == null ? init : JSON.parse(v) } catch (e) { return init } }
+  return [read, v => { try { localStorage.setItem(key, JSON.stringify(v)) } catch (e) { } }]
+}
