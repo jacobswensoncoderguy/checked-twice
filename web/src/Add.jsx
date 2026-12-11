@@ -192,9 +192,10 @@ async function pairPhotos(fs, def) { const over = fs.length > 20; fs = fs.slice(
     if (A?.tok !== tok) return
     const its = (Array.isArray(got?.items) ? got.items : []).filter(g => g && typeof g === 'object').slice(0, 30), many = its.length > 1, parts = []
     for (const [j, g] of (its.length ? its : [{}]).entries()) { const b = bx(g.box), z = many || g.bought === true ? null : r0.f
-      parts.push({ ...r0, g, lb: many ? r0.lb + ', item ' + (j + 1) : r0.lb, f: !its.length ? r0.f : b && (many || (b[2] - b[0]) * (b[3] - b[1]) < .6) ? await crop(r0.f, b, z) : many ? null : z || await crop(r0.f, [0, 0, 1, 1], null) }) }
+      const cb = !!(its.length && b && (many || (b[2] - b[0]) * (b[3] - b[1]) < .6))
+      parts.push({ ...r0, g, cb, lb: many ? r0.lb + ', item ' + (j + 1) : r0.lb, f: !its.length ? r0.f : cb ? await crop(r0.f, b, z) : many ? null : z || await crop(r0.f, [0, 0, 1, 1], null) }) }
     rows.splice(rows.indexOf(r0), 1, ...parts); set({ ...A, done: A.done + 1 }); put()
-    for (const r of parts) { r.t = r.f ? await thumb(r.f) : ''; const g = r.g; delete r.g; r.nm = str(g.name, 120).trim(); r.pr = typeof num(g.price) === 'number' ? num(g.price) : null; r.so = str(g.store, 80).trim(); r.br = str(g.brand, 60).trim(); r.co = str(g.color, 40).trim(); r.bt = g.bought === true
+    for (const r of parts) { r.t = r.f ? await thumb(r.f) : ''; if (r.cb && r.f && r.f !== r.src) { r.cf = r.f; r.ct = r.t } /* cropped: keep both, so the crop can be undone (Jake, Dec 10) */ const g = r.g; delete r.g; r.nm = str(g.name, 120).trim(); r.pr = typeof num(g.price) === 'number' ? num(g.price) : null; r.so = str(g.store, 80).trim(); r.br = str(g.brand, 60).trim(); r.co = str(g.color, 40).trim(); r.bt = g.bought === true
       r.sc = match(toks([g.name, g.brand, g.color].join(' ')), avail(rows, r, P)); const b = r.sc[0], tw = b ? r.sc.filter(o => o.n === b.n && o.s === b.s) : [], c = r.sc.find(o => !tw.includes(o))
       if (b && b.c >= .6 && b.s >= 1 && (!c || b.s >= 1.5 * c.s) && (tw.length === 1 || !r.bt)) r.ks = tw.map(o => o.k); r.st = 'ok' }
     put() } }
@@ -225,8 +226,9 @@ function Photos({ a }) {
       return <li key={i} className={cn('flex gap-3 rounded-xl border p-2', r.st === 'ok' && !n ? 'border-gold' : 'border-line', r.st === 'skip' && 'opacity-55')}>
         {r.t ? <img alt={r.lb} src={r.t} className="size-16 shrink-0 rounded-lg object-cover" /> : <span className="grid size-16 shrink-0 place-items-center rounded-lg bg-line/50 font-bold">{i + 1}</span>}
         <div className="flex min-w-0 flex-1 flex-col gap-1"><b>{b}</b>{d && !a.busy && <span className="text-sm text-mute">{d}</span>}
-          {!a.busy && r.st !== 'read' && <div className="flex gap-2">{r.st === 'skip' ? <Button size="sm" variant="ghost" onClick={() => upd(i, { st: 'ok' })}>Undo</Button>
-            : <><Button size="sm" variant="ghost" onClick={() => choose(i)}>{n ? 'Change' : 'Choose'}</Button><Button size="sm" variant="ghost" onClick={() => { upd(i, { st: 'skip' }); setPick(null) }}>Skip</Button></>}</div>}
+          {!a.busy && r.st !== 'read' && <div className="flex flex-wrap gap-2">{r.st === 'skip' ? <Button size="sm" variant="ghost" onClick={() => upd(i, { st: 'ok' })}>Undo</Button>
+            : <><Button size="sm" variant="ghost" onClick={() => choose(i)}>{n ? 'Change' : 'Choose'}</Button><Button size="sm" variant="ghost" onClick={() => { upd(i, { st: 'skip' }); setPick(null) }}>Skip</Button>
+              {r.cf && <Button size="sm" variant="ghost" onClick={async () => { if (r.f === r.cf) { r.wt = r.wt || await thumb(r.src); upd(i, { f: r.src, t: r.wt }) } else upd(i, { f: r.cf, t: r.ct }) }}>{r.f === r.cf ? 'Use whole photo' : 'Use cropped photo'}</Button>}</>}</div>}
           {p && <div className="mt-1 flex flex-col gap-2 rounded-lg bg-card p-2"><p className="text-sm text-mute">Tick each present this photo is for</p>
             <div className="flex flex-wrap gap-1" role="group" aria-label="Show presents for">{best.length > 0 && chip(p.who === 'best', 'Closest', () => setPick({ ...p, who: 'best' }))}{secs.map(([id, nm]) => <span key={id}>{chip(p.who === id, nm, () => setPick({ ...p, who: id }))}</span>)}</div>
             <div className="flex flex-wrap gap-1">{list.length ? list.map(x => <span key={x.k}>{chip(p.ks.has(x.k), (p.who === 'best' ? x.sec + ': ' : '') + x.name, () => tg('ks', x.k))}</span>) : <p className="text-sm text-mute">No presents left here without a photo.</p>}</div>

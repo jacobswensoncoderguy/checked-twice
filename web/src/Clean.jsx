@@ -220,11 +220,11 @@ export function BottomBar({ onFind, onAdd }) {
     : <button key={k} type="button" onClick={f} aria-haspopup={k === 'list' ? 'dialog' : undefined}><I /><span>{l}</span></button>)}</nav>
 }
 
-/* Detailed or Clean, and What shows. Every tap here opens What shows, as on the live page. */
+/* Detailed or Clean, and What shows. Switching views just switches; What shows opens only from its own button (Dec 11). */
 export function ViewBar() {
   const P = useView(), [o, setO] = useState(false)
   return <div className="vbar mx-auto w-[min(760px,calc(100%-24px))]">
-    <div className="vsw" role="group" aria-label="View">{['detail', 'clean'].map(v => <button key={v} type="button" aria-pressed={v === P.v} onClick={() => { if (v !== P.v) { setView(() => ({ v })); if (v !== 'clean') set({ cur: null, ov: false }) } setO(true) }}>{VN[v]}</button>)}</div>
+    <div className="vsw" role="group" aria-label="View">{['detail', 'clean'].map(v => <button key={v} type="button" aria-pressed={v === P.v} onClick={() => { if (v !== P.v) { setView(() => ({ v })); if (v !== 'clean') set({ cur: null, ov: false }) } }}>{VN[v]}</button>)}</div>
     <button type="button" className="vopt" aria-haspopup="dialog" onClick={() => setO(true)}><SlidersHorizontal /><span>What shows</span></button>
     <Dialog open={o} onOpenChange={setO} title={VN[P.v] + ' view: what shows'} desc="Tick what you want to see in this view. Change it any time with What shows at the top.">
       {P.v === 'clean' && <><p className="mb-1.5 font-bold">Layout</p><div className="vsw mb-3.5" role="group" aria-label="Layout">{[['cards', 'Cards'], ['rows', 'Rows']].map(([v, l]) => <button key={v} type="button" aria-pressed={P.lay === v} onClick={() => setView(() => ({ lay: v }))}>{l}</button>)}</div></>}

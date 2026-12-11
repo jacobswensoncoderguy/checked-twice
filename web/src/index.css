@@ -15,6 +15,7 @@
   --color-head: light-dark(#a61e22, #ffa09a);
   --color-mini: light-dark(#f6f8f6, #1a1f1c);
   --color-todo: light-dark(#fdf4e6, #221b13);
+  --color-act: light-dark(#fffdf8, #30271b); /* the open category group, a shade lighter than the to-buy band */
 }
 @layer base {
   :root { color-scheme: light dark }

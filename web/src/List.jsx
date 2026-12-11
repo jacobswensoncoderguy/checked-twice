@@ -14,17 +14,17 @@ import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLin
 /* The sort is remembered per device (same key as before). Open groups are not: every group starts folded on each visit (Jake, Dec 11). */
 const mem = (key, init) => { let v = init; if (key) try { v = JSON.parse(localStorage.getItem(key)) ?? init } catch (e) { } const subs = new Set()
   return { get: () => v, use: () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => v), set: n => { v = n; if (key) try { localStorage.setItem(key, JSON.stringify(n)) } catch (e) { } subs.forEach(f => f()) } } }
-const sortM = mem('ct.sort.v2', 'type'), openM = mem(null, [])
+const sortM = mem('ct.sort.v2', 'type'), openM = mem(null, []), actM = mem(null, '') /* the one category group being worked in (Jake, Dec 11) */
 const unfold = id => { const o = openM.get(); if (id && !o.includes(id)) openM.set([...o, id]) }
 /* open the group a present sits in, so a jump or a move lands where it can be seen */
 export const reveal = (sec, r) => { if (!r) return; const m = sortM.get(); unfold(r.it.got[r.key] ? sec + '|done' : m === 'price' ? '' : sec + '|' + m + '|' + grpOf(m, r)) }
 const open = {} /* forms open, by key, kept across renders */
 
 const H = { initial: { height: 0, opacity: 0 }, animate: { height: 'auto', opacity: 1 }, exit: { height: 0, opacity: 0 }, transition: { duration: .18 } }
-export function Fold({ id, label, n, children, className }) {
-  const op = openM.use(), c = !op.includes(id)
-  const tog = () => { const o = openM.get(); openM.set(o.includes(id) ? o.filter(x => x !== id) : [...o, id]) }
-  return <div className={className}>
+export function Fold({ id, label, n, children, className, hl }) {
+  const op = openM.use(), act = actM.use(), c = !op.includes(id)
+  const tog = () => { const o = openM.get(), was = o.includes(id); openM.set(was ? o.filter(x => x !== id) : [...o, id]); if (hl) actM.set(was ? (actM.get() === id ? '' : actM.get()) : id) }
+  return <div className={cn(className, hl && 'rounded-lg px-1 transition-colors', hl && !c && act === id && 'vact bg-act ring-1 ring-gold/50')}>
     <button type="button" onClick={tog} aria-expanded={!c} className="flex min-h-9 w-full items-center gap-1.5 text-left text-[15px] font-extrabold text-ink">
       <ChevronDown size={18} strokeWidth={2.5} className={cn('transition-transform', c && '-rotate-90')} /><span>{label}</span><span className="text-sm font-semibold text-mute">{n}</span></button>
     <AnimatePresence initial={false}>{!c && <motion.div {...H} className="overflow-hidden">{children}</motion.div>}</AnimatePresence>
@@ -121,7 +121,7 @@ function CatChip({ it, k, sec, S }) {
   const [o, setO] = useState(false), [nw, setNw] = useState(null), cur = typeOf(it)
   const all = [...TYPES, ...[...new Set(Object.values(S.items).map(x => x.cat).filter(c => c && !TYPES.includes(c)))].sort(ab)]
   const pick = raw => { const c = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 30); setO(false); setNw(null); if (!c || c === cur) return
-    if (!mutate(s => { const x = s.items[it.id]; if (x) x.cat = c === typeOf({ name: x.name }) ? '' : c }, 'Moved to ' + c)) return
+    if (!mutate(s => { const x = s.items[it.id]; if (x) x.cat = c /* a hand pick is always kept, even when it matches the guess, so a later rename can't re-sort it */ }, 'Moved to ' + c)) return
     const x = getS().items[it.id]; if (x) reveal(sec, { it: x, key: k })
     setTimeout(() => { const el = document.getElementById(`it-${it.id}-${k}`); if (!el) return; el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center' }); el.classList.add('ring-2', 'ring-gold'); setTimeout(() => el.classList.remove('ring-2', 'ring-gold'), 2000) }, 250) }
   return <Popover open={o} onOpenChange={v => { setO(v); if (!v) setNw(null) }}>
@@ -298,7 +298,7 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine })
       <div className="mt-2">
         {mine ? az(rows).map(r => draw(r, solo(r.it) ? WishCard : r.it.got[r.key] ? Mini : Card)) : <>
           {todo.length > 0 && <div className="vtodo rounded-xl border border-line bg-todo p-2"><h3 className="mb-1 font-sans text-[15px] font-extrabold text-head">Haven't Bought Yet <span className="text-sm font-semibold text-mute">{todo.length}</span></h3>
-            {grouped(todo, m).map(([g, rs]) => g ? <Fold key={g} id={sec + '|' + m + '|' + g} label={<span className="inline-flex items-center gap-1.5">{CI[g] && <Ico c={g} size={16} />}{g}</span>} n={rs.length} className="mb-1">{rs.map(r => draw(r, Card))}</Fold> : rs.map(r => draw(r, Card)))}</div>}
+            {grouped(todo, m).map(([g, rs]) => g ? <Fold key={g} hl id={sec + '|' + m + '|' + g} label={<span className="inline-flex items-center gap-1.5">{CI[g] && <Ico c={g} size={16} />}{g}</span>} n={rs.length} className="mb-1">{rs.map(r => draw(r, Card))}</Fold> : rs.map(r => draw(r, Card)))}</div>}
           {done.length > 0 && <Fold id={sec + '|done'} label="Completed purchases" n={done.length} className="vgot mt-2 border-t border-line pt-2">{az(done).map(r => draw(r, Mini))}</Fold>}</>}
         {rows.length < all.length && <p className="text-sm text-mute">Showing {rows.length} of {all.length}. The totals count all of them.</p>}
         {!all.length && !mine && <p className="text-mute">No presents yet.</p>}
