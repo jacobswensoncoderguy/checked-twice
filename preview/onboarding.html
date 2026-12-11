@@ -1063,7 +1063,7 @@ setTimeout(()=>{if(!window.CT&&!seen())when(()=>{if(!seen())start()})},1500);
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button type="button" class="x" id="dlgX" aria-label="Close">&#10005;</button></div><div id="dlgB"></div></div></div>
 
 <script>/* Preview only: pretend to be another device or account. Never in a live build. */
-(()=>{const DEV={"ios": ["iPhone in Safari", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1", 0], "iosapp": ["iPhone, added to Home Screen", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1", 1], "crios": ["iPhone in Chrome", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 CriOS/131 Mobile/15E148 Safari/604.1", 0], "fxios": ["iPhone in Firefox", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 FxiOS/133.0 Mobile/15E148 Safari/605.1.15", 0], "android": ["Android in Chrome", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36", 0], "androidapp": ["Android, installed", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36", 1], "samsung": ["Android in Samsung Internet", "Mozilla/5.0 (Linux; Android 14; SM-S921U) AppleWebKit/537.36 SamsungBrowser/26.0 Chrome/122 Mobile Safari/537.36", 0], "pc": ["Computer", "", 0]},ROLE={"owner": "Owner (Taylor, the app's owner)", "new": "New account (signed up today)", "old": "Older account (not the owner)"},ls=k=>localStorage.getItem(k);
+(()=>{const DEV={"ios": ["iPhone in Safari", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1", 0], "iosapp": ["iPhone, added to Home Screen", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1", 1], "crios": ["iPhone in Chrome", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 CriOS/131 Mobile/15E148 Safari/604.1", 0], "fxios": ["iPhone in Firefox", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 FxiOS/133.0 Mobile/15E148 Safari/605.1.15", 0], "android": ["Android in Chrome", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36", 0], "androidapp": ["Android, installed", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36", 1], "samsung": ["Android in Samsung Internet", "Mozilla/5.0 (Linux; Android 14; SM-S921U) AppleWebKit/537.36 SamsungBrowser/26.0 Chrome/122 Mobile Safari/537.36", 0], "pc": ["Computer", "", 0]},ROLE={"owner": "Owner (Taylor, the app's owner)", "new": "New account (signed up today)", "old": "Older account (not the owner)", "shopper": "Co-manager allowed to shop (not the owner)"},ls=k=>localStorage.getItem(k);
 const dev=ls('pv-dev')||'iosapp',role=ls('pv-role')||'owner',d=DEV[dev];
 window.PV={dev,role,rep:{"now": "2026-12-10T21:00:00Z", "signups": 12, "new_day": 2, "new_week": 5, "active_week": 7, "ai_cost": 1.234, "ai_cost_week": 0.51, "ai_cost_anon": 0.02, "people": [{"email": "riley@example.com", "joined": "2026-12-10T18:00:00Z", "last_in": "2026-12-10T20:40:00Z", "last_change": "2026-12-10T20:41:00Z", "presents": 6, "lists": 1, "ai_calls": 3, "ai_cost": 0.08}, {"email": "taylor@example.com", "joined": "2026-12-08T10:00:00Z", "last_in": "2026-12-10T19:00:00Z", "last_change": "2026-12-10T18:00:00Z", "presents": 31, "lists": 3, "ai_calls": 22, "ai_cost": 0.71}, {"email": "sam@example.com", "joined": "2026-12-09T15:00:00Z", "last_in": "2026-12-09T15:10:00Z", "last_change": null, "presents": 0, "lists": 1, "ai_calls": 0, "ai_cost": 0}]},created:role==='new'?new Date().toISOString():'2026-11-01T00:00:00Z',log:t=>{const l=document.getElementById('pvlog');if(l)l.textContent=t}};
 if(d[1])Object.defineProperty(navigator,'userAgent',{value:d[1],configurable:true});
@@ -1102,6 +1102,7 @@ window.supabase={createClient:()=>({from:q,channel:()=>ch,removeChannel(){},stor
  rpc:async(n,a)=>{if(n==='list_names')return{data:D.people.filter(p=>p.household_id===a.p_household&&!p.is_private).map(p=>({id:p.id,name:p.data.name,me:p.data.member===U})),error:null};
   if(n==='create_household'){const id=uid();D.households.push({id,name:a.p_name,kind:a.p_kind,archived:false,profile:{v:2,tax:null}});D.household_members.push({household_id:id,user_id:U,role:'owner',kind:'parent',display_name:'Taylor'});save();return{data:id,error:null}}
   if(n==='is_app_admin')return{data:PV.role==='owner',error:null};
+  if(n==='can_shop')return{data:PV.role==='owner'||PV.role==='shopper',error:null};
   if(n==='activity_report')return PV.role==='owner'?{data:PV.rep,error:null}:{data:null,error:{message:'not allowed',code:'42501'}};
   if(n==='push_on'){localStorage.setItem('pv-sub',JSON.stringify(a));return{data:true,error:null}}
   if(n==='push_off'){localStorage.removeItem('pv-sub');return{data:null,error:null}}
@@ -1661,11 +1662,11 @@ async function setupRun(){const sh=$('#cth');if(sh&&!sh.hidden){setTimeout(()=>s
  if(phone&&n<4){ls('ct-a2hs',String(n+1));askAdd()}}
 
 /* Owner-only Activity page. The server answers only the app's owner; everyone else never sees the button. */
-let TOUR=0,ADMIN=false;
-/* Jake (Dec 10): "I'm going out shopping", owner only for now. Asks where (a ZIP code or a place in town), searches every present
+let TOUR=0,ADMIN=false,SHOP=false;
+/* Jake (Dec 10): "I'm going out shopping", for the owner and the accounts listed in private.shoppers (public.can_shop()). Asks where (a ZIP code or a place in town), searches every present
    still to buy, and gives each person a short list: favorites first, then the best store price nearby, with the best online price
    beside it, and the stores worth a stop. Every price shows its store and links to its listing; nothing is guessed. */
-function shopBtn(){if(!ADMIN||$('#shopGo'))return;const h=$('header .hd');if(!h)return;
+function shopBtn(){if(!SHOP||$('#shopGo'))return;const h=$('header .hd');if(!h)return;
  h.insertAdjacentHTML('afterend','<button type="button" id="shopGo" class="cthb" data-ct="shop"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>I\'m going out shopping</button>')}
 function shopping(){const a=ls('ct.shopArea')||'';
  const s=sheet(`<h2 id="cthT">Where are you shopping?</h2><p class="m">A ZIP code or a place in town.</p><form class="shu" id="shopF"><input id="shopA" maxlength="80" autocomplete="postal-code" placeholder="ZIP code, or a place like The Village Meridian" value="${esc(a)}" required><button class="shc">Go</button></form>`);
@@ -1716,7 +1717,7 @@ async function start(session){
  try{await pickHousehold()}catch(e){gate(`<h1>Checked Twice</h1><p>Couldn't open your list: ${esc(e.message||e)}.</p><button class="btn" onclick="location.reload()">Try again</button> <button class="btn ghost" id="ctSo">Sign out</button>`);$('#ctSo').onclick=async()=>{await sb.auth.signOut();location.reload()};return}
  AI=await aiStatus()?SAMPLE:null;
  loadMembers().catch(()=>{});
- sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data;shopBtn()},()=>{}).then(()=>setTimeout(()=>setupCheck().catch(()=>{}),1500));
+ sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data},()=>{}).then(()=>sb.rpc('can_shop')).then(r=>{SHOP=ADMIN||!!(r&&r.data);shopBtn()},()=>{}).then(()=>setTimeout(()=>setupCheck().catch(()=>{}),1500));
  ok()}
 let started=false;
 sb.auth.onAuthStateChange((ev,session)=>{
