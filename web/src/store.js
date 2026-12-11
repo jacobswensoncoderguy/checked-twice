@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { fixP, fixI, fixS, fnum } from './model.js'
 import { unflat, build, buildPv } from './fam.js'
-/* The Boys' list (family build): one list Jake and Abbie share at fam/root, plus each person's own private part
+/* The Boys' list (family build): one list the owners share at fam/root, plus each person's own private part
    (people and presents marked Only for my eyes) at their own profile, which nobody else can read. */
 const FAM = import.meta.env.MODE === 'family'
 

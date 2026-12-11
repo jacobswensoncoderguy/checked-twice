@@ -12,7 +12,8 @@ function load(k) {
   const d = dflt(); if (!p || typeof p !== 'object') return d; const o = { detail: {}, clean: {} }, g = typeof p.g === 'number' ? p.g : 0
   /* g3: Clean's own layout; g4: Bought presents show by default, so a hide saved before g4 resets once */
   for (const w of ['detail', 'clean']) for (const [k] of KS) { const x = p.o?.[w]?.[k]; o[w][k] = typeof x === 'boolean' && (w === 'detail' || g >= 3) && (k !== 'got' || g >= 4) ? x : d.o[w][k] }
-  const op = {}; if (p.op && typeof p.op === 'object') for (const k in p.op) if (p.op[k] === 1) op[k] = 1
+  /* open groups are not kept: Clean starts folded on every visit (Jake, Dec 11) */
+  const op = {}
   return { v: p.v === 'clean' ? 'clean' : 'detail', o, g: 4, op, lay: p.lay === 'rows' ? 'rows' : 'cards' }
 }
 let K = key(), P = load(K); const subs = new Set()

@@ -55,8 +55,9 @@ function start() {
   card.onclick = e => { const k = e.target.closest('[data-k]'); if (!k || k.disabled) return; const v = k.dataset.k; v === 'x' ? close() : go(i + (v === 'n' ? 1 : -1)) }
   document.body.append(ring, card); addEventListener('resize', place); addEventListener('scroll', place, true); document.addEventListener('keydown', key, true); go(0)
 }
-/* wait until the list shows and nothing else is open */
-function when(cb, n = 0) { if (n > 600) return; if (blocked() || document.hidden) return setTimeout(() => when(cb, n + 1), 1000); cb() }
+/* wait until the list shows, nothing else is open, and the person has stopped tapping for 4 s, so it never jumps in mid-task (review, Dec 11) */
+let act = 0; for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { act = Date.now() }, true)
+function when(cb, n = 0) { if (n > 600) return; if (blocked() || document.hidden || Date.now() - act < 4000) return setTimeout(() => when(cb, n + 1), 1000); cb() }
 window.ctTour = { start: () => when(start), blocked, reset: () => { try { localStorage.removeItem(KEY) } catch (e) {} } }
 /* ?tour in the address shows it again (for a second look, and for testing) */
 if (/[?&]tour\b/.test(location.search)) window.ctTour.reset()

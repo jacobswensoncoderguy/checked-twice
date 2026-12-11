@@ -11,10 +11,19 @@ export const TAGS = [['santa', 'Santa gift'], ['white', 'White elephant'], ['fav
 const UUIDRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DOM = /^(?=.{3,60}$)[a-z0-9-]+(\.[a-z0-9-]+)+$/i
 const uu = v => typeof v === 'string' && UUIDRE.test(v)
+/* birthday (Dec 11): MM-DD, or YYYY-MM-DD when the year is known */
+export const bdOk = v => typeof v === 'string' && /^(\d{4}-)?(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v)
+/* birthdays 0 to 31 days away, soonest first: { p, days, date, turns } */
+export function soonBdays(S, now = new Date()) {
+  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), out = []
+  for (const p of S.people) { if (!bdOk(p.bd)) continue; const [m, d] = p.bd.slice(-5).split('-').map(Number), yr = p.bd.length > 5 ? +p.bd.slice(0, 4) : 0
+    let at = new Date(t0.getFullYear(), m - 1, d); if (at < t0) at = new Date(t0.getFullYear() + 1, m - 1, d)
+    const days = Math.round((at - t0) / 864e5); if (days <= 31) out.push({ p, days, date: at, turns: yr && at.getFullYear() - yr > 0 ? at.getFullYear() - yr : 0 }) }
+  return out.sort((a, b) => a.days - b.days) }
 export const fixP = p => p && typeof p === 'object' && typeof p.id === 'string' && typeof p.name === 'string' ? {
   id: p.id.slice(0, 40), name: p.name.slice(0, 40), age: str(p.age, 12), note: str(p.note, 400),
   sizes: { shirt: str(p.sizes?.shirt, 20), pants: str(p.sizes?.pants, 20), shoe: str(p.sizes?.shoe, 20), other: str(p.sizes?.other, 60) },
-  grp: GRPS.includes(p.grp) ? p.grp : 'family', pv: p.pv === true,
+  grp: GRPS.includes(p.grp) ? p.grp : 'family', pv: p.pv === true, ...(bdOk(p.bd) ? { bd: p.bd } : {}),
   ...(fnum(p.lim) != null ? { lim: fnum(p.lim) } : {}), ...(uu(p.by) ? { by: p.by } : {}), ...(uu(p.member) ? { member: p.member } : {}),
   ...(Array.isArray(p.hf) && p.hf.some(uu) ? { hf: p.hf.filter(uu).slice(0, 20) } : {})
 } : null
@@ -28,7 +37,7 @@ export const fixI = (id, o) => {
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null; const got = {}
   if (o.got && typeof o.got === 'object') for (const k of Object.keys(o.got)) { const g = o.got[k]; if (g && typeof g === 'object') got[k] = { price: fnum(g.price), store: str(g.store, 80), what: str(g.what, 140), at: typeof g.at === 'number' ? g.at : 0, rc: !!g.rc } }
   return {
-    id, name: o.name.slice(0, 140), brand: str(o.brand, 60), color: str(o.color, 40), price: fnum(o.price), store: str(o.store, 80), url: https(o.url) ? str(o.url, 500) : '', note: str(o.note, 1000), size: str(o.size, 40),
+    id, name: o.name.slice(0, 140), brand: str(o.brand, 60), color: str(o.color, 40), price: fnum(o.price), store: str(o.store, 80), url: https(o.url) ? str(o.url, 500) : '', note: str(o.note, 1000), size: str(o.size, 40), cat: str(o.cat, 30),
     for: Array.isArray(o.for) ? o.for.filter(x => typeof x === 'string').slice(0, 30) : [], mode: o.mode === 'each' ? 'each' : 'shared', d: 'will', got, t: typeof o.t === 'number' ? o.t : 0,
     gone: typeof o.gone === 'number' && o.gone ? o.gone : o.d === 'wont' && !Object.keys(got).length ? (typeof o.t === 'number' && o.t > 0 ? o.t : 1) : 0,
     gb: typeof o.gb === 'string' ? o.gb.slice(0, 40) : '', bp: fixBp(o.bp), pv: o.pv === true, hx: Array.isArray(o.hx) ? o.hx.filter(uu).slice(0, 20) : [], mine: o.mine !== false, star: o.star === true,
@@ -61,7 +70,7 @@ export const nameOf = r => r.it.got[r.key]?.what || r.it.name
 /* Sorting (Jake, Dec 11): A to Z inside groups picked on the sort button, type by default; Completed purchases A to Z only. */
 const KINDS = [
   ['Pants', 'Clothes', /\b(pants|jeans?|sweats|sweatpants|joggers?|chinos?|trousers|leggings|overalls)\b/], ['Shorts', 'Clothes', /\bshorts\b/],
-  ['Shoes', 'Clothes', /\b(shoes?|boots?|sneakers?|slides|sandals?|slippers?|cleats|trainers|loafers|clogs|crocs|uggs?)\b/],
+  ['Shoes', 'Shoes', /\b(shoes?|boots?|sneakers?|slides|sandals?|slippers?|cleats|trainers|loafers|clogs|crocs|uggs?)\b/],
   ['Jackets', 'Clothes', /\b(jackets?|coats?|vests?|parkas?|puffers?|anoraks?|windbreakers?|shackets?)\b/],
   ['Sweaters and hoodies', 'Clothes', /\b(hood(ie|y)s?|sweatshirts?|crew ?necks?|quarter[- ]?zips?|1\/4[- ]?zips?|half[- ]?zips?|sweaters?|cardigans?|fleeces?|pullovers?)\b/],
   ['Shirts', 'Clothes', /\b(t-?shirts?|tees?|shirts?|long ?sleeves?|polos?|henleys?|flannels?|jerseys?|tank ?tops?|waffles?)\b/],
@@ -74,20 +83,25 @@ const KINDS = [
   ['Sports gear', 'Sports and outdoors', /\b(balls?|helmets?|bats?|golf|skis?|snowboards?|skateboards?|bikes?|fishing|dumbbells?|weights|gloves?|yoga|tents?|hunting)\b/],
   ['Watches and jewelry', 'Accessories', /\b(watch(es)?|necklaces?|bracelets?|rings?|chains?|earrings?)\b/], ['Bags and wallets', 'Accessories', /\b(bags?|backpacks?|wallets?|belts?|sunglasses|scarf|scarves|duffel)\b/],
   ['Toys and games', 'Toys and games', /\b(lego|toys?|puzzles?|board games?|card games?|plush)\b/], ['Books', 'Books and media', /\b(books?|novels?|vinyl|movies?)\b/],
-  ['Gift cards', 'Gift cards', /\bgift ?cards?\b/], ['Home', 'Home', /\b(blankets?|pillows?|mugs?|candles?|lamps?|bedding|towels?|tumblers?|water bottles?)\b/]]
+  ['Gift cards', 'Gift cards', /\bgift ?cards?\b/], ['Home', 'Home', /\b(blankets?|pillows?|mugs?|candles?|lamps?|bedding|towels?|tumblers?|water bottles?)\b/],
+  /* Shoes named only by brand or model (Jake, Dec 11: "New Balance 480 Castlerock (BB480LEC)"), checked last so a Nike hoodie stays a hoodie */
+  ['Shoes', 'Shoes', /\b(new balance|air (max|force)|jordans?|dunks?|yeezys?|vans|converse|chuck taylors?|hokas?|asics|on cloud\w*|ultraboost|sambas?|gazelles?|birkenstocks?|blundstones?|dr\.? ?martens|timberlands?|allbirds|brooks (ghost|glycerin|adrenaline))\b|\b(bb|ml|mr|wl|ws|gc|pc|ct|mt|u|m|w)\d{3,4}[a-z]{0,5}\b/]]
 export const SORTS = { type: ['Type', 'Clothes, electronics, personal care'], cat: ['Category', 'Shirts, pants, shoes'], price: ['Price', 'Low to high'] }
 const kind = n => { const s = String(n || '').toLowerCase(); for (const k of KINDS) if (k[2].test(s)) return k; return ['Other', 'Other'] }
+/* A category picked on the card (it.cat, Dec 11) wins over the guess from the name, in both group sorts. */
+export const TYPES = [...new Set(KINDS.map(k => k[1])), 'Other']
+export const typeOf = it => it.cat || kind(it.name)[1]
 export const ab = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true })
-export const grpOf = (m, n) => m === 'type' ? kind(n)[1] : m === 'cat' ? kind(n)[0] : ''
+export const grpOf = (m, r) => r.it.cat && m !== 'price' ? r.it.cat : m === 'type' ? kind(nameOf(r))[1] : m === 'cat' ? kind(nameOf(r))[0] : ''
 export const az = rows => [...rows].sort((x, y) => ab(nameOf(x), nameOf(y)))
 /* [[group, rows]], price mode is one unnamed group */
 export function grouped(rows, m) {
   const pr = r => r.it.got[r.key] ? paid(r.it, r.key) : r.it.price
   const o = [...rows].sort((a, b) => {
     if (m === 'price') { const x = +pr(a) || 0, y = +pr(b) || 0; if ((x > 0) !== (y > 0)) return x > 0 ? -1 : 1; if (x !== y) return x - y }
-    else { const ga = grpOf(m, nameOf(a)), gb = grpOf(m, nameOf(b)); if (ga !== gb) return ga === 'Other' ? 1 : gb === 'Other' ? -1 : ab(ga, gb) }
+    else { const ga = grpOf(m, a), gb = grpOf(m, b); if (ga !== gb) return ga === 'Other' ? 1 : gb === 'Other' ? -1 : ab(ga, gb) }
     return ab(nameOf(a), nameOf(b))
   })
   if (m === 'price') return [['', o]]
-  const gs = []; for (const r of o) { const g = grpOf(m, nameOf(r)); if (!gs.length || gs.at(-1)[0] !== g) gs.push([g, []]); gs.at(-1)[1].push(r) } return gs
+  const gs = []; for (const r of o) { const g = grpOf(m, r); if (!gs.length || gs.at(-1)[0] !== g) gs.push([g, []]); gs.at(-1)[1].push(r) } return gs
 }

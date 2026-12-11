@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Plus, Undo2, ChevronDown, Link2, List as ListIcon } from 'lucide-react'
+import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X } from 'lucide-react'
 import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly, getS, toast as hint, fam } from './store'
 import { Button, Dialog, Field, Input, cn } from './components/ui'
 import { Ask } from './ask'
@@ -8,12 +8,12 @@ import { Section, Tip, Opener } from './List'
 import { AddDlg, openAdd } from './Add'
 import { SearchBar, Tabs, ReviewBox } from './Nav'
 import { ShareSheet, A2Banner } from './Share'
-import { Wizard, StartTiles, useWiz, maybeWiz } from './Setup'
+import { Wizard, StartTiles, useWiz, maybeWiz, Bday } from './Setup'
 import { jump } from './Nav'
-import { Board, Deck, Every, PhotoOffer, AddSheet, BottomBar, ViewBar, presents, openSheet } from './Clean'
+import { Board, Deck, Every, BuyFlow, AddSheet, BottomBar, ViewBar, presents, openSheet } from './Clean'
 import { useView, on } from './view'
 import { purgeFiles } from './services'
-import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank } from './model'
+import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank, bdOk, soonBdays } from './model'
 
 const FILTERS = [['', 'All'], ['star', 'Favorites'], ...TAGS]
 const W = 'mx-auto w-[min(760px,calc(100%-24px))]'
@@ -90,6 +90,7 @@ export default function App() {
       {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filt === k} onClick={() => { setFilt(k); if (k) setOpenSecs(Object.fromEntries(S.people.map(p => [p.id, 1]))) }} className={cn('min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold', filt === k ? 'border-pine bg-pine text-white' : 'border-line bg-card')}>{l}</button>)}</div></nav>}
     </>}
     <main id="main" data-busy={!ready || !!wz || undefined} className="pt-4"><fieldset disabled={ro} className="contents">
+      {!ro && <BdayNote S={S} openSec={openSec} />}
       {!ro && !clean && <StartTiles onReview={() => jump('review', null, openSec)} />}
       {ro && <p className={cn(W, 'mb-3 rounded-xl border border-gold bg-gold/10 p-3')}><b>This list is archived.</b> You can look through it, but nothing can be changed. Its owner can bring it back from Your lists.</p>}
       {x && (xk.length || x.budget || x.date) && <p className={cn(W, 'mb-3 rounded-xl bg-card p-3')}><b>Gift exchange{xk.length ? ': ' + xk.join(' and ') : ''}</b>{x.budget ? ` · ${money(x.budget)} per gift` : ''}{x.date ? ' · ' + new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''}</p>}
@@ -107,7 +108,7 @@ export default function App() {
     {!clean && <footer className={cn(W, 'pb-28 pt-4 text-sm text-mute')}>Find best price searches the web for the exact item and shows the lowest prices it finds, with a link to each store and whether the seller is the brand, a known store or a marketplace seller. Prices change, so check the store before you buy. Nothing is bought.</footer>}
     {clean && <><Deck /><Every /><AddSheet adders={adders} S={S} /><BottomBar onFind={onFind} onAdd={() => adders.length ? openSheet() : openAdd('')} /></>}</>}
     <PersonDlg pid={person} S={S} close={() => setPerson(null)} />
-    <PhotoOffer S={S} pm={pm} /><Ask /><AddDlg /><ShareSheet /><div id="ov" hidden />
+    <BuyFlow S={S} /><Ask /><AddDlg /><ShareSheet /><div id="ov" hidden />
     <AnimatePresence>{toast && <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} role="status"
       className="ctoast fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-xl bg-ink px-4 py-3 text-bg shadow-xl">
       <span className="flex-1">{toast}</span>{canUndo && <Button size="sm" variant="ghost" className="shrink-0 whitespace-nowrap border-bg/40 text-bg" onClick={() => { undoLast() }}><Undo2 size={16} />Undo</Button>}</motion.div>}</AnimatePresence>
@@ -136,20 +137,34 @@ function Removed({ gone, pm }) {
       <div className="flex gap-2"><Button variant="danger" onClick={go}>Delete forever</Button><Button variant="ghost" onClick={() => setPurge(null)}>Keep</Button></div></Dialog>
   </section>
 }
+/* Birthday reminder (Jake, Dec 11): from a month before, a note at the top until the day, or until you close it for this year. */
+const bdKey = 'ct.bd.seen'
+function BdayNote({ S, openSec }) {
+  const [shut, setShut] = useState(() => { try { return JSON.parse(localStorage.getItem(bdKey)) || [] } catch (e) { return [] } })
+  const l = soonBdays(S).filter(b => !shut.includes(b.p.id + '|' + b.date.getFullYear())); if (!l.length) return null
+  const close = b => { const n = [...shut, b.p.id + '|' + b.date.getFullYear()].slice(-100); setShut(n); try { localStorage.setItem(bdKey, JSON.stringify(n)) } catch (e) { } }
+  const when = b => b.days === 0 ? 'today' : b.days === 1 ? 'tomorrow' : 'in ' + b.days + ' days'
+  return <div className={cn(W, 'mb-3 flex flex-col gap-2')}>{l.map(b => <div key={b.p.id} role="status" className="flex items-center gap-2 rounded-xl border border-gold bg-gold/10 py-2 pl-3 pr-1">
+    <Cake size={20} className="shrink-0 text-head" aria-hidden="true" />
+    <p className="min-w-0 flex-1 text-sm"><b>{b.p.name}{b.turns ? ' turns ' + b.turns + ' on' : "'s birthday is"} {b.date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}</b>, {when(b)}.{' '}
+      <button type="button" className="font-semibold text-pine underline" onClick={() => jump('sec-' + b.p.id, b.p.id, openSec)}>See {b.p.name}'s list</button></p>
+    <Button variant="ghost" size="icon" className="border-0" aria-label={'Dismiss ' + b.p.name + "'s birthday reminder"} onClick={() => close(b)}><X size={18} /></Button></div>)}</div>
+}
 function PersonDlg({ pid, S, close }) {
   const p = pid ? S.people.find(x => x.id === pid) : null, z = p?.sizes || {}, [e, setE] = useState('')
   const sub = ev => { ev.preventDefault(); const v = Object.fromEntries([...new FormData(ev.target)].map(([k, x]) => [k, String(x).trim()])), lim = num(v.lim)
     if (!v.name) return setE('Add a name.'); if (Number.isNaN(lim)) return setE('Spending limit must be a number, like 200.')
     if (S.people.some(x => x.id !== pid && !x.pv && !(x.hf && x.hf.length) && x.name.toLowerCase() === v.name.toLowerCase())) return setE('That name is already on your list.')
     const grp = GRPS.includes(v.grp) ? v.grp : 'family', sizes = { shirt: v.shirt, pants: v.pants, shoe: v.shoe, other: v.other }
-    mutate(s => { if (pid) { const x = s.people.find(x => x.id === pid); Object.assign(x, { name: v.name, age: v.age, sizes, note: v.note, grp }); if (fam) x.pv = v.pv === 'on'; if (lim != null) x.lim = lim; else delete x.lim }
-      else s.people.push({ id: nid('p'), name: v.name, age: v.age, sizes, note: v.note, grp, ...(lim != null ? { lim } : {}), ...(fam && v.pv === 'on' ? { pv: true } : {}) }) }, pid ? 'Saved' : 'Added ' + v.name)
+    mutate(s => { if (pid) { const x = s.people.find(x => x.id === pid); Object.assign(x, { name: v.name, age: v.age, sizes, note: v.note, grp }); if (bdOk(v.bd)) x.bd = v.bd; else delete x.bd; if (fam) x.pv = v.pv === 'on'; if (lim != null) x.lim = lim; else delete x.lim }
+      else s.people.push({ id: nid('p'), name: v.name, age: v.age, sizes, note: v.note, grp, ...(bdOk(v.bd) ? { bd: v.bd } : {}), ...(lim != null ? { lim } : {}), ...(fam && v.pv === 'on' ? { pv: true } : {}) }) }, pid ? 'Saved' : 'Added ' + v.name)
     setE(''); close() }
   const del = () => { mutate(s => { s.people = s.people.filter(x => x.id !== pid); for (const it of Object.values(s.items)) { it.for = it.for.filter(x => x !== pid); delete it.got[pid] } }, 'Removed ' + p.name + '; their presents moved to Assign'); close() }
   return <Dialog open={pid !== null} onOpenChange={o => !o && close()} title={p ? 'Edit ' + p.name : 'Add a person'}>
     <form key={pid} onSubmit={sub} noValidate className="grid grid-cols-2 gap-3">
       <Field label="Name"><Input name="name" maxLength={40} defaultValue={p?.name} autoComplete="off" /></Field>
       <Field label="Age (optional)"><Input name="age" maxLength={12} inputMode="numeric" defaultValue={p?.age} autoComplete="off" /></Field>
+      <Field label="Birthday (optional)" className="col-span-2"><Bday name="bd" value={p?.bd} /></Field>
       <Field label="Shirt size"><Input name="shirt" maxLength={20} defaultValue={z.shirt} placeholder="M" /></Field>
       <Field label="Pants (waist x length)"><Input name="pants" maxLength={20} defaultValue={z.pants} placeholder="32x30" /></Field>
       <Field label="Shoe size"><Input name="shoe" maxLength={20} defaultValue={z.shoe} placeholder="10.5" /></Field>

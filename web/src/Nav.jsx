@@ -11,7 +11,7 @@ import { ask } from './ask'
 const W = 'mx-auto w-[min(760px,calc(100%-24px))]', smooth = () => matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'
 export const secName = (s, pm, myP) => s === myP ? 'My wishes' : s === '_shared' ? 'Shared presents' : s === '_none' ? 'Assign to a person' : pm[s]?.name || 'Someone'
 /* Open the section (and its folds), then scroll to it; an item gets a short highlight. */
-export function jump(id, sec, openSec) { if (window.ctClean?.(id)) return; if (sec) { openSec(sec); reveal(sec) }
+export function jump(id, sec, openSec, r) { if (window.ctClean?.(id)) return; if (sec) { openSec(sec); reveal(sec, r) }
   setTimeout(() => { const el = document.getElementById(id); if (!el) return; el.scrollIntoView({ behavior: smooth(), block: 'start' }); if (id.startsWith('it-')) { el.classList.add('ring-2', 'ring-gold'); setTimeout(() => el.classList.remove('ring-2', 'ring-gold'), 2500) } }, 250) }
 
 export function SearchBar({ S, openSec, def }) {
@@ -19,7 +19,7 @@ export function SearchBar({ S, openSec, def }) {
   const hits = []
   if (q) { for (const p of S.people) if (norm(p.name).startsWith(q)) hits.push({ l: p.name, s: 'Jump to list', go: () => jump('sec-' + p.id, p.id, openSec) })
     for (const { it, key } of allRows(S, pm)) { const g = it.got[key], hay = ' ' + norm([it.name, it.brand, it.color, it.store, g?.what].join(' '))
-      if (words.every(w => hay.includes(' ' + w))) { const f = vf(it, pm), sec = key !== '_' ? key : f.length === 1 ? f[0] : f.length > 1 ? '_shared' : '_none'; hits.push({ l: g?.what || it.name, s: secName(sec, pm) + (g ? ' · bought' : ''), go: () => jump(`it-${it.id}-${key}`, sec, openSec) }) } } }
+      if (words.every(w => hay.includes(' ' + w))) { const f = vf(it, pm), sec = key !== '_' ? key : f.length === 1 ? f[0] : f.length > 1 ? '_shared' : '_none'; hits.push({ l: g?.what || it.name, s: secName(sec, pm) + (g ? ' · bought' : ''), go: () => jump(`it-${it.id}-${key}`, sec, openSec, { it, key }) }) } } }
   const H = hits.slice(0, 12), go = i => { const h = H[i]; if (!h) return; setShow(false); document.activeElement?.blur(); h.go() }
   return <div className={cn(W, 'relative mt-3')} role="search" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setShow(false) }}>
     <div className="flex gap-2"><label className="relative flex-1"><Search size={18} className="absolute left-3 top-3 text-mute" />
@@ -60,7 +60,7 @@ export function ReviewBox({ S, secs, myP, openSec }) {
       <tbody>{rows.map(([s, x, l, over]) => <tr key={s} className="border-t border-line"><td className="py-1.5 pr-2">{secName(s, pm, myP)}</td><td className={n}>{x.will}</td><td className={n}>{x.got}</td><td className={n}>{money(x.plan)}</td><td className={n}>{money(x.spent)}</td>{hasLim && <td className={cn(n, over && 'font-semibold text-cran')}>{l}</td>}</tr>)}
         <tr className="border-t border-line font-bold"><td className="py-1.5 pr-2">Everyone</td><td className={n}>{t.will}</td><td className={n}>{t.got}</td><td className={n}>{money(t.plan)}</td><td className={n}>{money(t.spent)}</td>{hasLim && <td />}</tr></tbody></table></div>
     {noPrice.length > 0 && <p className="mt-2 text-sm text-mute">{noPrice.length} present{noPrice.length === 1 ? ' has' : 's have'} no price yet: {noPrice.slice(0, 12).map((r, i) => { const f = vf(r.it, pm), sec = r.key !== '_' ? r.key : f.length === 1 ? f[0] : f.length > 1 ? '_shared' : '_none'
-      return <span key={i}>{i ? ', ' : ''}<button type="button" className="text-pine underline" onClick={() => jump(`it-${r.it.id}-${r.key}`, sec, openSec)}>{r.it.name}</button></span> })}{noPrice.length > 12 ? '…' : ''}</p>}
+      return <span key={i}>{i ? ', ' : ''}<button type="button" className="text-pine underline" onClick={() => jump(`it-${r.it.id}-${r.key}`, sec, openSec, r)}>{r.it.name}</button></span> })}{noPrice.length > 12 ? '…' : ''}</p>}
     <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={copy}>Copy list as text</Button><Button variant="ghost" onClick={() => startOver(S)}>Start over</Button><span role="status" className="text-sm text-mute">{msg}</span></div>
     {txt && <><p className="mt-2 text-sm text-mute">Copying was blocked. Select all of this and copy it.</p><textarea readOnly value={txt} rows={8} className="w-full rounded-lg border border-line p-2 text-sm" /></>}
   </section>

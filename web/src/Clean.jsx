@@ -1,18 +1,18 @@
 /* Clean view (design lead and Jake, Dec 9 to 11), ported from the shared block: one summary line, people as circles with progress rings,
    the presents still to get as cards (or rows) per person, wrapped presents in each person's own paper, one present at a time,
-   Every present, the photo offer after buying, one + to add, and the bottom bar. Same rules and records as Detailed. */
+   Every present, the Bought interview, one + to add, and the bottom bar. Same rules and records as Detailed. */
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { X, ChevronLeft, ChevronRight, Camera, Gift, Star, Check, List, Search, Plus, Share2, CircleHelp, Link2, PenLine, Images, SlidersHorizontal } from 'lucide-react'
 import { Dialog, Button, cn } from './components/ui'
 import { ask } from './ask'
-import { mutate, undoLast, toast } from './store'
+import { mutate, undoLast, toast, getS } from './store'
 import { usePhoto, phOf, canPhoto, addPhoto, dropPhoto, useAI } from './services'
 import { pickPhotos, openAdd } from './Add'
 import { money, num, https, nid, fixI, vf, paid, rowsFor, TAGS } from './model'
 import { KS, VN, useView, setView, on, setOn, isOp, setOp, getView } from './view'
 
 /* module state: the person picked, the open present, the sheets */
-let C = { fil: '', cur: null, ov: false, add: null, pq: null, glow: '' }; const subs = new Set()
+let C = { fil: '', cur: null, ov: false, add: null, buy: null, glow: '' }; const subs = new Set()
 const set = p => { C = { ...C, ...p }; subs.forEach(f => f()) }
 const useC = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => C)
 let ALL = [], EVERY = []
@@ -40,13 +40,14 @@ export function presents(S, pm, secs, myP, filt, ro) {
 const every = xs => xs.filter(x => !x.got).concat(xs.filter(x => x.got))
 
 /* Buying and putting back, the same confirm and records as the cards in Detailed. */
-export const buyIt = (it, k) => ask({ title: 'Did you complete this purchase?', body: `${it.name}${it.price != null ? ', ' + money(it.price) : ''}${it.store ? ' at ' + it.store : ''}. It moves to Completed purchases.`, yes: 'Yes, bought it' })
-  .then(v => { if (v !== true) return false; mutate(s => { const x = s.items[it.id]; if (x) x.got[k] = { price: x.price, store: x.store, what: '', at: Date.now(), rc: false } }, 'Moved to Completed purchases'); offerPhoto(it.id); return true })
+/* Marking a present bought (Jake, Dec 11): a short interview, each step skippable. 1 Confirm the price and store, 2 Add a picture.
+   Nothing is saved until the last step, and X leaves it unbought. Resolves true once it's saved. */
+let buyRes = null
+export const buyIt = (it, k, pre) => new Promise(res => { buyRes?.(false); buyRes = res; set({ buy: { id: it.id, k, pre: pre || null, step: 1 } }) })
+const endBuy = v => { const r = buyRes; buyRes = null; set({ buy: null }); r?.(v) }
 const unbuyIt = (it, k, nm) => ask({ title: 'Move back to To buy?', body: nm + ' leaves Completed purchases and goes back on the to-buy list.', yes: 'Move back' })
   .then(ok => { if (ok) mutate(s => { delete s.items[it.id]?.got[k] }, 'Back on the to-buy list: ' + nm); return ok })
 const tagIt = (it, m) => mutate(s => { const x = s.items[it.id]; if (!x) return; if (m === 'star') x.star = !x.star; else x.tags = x.tags.includes(m) ? x.tags.filter(t => t !== m) : TAGS.map(t => t[0]).filter(t => t === m || x.tags.includes(t)) })
-/* After a present is marked bought (in either view): offer a photo of what was bought, once, when it has none and this person may add one. */
-export const offerPhoto = id => setTimeout(() => C.pq == null && set({ pq: id }), 300)
 
 const Marks = ({ x }) => x.tg.length ? <span className="cmk">{MKS.filter(m => x.tg.includes(m[0])).map(([k, l]) => k === 'star' ? <i key={k} className="m-star"><Star /><span className="csr">{l}</span></i> : <i key={k} className={'m-' + k}>{l}</i>)}</span> : null
 function Tile({ x, rows, fil }) {
@@ -158,18 +159,28 @@ export function Every() {
 }
 
 /* After a purchase: add a photo of what was bought? The purchase is already saved; No photo needed closes it. */
-export function PhotoOffer({ S, pm }) {
-  const c = useC(), it = c.pq && S.items[c.pq], ref = useRef(null)
-  const ok = it && !phOf(it) && canPhoto(it.id)
-  useEffect(() => { if (c.pq && !ok) set({ pq: null }) })
-  useEffect(() => { if (ok) ref.current?.focus() }, [ok])
-  if (!ok) return null
-  const f = vf(it, pm), one = f.length === 1, close = () => set({ pq: null })
-  const pick = e => { const fl = e.target.files?.[0]; e.target.value = ''; close(); if (fl) addPhoto(it.id, fl) }
-  return <div className="cpq" onClick={e => e.target === e.currentTarget && close()} onKeyDown={e => e.key === 'Escape' && close()}>
-    <div role="dialog" aria-modal="true" aria-labelledby="cpqH" aria-describedby="cpqD"><h2 id="cpqH">{one ? 'Wrapped for ' + pm[f[0]].name : 'Wrapped'}</h2>
-      <p id="cpqD">{it.name} is saved as bought. Add a photo of what you actually got? It shows on its card, for the same people who can see the present.</p>
-      <div className="cpa"><label><Camera /><span>Take a photo</span><input ref={ref} type="file" accept="image/*" capture="environment" onChange={pick} /></label><label><span>Choose from photos</span><input type="file" accept="image/*" onChange={pick} /></label><button type="button" onClick={close}>No photo needed</button></div></div></div>
+export function BuyFlow({ S }) {
+  const c = useC(), b = c.buy, it = b && S.items[b.id], [e, setE] = useState(''), [busy, setBusy] = useState(false), ref = useRef(null)
+  useEffect(() => { setE(''); ref.current?.focus() }, [b?.step, b?.id])
+  useEffect(() => { if (b && (!it || it.got[b.k])) endBuy(false) })
+  if (!b || !it) return null
+  const pre = b.pre, price0 = pre?.price ?? it.price, store0 = pre ? pre.store : it.store
+  const save = async file => { setBusy(true)
+    const ok = mutate(s => { const x = s.items[it.id]; if (!x) return; if (https(pre?.url)) { x.url = pre.url; x.store = String(pre.store || '').slice(0, 80) } x.got[b.k] = { price: b.price !== undefined ? b.price : price0 ?? null, store: b.store ?? store0 ?? '', what: '', at: Date.now(), rc: false } }, 'Moved to Completed purchases')
+    if (ok && file) { const was = phOf(it)?.[1]; await addPhoto(it.id, file); const now = getS().items[it.id]; if (now && phOf(now)?.[1] !== was) toast('Moved to Completed purchases, with its photo', true) }
+    setBusy(false); endBuy(!!ok) }
+  const step1 = ev => { ev.preventDefault(); const f = ev.target, price = num(f.elements.price.value.trim()); if (Number.isNaN(price)) return setE('Price must be a number, like 24.99.')
+    set({ buy: { ...b, price, store: f.elements.store.value.trim().slice(0, 80), step: 2 } }) }
+  const pick = ev => { const fl = ev.target.files?.[0]; ev.target.value = ''; if (fl) save(fl) }
+  return <div className="cpq" onClick={ev => ev.target === ev.currentTarget && !busy && endBuy(false)} onKeyDown={ev => ev.key === 'Escape' && !busy && endBuy(false)}>
+    <div role="dialog" aria-modal="true" aria-labelledby="cbyH"><div className="cbyt"><span>Step {b.step} of 2</span><button type="button" className="cbyx" aria-label="Close, leave it unbought" disabled={busy} onClick={() => endBuy(false)}><X /></button></div>
+      {b.step === 1 ? <form onSubmit={step1} noValidate><h2 id="cbyH">Confirm the price</h2><p>{it.name}. Include shipping and any fees.</p>
+        <div className="cbyf"><label>Price paid ($)<input ref={ref} name="price" inputMode="decimal" defaultValue={price0 ?? ''} placeholder="0.00" autoComplete="off" /></label><label>Store<input name="store" maxLength={80} defaultValue={store0 || ''} autoComplete="off" /></label></div>
+        {e && <p role="alert" className="cbye">{e}</p>}
+        <div className="cpa"><button type="submit" className="cbyp">Confirm</button><button type="button" onClick={() => set({ buy: { ...b, step: 2 } })}>Skip{price0 != null ? ', keep ' + money(price0) : ''}</button></div></form>
+      : <><h2 id="cbyH">Add a picture</h2><p>A photo of the present, the order or the receipt. It shows on its card, for the same people who can see the present.</p>
+        <div className="cpa"><label><Camera /><span>{busy ? 'Saving…' : 'Take a photo'}</span><input ref={ref} type="file" accept="image/*" capture="environment" disabled={busy} onChange={pick} /></label><label><span>Choose from photos</span><input type="file" accept="image/*" disabled={busy} onChange={pick} /></label><button type="button" disabled={busy} onClick={() => save(null)}>Skip, no picture</button></div></>}
+    </div></div>
 }
 
 /* One + : who it's for, then Paste a link, Type it or Add photos. Saves exactly as the add form under each person does. */

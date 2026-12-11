@@ -14,6 +14,7 @@
   --color-bad: light-dark(#b3141c, #ff8078);
   --color-head: light-dark(#a61e22, #ffa09a);
   --color-mini: light-dark(#f6f8f6, #1a1f1c);
+  --color-todo: light-dark(#fdf4e6, #221b13);
 }
 @layer base {
   :root { color-scheme: light dark }

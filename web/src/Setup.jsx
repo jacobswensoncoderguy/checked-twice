@@ -3,9 +3,22 @@ import { useState, useSyncExternalStore, useEffect, useRef } from 'react'
 import { Plus, X, Camera, ClipboardList, Users, BarChart3 } from 'lucide-react'
 import { Button, Input, cn } from './components/ui'
 import { getS, mutate } from './store'
-import { nid } from './model'
+import { nid, bdOk } from './model'
 import { useAI } from './services'
 import { openPaste, pickPhotos, PHX } from './Add'
+
+/* Birthday (Jake, Dec 11): month and day, year if known. Gives back MM-DD or YYYY-MM-DD, or '' until month and day are both set. */
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const sel = 'min-h-11 min-w-0 rounded-lg border border-line bg-bg px-2 text-base font-normal'
+export function Bday({ value, onChange, name }) {
+  const [b, setB] = useState(() => { const v = bdOk(value) ? value : '', y = v.length > 5 ? v.slice(0, 4) : ''; return { y, m: v.slice(-5, -3), d: v.slice(-2) } })
+  const out = b.m && b.d ? (/^\d{4}$/.test(b.y) ? b.y + '-' : '') + b.m + '-' + b.d : '', ch = k => e => { const n = { ...b, [k]: e.target.value }; setB(n); onChange?.(n.m && n.d ? (/^\d{4}$/.test(n.y) ? n.y + '-' : '') + n.m + '-' + n.d : '') }
+  const two = n => String(n).padStart(2, '0')
+  return <div className="flex flex-wrap gap-2">{name && <input type="hidden" name={name} value={out} />}
+    <select aria-label="Birthday month" value={b.m} onChange={ch('m')} className={sel + ' flex-[2_1_8rem]'}><option value="">Month</option>{MON.map((l, i) => <option key={l} value={two(i + 1)}>{l}</option>)}</select>
+    <select aria-label="Birthday day" value={b.d} onChange={ch('d')} className={sel + ' flex-[1_1_4.5rem]'}><option value="">Day</option>{Array.from({ length: 31 }, (_, i) => <option key={i} value={two(i + 1)}>{i + 1}</option>)}</select>
+    <Input aria-label="Birth year (optional)" value={b.y} onChange={ch('y')} inputMode="numeric" maxLength={4} placeholder="Year" autoComplete="off" className="flex-[1_1_5rem] min-w-0" /></div>
+}
 
 let W = null, seen = false; const subs = new Set(), set = v => { W = v; subs.forEach(f => f()) }
 export const useWiz = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => W)
@@ -40,7 +53,7 @@ export function Wizard({ w, S }) {
         for (const p of gone) for (const it of Object.values(s.items)) { it.for = it.for.filter(x => x !== p.id); delete it.got[p.id] }
         for (const r of rows) { if (r.id) { const p = s.people.find(x => x.id === r.id); if (p) { p.name = r.name; p.age = r.age } } else { r.id = nid('p'); s.people.push({ id: r.id, name: r.name, age: r.age, note: '', grp: 'family', sizes: { shirt: '', pants: '', shoe: '', other: '' } }) } } }, null)
       set({ ...W, rows: rows.length ? rows : [blank()] }); return go(2) }
-    if (w.step === 2) { mutate(s => { for (const p of s.people) { const z = w.sz[p.id]; if (!z) continue; for (const k of ['shirt', 'pants', 'shoe']) p.sizes[k] = String(z[k] || '').trim().slice(0, 20); p.note = String(z.note || '').trim().slice(0, 400) } }, null); return go(3) }
+    if (w.step === 2) { mutate(s => { for (const p of s.people) { const z = w.sz[p.id]; if (!z) continue; for (const k of ['shirt', 'pants', 'shoe']) p.sizes[k] = String(z[k] || '').trim().slice(0, 20); p.note = String(z.note || '').trim().slice(0, 400); if (bdOk(z.bd)) p.bd = z.bd; else delete p.bd } }, null); return go(3) }
     end() }
   const nav = <div className="mt-4 flex flex-wrap items-center gap-2">{w.step > 1 ? <Button variant="ghost" onClick={() => go(w.step - 1)}>Back</Button> : w.redo && <Button variant="ghost" onClick={end}>Cancel</Button>}<span className="flex-1" />
     {!(w.step === 3 && w.added) && <Button variant="ghost" onClick={() => w.step === 3 ? end() : go(w.step + 1)}>Skip</Button>}<Button onClick={next}>{w.step < 3 ? 'Next' : w.added ? 'Finish' : "Finish, I'll add presents later"}</Button></div>
@@ -56,10 +69,11 @@ export function Wizard({ w, S }) {
         <Button variant="ghost" size="icon" aria-label={'Remove ' + (r.name || 'this person')} onClick={() => set({ ...W, rows: w.rows.length > 1 ? w.rows.filter((_, j) => j !== i) : [blank()] })}><X size={18} /></Button></div>)}
       <Button variant="ghost" size="sm" onClick={add}><Plus size={16} />Add another person</Button></>}
     {w.step === 2 && <><h2 className="text-xl font-extrabold">Their sizes</h2><p className="mb-3">Fill in what you know. You can change these later.</p>
-      {S.people.length ? S.people.map(p => { const z = w.sz[p.id] || { ...p.sizes, note: p.note || '' }, f = (k, v) => set({ ...W, sz: { ...w.sz, [p.id]: { ...z, [k]: v } } })
+      {S.people.length ? S.people.map(p => { const z = w.sz[p.id] || { ...p.sizes, note: p.note || '', bd: p.bd || '' }, f = (k, v) => set({ ...W, sz: { ...w.sz, [p.id]: { ...z, [k]: v } } })
         return <div key={p.id} className="mb-3 rounded-xl border border-line p-3"><h3 className="mb-2 font-bold">{p.name}{p.age && <span className="ml-1 text-sm font-normal text-mute">age {p.age}</span>}</h3>
           <div className="grid grid-cols-3 gap-2 text-sm font-semibold">{[['shirt', 'Shirt', 'M'], ['pants', 'Pants (waist x length)', '32x30'], ['shoe', 'Shoes', '10.5']].map(([k, l, ph]) =>
             <label key={k} className="flex flex-col justify-end gap-1">{l}<Input maxLength={20} value={z[k] || ''} placeholder={ph} autoComplete="off" onChange={e => f(k, e.target.value)} /></label>)}
+            <div className="col-span-3 flex flex-col gap-1">Birthday (optional)<Bday value={z.bd} onChange={v => f('bd', v)} /></div>
             <label className="col-span-3 flex flex-col gap-1">Note (optional)<Input maxLength={400} value={z.note || ''} placeholder="Likes, dislikes, colors" autoComplete="off" onChange={e => f('note', e.target.value)} /></label></div></div> })
         : <p className="text-mute">No one added yet. Go back to add people, or skip to add presents.</p>}</>}
     {w.step === 3 && <><h2 className="text-xl font-extrabold">Any lists you already have?</h2><p className="mb-3">Bring in what you've got. Each present gets assigned to a person (or Shared, or Each gets one), and you check it before it's added.</p>
