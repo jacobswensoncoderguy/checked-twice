@@ -1,0 +1,74 @@
+/* Search, the section tabs, and Review my list (totals per person, copy as text, start over). */
+import { useState, useRef } from 'react'
+import { Plus, Search } from 'lucide-react'
+import { Button, cn } from './components/ui'
+import { mutate, toast, shared, me } from './store'
+import { PM, allRows, rowsFor, vf, tally, money, paid, https, sizeLine, live } from './model'
+import { norm, openAdd } from './Add'
+import { reveal } from './List'
+import { ask } from './ask'
+
+const W = 'mx-auto w-[min(760px,calc(100%-24px))]', smooth = () => matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'
+export const secName = (s, pm, myP) => s === myP ? 'My wishes' : s === '_shared' ? 'Shared presents' : s === '_none' ? 'Assign to a person' : pm[s]?.name || 'Someone'
+/* Open the section (and its folds), then scroll to it; an item gets a short highlight. */
+export function jump(id, sec, openSec) { if (window.ctClean?.(id)) return; if (sec) { openSec(sec); reveal(sec) }
+  setTimeout(() => { const el = document.getElementById(id); if (!el) return; el.scrollIntoView({ behavior: smooth(), block: 'start' }); if (id.startsWith('it-')) { el.classList.add('ring-2', 'ring-gold'); setTimeout(() => el.classList.remove('ring-2', 'ring-gold'), 2500) } }, 250) }
+
+export function SearchBar({ S, openSec, def }) {
+  const [t, setT] = useState(''), [hi, setHi] = useState(-1), [show, setShow] = useState(false), pm = PM(S), q = norm(t), words = q.split(' ')
+  const hits = []
+  if (q) { for (const p of S.people) if (norm(p.name).startsWith(q)) hits.push({ l: p.name, s: 'Jump to list', go: () => jump('sec-' + p.id, p.id, openSec) })
+    for (const { it, key } of allRows(S, pm)) { const g = it.got[key], hay = ' ' + norm([it.name, it.brand, it.color, it.store, g?.what].join(' '))
+      if (words.every(w => hay.includes(' ' + w))) { const f = vf(it, pm), sec = key !== '_' ? key : f.length === 1 ? f[0] : f.length > 1 ? '_shared' : '_none'; hits.push({ l: g?.what || it.name, s: secName(sec, pm) + (g ? ' · bought' : ''), go: () => jump(`it-${it.id}-${key}`, sec, openSec) }) } } }
+  const H = hits.slice(0, 12), go = i => { const h = H[i]; if (!h) return; setShow(false); document.activeElement?.blur(); h.go() }
+  return <div className={cn(W, 'relative mt-3')} role="search" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setShow(false) }}>
+    <div className="flex gap-2"><label className="relative flex-1"><Search size={18} className="absolute left-3 top-3 text-mute" />
+      <input id="q" type="search" value={t} placeholder="Jump to a present or person" aria-label="Jump to a present or person" autoComplete="off" aria-controls="qres"
+        onChange={e => { setT(e.target.value); setHi(-1); setShow(true) }} onFocus={() => setShow(true)}
+        onKeyDown={e => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && H.length) { e.preventDefault(); setHi(h => (h + (e.key === 'ArrowDown' ? 1 : -1) + H.length) % H.length) } else if (e.key === 'Enter') { e.preventDefault(); go(hi < 0 ? 0 : hi) } else if (e.key === 'Escape') { setT(''); setShow(false) } }}
+        className="min-h-11 w-full rounded-full border border-line bg-card pl-9 pr-3 text-base" /></label>
+      <Button id="qadd" size="default" onClick={() => openAdd(def)}><Plus size={18} />Add</Button></div>
+    {show && q && <ul id="qres" className="absolute inset-x-0 top-12 z-20 max-h-80 overflow-y-auto rounded-xl border border-line bg-bg p-1 shadow-xl">
+      {H.length ? H.map((h, i) => <li key={i}><button type="button" onClick={() => go(i)} className={cn('flex w-full flex-col rounded-lg px-3 py-2 text-left', i === hi && 'bg-card')}><span className="font-semibold">{h.l}</span><small className="text-mute">{h.s}</small></button></li>)
+        : <li className="px-3 py-2 text-mute">No present or person matches.</li>}</ul>}
+  </div>
+}
+
+export function Tabs({ S, secs, myP, openSec, onPerson, empty }) {
+  const pm = PM(S), a = 'shrink-0 whitespace-nowrap rounded-full border border-line bg-card px-3 py-1.5 text-sm font-semibold'
+  return <nav id="tabs" aria-label="Sections" className={cn(W, 'no-bar mt-3 flex gap-2 overflow-x-auto')}>
+    {S.people.length > 0 && <a href="#" className={cn(a, 'border-dashed text-pine')} onClick={e => { e.preventDefault(); onPerson('') }}>+ Add someone else?</a>}
+    {secs.map(s => <a key={s} href={'#sec-' + s} className={a} onClick={e => { e.preventDefault(); jump('sec-' + s, s, openSec) }}>{s === '_shared' ? 'Shared' : s === '_none' ? 'Assign' : secName(s, pm, myP)}</a>)}
+    {!empty && <a href="#review" className={a} onClick={e => { e.preventDefault(); jump('review', null, openSec) }}>Review</a>}</nav>
+}
+
+export function ReviewBox({ S, secs, myP, openSec }) {
+  const pm = PM(S), [msg, setMsg] = useState(''), [txt, setTxt] = useState('')
+  if (!live(S).length && !S.people.length) return null
+  const solo = it => vf(it, pm).join() === myP, hasLim = S.people.some(p => p.lim != null)
+  const rows = secs.map(s => { const r = rowsFor(S, s, pm).filter(r => s !== myP || !solo(r.it)); if (s === myP && !r.length) return null; const x = tally(r), p = pm[s], t = x.spent + x.plan
+    return [s, x, p && p.lim != null ? (t > p.lim ? money(t - p.lim) + ' over' : money(p.lim - t) + ' left') : '', p && p.lim != null && t > p.lim] }).filter(Boolean)
+  const all = allRows(S, pm).filter(r => !solo(r.it)), t = tally(all), noPrice = all.filter(r => !r.it.got[r.key] && r.it.price == null)
+  const copy = async () => { const s = secs.map(s => { const rs = rowsFor(S, s, pm), p = pm[s]
+      return secName(s, pm, myP) + ':' + (p && sizeLine(p) ? '\n(' + sizeLine(p) + ')' : '') + '\n' + rs.map(({ it, key }) => { const g = it.got[key], pr = g ? paid(it, key) : it.price
+        return '- ' + (g ? '[bought] ' : '') + [it.brand, it.name].filter(Boolean).join(' ') + (it.color ? ', ' + it.color : '') + (it.size ? ' size ' + it.size : '') + (pr != null ? ' ' + money(pr) : '') + (it.store ? ' (' + it.store + ')' : '') + (https(it.url) ? ' ' + it.url : '') }).join('\n') }).join('\n\n')
+    try { await navigator.clipboard.writeText(s); setMsg('Copied.') } catch (e) { setTxt(s) } }
+  const n = 'px-2 py-1.5 text-right tabular-nums'
+  return <section id="review" className={cn(W, 'mb-3 rounded-2xl border border-line bg-bg p-3')}>
+    <h2 className="mb-2 font-display text-xl font-extrabold text-head">Review my list</h2>
+    <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-mute"><th className="py-1.5 pr-2">Who</th><th className={n}>Planned</th><th className={n}>Bought</th><th className={n}>Still to buy</th><th className={n}>Spent</th>{hasLim && <th className={n}>Limit</th>}</tr></thead>
+      <tbody>{rows.map(([s, x, l, over]) => <tr key={s} className="border-t border-line"><td className="py-1.5 pr-2">{secName(s, pm, myP)}</td><td className={n}>{x.will}</td><td className={n}>{x.got}</td><td className={n}>{money(x.plan)}</td><td className={n}>{money(x.spent)}</td>{hasLim && <td className={cn(n, over && 'font-semibold text-cran')}>{l}</td>}</tr>)}
+        <tr className="border-t border-line font-bold"><td className="py-1.5 pr-2">Everyone</td><td className={n}>{t.will}</td><td className={n}>{t.got}</td><td className={n}>{money(t.plan)}</td><td className={n}>{money(t.spent)}</td>{hasLim && <td />}</tr></tbody></table></div>
+    {noPrice.length > 0 && <p className="mt-2 text-sm text-mute">{noPrice.length} present{noPrice.length === 1 ? ' has' : 's have'} no price yet: {noPrice.slice(0, 12).map((r, i) => { const f = vf(r.it, pm), sec = r.key !== '_' ? r.key : f.length === 1 ? f[0] : f.length > 1 ? '_shared' : '_none'
+      return <span key={i}>{i ? ', ' : ''}<button type="button" className="text-pine underline" onClick={() => jump(`it-${r.it.id}-${r.key}`, sec, openSec)}>{r.it.name}</button></span> })}{noPrice.length > 12 ? '…' : ''}</p>}
+    <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={copy}>Copy list as text</Button><Button variant="ghost" onClick={() => startOver(S)}>Start over</Button><span role="status" className="text-sm text-mute">{msg}</span></div>
+    {txt && <><p className="mt-2 text-sm text-mute">Copying was blocked. Select all of this and copy it.</p><textarea readOnly value={txt} rows={8} className="w-full rounded-lg border border-line p-2 text-sm" /></>}
+  </section>
+}
+function startOver(S) {
+  const all = Object.entries(S.items).filter(([, i]) => !i.gone), CT = shared() ? window.CT : null, ids = all.filter(([id, i]) => CT?.mayClear ? CT.mayClear(id) : i.mine !== false).map(([id]) => id), others = all.length - ids.length
+  const nm = CT?.listName?.() || 'this list', n = ids.length, pl = k => k === 1 ? 'present' : 'presents'
+  if (!n) return toast(others ? "You haven't added any presents here, so there's nothing of yours to remove. Presents other people added stay." : 'There are no presents to remove.')
+  ask({ title: 'Start over?', body: `This removes the ${n} ${pl(n)} you added to ${nm}.${others ? ` The ${others} ${pl(others)} other people added stay.` : ''} People, sizes and settings stay too. You can bring any of them back from Removed.`, yes: `Remove ${n} ${pl(n)}`, danger: true })
+    .then(ok => { if (ok !== true) return; const t = Date.now(); mutate(x => { for (const id of ids) if (x.items[id] && !x.items[id].gone) { x.items[id].gone = t; x.items[id].gb = me() } }, `Removed ${n} ${pl(n)}. Put any back from Removed.`) })
+}

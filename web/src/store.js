@@ -64,7 +64,7 @@ function diffOf(b, a) {
   if (SJ(b.tax) !== SJ(a.tax)) c.push({ k: 't', b: b.tax, a: a.tax }); return c
 }
 export function mutate(fn, msg, undoable = true) {
-  if (!st.ready) return false; const before = st.S, S = clone(before); fn(S); if (SJ(S) === SJ(before)) return false
+  if (!st.ready) return false; if (st.mode === 'cloud' && window.CT?.list?.()?.archived) { toast('This list is archived, so nothing can be changed. Its owner can bring it back from Your lists.'); return false } const before = st.S, S = clone(before); fn(S); if (SJ(S) === SJ(before)) return false
   if (undoable) { UNDO.push(diffOf(before, S)); if (UNDO.length > 30) UNDO.shift() }
   set({ S }); persist(); if (msg) toast(msg, undoable); return true
 }
@@ -83,6 +83,8 @@ export function undoLast() {
 /* Delete forever can't be undone, so those presents leave Undo too. */
 export function dropUndo(ids) { for (let j = UNDO.length - 1; j >= 0; j--) { UNDO[j] = UNDO[j].filter(x => !(x.k === 'i' && ids.includes(x.id))); if (!UNDO[j].length) UNDO.splice(j, 1) } }
 
+/* for photos and receipts: where this list is stored */
+export const io = () => ({ mode: st.mode, PREF, UID })
 export const shared = () => st.mode === 'cloud' && !!window.CT
 export const me = () => shared() && window.CT.uid ? window.CT.uid() : ''
 

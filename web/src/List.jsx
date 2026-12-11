@@ -1,15 +1,19 @@
 import { useState, useSyncExternalStore } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info } from 'lucide-react'
+import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, ClipboardList } from 'lucide-react'
 import { Button, Switch, Popover, PopoverTrigger, PopoverContent, Field, Input, cn } from './components/ui'
-import { ask } from './ask'
-import { mutate, toast, me } from './store'
-import { TAGS, SORTS, GRPN, money, num, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, az, rowsFor } from './model'
+import { ask, showPic } from './ask'
+import { pickPhotos, openPaste, openAdd } from './Add'
+import { offerPhoto, Prog } from './Clean'
+import { useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI } from './services'
+import { mutate, toast, me, shared } from './store'
+import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, az, rowsFor } from './model'
 
 /* per-device memory, same keys as the single-file app so nothing resets: sort mode and folded groups */
 const mem = (key, init) => { let v; try { v = JSON.parse(localStorage.getItem(key)) ?? init } catch (e) { v = init } const subs = new Set()
-  return { use: () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => v), set: n => { v = n; try { localStorage.setItem(key, JSON.stringify(n)) } catch (e) { } subs.forEach(f => f()) } } }
+  return { get: () => v, use: () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => v), set: n => { v = n; try { localStorage.setItem(key, JSON.stringify(n)) } catch (e) { } subs.forEach(f => f()) } } }
 const sortM = mem('ct.sort.v2', 'type'), shutM = mem('ct.sgc', [])
+export const reveal = sec => shutM.set(shutM.get().filter(x => !x.startsWith(sec + '|')))
 const open = {} /* forms open, by key, kept across renders */
 
 const H = { initial: { height: 0, opacity: 0 }, animate: { height: 'auto', opacity: 1 }, exit: { height: 0, opacity: 0 }, transition: { duration: .18 } }
@@ -32,7 +36,7 @@ function SortBtn() {
     </PopoverContent></Popover>
 }
 
-const Opener = ({ k, label, children, className }) => { const [o, setO] = useState(!!open[k]); const t = () => { open[k] = !o; setO(!o) }
+export const Opener = ({ k, label, children, className }) => { const [o, setO] = useState(!!open[k]); const t = () => { open[k] = !o; setO(!o) }
   return <div className={className}><button type="button" onClick={t} aria-expanded={o} className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-pine">{label}<ChevronDown size={16} className={cn('transition-transform', o && 'rotate-180')} /></button>
     <AnimatePresence initial={false}>{o && <motion.div {...H} className="overflow-hidden"><div className="pb-1 pt-2">{children(() => { open[k] = false; setO(false) })}</div></motion.div>}</AnimatePresence></div> }
 
@@ -44,24 +48,30 @@ const TagSet = ({ it }) => <fieldset className="col-span-full flex flex-wrap gap
 const tagVals = v => ({ star: v.star === 'on', tags: TAGS.filter(t => v['tag:' + t[0]] === 'on').map(t => t[0]) })
 const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2'
 
-/* Completed purchase (Jake, Dec 11): confirm saves it, with what you paid including shipping and tax. */
-function BuyForm({ it, k, g, done }) {
-  const [e, setE] = useState('')
-  const sub = ev => { ev.preventDefault(); const v = vals(ev.target), price = num(v.price)
+/* Completed purchase (Jake, Dec 11): confirm saves it, with what you paid including shipping and tax, and a receipt photo if you like.
+   From I bought it here it starts filled in with that store's price and link. */
+function BuyForm({ it, k, g, pre, done }) {
+  const [e, setE] = useState(''), [busy, setBusy] = useState(false)
+  const sub = async ev => { ev.preventDefault(); const f = ev.target, v = vals(f), price = num(v.price), url = !g && https(pre?.url) ? pre.url : ''
     if (!v.what) return setE('Say what you bought.'); if (Number.isNaN(price)) return setE('Price must be a number, like 24.99.'); if (price === null) return setE('Add the price you paid. Type 0 if it was free.')
-    done(); mutate(s => { const x = s.items[it.id]; x.got[k] = { price, store: v.store.slice(0, 80), what: v.what === x.name ? '' : v.what.slice(0, 140), at: Date.now(), rc: !!x.got[k]?.rc } }, g ? 'Saved' : 'Moved to Completed purchases') }
+    const file = f.elements.rc?.files?.[0]; let rc = !!it.got[k]?.rc
+    if (file) { setBusy(true); setE('Saving photo…'); try { await saveRc(it.id, k, file); rc = true; setE('') } catch (x) { setBusy(false); return setE("Couldn't save that photo. Try a JPEG or PNG, or save without it.") } }
+    done(); mutate(s => { const x = s.items[it.id]; if (!x) return; if (url) { x.url = url; x.store = v.store.slice(0, 80) } x.got[k] = { price, store: v.store.slice(0, 80), what: v.what === x.name ? '' : v.what.slice(0, 140), at: Date.now(), rc } }, g ? 'Saved' : 'Moved to Completed purchases'); if (!g) offerPhoto(it.id) }
   return <form onSubmit={sub} noValidate className={grid}>
     <Field label="What you bought" className="col-span-full"><Input name="what" maxLength={140} defaultValue={g?.what || it.name} /></Field>
-    <Field label="Store"><Input name="store" maxLength={80} defaultValue={g ? g.store : it.store} autoComplete="off" /></Field>
-    <Field label="Price paid ($)" hint="Include shipping and tax"><Input name="price" inputMode="decimal" defaultValue={g?.price ?? it.price ?? ''} placeholder="0.00" autoComplete="off" autoFocus /></Field>
-    <div className="col-span-full flex flex-wrap items-center gap-2"><Button type="submit">{g ? 'Save' : 'Confirm purchase'}</Button>{!g && <Button variant="ghost" onClick={done}>Cancel</Button>}<Err e={e} /></div>
+    <Field label="Store"><Input name="store" maxLength={80} defaultValue={g ? g.store : pre ? pre.store : it.store} autoComplete="off" /></Field>
+    <Field label="Price paid ($)" hint="Include shipping and tax"><Input name="price" inputMode="decimal" defaultValue={g?.price ?? pre?.price ?? it.price ?? ''} placeholder="0.00" autoComplete="off" autoFocus /></Field>
+    <Field label="Receipt photo (optional)" className="col-span-full"><input name="rc" type="file" accept="image/*" className="text-sm font-normal" /></Field>
+    <div className="col-span-full flex flex-wrap items-center gap-2"><Button type="submit" disabled={busy}>{g ? 'Save' : 'Confirm purchase'}</Button>{!g && <Button variant="ghost" onClick={done}>Cancel</Button>}<Err e={e} /></div>
   </form>
 }
 function EditForm({ it, done }) {
   const [e, setE] = useState('')
   const sub = ev => { ev.preventDefault(); const v = vals(ev.target), price = num(v.price)
     if (!v.name) return setE('Give the present a name.'); if (Number.isNaN(price)) return setE('Price must be a number, like 24.99.'); if (v.url && !https(v.url)) return setE('Link must start with https://')
-    done(); mutate(s => { Object.assign(s.items[it.id], { name: v.name.slice(0, 140), brand: v.brand.slice(0, 60), color: v.color.slice(0, 40), price, store: v.store.slice(0, 80), url: v.url, note: v.note.slice(0, 400), ...tagVals(v) }) }, 'Saved') }
+    done(); mutate(s => { const x = s.items[it.id]; Object.assign(x, { name: v.name.slice(0, 140), brand: v.brand.slice(0, 60), color: v.color.slice(0, 40), price, store: v.store.slice(0, 80), url: v.url, note: v.note.slice(0, 400), ...tagVals(v) })
+      if (v.who) { x.pv = v.who === 'me'; x.hx = v.who.startsWith('x:') ? [v.who.slice(2)] : [] } }, 'Saved') }
+  const CT = window.CT, kid = CT?.kid?.(), who = shared() && it.mine && CT
   return <form onSubmit={sub} noValidate className={grid}>
     <Field label="Present" className="col-span-full"><Input name="name" maxLength={140} defaultValue={it.name} /></Field>
     <Field label="Brand or model"><Input name="brand" maxLength={60} defaultValue={it.brand} autoComplete="off" /></Field>
@@ -71,6 +81,9 @@ function EditForm({ it, done }) {
     <Field label="Link" className="col-span-full"><Input name="url" type="url" inputMode="url" defaultValue={it.url} placeholder="https://" autoComplete="off" /></Field>
     <Field label="Notes" className="col-span-full"><Input name="note" maxLength={400} defaultValue={it.note} autoComplete="off" /></Field>
     <TagSet it={it} />
+    {who && <Field label="Who can see this present" className="col-span-full" hint={kid ? 'Parents on this list can see everything you add. To keep a present a surprise for one parent, pick Hidden from them.' : ''}>
+      <select name="who" defaultValue={it.pv ? 'me' : it.hx[0] ? 'x:' + it.hx[0] : 'all'} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal"><option value="all">Everyone on this list</option>
+        {[...new Set([...CT.mem().map(m => m.id), ...it.hx])].map(u => <option key={u} value={'x:' + u}>Hidden from {CT.memberName(u)}</option>)}{!kid && <option value="me">Only me</option>}</select></Field>}
     <div className="col-span-full flex items-center gap-2"><Button type="submit">Save</Button><Err e={e} /></div>
   </form>
 }
@@ -96,29 +109,77 @@ const StarB = ({ it }) => <button type="button" aria-pressed={it.star} aria-labe
 const Tags = ({ it }) => { const l = [...(it.star ? [['star', 'Favorite']] : []), ...TAGS.filter(t => it.tags.includes(t[0]))]
   return l.length ? <div className="mt-1 flex flex-wrap gap-1">{l.map(t => <span key={t[0]} className="rounded-full bg-gold/20 px-2 py-0.5 text-xs font-semibold text-ink">{t[1]}</span>)}</div> : null }
 
+/* One photo per present: a small picture on the card (tap for full size), and + Photo, Change photo, Remove photo under Details. */
+export const Thumb = ({ it, className }) => { const q = phOf(it), src = usePhoto(q)
+  return q && src ? <button type="button" onClick={() => showPic('Photo', src, 'Photo of ' + it.name)} aria-label={'Photo of ' + it.name} className={cn('vphoto float-right mb-1.5 ml-2', className)}><img alt="" src={src} className="size-16 rounded-lg bg-white object-contain" /></button> : null }
+const PhotoCtl = ({ it }) => !canPhoto(it.id) ? null : <div className="my-1 flex items-center gap-4 text-[13px]">
+  <label className="inline-flex cursor-pointer items-center gap-1 font-semibold text-pine underline"><ImagePlus size={15} />{phOf(it) ? 'Change photo' : '+ Photo'}<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(it.id, f) }} /></label>
+  {phOf(it) && <button type="button" className="font-semibold text-bad underline" onClick={() => dropPhoto(it.id)}>Remove photo</button>}</div>
+
+/* The price line (Jake, Dec 11): Best: $X at Store with I bought it here (a store near you when the shopping search found one),
+   the other prices folded away, and Add a price for one you found yourself. Best only when it beats the price saved on the present.
+   On the site Find best price checks stores live; in the Claude apps it opens the site's price page with this present's details. */
+const Ibh = ({ i, onBuy }) => <button type="button" onClick={() => onBuy(i)} className="min-h-8 rounded-full border border-pine px-2.5 text-xs font-bold text-pine">I bought it here</button>
+const OffLink = ({ o }) => https(o.url) ? <a href={o.url} target="_blank" rel="noopener" className="font-semibold text-pine underline">{o.store || 'Store'}</a> : <span>{o.store || 'Store'}</span>
+function PriceLine({ it, onBuy }) {
+  const ai = useAI(), site = !!window.CT, busy = busyPrice(it.id), b = it.bp
+  const loc = site && window.shopMark ? window.shopMark(it.id, it.price) : ''
+  const { o, unsure } = offers(it), top = !unsure && !loc && o[0], beat = top && (it.price == null || top.price < it.price), rest = top ? o.slice(1) : o
+  const go = site ? (ai.live && ai.on ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => bestPrice(it.id, !!b?.offers)}>{busy ? 'Checking prices…' : b?.offers ? 'Check again' : 'Find best price'}</Button> : null)
+    : <a href={priceLink(it)} target="_blank" rel="noopener" className="inline-flex min-h-9 items-center rounded-lg border border-line px-3 text-sm font-semibold text-pine">Find best price</a>
+  return <div className="mt-1 flex flex-col gap-1 text-sm">
+    {loc ? <div onClick={e => e.target.closest('[data-act=buyat]') && onBuy('loc')} dangerouslySetInnerHTML={{ __html: loc }} />
+      : top ? <div className="flex flex-wrap items-center gap-2"><span>{beat && 'Best: '}<b>{money(top.price)}</b> at <OffLink o={top} /></span><Ibh i={top.i} onBuy={onBuy} /></div>
+      : unsure ? <div className="text-mute">No sure match yet</div> : b && !b.offers ? <div>Exact item: {b.label || b.q}{b.model && <span className="text-mute"> (model {b.model})</span>}</div> : null}
+    {b && !b.offers && <Opener k={'bpe|' + it.id} label="Earlier store search">{() => <div className="flex flex-wrap gap-x-3 gap-y-1">{shopLinks(b).map(([t, u]) => <a key={t} href={u} target="_blank" rel="noopener" className="font-semibold text-pine underline">{t}</a>)}{b.note && <p className="w-full text-mute">{b.note}</p>}</div>}</Opener>}
+    {rest.length > 0 && <Opener k={'bp|' + it.id} label={`${unsure ? 'Possible matches' : 'Other prices'} (${rest.length})`}>{() => <ul className="flex flex-col gap-1.5">{rest.map(x => <li key={x.i} className="flex flex-wrap items-center gap-2"><b>{money(x.price)}</b><OffLink o={x} />
+      {x.stock === false ? <span className="rounded-full bg-bad/15 px-2 text-xs font-semibold text-bad">Out of stock</span> : x.legit === 'marketplace' ? <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Marketplace</span> : null}<Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>}</Opener>}
+    <div className="flex flex-wrap items-center gap-3">{go}<AddPrice it={it} photo={ai.photo} /></div>
+  </div>
+}
+function AddPrice({ it, photo }) {
+  const [e, setE] = useState(''), [busy, setBusy] = useState(false), F = it.found
+  const shot = async (ev, f) => { const file = ev.target.files?.[0]; ev.target.value = ''; if (!file) return; setBusy(true); setE('Reading the screenshot…')
+    try { const r = await readAI({ images: [file], hint: 'This is a screenshot of a price for ' + it.name + '. Give one row with its price, store and link.' }), x = (r?.items || [])[0]
+      if (!x || typeof x.price !== 'number') setE('No price found in that screenshot. Type it in instead.')
+      else { f.elements.price.value = x.price; if (x.store) f.elements.store.value = str(x.store, 80); if (https(x.url)) f.elements.url.value = x.url; setE('Check the price, store and link, then tap Save price.') } }
+    catch (x) { setE("Couldn't read that screenshot. Type the price instead.") } setBusy(false) }
+  return <Opener k={'mp|' + it.id} label="Add a price">{done => <form noValidate className={grid} onSubmit={ev => { ev.preventDefault(); const v = vals(ev.target), price = num(v.price)
+      if (price == null || Number.isNaN(price)) return setE('Type the price you found, like 24.99.'); if (v.url && !https(v.url)) return setE('Link must start with https://')
+      done(); mutate(s => { s.items[it.id].found = { price, store: v.store.slice(0, 80), url: v.url, at: Date.now() } }, 'Price saved') }}>
+    <Field label="Price ($)"><Input name="price" inputMode="decimal" defaultValue={F?.price ?? ''} placeholder="0.00" autoComplete="off" /></Field>
+    <Field label="Store"><Input name="store" maxLength={80} defaultValue={F?.store} autoComplete="off" /></Field>
+    <Field label="Link (optional)" className="col-span-full"><Input name="url" type="url" inputMode="url" defaultValue={F?.url} placeholder="https://" autoComplete="off" /></Field>
+    {photo && <Field label="Or read it from a screenshot" className="col-span-full"><input type="file" accept="image/*" disabled={busy} onChange={ev => shot(ev, ev.target.form)} className="text-sm font-normal" /></Field>}
+    <div className="col-span-full flex flex-wrap items-center gap-2"><Button type="submit" disabled={busy}>Save price</Button>{F && <Button variant="ghost" size="sm" onClick={() => { done(); mutate(s => { s.items[it.id].found = null }, 'Price removed') }}>Remove</Button>}<Err e={e} /></div>
+  </form>}</Opener>
+}
+
 /* A present still to buy (Jake, Dec 11): name and price, the Bought switch, then who it's for and the details tucked away. */
 export function Card({ it, k, S, pm }) {
-  const [buying, setBuying] = useState(false), f = vf(it, pm), own = k !== '_' ? pm[k] : f.length === 1 ? pm[f[0]] : null
+  const [buying, setBuying] = useState(false), ai = useAI(), f = vf(it, pm), own = k !== '_' ? pm[k] : f.length === 1 ? pm[f[0]] : null
   const sw = () => {
     if (it.price == null) return setBuying(true)
     ask({ title: 'Did you complete this purchase?', body: `${it.name}, ${money(it.price)}${it.store ? ' at ' + it.store : ''}. It moves to Completed purchases.`, yes: 'Yes, bought it', alt: 'Change price or store' })
-      .then(v => { if (v === true) mutate(s => { const x = s.items[it.id]; if (x) x.got[k] = { price: x.price, store: x.store, what: '', at: Date.now(), rc: false } }, 'Moved to Completed purchases'); else if (v === 'alt') setBuying(true) })
+      .then(v => { if (v === true) mutate(s => { const x = s.items[it.id]; if (x) x.got[k] = { price: x.price, store: x.store, what: '', at: Date.now(), rc: false } }, 'Moved to Completed purchases'), offerPhoto(it.id); else if (v === 'alt') setBuying(true) })
   }
   const sub = [it.brand, it.color].filter(Boolean).join(' · ')
   return <motion.div layout="position" id={`it-${it.id}-${k}`} className="relative mb-1.5 rounded-xl border border-line bg-card py-2 pl-2.5 pr-11">
+    <Thumb it={it} />
     <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span></h3>
-      <span className="shrink-0 pt-0.5 font-bold tabular-nums">{it.price != null ? money(it.price) : <span className="font-normal text-mute">no price</span>}</span></div>
-    <Tags it={it} />
+      <span className="vprice shrink-0 pt-0.5 font-bold tabular-nums">{it.price != null ? money(it.price) : <span className="font-normal text-mute">no price</span>}</span></div>
+    <Tags it={it} />{it.pv && <span className="mt-1 inline-block rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}
     <Switch label="Bought" checked={false} onCheckedChange={sw} aria-label={'Bought: ' + it.name} className="mt-1" />
-    <AnimatePresence initial={false}>{buying && <motion.div {...H} className="overflow-hidden"><div className="py-2"><BuyForm it={it} k={k} done={() => setBuying(false)} /></div></motion.div>}</AnimatePresence>
-    <Opener k={'fs|' + it.id + '|' + k} label={<span className={f.length ? '' : 'text-bad'}>{f.length ? 'For ' + whoLabel(f, it.mode, pm) : "Pick who it's for"} · {it.size ? 'Size ' + it.size : 'Add size'}</span>}>{() => <div className="flex flex-col gap-2">
+    <AnimatePresence initial={false}>{buying && <motion.div {...H} className="overflow-hidden"><div className="py-2"><BuyForm key={JSON.stringify(buying)} it={it} k={k} pre={typeof buying === 'object' ? buying : null} done={() => setBuying(false)} /></div></motion.div>}</AnimatePresence>
+    <PriceLine it={it} onBuy={i => { const o = offerAt(it, i); setBuying(o ? { store: str(o.store, 80), price: o.price, url: https(o.url) ? o.url : '' } : true) }} />
+    <Opener k={'fs|' + it.id + '|' + k} label={<span><span className={f.length ? 'vwho' : 'text-bad'}>{f.length ? 'For ' + whoLabel(f, it.mode, pm) : "Pick who it's for"}</span><span className="vsize"> · {it.size ? 'Size ' + it.size : 'Add size'}</span></span>}>{() => <div className="flex flex-col gap-2">
       <Field label="Size" className="max-w-56"><Input defaultValue={it.size} maxLength={40} placeholder={own ? sizeLine(own).slice(0, 40) || 'fill in' : 'fill in'} onBlur={e => mutate(s => { s.items[it.id].size = e.target.value.trim().slice(0, 40) })} /></Field>
       <ForPick it={it} k={k} S={S} pm={pm} /></div>}</Opener>
     <Opener k={'more|' + it.id + '|' + k} label="Details">{done => <div className="flex flex-col gap-2">
       {sub && <div className="text-mute">{sub}</div>}
-      {(it.store || it.url) && <div><span className="mr-2 text-xs font-bold uppercase text-mute">Store</span>{https(it.url) ? <a href={it.url} target="_blank" rel="noopener" className="font-semibold text-pine underline">{it.store || 'Link'}</a> : it.store}</div>}
-      {it.note && <p className="text-mute">{it.note}</p>}
-      <a className="text-sm font-semibold text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>
+      {(it.store || it.url) && <div className="vstore"><span className="mr-2 text-xs font-bold uppercase text-mute">Store</span>{https(it.url) ? <a href={it.url} target="_blank" rel="noopener" className="vlink-a font-semibold text-pine underline">{it.store || 'Link'}</a> : it.store}</div>}
+      {it.note && <p className="vnote text-mute">{it.note}</p>}<PhotoCtl it={it} />
+      {!ai.on && <a className="vlink text-sm font-semibold text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}
       <EditForm it={it} done={done} /></div>}</Opener>
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
   </motion.div>
@@ -128,17 +189,20 @@ export function Mini({ it, k, S, pm }) {
   const g = it.got[k], nm = g.what || it.name
   const sw = () => ask({ title: 'Move back to To buy?', body: nm + ' leaves Completed purchases and goes back on the to-buy list.', yes: 'Move back' })
     .then(ok => ok && mutate(s => { delete s.items[it.id]?.got[k] }, 'Back on the to-buy list: ' + nm))
-  return <motion.div layout="position" className="relative mb-1.5 flex flex-col rounded-xl border border-line bg-mini py-1.5 pl-2.5 pr-11">
-    <div className="flex items-center gap-2"><Switch checked onCheckedChange={sw} aria-label={'Bought: ' + nm} label="" className="min-h-8 gap-0" />
-      <Opener className="min-w-0 flex-1" k={'mr|' + it.id + '|' + k} label={<span className="flex min-w-0 items-baseline gap-2 text-ink"><b className="truncate">{nm}</b>{g.store && <span className="truncate text-xs text-mute">{g.store}</span>}<span className="ml-auto font-bold tabular-nums">{money(paid(it, k))}</span></span>}>{done => <div className="flex flex-col gap-2">
+  return <motion.div layout="position" id={`it-${it.id}-${k}`} className="vgot relative mb-1.5 flex flex-col rounded-xl border border-line bg-mini py-1.5 pl-2.5 pr-11">
+    <div className="flex items-center gap-2"><Switch checked onCheckedChange={sw} aria-label={'Bought: ' + nm} label="" className="min-h-8 gap-0" /><Thumb it={it} className="order-last m-0 [&_img]:size-10" />
+      <Opener className="min-w-0 flex-1" k={'mr|' + it.id + '|' + k} label={<span className="flex min-w-0 items-baseline gap-2 text-ink"><b className="truncate">{nm}</b>{g.store && <span className="vstore truncate text-xs text-mute">{g.store}</span>}<span className="vprice ml-auto font-bold tabular-nums">{money(paid(it, k))}</span></span>}>{done => <div className="flex flex-col gap-2">
         {g.what && g.what !== it.name && <p className="text-mute">listed as {it.name}</p>}
-        {https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="font-semibold text-pine underline">link</a>}
+        <div className="flex flex-wrap items-center gap-3">{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink font-semibold text-pine underline">link</a>}
+          {g.rc && <button type="button" className="inline-flex items-center gap-1 font-semibold text-pine underline" onClick={() => showPic('Receipt', getRc(it.id, k), 'Receipt photo', "This receipt photo couldn't be found on this device.")}><Receipt size={15} />Receipt</button>}</div>
+        <PhotoCtl it={it} />
         <Field label="Who it's for" className="col-span-full"><ForPick it={it} k={k} S={S} pm={pm} /></Field>
         <BuyForm it={it} k={k} g={g} done={done} /></div>}</Opener></div>
     <TrashB it={it} k={k} pm={pm} nm={nm} />
   </motion.div>
 }
 function AddForm({ sec, pm, S, mine }) {
+  const ai = useAI()
   const [e, setE] = useState(''), who = sec === '_shared' ? ' everyone shares' : sec === '_none' ? '' : ' for ' + (pm[sec]?.name || '')
   const sub = ev => { ev.preventDefault(); const f = ev.target, v = vals(f), price = num(v.price)
     if (!v.name) return setE('Give the present a name.'); if (Number.isNaN(price)) return setE('Price must be a number, like 24.99.'); if (v.url && !https(v.url)) return setE('Link must start with https://')
@@ -146,6 +210,7 @@ function AddForm({ sec, pm, S, mine }) {
     f.reset(); setE(''); f.elements.name.focus() }
   return <Opener k={'add|' + sec} label={<span className="inline-flex items-center gap-1"><Plus size={18} />{mine ? 'Add a wish' : 'Add a present' + who}</span>} className="mt-1">{() =>
     <form onSubmit={sub} noValidate className={grid}>
+      {!mine && <div className="col-span-full flex flex-wrap gap-2"><Button size="sm" variant="ghost" data-go="match" onClick={() => ai.photo ? pickPhotos(sec) : openAdd(sec)}><Camera size={16} />Add photos</Button><Button size="sm" variant="ghost" onClick={() => openPaste(sec)}><ClipboardList size={16} />Paste a list</Button><span className="self-center text-sm text-mute">or type it in:</span></div>}
       <Field label="Present" className="col-span-full"><Input name="name" maxLength={140} autoComplete="off" autoFocus /></Field>
       <Field label="Price ($)"><Input name="price" inputMode="decimal" placeholder="0.00" autoComplete="off" /></Field>
       <Field label="Store"><Input name="store" maxLength={80} autoComplete="off" /></Field>
@@ -156,33 +221,63 @@ function AddForm({ sec, pm, S, mine }) {
     </form>}</Opener>
 }
 
+/* My wishes (Dec 9): your own wish shows only what you'd change on it. Buying it is for everyone else, so no Bought switch. */
+function WishCard({ it, k, pm }) {
+  const sub = [it.brand, it.color].filter(Boolean).join(' · ')
+  return <motion.div layout="position" id={`it-${it.id}-${k}`} className="relative mb-1.5 rounded-xl border border-line bg-card py-2 pl-2.5 pr-11">
+    <Thumb it={it} />
+    <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span></h3>
+      <span className="vprice shrink-0 pt-0.5 font-bold tabular-nums">{it.price != null ? money(it.price) : <span className="font-normal text-mute">no price</span>}</span></div>
+    <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">{sub && <span className="text-mute">{sub}</span>}{it.pv && <span className="rounded-full bg-bg px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}
+      <label className="vsize flex items-center gap-1.5">Size<Input defaultValue={it.size} maxLength={40} placeholder="fill in" className="min-h-9 w-28" onBlur={e => mutate(s => { s.items[it.id].size = e.target.value.trim().slice(0, 40) })} /></label></div>
+    {(it.store || it.url) && <div className="vstore text-sm"><span className="mr-2 text-xs font-bold uppercase text-mute">Store</span>{https(it.url) ? <a href={it.url} target="_blank" rel="noopener" className="vlink-a font-semibold text-pine underline">{it.store || 'Link'}</a> : it.store}</div>}
+    <PhotoCtl it={it} />
+    <Opener k={'more|' + it.id + '|' + k} label="Details">{done => <div className="flex flex-col gap-2">{it.note && <p className="vnote text-mute">{it.note}</p>}<EditForm it={it} done={done} /></div>}</Opener>
+    <TrashB it={it} k={k} pm={pm} nm={it.name} />
+  </motion.div>
+}
+export const Tip = ({ label, children }) => <Popover><PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={label} className="border-0"><Info size={20} /></Button></PopoverTrigger><PopoverContent className="text-sm">{children}</PopoverContent></Popover>
+const SECTIP = { _shared: 'One present for two or more people, counted once. Use For on any present to pick people, then Shared or Each gets one.', _none: "Presents saved before a person was picked. Tap Pick who it's for on each one and it moves into that person's section and subtotal." }
+async function shareMine() { let ok = false; try { ok = await window.CT.invite() } catch (e) { }
+  if (!ok) toast(`${window.CT.owner?.() || 'The list owner'} runs this list, so ask them to invite the people you'd like. Everyone already on it sees your wishes.`) }
+const WishTop = ({ n }) => <div className="my-2 rounded-xl bg-card p-3 text-sm"><p><b>Who can see my wishes:</b> everyone on this list.</p>
+  <p className="mt-1 text-mute">They see these under your name and can mark them bought. You never see what anyone buys or adds for you, so surprises stay surprises.</p>
+  <Button size="sm" className="mt-2" onClick={shareMine}>Share my list</Button>
+  {!n && <p className="mt-2 rounded-lg border border-gold bg-gold/10 p-2"><b>Start here:</b> tap <b>Add a wish</b> above and type the first thing you'd like, with a link if you have one. Then tap <b>Share my list</b> to invite the people you want to see it.</p>}</div>
+
 /* A person's block (Jake, Dec 11): a clear card with their name, totals, presents to buy in folding groups, then Completed purchases A to Z. */
 export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine }) {
   const m = sortM.use(), all = rowsFor(S, sec, pm), rows = all.filter(r => !filt || (filt === 'star' ? r.it.star : r.it.tags.includes(filt)))
   const todo = rows.filter(r => !r.it.got[r.key]), done = rows.filter(r => r.it.got[r.key]), p = pm[sec], isOpen = !!openSecs[sec]
-  let got = 0, wb = 0; for (const { it, key } of rows) it.got[key] ? got += paid(it, key) : wb += it.price || 0
+  const solo = it => vf(it, pm).join() === sec, wl = mine ? all.filter(r => solo(r.it)) : []
+  /* totals count every present, whatever filter is on (Dec 9) */
+  let got = 0, wb = 0; for (const { it, key } of all) it.got[key] ? got += paid(it, key) : wb += it.price || 0
   const name = mine ? 'My wishes' : sec === '_shared' ? 'Shared presents' : sec === '_none' ? 'Assign to a person' : p?.name || 'Someone'
+  const cloud = shared(), chip = mine ? p?.name : p ? GRPN[p.grp] + (cloud && p.pv ? ' · Only for my eyes' : '') + (cloud && !p.pv && p.hf?.length ? ' · Hidden from ' + (window.CT.memberName?.(p.hf[0]) || 'a member') : '') : ''
   const draw = (r, D) => <D key={r.it.id + r.key} it={r.it} k={r.key} S={S} pm={pm} />
-  return <section id={'sec-' + sec} className="mx-auto mb-3 w-[min(760px,calc(100%-24px))] rounded-2xl border-2 border-line bg-bg p-3 shadow-sm">
+  return <section id={'sec-' + sec} className={cn('mx-auto mb-3 w-[min(760px,calc(100%-24px))] rounded-2xl border-2 bg-bg p-3 shadow-sm', mine ? 'mine border-gold' : 'border-line')}>
     <div className="flex items-center gap-1">
       <button type="button" onClick={() => setOpen(sec)} aria-expanded={isOpen} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
         <ChevronDown size={22} className={cn('shrink-0 text-head transition-transform', !isOpen && '-rotate-90')} />
         <h2 className="truncate text-[22px] font-extrabold text-head">{name}</h2>
-        {p && <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-mute">{GRPN[p.grp]}</span>}
-        <span className="ml-auto shrink-0 text-sm font-semibold text-mute">{isOpen ? 'Hide' : `${rows.length} · ${money(got + wb)}`}</span></button>
-      {isOpen && rows.length > 1 && <SortBtn />}
-      {p && !mine && <Button variant="ghost" size="icon" aria-label={'About ' + p.name} onClick={() => onPerson(p.id)}><Info size={20} /></Button>}
+        {chip && <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-mute">{chip}</span>}
+        <span className="ml-auto shrink-0 text-sm font-semibold text-mute">{isOpen ? 'Hide' : `${all.length} · ${money(got + wb)}`}</span></button>
+      {isOpen && rows.length > 1 && !mine && <SortBtn />}
+      {p && !mine ? <Button variant="ghost" size="icon" className="border-0" aria-label={'About ' + p.name} onClick={() => onPerson(p.id)}><Info size={20} /></Button> : SECTIP[sec] && <Tip label={'About ' + name}>{SECTIP[sec]}</Tip>}
     </div>
     <AnimatePresence initial={false}>{isOpen && <motion.div {...H} className="overflow-hidden">
-      {p && <p className="text-sm text-mute">{[p.age && 'Age ' + p.age, sizeLine(p) && 'Sizes: ' + sizeLine(p)].filter(Boolean).join(' · ') || 'No sizes yet'} · <button type="button" className="font-semibold text-pine underline" onClick={() => onPerson(p.id)}>Edit</button></p>}
-      <p className="my-1 text-sm font-semibold">{sec === '_none' ? 'Not yet assigned: ' + money(got + wb) : `Bought ${money(got)} · To buy ${money(wb)} · Total ${money(got + wb)} (before tax)`}</p>
-      {p?.lim != null && <Limit lim={p.lim} got={got} wb={wb} />}
+      {mine ? <><AddForm sec={sec} pm={pm} S={S} mine /><WishTop n={wl.length} />{wl.length > 0 && <p className="my-1 text-sm font-semibold">{wl.length} wish{wl.length === 1 ? '' : 'es'} · {money(wl.reduce((a, r) => a + (r.it.price || 0), 0))}</p>}</> : <>
+        {p && <p className="text-sm text-mute">{p.age && 'Age ' + p.age + ' · '}<span className="vsize">{sizeLine(p) ? 'Sizes: ' + sizeLine(p) : 'No sizes yet'} · </span><button type="button" className="font-semibold text-pine underline" onClick={() => onPerson(p.id)}>Edit</button></p>}
+        <p className="vtotal my-1 text-sm font-semibold">{sec === '_none' ? 'Not yet assigned: ' + money(got + wb) : `Bought ${money(got)} · To buy ${money(wb)} · Total ${money(got + wb)} (before tax)`}</p>
+        {p?.lim != null && <div className="vtotal"><Limit lim={p.lim} got={got} wb={wb} /></div>}{sec !== '_none' && <Prog rows={rows} filt={filt} />}</>}
       <div className="mt-2">
-        {grouped(todo, m).map(([g, rs]) => g ? <Fold key={g} id={sec + '|' + m + '|' + g} label={g} n={rs.length} className="mb-1">{rs.map(r => draw(r, Card))}</Fold> : rs.map(r => draw(r, Card)))}
-        {done.length > 0 && <Fold id={sec + '|done'} label="Completed purchases" n={done.length} className="mt-2 border-t border-line pt-2">{az(done).map(r => draw(r, Mini))}</Fold>}
-        {!rows.length && <p className="text-mute">No presents yet.</p>}
+        {mine ? az(rows).map(r => draw(r, solo(r.it) ? WishCard : r.it.got[r.key] ? Mini : Card)) : <>
+          {grouped(todo, m).map(([g, rs]) => g ? <Fold key={g} id={sec + '|' + m + '|' + g} label={g} n={rs.length} className="mb-1">{rs.map(r => draw(r, Card))}</Fold> : rs.map(r => draw(r, Card)))}
+          {done.length > 0 && <Fold id={sec + '|done'} label="Completed purchases" n={done.length} className="vgot mt-2 border-t border-line pt-2">{az(done).map(r => draw(r, Mini))}</Fold>}</>}
+        {rows.length < all.length && <p className="text-sm text-mute">Showing {rows.length} of {all.length}. The totals count all of them.</p>}
+        {!all.length && !mine && <p className="text-mute">No presents yet.</p>}
       </div>
-      {sec !== '_none' && <AddForm sec={sec} pm={pm} S={S} mine={mine} />}
+      {sec !== '_none' && !mine && <AddForm sec={sec} pm={pm} S={S} />}
     </motion.div>}</AnimatePresence>
   </section>
 }

@@ -26,11 +26,13 @@ export const Switch = ({ label, className, ...p }) => (
     </SwitchP.Root>{label}
   </label>)
 
-export const Dialog = ({ open, onOpenChange, title, children, desc }) => (
+/* ct.js reloads for a new build only while #ov is hidden, so #ov tracks whether any dialog is open. */
+let OPEN = 0; const ov = d => { OPEN += d; const e = document.getElementById('ov'); if (e) e.hidden = OPEN <= 0 }
+export const Dialog = ({ open, onOpenChange, title, children, desc, wide }) => { React.useEffect(() => { if (!open) return; ov(1); return () => ov(-1) }, [open]); return (
   <DialogP.Root open={open} onOpenChange={onOpenChange}>
     <DialogP.Portal>
       <DialogP.Overlay className="fixed inset-0 z-40 bg-black/45 data-[state=open]:animate-in" />
-      <DialogP.Content aria-describedby={desc ? undefined : undefined} className="fixed left-1/2 top-1/2 z-50 max-h-[88vh] w-[min(440px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-bg p-5 text-ink shadow-xl">
+      <DialogP.Content aria-describedby={desc ? undefined : undefined} className={`fixed left-1/2 top-1/2 z-50 max-h-[88vh] ${wide ? 'w-[min(680px,calc(100vw-24px))]' : 'w-[min(440px,calc(100vw-24px))]'} -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-bg p-5 text-ink shadow-xl`}>
         <div className="mb-3 flex items-start justify-between gap-3">
           <DialogP.Title className="font-display text-xl font-extrabold text-head">{title}</DialogP.Title>
           <DialogP.Close className="-m-2 grid size-10 place-items-center rounded-lg text-mute hover:text-ink" aria-label="Close"><X size={20} /></DialogP.Close>
@@ -39,7 +41,7 @@ export const Dialog = ({ open, onOpenChange, title, children, desc }) => (
         {children}
       </DialogP.Content>
     </DialogP.Portal>
-  </DialogP.Root>)
+  </DialogP.Root>) }
 
 export const Popover = PopoverP.Root, PopoverTrigger = PopoverP.Trigger
 export const PopoverContent = ({ className, ...p }) => <PopoverP.Portal><PopoverP.Content align="end" sideOffset={6} className={cn('z-50 w-64 rounded-xl border border-line bg-bg p-2 text-ink shadow-xl', className)} {...p} /></PopoverP.Portal>

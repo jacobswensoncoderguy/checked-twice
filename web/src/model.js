@@ -18,7 +18,12 @@ export const fixP = p => p && typeof p === 'object' && typeof p.id === 'string' 
   ...(fnum(p.lim) != null ? { lim: fnum(p.lim) } : {}), ...(uu(p.by) ? { by: p.by } : {}), ...(uu(p.member) ? { member: p.member } : {}),
   ...(Array.isArray(p.hf) && p.hf.some(uu) ? { hf: p.hf.filter(uu).slice(0, 20) } : {})
 } : null
-function fixBp(b) { if (!b || typeof b !== 'object' || typeof b.q !== 'string' || !b.q.trim()) return null; return { q: b.q.slice(0, 120), label: str(b.label, 140), model: str(b.model, 60), site: typeof b.site === 'string' && DOM.test(b.site) ? b.site.toLowerCase() : '', conf: ['high', 'medium', 'low'].includes(b.conf) ? b.conf : '', note: str(b.note, 240), at: typeof b.at === 'number' ? b.at : 0 } }
+/* the site's record shape (a superset of the artifacts'): who can see it (pv, hx), whose it is (mine), live store prices (bp.offers) and a price you found (found) */
+function fixBp(b) { if (!b || typeof b !== 'object' || typeof b.q !== 'string' || !b.q.trim() && !(Array.isArray(b.offers) && b.offers.length)) return null
+  return { q: b.q.slice(0, 120), label: str(b.label, 140), model: str(b.model, 60), site: typeof b.site === 'string' && DOM.test(b.site) ? b.site.toLowerCase() : '', conf: ['high', 'medium', 'low'].includes(b.conf) ? b.conf : '', note: str(b.note, 240), at: typeof b.at === 'number' ? b.at : 0,
+    offers: Array.isArray(b.offers) ? b.offers.filter(o => o && typeof o === 'object' && https(o.url) && typeof o.price === 'number').slice(0, 5).map(o => ({ store: str(o.store, 60), price: o.price, url: String(o.url).slice(0, 500), seller: str(o.seller, 60), legit: ['authorized', 'marketplace', 'unknown'].includes(o.legit) ? o.legit : 'unknown', stock: typeof o.stock === 'boolean' ? o.stock : null, note: str(o.note, 160) })) : null } }
+export { fixBp }
+const fixFound = f => f && typeof f === 'object' && typeof f.price === 'number' && f.price >= 0 ? { price: f.price, store: str(f.store, 80), url: https(f.url) ? str(f.url, 500) : '', at: typeof f.at === 'number' ? f.at : 0 } : null
 export const fixI = (id, o) => {
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null; const got = {}
   if (o.got && typeof o.got === 'object') for (const k of Object.keys(o.got)) { const g = o.got[k]; if (g && typeof g === 'object') got[k] = { price: fnum(g.price), store: str(g.store, 80), what: str(g.what, 140), at: typeof g.at === 'number' ? g.at : 0, rc: !!g.rc } }
@@ -26,9 +31,8 @@ export const fixI = (id, o) => {
     id, name: o.name.slice(0, 140), brand: str(o.brand, 60), color: str(o.color, 40), price: fnum(o.price), store: str(o.store, 80), url: https(o.url) ? str(o.url, 500) : '', note: str(o.note, 400), size: str(o.size, 40),
     for: Array.isArray(o.for) ? o.for.filter(x => typeof x === 'string').slice(0, 30) : [], mode: o.mode === 'each' ? 'each' : 'shared', d: 'will', got, t: typeof o.t === 'number' ? o.t : 0,
     gone: typeof o.gone === 'number' && o.gone ? o.gone : o.d === 'wont' && !Object.keys(got).length ? (typeof o.t === 'number' && o.t > 0 ? o.t : 1) : 0,
-    gb: typeof o.gb === 'string' ? o.gb.slice(0, 40) : '', bp: fixBp(o.bp), star: o.star === true,
-    tags: Array.isArray(o.tags) ? TAGS.filter(t => o.tags.includes(t[0])).map(t => t[0]) : [], ph: typeof o.ph === 'number' && o.ph > 0 ? o.ph : 0,
-    ...(typeof o.gph === 'number' && o.gph > 0 ? { gph: o.gph } : {})
+    gb: typeof o.gb === 'string' ? o.gb.slice(0, 40) : '', bp: fixBp(o.bp), pv: o.pv === true, hx: Array.isArray(o.hx) ? o.hx.filter(uu).slice(0, 20) : [], mine: o.mine !== false, star: o.star === true,
+    ph: typeof o.ph === 'number' && o.ph > 0 ? o.ph : 0, gph: typeof o.gph === 'number' && o.gph > 0 ? o.gph : 0, tags: Array.isArray(o.tags) ? TAGS.filter(t => o.tags.includes(t[0])).map(t => t[0]) : [], found: fixFound(o.found)
   }
 }
 export const fixS = o => { const s = { people: [], tax: null, items: {} }; if (!o || typeof o !== 'object') return s; if (Array.isArray(o.people)) s.people = o.people.map(fixP).filter(Boolean); s.tax = fnum(o.tax); if (o.items && typeof o.items === 'object') for (const id of Object.keys(o.items)) { const it = fixI(id, o.items[id]); if (it) s.items[id] = it } return s }
