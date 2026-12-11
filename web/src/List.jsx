@@ -261,7 +261,7 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine })
   /* totals count every present, whatever filter is on (Dec 9) */
   let got = 0, wb = 0; for (const { it, key } of all) it.got[key] ? got += paid(it, key) : wb += it.price || 0
   const name = mine ? 'My wishes' : sec === '_shared' ? 'Shared presents' : sec === '_none' ? 'Assign to a person' : p?.name || 'Someone'
-  const cloud = shared(), chip = mine ? p?.name : p ? GRPN[p.grp] + (cloud && p.pv ? ' · Only for my eyes' : '') + (cloud && !p.pv && p.hf?.length ? ' · Hidden from ' + (window.CT.memberName?.(p.hf[0]) || 'a member') : '') : ''
+  const cloud = shared(), chip = mine ? p?.name : p ? GRPN[p.grp] + ((cloud || fam) && p.pv ? ' · Only for my eyes' : '') + (cloud && !p.pv && p.hf?.length ? ' · Hidden from ' + (window.CT.memberName?.(p.hf[0]) || 'a member') : '') : ''
   const draw = (r, D) => <D key={r.it.id + r.key} it={r.it} k={r.key} S={S} pm={pm} />
   return <section id={'sec-' + sec} className={cn('mx-auto mb-3 w-[min(760px,calc(100%-24px))] rounded-2xl border-2 bg-bg p-3 shadow-sm', mine ? 'mine border-gold' : 'border-line')}>
     <div className="flex items-center gap-1">
