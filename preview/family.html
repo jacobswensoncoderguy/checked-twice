@@ -1031,7 +1031,9 @@ function place(){if(!card)return;const el=target(),pad=6;
 function go(n){if(n<0)return;if(n>=list.length)return close();i=n;const st=list[i],el=target();
  if(el)el.scrollIntoView({block:'center',behavior:window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
  card.innerHTML=`<div class="ctt-top"><span>Step ${i+1} of ${list.length}</span><button type="button" class="ctt-x" data-k="x">Skip tour</button></div><h2 id="cttH">${st.t}</h2><p>${st.p}</p><div class="ctt-dots" aria-hidden="true">${list.map((_,k)=>`<i class="${k<=i?'on':''}${k===i?' cur':''}"></i>`).join('')}</div><div class="ctt-row"><button type="button" class="ctt-b" data-k="b"${i?'':' disabled'}>Back</button><button type="button" class="ctt-n" data-k="n">${i===list.length-1?'Done':'Next'}</button></div>`;
- card.querySelector('[data-k="n"]').focus();setTimeout(place,350);place()}
+ card.querySelector('[data-k="n"]').focus();
+ /* Reviewer (Dec 11): the ring landed below the button when it was measured before the scroll and layout settled, so keep placing it for 1.5 s. */
+ const t0=Date.now(),me=i,lp=()=>{if(!card||i!==me)return;place();if(Date.now()-t0<1500)requestAnimationFrame(lp)};lp()}
 function start(){if(card)return;css();list=STEPS.filter(st=>!st.s||pick(st.s));ring=document.createElement('div');card=document.createElement('div');
  card.className='ctt-card';card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-labelledby','cttH');
  card.onclick=e=>{const k=e.target.closest('[data-k]');if(!k||k.disabled)return;const v=k.dataset.k;if(v==='x')close();else go(i+(v==='n'?1:-1))};
@@ -1464,8 +1466,10 @@ const showToast=(msg,id)=>{if(document.documentElement.dataset.batch)return;undo
 document.getElementById('undo').addEventListener('click',()=>{if(typeof undoId==='function')undoId();else if(undoId&&st.del[undoId]!==-1){delete st.del[undoId];save();render()}toast.hidden=true;undoId=null});
 carEl.addEventListener('change',()=>{st.car=carEl.checked;save();tally()});
 document.addEventListener('click',e=>{const fb=e.target.closest('[data-fbuy],[data-fbuyat]');if(fb){const id=fb.dataset.fbuy||fb.dataset.fbuyat,o=fb.dataset.fbuyat?(FOPT[id]||[]).find(q=>String(q.i)===fb.dataset.i):null;
-  if(o)FPRE[id]={what:'',store:o.st,price:o.pr,url:httpsOk(o.u)?o.u:''};else delete FPRE[id];
-  if(!o&&FOPEN.has(id)){FOPEN.delete(id);render();return}FOPEN.add(id);render();
+  if(!o&&FOPEN.has(id)){FOPEN.delete(id);delete FPRE[id];render();return}
+  /* Reviewer (Dec 11): the form opens with the saved price and its store, like the site, so a blank Confirm can't drop the price. */
+  const rr=allS().find(x=>x[1]===id),pl=rr?pr(rr):0,q=o||(FOPT[id]||[]).find(x=>x.pr===pl)||null,bs=rr&&rr[4]?String(rr[4][0]||''):'';
+  FPRE[id]={what:'',store:q?q.st:bs,price:o?o.pr:pl>0?pl:q?q.pr:null,url:q&&httpsOk(q.u)?q.u:''};FOPEN.add(id);render();
   setTimeout(()=>{const n=document.querySelector(`form[data-lp="${id}"] input[name=price]`);if(n){n.focus();n.select&&n.select()}},30);return}
  if(openFp&&!e.target.closest('.fp'))openFp=null;const d=e.target.closest('[data-del]'),r=e.target.closest('[data-restore]');
  if(d){const id=d.dataset.del;const nm=d.closest('.item')?.querySelector('h3')?.textContent||'Present';
@@ -1481,6 +1485,7 @@ document.addEventListener('submit',async e=>{const fm=e.target.closest('form.lpf
  const what=g('what'),store=g('store'),raw=g('price').replace(/[$,\s]/g,''),file=fm.elements.rc.files&&fm.elements.rc.files[0];
  const price=raw===''?null:Number(raw);
  if(!what){er.textContent='Say what you bought.';return}
+ if(price===null){er.textContent='Add the price you paid. Type 0 if it was free.';return}
  if(price!==null&&(!isFinite(price)||price<0)){er.textContent='Price must be a number, like 24.99.';return}
  const prev=lb(id)||{},url=fm.elements.url?fm.elements.url.value:'';const buy={what,store,price:price===null?null:Math.round(price*100)/100,at:Date.now()};if(prev.receipt)buy.receipt=prev.receipt;if(httpsOk(url))buy.url=url;else if(prev.url)buy.url=prev.url;FOPEN.delete(id);delete FPRE[id];
  const was=st[id]?{...st[id]}:undefined;st[id]={...st[id],c:true,buy};save();
