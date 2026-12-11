@@ -1,0 +1,21 @@
+{"NAMES":{"h":"Sam","f":"Riley","o":"Alex","l":"Jordan"},
+"SZ":{"h":{"shirt":"L","pants":"34","shoe":"11.5"},"f":{"shirt":"M","pants":"28x32","shoe":"11"},"o":{"shirt":"XS","pants":"28x30","shoe":"9.5"},"l":{"shirt":"XL","pants":"38x36","shoe":""}},
+"ST":{},
+"DEFW":{"a2":{"boys":["h","f","o","l"],"mode":"shared"},"h12":{"boys":["h","f"],"mode":"each"}},
+"DEF_BUY":{"h1":{"what":"Work boot, wheat","store":"Sample Shop, ordered Dec 8","price":149.99}},
+"S":[
+["h","h1","Work boot, wheat","pick",["Sample Shop","$219.99","in stock","Dec 14","https://example.com/boot"],["Other Shop","$220","free shipping","https://example.com/boot-b"],"Same boot everywhere.","",1,149.98],
+["h","h2","Hoodie, black","",["Sample Shop","$59.99","","","https://example.com/hoodie"],null,"","Check stock first.",1,59.99],
+["f","f1","Bike helmet","need",null,null,"","Need his helmet brand first.",0,0],
+["f","f2","Graphic tee","",["Sample Store","$15","","","https://example.com/tee"],["Sample Market","$12","marketplace seller","https://example.com/tee-m"],"","",1,15,[["Size chart","https://example.com/size"]]],
+["o","o1","Vest","hold",["Sample Shop","$40","","","https://example.com/vest"],null,"On hold until we see it in person.","",1,40],
+["o","o2","Sweatpants, grey","",["Sample Shop","$26.99","","","https://example.com/sweats"],null,"","",1,26.99],
+["l","l1","Wireless earbuds","",["Sample Shop","$149","","","https://example.com/buds"],null,"","",0,149],
+["a","a2","Board game","",["Sample Shop","$35","","","https://example.com/game"],null,"One for the family.","",0,35],
+["h","h12","Socks, 3 pack","",["Sample Shop","$18","","","https://example.com/socks"],null,"","",0,18]],
+"B":[
+["h","hb1","Knit sweater, grey L","Sample Store",25,""],
+["h","hb2","Cologne 3.4 oz","Sample Store",132,"$139.92 with tax"],
+["h","hb3","A sample big present","",500,"Counted only when ticked"],
+["x","xb1","Waffle long sleeve, black L","Sample Store",20,"Riley or Sam"],
+["x","xb3","Baggy jeans, grey","Sample Store",20,"shipping to you"]]}

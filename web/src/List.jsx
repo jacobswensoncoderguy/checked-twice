@@ -5,9 +5,10 @@ import { Button, Switch, Popover, PopoverTrigger, PopoverContent, Field, Input, 
 import { ask, showPic } from './ask'
 import { pickPhotos, openPaste, openAdd } from './Add'
 import { offerPhoto, Prog } from './Clean'
-import { useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI } from './services'
-import { mutate, toast, me, shared } from './store'
-import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, az, rowsFor } from './model'
+import { useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked } from './services'
+import { mutate, toast, me, shared, fam, clOf, getS } from './store'
+import { askText } from './fam.js'
+import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, az, rowsFor, PM } from './model'
 
 /* per-device memory, same keys as the single-file app so nothing resets: sort mode and folded groups */
 const mem = (key, init) => { let v; try { v = JSON.parse(localStorage.getItem(key)) ?? init } catch (e) { v = init } const subs = new Set()
@@ -70,7 +71,7 @@ function EditForm({ it, done }) {
   const sub = ev => { ev.preventDefault(); const v = vals(ev.target), price = num(v.price)
     if (!v.name) return setE('Give the present a name.'); if (Number.isNaN(price)) return setE('Price must be a number, like 24.99.'); if (v.url && !https(v.url)) return setE('Link must start with https://')
     done(); mutate(s => { const x = s.items[it.id]; Object.assign(x, { name: v.name.slice(0, 140), brand: v.brand.slice(0, 60), color: v.color.slice(0, 40), price, store: v.store.slice(0, 80), url: v.url, note: v.note.slice(0, 400), ...tagVals(v) })
-      if (v.who) { x.pv = v.who === 'me'; x.hx = v.who.startsWith('x:') ? [v.who.slice(2)] : [] } }, 'Saved') }
+      if (fam) x.pv = v.mine === 'on'; if (v.who) { x.pv = v.who === 'me'; x.hx = v.who.startsWith('x:') ? [v.who.slice(2)] : [] } }, 'Saved') }
   const CT = window.CT, kid = CT?.kid?.(), who = shared() && it.mine && CT
   return <form onSubmit={sub} noValidate className={grid}>
     <Field label="Present" className="col-span-full"><Input name="name" maxLength={140} defaultValue={it.name} /></Field>
@@ -81,6 +82,7 @@ function EditForm({ it, done }) {
     <Field label="Link" className="col-span-full"><Input name="url" type="url" inputMode="url" defaultValue={it.url} placeholder="https://" autoComplete="off" /></Field>
     <Field label="Notes" className="col-span-full"><Input name="note" maxLength={400} defaultValue={it.note} autoComplete="off" /></Field>
     <TagSet it={it} />
+    {fam && <label className="col-span-full flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="mine" defaultChecked={it.pv} className="size-5 accent-pine" />Only for my eyes (nobody else who opens this list sees it)</label>}
     {who && <Field label="Who can see this present" className="col-span-full" hint={kid ? 'Parents on this list can see everything you add. To keep a present a surprise for one parent, pick Hidden from them.' : ''}>
       <select name="who" defaultValue={it.pv ? 'me' : it.hx[0] ? 'x:' + it.hx[0] : 'all'} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal"><option value="all">Everyone on this list</option>
         {[...new Set([...CT.mem().map(m => m.id), ...it.hx])].map(u => <option key={u} value={'x:' + u}>Hidden from {CT.memberName(u)}</option>)}{!kid && <option value="me">Only me</option>}</select></Field>}
@@ -122,7 +124,7 @@ const PhotoCtl = ({ it }) => !canPhoto(it.id) ? null : <div className="my-1 flex
 const Ibh = ({ i, onBuy }) => <button type="button" onClick={() => onBuy(i)} className="min-h-8 rounded-full border border-pine px-2.5 text-xs font-bold text-pine">I bought it here</button>
 const OffLink = ({ o }) => https(o.url) ? <a href={o.url} target="_blank" rel="noopener" className="font-semibold text-pine underline">{o.store || 'Store'}</a> : <span>{o.store || 'Store'}</span>
 function PriceLine({ it, onBuy }) {
-  const ai = useAI(), site = !!window.CT, busy = busyPrice(it.id), b = it.bp
+  const ai = useAI(), site = !!window.CT, busy = busyPrice(it.id), b = it.bp, c = fam ? clOf(it.id) : null
   const loc = site && window.shopMark ? window.shopMark(it.id, it.price) : ''
   const { o, unsure } = offers(it), top = !unsure && !loc && o[0], beat = top && (it.price == null || top.price < it.price), rest = top ? o.slice(1) : o
   const go = site ? (ai.live && ai.on ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => bestPrice(it.id, !!b?.offers)}>{busy ? 'Checking prices…' : b?.offers ? 'Check again' : 'Find best price'}</Button> : null)
@@ -134,8 +136,14 @@ function PriceLine({ it, onBuy }) {
     {b && !b.offers && <Opener k={'bpe|' + it.id} label="Earlier store search">{() => <div className="flex flex-wrap gap-x-3 gap-y-1">{shopLinks(b).map(([t, u]) => <a key={t} href={u} target="_blank" rel="noopener" className="font-semibold text-pine underline">{t}</a>)}{b.note && <p className="w-full text-mute">{b.note}</p>}</div>}</Opener>}
     {rest.length > 0 && <Opener k={'bp|' + it.id} label={`${unsure ? 'Possible matches' : 'Other prices'} (${rest.length})`}>{() => <ul className="flex flex-col gap-1.5">{rest.map(x => <li key={x.i} className="flex flex-wrap items-center gap-2"><b>{money(x.price)}</b><OffLink o={x} />
       {x.stock === false ? <span className="rounded-full bg-bad/15 px-2 text-xs font-semibold text-bad">Out of stock</span> : x.legit === 'marketplace' ? <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Marketplace</span> : null}<Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>}</Opener>}
-    <div className="flex flex-wrap items-center gap-3">{go}<AddPrice it={it} photo={ai.photo} /></div>
+    {c && c.note && <p className="text-mute"><span className="mr-1 rounded-full bg-pine/10 px-2 text-xs font-semibold text-pine">Claude checked{c.checked ? ' ' + c.checked : ''}</span>{c.note}</p>}
+    <div className="flex flex-wrap items-center gap-3">{go}{fam && <AskBtn it={it} />}<AddPrice it={it} photo={ai.photo} /></div>
   </div>
+}
+/* Boys' list: Ask Claude checks one present's price; the answer shows above as Claude checked */
+function AskBtn({ it }) {
+  useAI(); const S = getS(), pm = PM(S), f = vf(it, pm), size = f.length === 1 ? (it.size || sizeLine(pm[f[0]])) : it.size
+  return <Button size="sm" variant="ghost" disabled={asked(it.id)} onClick={e => askClaude({ ...it, found: clOf(it.id) || it.found }, askText({ ...it, found: clOf(it.id) || it.found }, whoLabel(f, it.mode, pm), size), e.currentTarget.closest('li,article,section'))}>{asked(it.id) ? 'Sent to Claude' : 'Ask Claude'}</Button>
 }
 function AddPrice({ it, photo }) {
   const [e, setE] = useState(''), [busy, setBusy] = useState(false), F = it.found

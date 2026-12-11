@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Plus, Undo2, ChevronDown, Link2, List as ListIcon } from 'lucide-react'
-import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly, getS, toast as hint } from './store'
+import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly, getS, toast as hint, fam } from './store'
 import { Button, Dialog, Field, Input, cn } from './components/ui'
 import { Ask } from './ask'
 import { Section, Tip, Opener } from './List'
@@ -61,7 +61,7 @@ export default function App() {
       <div className={W}>
         {ready && !wz && <ViewBar />}
         <div className="hd flex flex-wrap items-center gap-2">
-          <h1 className="text-[28px] font-extrabold">Checked Twice</h1>
+          <h1 className="text-[28px] font-extrabold">{fam ? "Boys' gift checklist" : 'Checked Twice'}</h1>
           {CT && ready && CT.listName?.() && <button type="button" data-ct="lists" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/15 px-3 text-sm font-semibold"><ListIcon size={16} />{CT.listName()}<ChevronDown size={14} /></button>}
           <span className="ml-auto" /><button type="button" data-share className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold"><Link2 size={17} />Share</button>
           <Tip label="How this page works"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li></ul></Tip>
@@ -142,8 +142,8 @@ function PersonDlg({ pid, S, close }) {
     if (!v.name) return setE('Add a name.'); if (Number.isNaN(lim)) return setE('Spending limit must be a number, like 200.')
     if (S.people.some(x => x.id !== pid && !x.pv && !(x.hf && x.hf.length) && x.name.toLowerCase() === v.name.toLowerCase())) return setE('That name is already on your list.')
     const grp = GRPS.includes(v.grp) ? v.grp : 'family', sizes = { shirt: v.shirt, pants: v.pants, shoe: v.shoe, other: v.other }
-    mutate(s => { if (pid) { const x = s.people.find(x => x.id === pid); Object.assign(x, { name: v.name, age: v.age, sizes, note: v.note, grp }); if (lim != null) x.lim = lim; else delete x.lim }
-      else s.people.push({ id: nid('p'), name: v.name, age: v.age, sizes, note: v.note, grp, ...(lim != null ? { lim } : {}) }) }, pid ? 'Saved' : 'Added ' + v.name)
+    mutate(s => { if (pid) { const x = s.people.find(x => x.id === pid); Object.assign(x, { name: v.name, age: v.age, sizes, note: v.note, grp }); if (fam) x.pv = v.pv === 'on'; if (lim != null) x.lim = lim; else delete x.lim }
+      else s.people.push({ id: nid('p'), name: v.name, age: v.age, sizes, note: v.note, grp, ...(lim != null ? { lim } : {}), ...(fam && v.pv === 'on' ? { pv: true } : {}) }) }, pid ? 'Saved' : 'Added ' + v.name)
     setE(''); close() }
   const del = () => { mutate(s => { s.people = s.people.filter(x => x.id !== pid); for (const it of Object.values(s.items)) { it.for = it.for.filter(x => x !== pid); delete it.got[pid] } }, 'Removed ' + p.name + '; their presents moved to Assign'); close() }
   return <Dialog open={pid !== null} onOpenChange={o => !o && close()} title={p ? 'Edit ' + p.name : 'Add a person'}>
@@ -157,6 +157,7 @@ function PersonDlg({ pid, S, close }) {
       <Field label="Note" className="col-span-2"><Input name="note" maxLength={400} defaultValue={p?.note} /></Field>
       <Field label="Group"><select name="grp" defaultValue={p?.grp || 'family'} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal">{GRPS.map(g => <option key={g} value={g}>{GRPN[g]}</option>)}</select></Field>
       <Field label="Spending limit ($)"><Input name="lim" inputMode="decimal" defaultValue={p?.lim ?? ''} placeholder="200" /></Field>
+      {fam && <label className="col-span-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="pv" defaultChecked={p?.pv} className="size-5 accent-pine" />Only for my eyes: this person and their presents stay in your own part of the list</label>}
       <div className="col-span-2 flex flex-wrap items-center gap-2"><Button type="submit">{p ? 'Save' : 'Add person'}</Button>{p && <Button variant="ghost" onClick={del}>Remove person</Button>}{e && <span role="alert" className="text-sm font-semibold text-bad">{e}</span>}</div>
     </form></Dialog>
 }

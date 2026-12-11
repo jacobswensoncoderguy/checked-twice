@@ -28,7 +28,7 @@ export const fixI = (id, o) => {
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null; const got = {}
   if (o.got && typeof o.got === 'object') for (const k of Object.keys(o.got)) { const g = o.got[k]; if (g && typeof g === 'object') got[k] = { price: fnum(g.price), store: str(g.store, 80), what: str(g.what, 140), at: typeof g.at === 'number' ? g.at : 0, rc: !!g.rc } }
   return {
-    id, name: o.name.slice(0, 140), brand: str(o.brand, 60), color: str(o.color, 40), price: fnum(o.price), store: str(o.store, 80), url: https(o.url) ? str(o.url, 500) : '', note: str(o.note, 400), size: str(o.size, 40),
+    id, name: o.name.slice(0, 140), brand: str(o.brand, 60), color: str(o.color, 40), price: fnum(o.price), store: str(o.store, 80), url: https(o.url) ? str(o.url, 500) : '', note: str(o.note, 1000), size: str(o.size, 40),
     for: Array.isArray(o.for) ? o.for.filter(x => typeof x === 'string').slice(0, 30) : [], mode: o.mode === 'each' ? 'each' : 'shared', d: 'will', got, t: typeof o.t === 'number' ? o.t : 0,
     gone: typeof o.gone === 'number' && o.gone ? o.gone : o.d === 'wont' && !Object.keys(got).length ? (typeof o.t === 'number' && o.t > 0 ? o.t : 1) : 0,
     gb: typeof o.gb === 'string' ? o.gb.slice(0, 40) : '', bp: fixBp(o.bp), pv: o.pv === true, hx: Array.isArray(o.hx) ? o.hx.filter(uu).slice(0, 20) : [], mine: o.mine !== false, star: o.star === true,

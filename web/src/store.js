@@ -2,6 +2,10 @@
    on the two artifacts, ct.js (Supabase) on the site. Same records, same paths, so the new app opens today's lists. */
 import { useSyncExternalStore } from 'react'
 import { fixP, fixI, fixS, fnum } from './model.js'
+import { unflat, build, buildPv } from './fam.js'
+/* The Boys' list (family build): one list Jake and Abbie share at fam/root, plus each person's own private part
+   (people and presents marked Only for my eyes) at their own profile, which nobody else can read. */
+const FAM = import.meta.env.MODE === 'family'
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const clone = o => JSON.parse(JSON.stringify(o))
@@ -13,9 +17,9 @@ const set = p => { st = { ...st, ...p }; subs.forEach(f => f()) }
 export const useApp = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => st)
 export const getS = () => st.S
 
-let UID = 'anon', PREF = null, BASE = { prof: '', items: {} }
+let UID = 'anon', PREF = null, OWN = null, BASE = { prof: '', items: {} }, OBASE = { prof: '', items: {} }
 const UNSUB = [], UNDO = [], Q = {}
-const LK = () => 'giftlist-share-v1:' + UID
+const LK = () => (FAM ? 'boys-list-v2:' : 'giftlist-share-v1:') + UID
 const profOf = S => ({ v: 2, people: S.people, tax: S.tax })
 
 let tT = 0
@@ -26,10 +30,16 @@ function persist() {
   const S = st.S
   if (st.mode === 'local') { try { localStorage.setItem(LK(), JSON.stringify(S)); set({ save: 'ok' }) } catch (e) { set({ save: 'full' }) } return }
   if (st.mode !== 'cloud') return
-  const prof = profOf(S), pj = JSON.stringify(prof); if (pj !== BASE.prof) { BASE.prof = pj; put(PREF, prof) }
-  const items = PREF.collection('items'), seen = new Set()
-  for (const id of Object.keys(S.items)) { seen.add(id); const j = JSON.stringify(S.items[id]); if (BASE.items[id] !== j) { BASE.items[id] = j; put(items.doc(id), S.items[id]) } }
-  for (const id of Object.keys(BASE.items)) if (!seen.has(id)) { delete BASE.items[id]; put(items.doc(id), null) }
+  if (!FAM) return saveTo(PREF, BASE, profOf(S), S.items)
+  const pv = pvIds(S), sh = {}, ow = {}; for (const id of Object.keys(S.items)) (priv(S.items[id], pv) ? ow : sh)[id] = S.items[id]
+  saveTo(PREF, BASE, { v: 2, people: S.people.filter(p => !p.pv), tax: S.tax }, sh); saveTo(OWN, OBASE, { v: 2, people: S.people.filter(p => p.pv), tax: null }, ow)
+}
+const pvIds = S => new Set(S.people.filter(p => p.pv).map(p => p.id)), priv = (it, pv) => !!it && (it.pv || it.for.some(x => pv.has(x)))
+function saveTo(ref, base, prof, its) {
+  const pj = JSON.stringify(prof); if (pj !== base.prof) { base.prof = pj; put(ref, prof) }
+  const items = ref.collection('items'), seen = new Set()
+  for (const id of Object.keys(its)) { seen.add(id); const j = JSON.stringify(its[id]); if (base.items[id] !== j) { base.items[id] = j; put(items.doc(id), its[id]) } }
+  for (const id of Object.keys(base.items)) if (!seen.has(id)) { delete base.items[id]; put(items.doc(id), null) }
 }
 function put(ref, data) { const q = Q[ref.path] || (Q[ref.path] = { busy: false, next: undefined }); q.next = data === null ? null : clone(data); if (!q.busy) run(ref, q) }
 async function run(ref, q) {
@@ -84,7 +94,10 @@ export function undoLast() {
 export function dropUndo(ids) { for (let j = UNDO.length - 1; j >= 0; j--) { UNDO[j] = UNDO[j].filter(x => !(x.k === 'i' && ids.includes(x.id))); if (!UNDO[j].length) UNDO.splice(j, 1) } }
 
 /* for photos and receipts: where this list is stored */
-export const io = () => ({ mode: st.mode, PREF, UID })
+export const io = () => ({ mode: st.mode, PREF, UID, root: id => FAM && OWN && priv(st.S.items[id], pvIds(st.S)) ? OWN : PREF })
+/* Claude's price checks on the Boys' list (db 'prices', written by Claude when you tap Ask Claude) */
+export const clOf = id => st.cl?.[id] || null
+export const fam = FAM
 export const shared = () => st.mode === 'cloud' && !!window.CT
 export const me = () => shared() && window.CT.uid ? window.CT.uid() : ''
 
@@ -99,13 +112,29 @@ export async function start(seed) {
   UID = id && /^[\w.~:@+-]{1,120}$/.test(id) ? id : 'anon'
   if (!db || !id || canW === false) return loadLocal(!db || !id ? 'nodb' : 'nowrite')
   set({ mode: 'cloud' }); PREF = db.doc('data/users/' + id + '/profile')
-  let liveP = false, liveI = false, P = null, I = null
   const timer = setTimeout(() => { if (!st.ready) set({ why: 'slow' }) }, 10000)
-  const push = () => { if (P && I) set({ S: { people: P.people, tax: P.tax, items: I } }); if (liveP && liveI && !st.ready && st.mode === 'cloud') { clearTimeout(timer); set({ ready: true, why: '' }) } }
   const fail = e => { if (st.mode === 'cloud' && !st.ready) { clearTimeout(timer); toLocal(e && e.code === 'invalid_argument' ? 'nowrite' : 'nodb') } }
-  UNSUB.push(PREF.onSnapshot(s => { if (st.mode !== 'cloud') return; const d = s.exists ? s.data() : null; P = { people: (Array.isArray(d?.people) ? d.people : []).map(fixP).filter(Boolean), tax: fnum(d?.tax) }; BASE.prof = JSON.stringify({ v: 2, ...P }); if (!s.metadata.fromCache) liveP = true; push() }, fail))
-  UNSUB.push(PREF.collection('items').onSnapshot(qs => { if (st.mode !== 'cloud') return; const m = {}, b = {}; for (const d of qs.docs) { const it = fixI(d.id, d.data()); if (it) { m[d.id] = it; b[d.id] = JSON.stringify(it) } } I = m; BASE.items = b; if (!qs.metadata.fromCache) liveI = true; push() }, fail))
+  const R = [{ ref: PREF, base: BASE }]
+  if (FAM) { OWN = PREF; PREF = db.doc('fam/root'); R[0].ref = PREF; R.push({ ref: OWN, base: OBASE, own: true, make: () => onceAll(db, ['data/users/' + id + '/lists/private']).then(([q]) => buildPv(q.map(d => d.v))) })
+    R[0].make = () => onceAll(db, ['list', 'purchases']).then(([l, p]) => { const PUR = {}; for (const d of p) if (d.v && typeof d.v.what === 'string') PUR[d.id] = d.v; return build(unflat(l.map(d => d.v)), PUR) })
+    UNSUB.push(db.collection('prices').onSnapshot(q => { const m = {}; for (const d of q.docs) { const v = d.data(); if (v && typeof v === 'object') m[d.id] = v } set({ cl: m }) }, () => { })) }
+  const push = () => { if (R.some(r => !r.P || !r.I)) return
+    const people = R.flatMap(r => r.own ? r.P.people.map(p => ({ ...p, pv: true })) : r.P.people), items = Object.assign({}, ...R.map(r => r.I))
+    set({ S: { people, tax: R[0].P.tax, items } }); if (R.every(r => r.liveP && r.liveI) && !st.ready && st.mode === 'cloud') { clearTimeout(timer); set({ ready: true, why: '' }) } }
+  for (const r of R) {
+    UNSUB.push(r.ref.onSnapshot(s => { if (st.mode !== 'cloud') return; const d = s.exists ? s.data() : null
+      /* first open of the new Boys' list: move the old records over once (the profile is written last, so it marks the move done) */
+      if (r.make && !d && !s.metadata.fromCache) { if (!r.moving) { r.moving = true; move(r).catch(() => toLocal('nowrite')) } return }
+      r.P = { people: (Array.isArray(d?.people) ? d.people : []).map(fixP).filter(Boolean), tax: fnum(d?.tax) }; r.base.prof = JSON.stringify({ v: 2, ...r.P }); if (!s.metadata.fromCache) r.liveP = true; push() }, fail))
+    UNSUB.push(r.ref.collection('items').onSnapshot(qs => { if (st.mode !== 'cloud') return; const m = {}, b = {}; for (const d of qs.docs) { const it = fixI(d.id, d.data()); if (it) { m[d.id] = it; b[d.id] = JSON.stringify(it) } } r.I = m; r.base.items = b; if (!qs.metadata.fromCache) r.liveI = true; push() }, fail))
+  }
 }
+async function move(r) { const S = await r.make(), items = r.ref.collection('items')
+  await Promise.all(Object.keys(S.items).map(id => { const it = fixI(id, S.items[id]); return it ? items.doc(id).set(it) : null }))
+  await r.ref.set({ v: 2, people: S.people.map(fixP).filter(Boolean), tax: fnum(S.tax) }) }
+/* one server read of each collection: [{ id, v }] */
+const onceAll = (db, paths) => Promise.all(paths.map(p => new Promise((res, rej) => { let u = null, done = false
+  u = db.collection(p).onSnapshot(q => { if (done || q.metadata?.fromCache) return; done = true; res(q.docs.map(d => ({ id: d.id, v: d.data() }))); setTimeout(() => u && u()) }, e => done ? 0 : (done = true, p.startsWith('data/') ? res([]) : rej(e))) })))
 export const useLocalOnly = () => toLocal('chosen')
 
 /* Small per-device memory: open sections, sort mode, folded groups. */
