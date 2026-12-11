@@ -22,16 +22,19 @@ const call = async (p_do: string, p_arg: unknown = {}) => {
 
 type Due = { endpoint: string; p256dh: string; auth: string; days: number; open: number; total: number; names: { n: string; c: number }[] };
 const s = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
-// A few fun lines, picked by day so two reminders in a row read differently.
+// The countdown is the title (iOS already adds "from Checked Twice"); the body is one of a few
+// lines, picked by day so two reminders in a row read differently.
+export function title(d: Due): string {
+  return d.days <= 0 ? "Merry Christmas" : d.days === 1 ? "1 sleep till Christmas" : `${d.days} sleeps till Christmas`;
+}
 export function message(d: Due): string {
-  const sleeps = d.days <= 0 ? "Merry Christmas" : d.days === 1 ? "1 sleep till Christmas" : `${d.days} sleeps till Christmas`;
-  if (!d.total) return `${sleeps} and your list is still empty. Add the first present?`;
+  if (!d.total) return "Your list is still empty. Add the first present?";
   const who = d.names.map((x) => x.n);
   const top = d.names[0];
   const lines = [
-    top ? `${sleeps}. ${top.n}'s list still has ${s(top.c, "present")} to check off.` : `${sleeps}. You still have ${s(d.open, "present")} to check off.`,
+    top ? `${top.n}'s list still has ${s(top.c, "present")} to check off.` : `You still have ${s(d.open, "present")} to check off.`,
     `Santa's checking twice. ${s(d.open, "present")} you added ${d.open === 1 ? "isn't" : "aren't"} marked bought yet.`,
-    who.length > 1 ? `${sleeps}. Still ${s(d.open, "present")} to tick off for ${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}.` : `The elves counted ${s(d.open, "present")} still to tick off. ${sleeps}.`,
+    who.length > 1 ? `Still ${s(d.open, "present")} to tick off for ${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}.` : `The elves counted ${s(d.open, "present")} still to tick off.`,
   ];
   return lines[((d.days % lines.length) + lines.length) % lines.length];
 }
@@ -59,7 +62,7 @@ async function send(list: Due[], test = false) {
     if (d.total && !d.open && !test) continue; // everything they added is bought: nothing to nudge
     try {
       await server!.subscribe({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } })
-        .pushTextMessage(JSON.stringify({ title: "Checked Twice", body: message(d) }), { ttl: 6 * 3600 });
+        .pushTextMessage(JSON.stringify({ title: title(d), body: message(d) }), { ttl: 6 * 3600 });
       sent.push(d.endpoint);
     } catch (e) {
       const st = (e as webpush.PushMessageError)?.response?.status;
