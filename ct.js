@@ -296,8 +296,12 @@ function setupList(first){return new Promise(done=>{
  function next(){
   if(W.st===2){W.name=W.name.trim().slice(0,60);if(!W.name){err('Give the list a name, like Xmas 2026.');return}}
   if(W.st===3){if(!W.me.trim()){err('Add your own name first.');return}
-   const bad=W.rows.find(r=>r.name.trim()&&!contact(r.to).ok);if(bad){err(`The mobile number or email for ${bad.name.trim()} doesn't look right.`);return}
-   const noName=W.rows.find(r=>!r.name.trim()&&r.to.trim());if(noName){err('Add a name for each mobile number or email.');return}}
+   /* Dec 11 (a new user's phone): AutoFill can put your own email in a person row. You're already on the list, so that row is dropped, and so is any row left empty. */
+   const mine=r=>{const x=contact(r.to);return(x.email&&x.email===String(USER&&USER.email||'').toLowerCase())||(x.phone&&x.phone===contact(USER&&USER.phone).phone)};
+   const n=W.rows.length;W.rows=W.rows.filter(r=>(r.name.trim()||r.to.trim())&&!(mine(r)&&(!r.name.trim()||r.name.trim()===W.me.trim())));if(!W.rows.length)W.rows.push({name:'',to:'',k:'child'});
+   const ask=(i,f,t)=>{if(W.rows.length!==n)draw();const el=s.querySelectorAll(`[data-i="${i}"] [data-s=${f}]`)[0];if(el){el.classList.add('bad');el.focus()}err(t)};
+   const bi=W.rows.findIndex(r=>r.name.trim()&&!contact(r.to).ok);if(bi>=0){ask(bi,'to',`The mobile number or email for ${W.rows[bi].name.trim()} doesn't look right.`);return}
+   const ni=W.rows.findIndex(r=>!r.name.trim()&&r.to.trim());if(ni>=0){ask(ni,'rn',`Add a name for ${W.rows[ni].to.trim()}, or tap Remove.`);return}}
   if(W.st===4){make();return}
   W.st++;draw()}
  async function make(){const b=s.querySelector('[data-s=next]');b.disabled=true;err('Making your list…');
