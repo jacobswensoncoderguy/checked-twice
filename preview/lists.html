@@ -254,6 +254,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,su
 .ctsw{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}.ctsw input{width:18px;height:18px}
 /* Lists button under the title (cloud): the list that's open now; a tap switches, renames or starts a list. */
 .lsb{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;align-self:flex-start;max-width:100%;min-height:36px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font:600 14px Inter,sans-serif}.lsb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lsb:focus-visible{outline:2px solid #fff;outline-offset:2px}.lsb[hidden]{display:none}.lsb:not([hidden])+.tl{display:none}.ttl{min-width:0}
+#shopW{align-items:center;z-index:45}.shwb{text-align:center;max-width:320px;border-radius:16px}.shwr{position:relative;width:132px;height:132px;margin:6px auto 8px}.shwr b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 22px Archivo,sans-serif}#shopWT{min-height:2.6em;font-weight:600}
 .cthb{all:unset;cursor:pointer;display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.5);font-weight:600;font-size:14px}
 /* Dec 9: an archived list reads only. */
 body.ro #main form,body.ro #main details:has(form),body.ro #main details[data-k^="add|"],body.ro .del,body.ro #qadd,body.ro [data-go=addperson],body.ro [data-go=clear],body.ro [data-act=person],body.ro [data-act=addfor],body.ro .fbp,body.ro .rdadd,body.ro [data-restore],body.ro [data-purge]{display:none!important}
@@ -292,7 +293,7 @@ section.pop.col>.prog{display:none}
 /* What shows: one class per item that is turned off. Hiding only, never adding. */
 html.vh-price .item .price,html.vh-price .found .price,html.vh-price .ctile .cp,html.vh-price .cdk .cdp{display:none!important}
 html.vh-store .item .opt,html.vh-store .cdk .cds{display:none!important}
-html.vh-link .item a[href]:not([href^="/_blob/"]):not(.opt a):not(.bpb a):not(.fbp){display:none!important}
+html.vh-link .item a[href]:not([href^="/_blob/"]):not(.opt a):not(.bpb a):not(.fbp):not(.shm a){display:none!important}
 html.vh-link .item .opt a,html.vh-link .cdk .cds a{pointer-events:none;color:inherit;text-decoration:none}
 html.vh-size .item .size,html.vh-size .vsz,html.vh-size .cdk .cdz{display:none!important}
 html.vh-note .item .note,html.vh-note .cdk .cdn{display:none!important}
@@ -490,6 +491,7 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 .crw .cn{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cgrid .crw .cp{font-size:15px;flex:none;margin-left:auto;color:var(--ink);font-weight:700}
 .crw.wont .cth{opacity:.45}.crw.got .cn{color:var(--mute)}
+.shm{margin:4px 0;padding:4px 8px;border-radius:8px;background:#eef4ef;color:#1E4A38;font-size:13px;font-weight:600}.shm.best{background:#1E4A38;color:#fff}.shm.best a{color:#fff}.csm{display:block;margin:2px 0;color:#1E4A38;font-size:12px;font-weight:700}
 .cmk{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0}
 .cmk i{display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;font:700 11px/1.5 Inter,system-ui,sans-serif;font-style:normal}
 .cmk .m-star{padding:0 2px;color:#b9820a}.cmk .m-star svg{width:16px;height:16px;fill:#f6d98a}
@@ -618,7 +620,7 @@ function read(r){const el=r.el,img=el.querySelector('.phb img'),cb=cbOf(el),got=
  return{k:r.k,sec:secName(r.s),sid:r.s.id||r.k.split('|')[0],pp:'pp'+(r.si%6),name:tx(el,'h3>:not(.star)')||tx(el,'h3')||tx(el,'.mname'),price:tx(el,'.row1 .price')||tx(el,'.mname~.price')||tx(el,'.price'),
   ph:img&&okSrc(img.getAttribute('src'))?img.getAttribute('src'):'',got,wont:el.classList.contains('wont'),wish:el.classList.contains('wish'),
   buy:!!cb&&!got,unbuy:!!cb&&got&&cb.checked,dec:!!el.querySelector('input[type=radio][value=wont]:not(:disabled)'),up:!!upOf(el),rm:!!el.querySelector('[data-phrm]'),
-  sub,tg:(el.dataset.tg||'').split(' ').filter(Boolean),mk:!!el.querySelector('[data-ctl]'),size:sz?sz.value.trim():'',store:a?a.textContent.trim():tx(el,'.opt'),url:a&&/^https:\/\//.test(a.getAttribute('href'))?a.getAttribute('href'):'',note:tx(el,'.note')}}
+  sub,tg:(el.dataset.tg||'').split(' ').filter(Boolean),mk:!!el.querySelector('[data-ctl]'),size:sz?sz.value.trim():'',store:a?a.textContent.trim():tx(el,'.opt'),url:a&&/^https:\/\//.test(a.getAttribute('href'))?a.getAttribute('href'):'',note:tx(el,'.note'),sm:tx(el,'.shm')}}
 /* EVERY: every present on the page (the List sheet). ALL: what the board shows now, in the order one at a time steps through. */
 let EVERY=[],ALL=[],CUR=null,UNDO=null,OVO=false,deck=null,ov=null,lastFocus=null,PEND=null,FIL='',board=null,PB=null,cpq=null,LASTF=null,cas=null;
 const wrapH=x=>`<span class="cwrap${x.ph&&on('photo')?' see':''}">${IC.bow}<b>Wrapped</b></span>`;
@@ -629,13 +631,13 @@ function phHtml(x,big){const p=on('photo')&&x.ph;
  if(big)return `<span>${IC.gift}</span>`;
  return `<span class="cpo" data-copen aria-hidden="true"><span class="cnm${x.name.length>14?' cl':''}"><b>${esc(x.name)}</b></span></span>`}
 /* Rows layout: one present per line, its picture (or its person's color and initials, or its paper once wrapped), its name, then its price. */
-function row(x,st){return `<div class="ctile crw ${x.pp}${x.got?' got':''}${x.wont?' wont':''}" data-ck="${esc(x.k)}"><button type="button" class="cname" data-copen><span class="cth" aria-hidden="true">${on('photo')&&x.ph?`<img alt="" src="${esc(x.ph)}">`:x.got?'':`<b>${esc(ini(x.name,2))}</b>`}${x.got?wrapH(x):''}</span><span class="crt">${FIL?'':`<span class="cwho">${esc(x.sec)}</span>`}<span class="cn">${esc(x.name)}</span>${mks(x)}</span>${x.price?`<span class="cp">${esc(x.price)}</span>`:''}${st?`<span class="csr">, ${st}</span>`:''}</button></div>`}
+function row(x,st){return `<div class="ctile crw ${x.pp}${x.got?' got':''}${x.wont?' wont':''}" data-ck="${esc(x.k)}"><button type="button" class="cname" data-copen><span class="cth" aria-hidden="true">${on('photo')&&x.ph?`<img alt="" src="${esc(x.ph)}">`:x.got?'':`<b>${esc(ini(x.name,2))}</b>`}${x.got?wrapH(x):''}</span><span class="crt">${FIL?'':`<span class="cwho">${esc(x.sec)}</span>`}<span class="cn">${esc(x.name)}</span>${mks(x)}${x.sm?`<span class="csm">${esc(x.sm)}</span>`:''}</span>${x.price?`<span class="cp">${esc(x.price)}</span>`:''}${st?`<span class="csr">, ${st}</span>`:''}</button></div>`}
 /* Favorite and tags (Dec 9): read from the page's row, shown small on cards and rows, set from the full-screen card. */
 const MKS=[['star','Favorite'],['santa','Santa gift'],['white','White elephant'],['fav','Favorite things']];
 const mks=x=>x.tg.length?`<span class="cmk">${MKS.filter(m=>x.tg.includes(m[0])).map(([k,l])=>k==='star'?`<i class="m-star">${IC.star}<span class="csr">${l}</span></i>`:`<i class="m-${k}">${l}</i>`).join('')}</span>`:'';
 function tile(x){const st=x.got?'Bought':x.wont?"Won't buy":x.wish?'Your wish':'',nm=!(on('photo')&&x.ph);
  if(P.lay==='rows')return row(x,st);
- return `<div class="ctile ${x.pp}${nm?' nm':''}${x.got?' got':''}${x.wont?' wont':''}" data-ck="${esc(x.k)}"><div class="cph">${phHtml(x)}${x.got?wrapH(x):''}${!x.got&&st&&!nm?`<span class="cbad">${st}</span>`:''}</div><button type="button" class="cname" data-copen>${FIL?'':`<span class="cwho">${esc(x.sec)}</span>`}<span class="cn">${esc(x.name)}</span>${mks(x)}${x.price?`<span class="cp">${esc(x.price)}</span>`:''}${!x.got&&st&&nm?`<span class="csr">, </span><span class="cbad">${st}</span>`:st?`<span class="csr">, ${st}</span>`:''}</button></div>`}
+ return `<div class="ctile ${x.pp}${nm?' nm':''}${x.got?' got':''}${x.wont?' wont':''}" data-ck="${esc(x.k)}"><div class="cph">${phHtml(x)}${x.got?wrapH(x):''}${!x.got&&st&&!nm?`<span class="cbad">${st}</span>`:''}</div><button type="button" class="cname" data-copen>${FIL?'':`<span class="cwho">${esc(x.sec)}</span>`}<span class="cn">${esc(x.name)}</span>${mks(x)}${x.sm?`<span class="csm">${esc(x.sm)}</span>`:''}${x.price?`<span class="cp">${esc(x.price)}</span>`:''}${!x.got&&st&&nm?`<span class="csr">, </span><span class="cbad">${st}</span>`:st?`<span class="csr">, ${st}</span>`:''}</button></div>`}
 /* Open or closed per person is kept with this list's view settings, on this device. */
 /* Open sections, remembered per person on this device: tb Still to get, p:<id> one person, nb Not buying, wr Wrapped. Everything starts closed. */
 const OP=()=>P.op||(P.op={}),isOp=i=>!!OP()[i],setOp=(i,v)=>{if(v)OP()[i]=1;else delete OP()[i]};
@@ -1065,7 +1067,8 @@ setTimeout(()=>{if(!window.CT&&!seen())when(()=>{if(!seen())start()})},1500);
 <script>/* Preview only: a stand-in for Supabase with three made-up lists, kept in this browser. Never in a live build. */
 (()=>{const U='00000000-0000-4000-8000-0000000000aa',K='pvdb-p22',SEED={"households": [{"id": "11111111-1111-4111-8111-111111111111", "name": "Martin family", "kind": "family", "archived": false, "profile": {"v": 2, "tax": 0}}, {"id": "22222222-2222-4222-8222-222222222222", "name": "Ski friends", "kind": "friends", "archived": false, "profile": {"v": 2, "tax": 0}}, {"id": "33333333-3333-4333-8333-333333333333", "name": "Work gift exchange", "kind": "friends", "archived": false, "profile": {"v": 2, "tax": 0}}], "household_members": [{"household_id": "11111111-1111-4111-8111-111111111111", "user_id": "00000000-0000-4000-8000-0000000000aa", "role": "owner", "kind": "parent", "display_name": "Taylor"}, {"household_id": "22222222-2222-4222-8222-222222222222", "user_id": "00000000-0000-4000-8000-0000000000aa", "role": "owner", "kind": "parent", "display_name": "Taylor"}, {"household_id": "33333333-3333-4333-8333-333333333333", "user_id": "00000000-0000-4000-8000-0000000000aa", "role": "manager", "kind": "parent", "display_name": "Taylor"}], "people": [{"household_id": "11111111-1111-4111-8111-111111111111", "id": "p1", "data": {"name": "Taylor", "grp": "family", "ord": 1, "member": "00000000-0000-4000-8000-0000000000aa"}, "is_private": false, "hides": {}, "hidden_from": [], "created_by": "00000000-0000-4000-8000-0000000000aa"}, {"household_id": "11111111-1111-4111-8111-111111111111", "id": "p2", "data": {"name": "Sam", "grp": "family", "ord": 2}, "is_private": false, "hides": {}, "hidden_from": [], "created_by": "00000000-0000-4000-8000-0000000000aa"}, {"household_id": "11111111-1111-4111-8111-111111111111", "id": "p3", "data": {"name": "Riley", "grp": "family", "ord": 3}, "is_private": false, "hides": {}, "hidden_from": [], "created_by": "00000000-0000-4000-8000-0000000000aa"}, {"household_id": "22222222-2222-4222-8222-222222222222", "id": "p4", "data": {"name": "Taylor", "grp": "friends", "ord": 4, "member": "00000000-0000-4000-8000-0000000000aa"}, "is_private": false, "hides": {}, "hidden_from": [], "created_by": "00000000-0000-4000-8000-0000000000aa"}, {"household_id": "22222222-2222-4222-8222-222222222222", "id": "p5", "data": {"name": "Alex", "grp": "friends", "ord": 5}, "is_private": false, "hides": {}, "hidden_from": [], "created_by": "00000000-0000-4000-8000-0000000000aa"}, {"household_id": "33333333-3333-4333-8333-333333333333", "id": "p6", "data": {"name": "Taylor", "grp": "friends", "ord": 6, "member": "00000000-0000-4000-8000-0000000000aa"}, "is_private": false, "hides": {}, "hidden_from": [], "created_by": "00000000-0000-4000-8000-0000000000aa"}, {"household_id": "33333333-3333-4333-8333-333333333333", "id": "p7", "data": {"name": "Jordan", "grp": "friends", "ord": 7}, "is_private": false, "hides": {}, "hidden_from": [], "created_by": "00000000-0000-4000-8000-0000000000aa"}], "items": [{"household_id": "11111111-1111-4111-8111-111111111111", "id": "i1", "data": {"name": "Oversized hoodie, black", "price": 40, "for": ["p2"], "mode": "shared", "d": "will", "got": {}, "t": 1, "bp": {"q": "Oversized hoodie black", "label": "Oversized hoodie, black", "model": "", "site": "", "conf": "low", "note": "", "at": 1796940000000, "offers": [{"store": "Sample Store", "price": 36.5, "url": "https://example.com/a", "seller": "", "legit": "authorized", "stock": true, "note": ""}, {"store": "Sample Market", "price": 38, "url": "https://example.com/b", "seller": "", "legit": "marketplace", "stock": null, "note": ""}, {"store": "Sample Outlet", "price": 41, "url": "https://example.com/c", "seller": "", "legit": "marketplace", "stock": null, "note": ""}]}}, "is_private": false, "hides": {}, "hidden_from": [], "created_by": "00000000-0000-4000-8000-0000000000aa"}, {"household_id": "11111111-1111-4111-8111-111111111111", "id": "i2", "data": {"name": "Wireless earbuds", "price": 59, "for": ["p3"], "mode": "shared", "d": "will", "got": {}, "t": 1}, "is_private": false, "hides": {}, "hidden_from": [], "created_by": "00000000-0000-4000-8000-0000000000aa"}, {"household_id": "22222222-2222-4222-8222-222222222222", "id": "i3", "data": {"name": "Ski goggles", "price": 89, "for": ["p5"], "mode": "shared", "d": "will", "got": {}, "t": 1}, "is_private": false, "hides": {}, "hidden_from": [], "created_by": "00000000-0000-4000-8000-0000000000aa"}, {"household_id": "33333333-3333-4333-8333-333333333333", "id": "i4", "data": {"name": "Coffee mug", "price": 12, "for": ["p7"], "mode": "shared", "d": "will", "got": {}, "t": 1}, "is_private": false, "hides": {}, "hidden_from": [], "created_by": "00000000-0000-4000-8000-0000000000aa"}], "invites": []};let D;try{D=JSON.parse(localStorage.getItem(K))}catch(e){}if(!D){D=SEED}const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}};
 const f0=window.fetch.bind(window);window.fetch=(u,o)=>{if(!/functions\/v1\//.test(String(u)))return f0(u,o);let b={};try{b=JSON.parse(o.body)}catch(e){}const R=x=>Promise.resolve(new Response(JSON.stringify({result:x}),{status:200}));
-  if(b.mode==='shop'){const h=[...b.facts.name].reduce((a,c)=>a+c.charCodeAt(0),0),p=20+h%60;return new Promise(r=>setTimeout(r,400)).then(()=>R({label:b.facts.name,cost:0.0004,serper:2,offers:h%5===0?[]:[{store:h%2?'Target':"Kohl's",price:p+0.99,url:'https://example.com/store',in_stock:h%3?true:null,in_store:h%4!==0},{store:'Amazon',price:p-2.5,url:'https://example.com/online',in_stock:null,in_store:false}]}))}
+  if(b.mode==='shop'){const h=[...b.facts.name].reduce((a,c)=>a+c.charCodeAt(0),0),p=20+h%60;return new Promise(r=>setTimeout(r,900)).then(()=>R({label:b.facts.name,cost:0.0004,serper:2,offers:h%5===0?[]:[{store:h%2?'Target':"Kohl's",price:p+0.99,url:'https://example.com/store',in_stock:h%3?true:null,in_store:h%4!==0},{store:'Amazon',price:h%3?p-2.5:p+6.5,url:'https://example.com/online',in_stock:null,in_store:false}]}))}
+  if(b.mode==='where')return R({loc:'',zip:''});
   if(b.mode==='stores')return R({stores:(b.stores||[]).map(s=>({store:s,name:s+' Sample Plaza',address:'100 Sample St, '+b.area}))});
   return Promise.resolve(new Response('{}',{status:404}))};
 const cp=x=>JSON.parse(JSON.stringify(x)),uid=()=>'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>(Math.random()*16|0).toString(16));
@@ -1642,38 +1645,65 @@ let TOUR=0,ADMIN=false,SHOP=false;
    still to buy, and gives each person a short list: favorites first, then the best store price nearby, with the best online price
    beside it, and the stores worth a stop. Every price shows its store and links to its listing; nothing is guessed. */
 function shopBtn(){if(!SHOP||$('#shopGo'))return;const h=$('header .hd');if(!h)return;
- h.insertAdjacentHTML('afterend','<button type="button" id="shopGo" class="cthb" data-ct="shop"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>I\'m going out shopping</button>')}
-function shopping(){const a=ls('ct.shopArea')||'';
- const s=sheet(`<h2 id="cthT">Where are you shopping?</h2><p class="m">A ZIP code or a place in town.</p><form class="shu" id="shopF"><input id="shopA" maxlength="80" autocomplete="postal-code" placeholder="ZIP code, or a place like The Village Meridian" value="${esc(a)}" required><button class="shc">Go</button></form>`);
- s.querySelector('#shopF').addEventListener('submit',e=>{e.preventDefault();const v=s.querySelector('#shopA').value.trim();if(v){ls('ct.shopArea',v);shopRun(v)}});
+ h.insertAdjacentHTML('afterend','<button type="button" id="shopGo" class="cthb" data-ct="shop"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg><span id="shopGoT">I\'m going out shopping</span></button>')}
+/* One search at a time. While it runs, the wheel can be hidden and the search keeps going; the button shows its progress. */
+let SJ=null,SRES='';
+const shopLbl=t=>{const b=$('#shopGoT');if(b)b.textContent=t||"I'm going out shopping"};
+function shopWheel(show){let w=$('#shopW');
+ if(!w){w=document.createElement('div');w.id='shopW';w.className='shs';w.setAttribute('role','dialog');w.setAttribute('aria-label','Shopping search');
+  w.innerHTML='<div class="shp shwb"><div class="shwr"><svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--line,#e5ddd5)" stroke-width="8"/><circle id="shopArc" cx="50" cy="50" r="44" fill="none" stroke="#1E4A38" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .4s"/></svg><b id="shopWN"></b></div><p id="shopWA" class="m"></p><p id="shopWT" aria-live="polite"></p><button type="button" class="btn ghost" id="shopWH">Hide, keep searching</button></div>';
+  w.addEventListener('click',e=>{if(e.target===w||e.target.id==='shopWH')shopWheel(false)});document.body.append(w)}
+ if(show!==undefined){w.hidden=!show;if(SJ)SJ.hid=!show}shopTick()}
+function shopTick(){if(!SJ)return;const w=$('#shopW'),k=`${SJ.done} of ${SJ.n}`;shopLbl('Searching '+k+'…');if(!w)return;
+ w.querySelector('#shopWN').textContent=k;w.querySelector('#shopWA').textContent='Shopping near '+SJ.area;
+ w.querySelector('#shopWT').textContent=SJ.now?'Checking '+SJ.now:'Finding stores';w.querySelector('#shopArc').setAttribute('stroke-dashoffset',String(276.5*(1-SJ.done/Math.max(1,SJ.n))))}
+function shopping(){if(SJ)return shopWheel(true);if(SRES){const h=SRES;SRES='';shopLbl();return sheet(h)}const a=ls('ct.shopArea')||'';
+ const s=sheet(`<h2 id="cthT">Where are you shopping?</h2><p class="m">A ZIP code or a place in town.</p><form class="shu" id="shopF"><input id="shopA" maxlength="80" autocomplete="postal-code" placeholder="ZIP code, or a place like The Village Meridian" value="${esc(a)}" required><button class="shc">Go</button></form>${shopLoc()?'<p class="m">Store prices from your last search are marked on your list. <button type="button" class="lnk" id="shopClr">Clear them</button></p>':''}`);
+ s.querySelector('#shopF').addEventListener('submit',e=>{e.preventDefault();const v=s.querySelector('#shopA').value.trim();if(v){ls('ct.shopArea',v);$('#cth').hidden=true;shopRun(v)}});
+ const c=s.querySelector('#shopClr');if(c)c.onclick=()=>{ls('ct.shopLoc',null);dispatchEvent(new Event('ct-shop'));$('#cth').hidden=true};
  setTimeout(()=>s.querySelector('#shopA').focus(),50)}
+/* Jake (Dec 11): presents with a store price near him are marked on the list, and come first in each Will buy list
+   (better than online first). Kept on this device for 12 hours; only the person who searched sees them. */
+const shopLoc=()=>{try{const d=JSON.parse(ls('ct.shopLoc')||'null');return d&&Date.now()-d.at<432e5?d:null}catch(e){return null}};
+const usd=n=>'$'+Number(n).toFixed(2),slk=(o,t)=>/^https:\/\//.test(o.url||'')?`<a href="${esc(o.url)}" target="_blank" rel="noopener">${t}</a>`:t;
+window.shopRank=id=>{const d=shopLoc(),m=d&&d.items[id];return !m?2:m.better?0:1};
+window.shopMark=id=>{const d=shopLoc(),m=d&&d.items[id];if(!m)return'';
+ return `<div class="shm${m.better?' best':''}">${m.better?'Best price near you':'In store near you'}: ${slk(m.loc,`${esc(m.loc.store)} ${usd(m.loc.price)}`)}${m.web?` · ${m.better?`saves ${usd(m.web.price-m.loc.price)} vs online`:`online ${esc(m.web.store)} ${usd(m.web.price)}`}`:''}</div>`};
 /* Serper search credits: $50 for 50,000 after the free 2,500 (serper.dev, as read Dec 9 2026). */
 const SERPER=0.001;
-async function shopRun(area){const todo=window.shopRows?window.shopRows():[],list=todo.slice(0,25);
- const p=sheet(`<h2 id="cthT">Shopping near ${esc(area)}</h2><p class="m" id="shopN">Checking 0 of ${list.length}</p><div id="shopR"></div>`,true).querySelector('.shp');
- if(!list.length){$('#cth').dataset.lock='';p.innerHTML=X+'<h2 id="cthT">Nothing left to buy</h2><p>Every present on this list is bought or marked Won\'t.</p>';return}
- let done=0,cost=0,i=0,fail=0;
- const one=async r=>{try{const j=await callAI({mode:'shop',area,facts:{name:r.name,brand:r.brand,color:r.color}});r.offers=j.offers||[];cost+=(j.cost||0)+(j.serper||0)*SERPER}
-  catch(e){r.offers=[];fail++;if(e.code==='busy_today'||e.code==='not_granted'||e.code==='session_expired')i=list.length}
-  const n=p.querySelector('#shopN');if(n)n.textContent=`Checking ${++done} of ${list.length}`};
+async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shopRows?window.shopRows():[],list=todo.slice(0,25);
+ if(!list.length){sheet(X+'<h2 id="cthT">Nothing left to buy</h2><p>Every present on this list is bought or marked Won\'t.</p>');return}
+ SJ={area,done:0,n:list.length,now:'',hid:false};SRES='';shopWheel(true);
+ let cost=0,i=0,fail=0,where={loc:'',zip:''};
+ try{const j=await callAI({mode:'where',area});where=j||where;cost+=SERPER}catch(e){}
+ const one=async r=>{SJ.now=r.name;shopTick();
+  try{const j=await callAI({mode:'shop',area,loc:where.loc,zip:where.zip,facts:{name:r.name,brand:r.brand,color:r.color,size:r.size,store:r.store,link:r.link,notes:r.notes}});r.offers=j.offers||[];cost+=(j.cost||0)+(j.serper||0)*SERPER}
+  catch(e){r.offers=null;fail++;if(e.code==='busy_today'||e.code==='not_granted'||e.code==='session_expired')i=list.length}
+  SJ.done++;shopTick()};
  await Promise.all([0,1,2,3].map(async()=>{while(i<list.length)await one(list[i++])}));
+ SJ.now='';shopTick();
  for(const r of list){const o=r.offers||[];r.loc=o.filter(x=>x.in_store).sort((a,b)=>a.price-b.price)[0];r.web=o.filter(x=>!x.in_store).sort((a,b)=>a.price-b.price)[0]}
  const cnt={};for(const r of list)if(r.loc)cnt[r.loc.store]=(cnt[r.loc.store]||0)+1;
  const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,6);let near=[];
  if(top.length)try{const j=await callAI({mode:'stores',area,stores:top});near=j.stores||[];cost+=(j.serper||0)*SERPER}catch(e){}
- const usd=n=>'$'+Number(n).toFixed(2),lk=(o,t)=>/^https:\/\//.test(o.url||'')?`<a href="${esc(o.url)}" target="_blank" rel="noopener">${t}</a>`:t;
+ const items={};for(const r of list)if(r.loc&&r.id)items[r.id]={loc:r.loc,web:r.web||null,better:!r.web||r.loc.price<=r.web.price};
+ ls('ct.shopLoc',JSON.stringify({area,at:Date.now(),items}));dispatchEvent(new Event('ct-shop'));
  const by={};for(const r of list)for(const w of r.who)(by[w]=by[w]||[]).push(r);
  const line=r=>{const l=r.loc,w=r.web,b=[];
-  if(l)b.push('In store: '+lk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
-  if(w)b.push('Online: '+lk(w,`${esc(w.store)} ${usd(w.price)}`));
+  if(l)b.push('In store: '+slk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
+  if(w)b.push('Online: '+slk(w,`${esc(w.store)} ${usd(w.price)}`));
   if(l&&w&&Math.abs(l.price-w.price)>=0.01)b.push(l.price<w.price?`Store saves ${usd(w.price-l.price)}`:`Online saves ${usd(l.price-w.price)}`);
-  return `<li style="margin:6px 0">${r.star?'<span aria-label="Favorite">&#9734;</span> ':''}${esc(r.name)}<br><span class="m">${b.join(' · ')||(r.offers?'No store or online price found':'Search failed')}</span></li>`};
- const per=Object.keys(by).map(n=>{const rs=by[n].sort((a,b)=>a.r-b.r||(a.loc?a.loc.price:1e9)-(b.loc?b.loc.price:1e9));
+  if(!b.length)b.push(r.offers?'No store or online price found'+(r.price!=null&&r.store?`. Your saved price: ${esc(r.store)} ${usd(r.price)}`:''):'Search failed');
+  return `<li style="margin:6px 0">${r.star?'<span aria-label="Favorite">&#9734;</span> ':''}${esc(r.name)}<br><span class="m">${b.join(' · ')}</span></li>`};
+ const per=Object.keys(by).map(n=>{const rs=by[n].sort((a,b)=>(a.loc?0:1)-(b.loc?0:1)||a.r-b.r||(a.loc?a.loc.price:1e9)-(b.loc?b.loc.price:1e9));
   return `<h3>${esc(n)}</h3><ul style="padding-left:18px;margin:0">${rs.map(line).join('')}</ul>`}).join('');
  const st=top.map(c=>{const m=near.find(x=>x.store===c&&x.name);return `<li style="margin:4px 0"><b>${esc(c)}</b>: ${cnt[c]} present${cnt[c]===1?'':'s'}${m?`<br><span class="m">${esc(m.name)}, ${esc(m.address)}</span>`:''}</li>`}).join('');
- $('#cth').dataset.lock='';p.innerHTML=`${X}<h2 id="cthT">Shopping near ${esc(area)}</h2>${st?`<h3>Stores to hit</h3><ul style="padding-left:18px;margin:0">${st}</ul>`:`<p>No store near ${esc(area)} shows these presents in stock on Google Shopping. Online prices are below.</p>`}${per}
+ const nl=Object.keys(items).length;
+ const html=`${X}<h2 id="cthT">Shopping near ${esc(area)}</h2><p>${nl?`${nl} present${nl===1?' has':'s have'} a store price near you. They're marked on your list and come first in each Will buy list.`:''}</p>${st?`<h3>Stores to hit</h3><ul style="padding-left:18px;margin:0">${st}</ul>`:`<p>No store near ${esc(area)} lists these presents in stock on Google Shopping. Online prices are below.</p>`}${per}
   <p class="m" style="margin-top:14px">${todo.length>list.length?`Searched the first ${list.length} of ${todo.length} presents, favorites first. `:''}${fail?fail+' search'+(fail===1?'':'es')+' failed. ':''}This search cost ${'$'+cost.toFixed(4)}, AI and searches together.</p>
-  <button type="button" class="btn ghost" data-ct="shop">Search another area</button>`}
+  <button type="button" class="btn ghost" data-ct="shop">Search another area</button>`;
+ SJ=null;const w=$('#shopW');if(w)w.hidden=true;
+ const c=$('#cth');if(c&&!c.hidden){SRES=html;shopLbl('Shopping results are ready')}else{shopLbl();sheet(html)}}
 async function activity(){const s=sheet('<h2 id="cthT">Activity</h2><p class="m">Loading…</p>').querySelector('.shp');
  const {data:d,error}=await sb.rpc('activity_report');
  if(error||!d){s.innerHTML=X+'<h2 id="cthT">Activity</h2><p class="err">Couldn\'t load activity. Try again.</p>';return}
@@ -1819,9 +1849,10 @@ const sizeLine=p=>{const z=p.sizes,b=[];if(z.shirt)b.push('shirt '+z.shirt);if(z
 const MYP=()=>{if(!SHARED())return'';const u=ME(),p=u&&S.people.find(x=>x.member===u);return p?p.id:''};
 /* Jake (Dec 10): what's left to buy, for the "I'm going out shopping" search in ct.js: not bought, not Won't, not your own wishes; favorites first. */
 /* A present each person gets one of is searched once and listed under each person still waiting for it. */
+addEventListener('ct-shop',()=>render());
 window.shopRows=()=>{const pm=PM(),me=MYP(),by=new Map();for(const{it,key}of allRows(pm)){if(it.got[key]||it.d==='wont'||(me&&solo(it,pm,me)))continue;
  const f=vf(it,pm),w=key!=='_'?pm[key].name:f.length?f.map(id=>pm[id].name).join(' + '):'Not assigned yet',r=by.get(it.id);
- if(r){if(!r.who.includes(w))r.who.push(w)}else by.set(it.id,{name:it.name,brand:it.brand,color:it.color,star:it.star,r:rank(it),who:[w]})}return[...by.values()].sort((a,b)=>a.r-b.r)};
+ if(r){if(!r.who.includes(w))r.who.push(w)}else by.set(it.id,{id:it.id,name:it.name,brand:it.brand,color:it.color,size:it.size,store:it.store,link:it.url,notes:it.note,price:it.price,star:it.star,r:rank(it),who:[w]})}return[...by.values()].sort((a,b)=>a.r-b.r)};
 const secName=(s,pm)=>s===MYP()?'My wishes':s==='_shared'?'Shared presents':s==='_none'?'Assign to a person':(pm[s]?.name||'Someone');
 const whoLabel=(f,mode,pm)=>{if(!f.length)return'Not set';const n=f.map(id=>pm[id].name).join(' + ');return f.length>1?n+(mode==='each'?' (each gets one)':' (shared)'):n};
 
@@ -1893,7 +1924,7 @@ async function bestPrice(id,fresh){const it=S.items[id];if(!it||!bpOn()||BPQ.has
 function card(it,key,pm){const id=it.id,cid=`c-${id}-${key}`,f=vf(it,pm),own=key!=='_'?pm[key]:(f.length===1?pm[f[0]]:null),ph=own?sizeLine(own).replace('Sizes: ',''):'';
  const sub=[it.brand,it.color].filter(Boolean).join(' · ');
  return `<div class="item${it.d==='wont'?' wont':''}" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"${tg(it)}>${mkc()}<input type="checkbox" id="${esc(cid)}" data-act="got" aria-label="Mark bought: ${esc(it.name)}"><div>${phBtn(it)}${phCtl(it)}
- <div class="row1"><h3>${starB(it)}<label for="${esc(cid)}">${esc(it.name)}</label></h3><span class="price">${priceTxt(it.price)}</span></div>${tagsH(it)}
+ <div class="row1"><h3>${starB(it)}<label for="${esc(cid)}">${esc(it.name)}</label></h3><span class="price">${priceTxt(it.price)}</span></div>${tagsH(it)}${window.shopMark?shopMark(id):''}
  <div class="row2"><span class="seg"><label><input type="radio" name="d-${esc(id)}-${esc(key)}" data-act="d" value="will"${it.d!=='wont'?' checked':''}>Will buy</label><label class="no"><input type="radio" name="d-${esc(id)}-${esc(key)}" data-act="d" value="wont"${it.d==='wont'?' checked':''}>Won't</label></span>${sub?`<span>${esc(sub)}</span>`:''}${it.pv?'<span class="tag">Only for my eyes</span>':''}<span class="size"><label for="s-${esc(id)}-${esc(key)}">Size</label><input id="s-${esc(id)}-${esc(key)}" data-act="size" value="${esc(it.size)}" placeholder="${esc(ph?ph.slice(0,40):'fill in')}" maxlength="40"></span>${forPick(it,key,pm)}</div>
  ${lpForm(it,key,null)}
  ${bpBlock(it)}
@@ -1943,7 +1974,7 @@ function section(sec,pm){const all=rowsFor(sec,pm),rows=all.filter(r=>fits(r.it)
  <h2><button type="button" class="tog" data-act="col" aria-expanded="${!OPN[sec]?'false':'true'}"><span class="chev" aria-hidden="true">&#9660;</span><span>${esc(secName(sec,pm))}</span>${mw?`<span class="gtag">${esc(p.name)}</span>`:p?`<span class="gtag">${GRPN[p.grp]||'Family'}${p.pv&&MODE==='cloud'?' · Only for my eyes':''}${!p.pv&&p.hf&&p.hf.length&&MODE==='cloud'?' · Hidden from '+esc(window.CT&&CT.memberName?CT.memberName(p.hf[0]):'a member'):''}</span>`:''}<span class="hint">${hint}</span></button>${mw?'':p?personInfo(p):secInfo[sec]}</h2>
  ${mw?addForm(sec,pm)+wishTop(wl.length):p?`<p class="sub">${esc(ageSizes(p)||'No sizes yet')} · <button type="button" class="lnk" data-act="person" data-pid="${esc(sec)}">Edit</button></p>`:''}
  ${mw?(wl.length?`<p class="sum">${wl.length} wish${wl.length===1?'':'es'} · ${money(wl.reduce((a,r)=>a+(r.it.price||0),0))}</p>`:''):`<p class="sum">${sec==='_none'?`Not yet assigned: ${money(got+wb)}`:`Bought ${money(got)} · Will buy ${money(wb)} · Total ${money(got+wb)} (before tax)`}</p>${p&&p.lim!=null?limLine(p.lim,got,wb):''}`}
- <div>${mw?rows.map(r=>solo(r.it,pm,sec)?wishCard(r.it,r.key):r.it.got[r.key]?mini(r.it,r.key,pm):card(r.it,r.key,pm)).join(''):done.map(r=>mini(r.it,r.key,pm)).join('')+open.map(r=>card(r.it,r.key,pm)).join('')}${rows.length<all.length?`<p class="note">Showing ${rows.length} of ${all.length}. The totals count all of them.</p>`:''}${all.length||mw?'':'<p class="note">No presents yet.</p>'}</div>
+ <div>${mw?rows.map(r=>solo(r.it,pm,sec)?wishCard(r.it,r.key):r.it.got[r.key]?mini(r.it,r.key,pm):card(r.it,r.key,pm)).join(''):done.map(r=>mini(r.it,r.key,pm)).join('')+(window.shopRank?[...open].sort((a,b)=>shopRank(a.it.id)-shopRank(b.it.id)):open).map(r=>card(r.it,r.key,pm)).join('')}${rows.length<all.length?`<p class="note">Showing ${rows.length} of ${all.length}. The totals count all of them.</p>`:''}${all.length||mw?'':'<p class="note">No presents yet.</p>'}</div>
  ${sec==='_none'||mw?'':addForm(sec,pm)}
  </section>`}
 /* Spending limit: bought plus still to buy, against the person's limit. Shared presents don't count toward it. */
