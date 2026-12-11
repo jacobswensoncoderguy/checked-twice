@@ -38,7 +38,7 @@ export default function App() {
           <span>To buy with tax {money(t.plan * (1 + rate))}</span></div>
       </div>
     </header>
-    {(anyT || filt) && <nav className="sticky top-0 z-10 border-b border-line bg-bg/95 py-2 backdrop-blur" aria-label="Filter presents"><div className="mx-auto flex w-[min(760px,calc(100%-24px))] gap-2 overflow-x-auto">
+    {(anyT || filt) && <nav className="sticky top-0 z-10 border-b border-line bg-bg/95 py-2 backdrop-blur" aria-label="Filter presents"><div className="mx-auto flex w-[min(760px,calc(100%-24px))] gap-2 overflow-x-auto no-bar">
       {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filt === k} onClick={() => { setFilt(k); if (k) setOpenSecs(Object.fromEntries(S.people.map(p => [p.id, 1]))) }} className={cn('min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold', filt === k ? 'border-pine bg-pine text-white' : 'border-line bg-card')}>{l}</button>)}</div></nav>}
     <main className="pt-4">
       {!S.people.length && !live(S).length ? <p className="mx-auto w-[min(760px,calc(100%-24px))] rounded-xl border border-line bg-card p-4">Your list is empty. Tap <b>Add a person</b> to add the first person you're shopping for.</p>

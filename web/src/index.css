@@ -15,6 +15,9 @@
   --color-head: light-dark(#a61e22, #ffa09a);
   --color-mini: light-dark(#f6f8f6, #1a1f1c);
 }
-:root { color-scheme: light dark }
-body { margin: 0; background: var(--color-bg); color: var(--color-ink); font: 14px/1.4 var(--font-sans); overflow-x: clip }
-h1, h2, h3 { font-family: var(--font-display); line-height: 1.05; text-wrap: balance; margin: 0 }
+@layer base {
+  :root { color-scheme: light dark }
+  body { margin: 0; background: var(--color-bg); color: var(--color-ink); font: 14px/1.4 var(--font-sans); overflow-x: clip }
+  h1, h2, h3 { font-family: var(--font-display); line-height: 1.05; text-wrap: balance; margin: 0 }
+}
+.no-bar { scrollbar-width: none } .no-bar::-webkit-scrollbar { display: none }
