@@ -20,7 +20,7 @@ export function Feedback({ name, lift }) {
       className={cn('fixed left-3 z-20 flex size-11 items-center justify-center rounded-full border border-line bg-card text-mute shadow-md hover:text-ink focus-visible:outline-3 focus-visible:outline-gold', lift ? 'bottom-[calc(84px+env(safe-area-inset-bottom))]' : 'bottom-[calc(12px+env(safe-area-inset-bottom))]')}>
       <MessageSquarePlus size={20} aria-hidden="true" /></button>
     <Dialog open={open} onOpenChange={o => { setOpen(o); if (!o && st === 'sent') reset() }} title={st === 'sent' ? 'Thanks, sent' : 'Send a problem or an idea'}>
-      {st === 'sent' ? <div className="flex flex-col gap-3"><p>Claude gets it right away. Nothing changes until it's approved.</p><Button onClick={() => { setOpen(false); reset() }}>Done</Button></div>
+      {st === 'sent' ? <div className="flex flex-col gap-3"><p>Claude will look at it. Nothing in the app changes until it's approved.</p><Button onClick={() => { setOpen(false); reset() }}>Done</Button></div>
         : <form noValidate onSubmit={send} className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="What are you sending?">{KINDS.map(([k, l]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
             className={cn('min-h-11 rounded-lg border px-2 text-sm font-semibold', kind === k ? 'border-pine bg-pine text-white' : 'border-line bg-bg text-ink')}>{l}</button>)}</div>
