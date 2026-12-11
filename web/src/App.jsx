@@ -13,7 +13,7 @@ import { Wizard, StartTiles, useWiz, maybeWiz, Bday } from './Setup'
 import { jump } from './Nav'
 import { Board, Deck, Every, BuyFlow, AddSheet, BottomBar, ViewBar, presents, openSheet } from './Clean'
 import { useView, on } from './view'
-import { SantaBtn, SantaBar, SantaDlg, useMySanta } from './Santa'
+import { SantaBtn, SantaBar, SantaDlg } from './Santa'
 import { purgeFiles } from './services'
 import { Feedback } from './Feedback'
 import { canTell, tell, say, Stuck, badField } from './oops'
@@ -39,7 +39,6 @@ export default function App() {
   const { S, ready, mode, why, save, toast, canUndo, help } = useApp(), pm = PM(S), [, tick] = useState(0)
   const [filt, setFilt] = useState(''), [openSecs, setOpenSecs] = useState({}), [person, setPerson] = useState(null)
   const wz = useWiz(), myP = myId(S), CT = mode === 'cloud' ? window.CT : null, V = useView(), clean = V.v === 'clean'
-  const ssTo = useMySanta(S, myP)
   const [vm, setVm] = useState(false), [vq, setVq] = useState(false), [vw, setVw] = useState(false)
   useEffect(() => { document.documentElement.classList.toggle('vm', clean && vm) }, [clean, vm])
   useEffect(() => { if (ready) maybeWiz(!S.people.length && !live(S).length) }, [ready])
@@ -108,7 +107,7 @@ export default function App() {
       {!S.people.length && !live(S).length ? <p className={cn(W, 'rounded-xl border border-line bg-card p-4')}>Your list is empty. Tap <b>Add a person</b> to add the first person you're shopping for.</p>
         : filt && !shown.length ? <p className={cn(W, 'text-mute')}>No presents match this filter yet. Tap All to see everything.</p>
         : shown.map(s => { const p = pm[s]; let h = null; if (p && s !== myP && new Set(S.people.map(gi)).size > 1 && gi(p) !== lastG) { lastG = gi(p); h = <h2 className={cn(W, 'mb-2 mt-4 block text-lg font-extrabold text-mute')}>{GRPN[GRPS[lastG]]}</h2> }
-          return <div key={s}>{h}<Section sec={s} S={S} pm={pm} filt={filt} openSecs={openSecs} setOpen={setOpen} onPerson={setPerson} mine={s === myP} santa={!!ssTo && s === ssTo} /></div> })}
+          return <div key={s}>{h}<Section sec={s} S={S} pm={pm} filt={filt} openSecs={openSecs} setOpen={setOpen} onPerson={setPerson} mine={s === myP} /></div> })}
       <div className={W}><Button variant="ghost" onClick={() => setPerson('')}><Plus size={18} />Add a person</Button></div>
       <ReviewBox S={S} secs={secs} myP={myP} openSec={openSec} />
       <Later S={S} pm={pm} />{gone.length > 0 && <Removed gone={gone} pm={pm} />}

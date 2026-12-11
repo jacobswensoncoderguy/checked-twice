@@ -274,7 +274,7 @@ const WishTop = ({ n }) => <div className="my-2 rounded-xl bg-card p-3 text-sm">
   {!n && <p className="mt-2 rounded-lg border border-gold bg-gold/10 p-2"><b>Start here:</b> tap <b>Add a wish</b> above and type the first thing you'd like, with a link if you have one. Then tap <b>Share my list</b> to invite the people you want to see it.</p>}</div>
 
 /* A person's block (Jake, Dec 11): a clear card with their name, totals, presents to buy in folding groups, then Completed purchases A to Z. */
-export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, santa }) {
+export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine }) {
   const m = sortM.use(), all = rowsFor(S, sec, pm), rows = all.filter(r => !filt || (filt === 'star' ? r.it.star : r.it.tags.includes(filt)))
   const todo = rows.filter(r => !r.it.got[r.key]), done = rows.filter(r => r.it.got[r.key]), p = pm[sec], isOpen = !!openSecs[sec]
   const solo = it => vf(it, pm).join() === sec, wl = mine ? all.filter(r => solo(r.it)) : []
@@ -293,7 +293,6 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
       {isOpen && rows.length > 1 && !mine && <SortBtn />}
       {p && !mine ? <Button variant="ghost" size="icon" className="border-0" aria-label={'About ' + p.name} onClick={() => onPerson(p.id)}><Info size={20} /></Button> : SECTIP[sec] && <Tip label={'About ' + name}>{SECTIP[sec]}</Tip>}
     </div>
-    {santa && <p className="mb-1 ml-8 flex items-center gap-1 text-sm font-semibold text-cran"><Gift size={15} aria-hidden="true" />Your Secret Santa person</p>}
     <AnimatePresence initial={false}>{isOpen && <motion.div {...H} className="overflow-hidden">
       {mine ? <><AddForm sec={sec} pm={pm} S={S} mine /><WishTop n={wl.length} />{wl.length > 0 && <p className="my-1 text-sm font-semibold">{wl.length} wish{wl.length === 1 ? '' : 'es'} · {money(wl.reduce((a, r) => a + (r.it.price || 0), 0))}</p>}</> : <>
         {p && <p className="text-sm text-mute">{p.age && 'Age ' + p.age + ' · '}{p.bd && 'Birthday ' + new Date(2000, +p.bd.slice(-5, -3) - 1, +p.bd.slice(-2)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · '}<span className="vsize">{sizeLine(p) ? 'Sizes: ' + sizeLine(p) : 'No sizes yet'} · </span><button type="button" className="font-semibold text-pine underline" onClick={() => onPerson(p.id)}>Edit</button></p>}

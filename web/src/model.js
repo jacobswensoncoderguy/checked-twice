@@ -116,8 +116,9 @@ const pid = v => typeof v === 'string' && v.length > 0 && v.length <= 40
 export function fixSS(o) { if (!o || typeof o !== 'object' || !Array.isArray(o.ids)) return undefined
   const ids = [...new Set(o.ids.filter(pid))].slice(0, 60), m = {}; if (ids.length < 3) return undefined
   if (o.m && typeof o.m === 'object') for (const k of Object.keys(o.m)) if (ids.includes(k) && ids.includes(o.m[k]) && o.m[k] !== k && !Object.values(m).includes(o.m[k])) m[k] = o.m[k]
-  const k = {}; if (o.k && typeof o.k === 'object') for (const x of Object.keys(o.k)) if (m[x] && /^[0-9a-f]{8}$/.test(o.k[x])) k[x] = o.k[x]
-  return { ids, m, k } }
+  const k = {}, t = {}; if (o.k && typeof o.k === 'object') for (const x of Object.keys(o.k)) if (m[x] && /^[0-9a-f]{8}$/.test(o.k[x])) k[x] = o.k[x]
+  if (o.t && typeof o.t === 'object') for (const x of Object.keys(o.t)) if (m[x] && Number.isInteger(o.t[x]) && o.t[x] > 0) t[x] = Math.min(o.t[x], 9)
+  return { ids, m, k, t } }
 /* a name for this person: never themselves or anyone already drawn, and the second-to-last drawer takes the last person
    when needed, so the last person is never left with only their own name (same rule as the site's ss_draw) */
 export function ssPick(ss, me, rnd = Math.random) { const got = Object.values(ss.m), und = ss.ids.filter(i => i !== me && !ss.m[i])
