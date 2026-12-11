@@ -590,7 +590,7 @@ section.col h2 .srt{display:none}
 .ctcf .ctcfa{display:block;margin:12px auto 0;padding:6px;border:0;background:none;color:var(--pine);font:600 14px Inter,sans-serif;text-decoration:underline;cursor:pointer}
 .ctcf{max-width:340px;width:calc(100% - 32px);border:0;border-radius:16px;padding:20px;background:var(--card,#fff);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.3)}
 .ctcf::backdrop{background:rgba(0,0,0,.45)}
-.ctcf h2{margin:0 0 6px;font:800 20px Archivo,Inter,sans-serif;color:var(--head,var(--ink))}.ctcf p{margin:0 0 16px;font:400 15px/1.4 Inter,sans-serif}
+.ctcf h2{margin:0 0 6px;font:800 20px Archivo,Inter,sans-serif;color:var(--head,light-dark(#a61e22,#ffa09a))}.ctcf p{margin:0 0 16px;font:400 15px/1.4 Inter,sans-serif}
 .ctcf .ctcfb{display:flex;gap:8px}.ctcf .ctcfb button{flex:1;min-height:48px;border-radius:12px;font:700 15px Inter,sans-serif;cursor:pointer;border:1px solid var(--pine);background:var(--pine);color:#fff}
 .ctcf .ctcfb .bad{background:var(--bad,#a3181f);border-color:var(--bad,#a3181f)}.ctcf .ctcfb [data-n]{background:transparent;color:var(--pine)}
 </style>
@@ -1089,14 +1089,14 @@ function order(rows,nm,pr){const m=get();return[...rows].sort((a,b)=>{
  if(m==='price'){const x=+pr(a)||0,y=+pr(b)||0;if((x>0)!==(y>0))return x>0?-1:1;if(x!==y)return x-y}
  else{const ga=grp(m,nm(a)),gb=grp(m,nm(b));if(ga!==gb)return ga==='Other'?1:gb==='Other'?-1:ab(ga,gb)}
  return ab(nm(a),nm(b))})}
-/* Jake (Dec 11): each group (Clothes, Electronics...) has a bold name you tap to fold it away. Folded groups are remembered on this device.
+/* Jake (Dec 11): each group (Clothes, Electronics...) has a bold name you tap to fold it away, even when a person has one group. Folded groups are remembered on this device.
    k names the list, so folding Clothes for one person leaves the others open. */
 const SGC='ct.sgc';let SHUT=null;const shut0=()=>{if(!SHUT){try{SHUT=new Set(JSON.parse(localStorage.getItem(SGC)||'[]'))}catch(e){SHUT=new Set}}return SHUT};
 const CHEV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 function box(id,label,n,html,cls){const c=shut0().has(id);return `<div class="sgw${cls?' '+cls:''}${c?' shut':''}"><button type="button" class="sgh" data-sgk="${esc(id)}" aria-expanded="${!c}">${CHEV}<span>${esc(label)}</span><span class="sgn">${n}</span></button><div class="sgb">${html}</div></div>`}
 function list(rows,nm,pr,draw,k){const m=get(),o=order(rows,nm,pr),gs=[];if(m==='price')return o.map(draw).join('');
  for(const r of o){const g=grp(m,nm(r));if(!gs.length||gs[gs.length-1][0]!==g)gs.push([g,[]]);gs[gs.length-1][1].push(r)}
- return gs.length<2?o.map(draw).join(''):gs.map(([g,rs])=>box((k||'')+'|'+m+'|'+g,g,rs.length,rs.map(draw).join(''))).join('')}
+ return gs.map(([g,rs])=>box((k||'')+'|'+m+'|'+g,g,rs.length,rs.map(draw).join(''))).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sgk]');if(!b)return;const w=b.parentNode,c=!w.classList.contains('shut'),S=shut0();
  w.classList.toggle('shut',c);b.setAttribute('aria-expanded',String(!c));c?S.add(b.dataset.sgk):S.delete(b.dataset.sgk);try{localStorage.setItem(SGC,JSON.stringify([...S].slice(-300)))}catch(x){}});
 /* the page's sticky top bar height, so each person's name sticks just under it */
