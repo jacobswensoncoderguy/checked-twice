@@ -18,10 +18,21 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the page (React, one file)
+        working-directory: web
+        run: |
+          npm ci
+          npx vite build
       - name: Collect the site files
         run: |
           mkdir _site
-          cp index.html price.html ct.js supabase.js sw.js manifest.webmanifest _site/
+          cp price.html ct.js ct.css supabase.js sw.js manifest.webmanifest _site/
+          cp web/dist/index.html _site/index.html
           cp -r icons _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
