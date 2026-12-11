@@ -1022,7 +1022,9 @@ function place(){if(!card)return;const el=target(),pad=6;
 function go(n){if(n<0)return;if(n>=list.length)return close();i=n;const st=list[i],el=target();
  if(el)el.scrollIntoView({block:'center',behavior:window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
  card.innerHTML=`<div class="ctt-top"><span>Step ${i+1} of ${list.length}</span><button type="button" class="ctt-x" data-k="x">Skip tour</button></div><h2 id="cttH">${st.t}</h2><p>${st.p}</p><div class="ctt-dots" aria-hidden="true">${list.map((_,k)=>`<i class="${k<=i?'on':''}${k===i?' cur':''}"></i>`).join('')}</div><div class="ctt-row"><button type="button" class="ctt-b" data-k="b"${i?'':' disabled'}>Back</button><button type="button" class="ctt-n" data-k="n">${i===list.length-1?'Done':'Next'}</button></div>`;
- card.querySelector('[data-k="n"]').focus();setTimeout(place,350);place()}
+ card.querySelector('[data-k="n"]').focus();
+ /* Reviewer (Dec 11): the ring landed below the button when it was measured before the scroll and layout settled, so keep placing it for 1.5 s. */
+ const t0=Date.now(),me=i,lp=()=>{if(!card||i!==me)return;place();if(Date.now()-t0<1500)requestAnimationFrame(lp)};lp()}
 function start(){if(card)return;css();list=STEPS.filter(st=>!st.s||pick(st.s));ring=document.createElement('div');card=document.createElement('div');
  card.className='ctt-card';card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-labelledby','cttH');
  card.onclick=e=>{const k=e.target.closest('[data-k]');if(!k||k.disabled)return;const v=k.dataset.k;if(v==='x')close();else go(i+(v==='n'?1:-1))};
@@ -1525,7 +1527,7 @@ $('#main').addEventListener('submit',async e=>{const f=e.target;e.preventDefault
    catch(x){er.textContent='Couldn\'t read that screenshot. Type the price instead.'}btn.disabled=false;return}
   if(price==null){er.textContent='Type the price you found, like 24.99.';return}
   OPEN.delete('mp|'+c.id);mutate(s=>{s.items[c.id].found={price,store:g('store').slice(0,80),url,at:Date.now()}},'Price saved');return}
- if(f.dataset.form==='lp'){const what=g('what');if(!what){er.textContent='Say what you bought.';return}
+ if(f.dataset.form==='lp'){const what=g('what');if(!what){er.textContent='Say what you bought.';return}if(price===null){er.textContent='Add the price you paid. Type 0 if it was free.';return}
   const file=f.elements.rc?.files?.[0];let rc=!!S.items[c.id].got[c.key]?.rc;
   if(file){const btn=f.querySelector('button');btn.disabled=true;er.textContent='Saving photo…';try{await saveRc(c.id,c.key,await shrink(file));rc=true;er.textContent=''}catch(x){btn.disabled=false;er.textContent='Couldn\'t save that photo. Try a JPEG or PNG, or save without it.';return}}
   OPEN.delete('lp|'+c.id+'|'+c.key);delete PRE[c.id];
