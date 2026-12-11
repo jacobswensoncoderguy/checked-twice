@@ -244,7 +244,7 @@ function WishCard({ it, k, pm }) {
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
   </motion.div>
 }
-export const Tip = ({ label, children }) => <Popover><PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={label} className="border-0"><Info size={20} /></Button></PopoverTrigger><PopoverContent className="text-sm">{children}</PopoverContent></Popover>
+export const Tip = ({ label, children, className }) => <Popover><PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={label} className={cn('border-0', className)}><Info size={20} /></Button></PopoverTrigger><PopoverContent className="text-sm">{children}</PopoverContent></Popover>
 const SECTIP = { _shared: 'One present for two or more people, counted once. Use For on any present to pick people, then Shared or Each gets one.', _none: "Presents saved before a person was picked. Tap Pick who it's for on each one and it moves into that person's section and subtotal." }
 async function shareMine() { let ok = false; try { ok = await window.CT.invite() } catch (e) { }
   if (!ok) toast(`${window.CT.owner?.() || 'The list owner'} runs this list, so ask them to invite the people you'd like. Everyone already on it sees your wishes.`) }

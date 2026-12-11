@@ -64,7 +64,7 @@ export default function App() {
           <h1 className="text-[28px] font-extrabold">{fam ? "Boys' gift checklist" : 'Checked Twice'}</h1>
           {CT && ready && CT.listName?.() && <button type="button" data-ct="lists" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/15 px-3 text-sm font-semibold"><ListIcon size={16} />{CT.listName()}<ChevronDown size={14} /></button>}
           <span className="ml-auto" /><button type="button" data-share className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold"><Link2 size={17} />Share</button>
-          <Tip label="How this page works"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li></ul></Tip>
+          <Tip label="How this page works" className="text-white hover:bg-white/15"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li></ul></Tip>
         </div>
         <p className="csub mt-1 text-sm text-white/85">{fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'}</p>
         <div className="ctop"><div className="vtotal"><div className="mt-3 grid grid-cols-3 gap-2 text-center">
