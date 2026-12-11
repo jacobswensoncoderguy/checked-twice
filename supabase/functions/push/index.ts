@@ -2,6 +2,7 @@
 // action "key": the public key a browser needs to turn reminders on (made once and kept in private.app_settings).
 // action "run": sends whatever is due; only the hourly database job can start it (x-cron token).
 // action "test": the app's owner sends the reminder they would get now to their own devices.
+// Birthdays (Dec 11): one alert per person per birthday, from 31 days before, all year (private.bday_due).
 // Text uses people's names and counts only, never present names or prices, because lock screens get seen.
 // No secrets to add: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
@@ -39,6 +40,22 @@ export function message(d: Due): string {
   return lines[((d.days % lines.length) + lines.length) % lines.length];
 }
 
+type Bday = { n: string; days: number; date: string; turns: number | null; h: string; p: string; yr: number };
+type BDue = { endpoint: string; p256dh: string; auth: string; user: string; b: Bday[] };
+const when = (d: number) => d <= 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`;
+export function bdayTitle(b: Bday[]): string {
+  return b.length === 1 ? `${b[0].n}'s birthday is ${when(b[0].days)}` : `${b.length} birthdays coming up`;
+}
+export function bdayBody(b: Bday[]): string {
+  if (b.length === 1) {
+    const x = b[0];
+    return `${x.days <= 0 ? "It's" : "It's on"} ${x.date}${x.turns ? `, and ${x.n} turns ${x.turns}` : ""}. Plan their present in Checked Twice.`;
+  }
+  const l = b.slice(0, 3).map((x) => `${x.n} on ${x.date}`);
+  const more = b.length > 3 ? `, plus ${b.length - 3} more` : "";
+  return `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}${more}.`;
+}
+
 let server: webpush.ApplicationServer | null = null;
 let publicKey = "";
 async function keys() {
@@ -54,24 +71,40 @@ async function keys() {
   server = await webpush.ApplicationServer.new({ contactInformation: "https://jacobswensoncoderguy.github.io/checked-twice/", vapidKeys: pair });
 }
 
-async function send(list: Due[], test = false) {
+type Sub = { endpoint: string; p256dh: string; auth: string };
+// One push; returns "sent", "gone" (the browser dropped this subscription) or "failed".
+async function push1(d: Sub, title: string, body: string) {
+  try {
+    await server!.subscribe({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } })
+      .pushTextMessage(JSON.stringify({ title, body }), { ttl: 6 * 3600 });
+    return "sent";
+  } catch (e) {
+    const st = (e as webpush.PushMessageError)?.response?.status;
+    return st === 404 || st === 410 ? "gone" : "failed";
+  }
+}
+
+async function send(list: Due[], bdays: BDue[], test = false) {
   await keys();
-  const sent: string[] = [], gone: string[] = [];
-  let failed = 0;
+  const sent: string[] = [], gone = new Set<string>(), bdone = new Map<string, Bday & { u: string }>();
+  let failed = 0, bsent = 0;
   for (const d of list) {
     if (d.total && !d.open && !test) continue; // everything they added is bought: nothing to nudge
-    try {
-      await server!.subscribe({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } })
-        .pushTextMessage(JSON.stringify({ title: title(d), body: message(d) }), { ttl: 6 * 3600 });
-      sent.push(d.endpoint);
-    } catch (e) {
-      const st = (e as webpush.PushMessageError)?.response?.status;
-      if (st === 404 || st === 410) gone.push(d.endpoint); else failed++;
-    }
+    const r = await push1(d, title(d), message(d));
+    if (r === "sent") sent.push(d.endpoint); else if (r === "gone") gone.add(d.endpoint); else failed++;
   }
-  if (sent.length && !test) await call("sent", { endpoints: sent }); // a test doesn't push back the next real reminder
-  if (gone.length) await call("gone", { endpoints: gone });
-  return { sent: sent.length, gone: gone.length, failed };
+  for (const d of bdays) {
+    if (gone.has(d.endpoint) || !d.b.length) continue;
+    const r = await push1(d, bdayTitle(d.b), bdayBody(d.b));
+    if (r === "sent") { bsent++; for (const x of d.b) bdone.set(`${d.user}|${x.h}|${x.p}|${x.yr}`, { ...x, u: d.user }); }
+    else if (r === "gone") gone.add(d.endpoint); else failed++;
+  }
+  if (!test) { // a test doesn't push back the next real reminder or use up a birthday
+    if (sent.length) await call("sent", { endpoints: sent });
+    if (bdone.size) await call("bday_sent", { rows: [...bdone.values()].map((x) => ({ u: x.u, h: x.h, p: x.p, yr: x.yr })) });
+  }
+  if (gone.size) await call("gone", { endpoints: [...gone] });
+  return { sent: sent.length, birthdays: bsent, gone: gone.size, failed };
 }
 
 Deno.serve(async (req) => {
@@ -83,7 +116,7 @@ Deno.serve(async (req) => {
     if (action === "run") {
       const tok = (await call("keys"))?.push_cron;
       if (!tok || req.headers.get("x-cron") !== tok) return json({ error: "not allowed" }, 403);
-      return json(await send((await call("due")) as Due[]));
+      return json(await send((await call("due")) as Due[], (await call("bdays")) as BDue[]));
     }
     if (action === "test") {
       const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -95,7 +128,7 @@ Deno.serve(async (req) => {
       if (!ok) return json({ error: "not allowed" }, 403);
       const list = (await call("due", { user: uid })) as Due[];
       if (!list.length) return json({ sent: 0, none: true });
-      return json(await send(list, true));
+      return json(await send(list, (await call("bdays", { user: uid })) as BDue[], true));
     }
     return json({ error: "unknown action" }, 400);
   } catch (e) {

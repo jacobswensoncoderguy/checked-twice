@@ -13,7 +13,7 @@ import { jump } from './Nav'
 import { Board, Deck, Every, BuyFlow, AddSheet, BottomBar, ViewBar, presents, openSheet } from './Clean'
 import { useView, on } from './view'
 import { purgeFiles } from './services'
-import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank, bdOk, soonBdays } from './model'
+import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank, bdOk, soonBdays, nextBd } from './model'
 
 const FILTERS = [['', 'All'], ['star', 'Favorites'], ...TAGS]
 const W = 'mx-auto w-[min(760px,calc(100%-24px))]'
@@ -38,6 +38,9 @@ export default function App() {
   const [vm, setVm] = useState(false), [vq, setVq] = useState(false), [vw, setVw] = useState(false)
   useEffect(() => { document.documentElement.classList.toggle('vm', clean && vm) }, [clean, vm])
   useEffect(() => { if (ready) maybeWiz(!S.people.length && !live(S).length) }, [ready])
+  /* "Start a birthday list" from one of the shared pages lands here with #bl=Name&bd=MM-DD: open the new list, filled in. */
+  useEffect(() => { if (!ready || !CT?.newList || !/^#bl=/.test(location.hash)) return; const q = new URLSearchParams(location.hash.slice(1))
+    history.replaceState(null, '', location.pathname + location.search); const m = CT.newList({ name: (q.get('bl') || '').trim().slice(0, 40), bd: bdOk(q.get('bd')) ? q.get('bd') : '' }); if (m) hint(m) }, [ready])
   useEffect(() => { if (myP) setOpenSecs(o => ({ ...o, [myP]: 1 })) }, [myP])
   useEffect(() => { const f = () => tick(x => x + 1); addEventListener('ct-shop', f); return () => removeEventListener('ct-shop', f) }, [])
   const solo = it => myP && vf(it, pm).join() === myP
@@ -90,7 +93,7 @@ export default function App() {
       {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filt === k} onClick={() => { setFilt(k); if (k) setOpenSecs(Object.fromEntries(S.people.map(p => [p.id, 1]))) }} className={cn('min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold', filt === k ? 'border-pine bg-pine text-white' : 'border-line bg-card')}>{l}</button>)}</div></nav>}
     </>}
     <main id="main" data-busy={!ready || !!wz || undefined} className="pt-4"><fieldset disabled={ro} className="contents">
-      {!ro && <BdayNote S={S} openSec={openSec} />}
+      {!ro && <><BdayAsk S={S} myP={myP} CT={CT} /><BdayNote S={S} openSec={openSec} /></>}
       {!ro && !clean && <StartTiles onReview={() => jump('review', null, openSec)} />}
       {ro && <p className={cn(W, 'mb-3 rounded-xl border border-gold bg-gold/10 p-3')}><b>This list is archived.</b> You can look through it, but nothing can be changed. Its owner can bring it back from Your lists.</p>}
       {x && (xk.length || x.budget || x.date) && <p className={cn(W, 'mb-3 rounded-xl bg-card p-3')}><b>Gift exchange{xk.length ? ': ' + xk.join(' and ') : ''}</b>{x.budget ? ` · ${money(x.budget)} per gift` : ''}{x.date ? ' · ' + new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''}</p>}
@@ -146,9 +149,26 @@ function BdayNote({ S, openSec }) {
   const when = b => b.days === 0 ? 'today' : b.days === 1 ? 'tomorrow' : 'in ' + b.days + ' days'
   return <div className={cn(W, 'mb-3 flex flex-col gap-2')}>{l.map(b => <div key={b.p.id} role="status" className="flex items-center gap-2 rounded-xl border border-gold bg-gold/10 py-2 pl-3 pr-1">
     <Cake size={20} className="shrink-0 text-head" aria-hidden="true" />
-    <p className="min-w-0 flex-1 text-sm"><b>{b.p.name}{b.turns ? ' turns ' + b.turns + ' on' : "'s birthday is"} {b.date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}</b>, {when(b)}.{' '}
+    <p className="min-w-0 flex-1 text-sm"><b>{b.p.name}{b.turns ? ' turns ' + b.turns + ' on' : "'s birthday is"} {bdOn(b)}</b>, {when(b)}.{' '}
       <button type="button" className="font-semibold text-pine underline" onClick={() => jump('sec-' + b.p.id, b.p.id, openSec)}>See {b.p.name}'s list</button></p>
     <Button variant="ghost" size="icon" className="border-0" aria-label={'Dismiss ' + b.p.name + "'s birthday reminder"} onClick={() => close(b)}><X size={18} /></Button></div>)}</div>
+}
+/* Birthday list (Jake, Dec 11): once someone has a birthday, ask once whether to start a birthday list for them.
+   Yes opens a new list already filled in for them: here on the site, and on the two shared pages by opening the site
+   (the details ride in the # part of the link, which never reaches a server). Not now stops asking about that person. */
+const SITE = 'https://jacobswensoncoderguy.github.io/checked-twice/'
+const bdOn = b => b.date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
+function BdayAsk({ S, myP, CT }) {
+  const p = S.people.find(x => bdOk(x.bd) && !x.bl && x.id !== myP); if (!p) return null
+  const mark = v => mutate(s => { const x = s.people.find(x => x.id === p.id); if (x) x.bl = v }, '', false)
+  const yes = e => { if (!CT) return mark('y'); e.preventDefault(); const m = CT.newList({ name: p.name, bd: p.bd }); if (m) hint(m); else mark('y') }
+  const cls = 'inline-flex min-h-9 items-center rounded-full bg-pine px-3 text-sm font-semibold text-white'
+  return <div role="status" className={cn(W, 'mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-gold bg-gold/10 py-2 pl-3 pr-2')}>
+    <Cake size={20} className="shrink-0 text-head" aria-hidden="true" />
+    <p className="min-w-0 flex-1 text-sm"><b>{p.name}'s birthday is {bdOn(nextBd(p.bd))}.</b> Start a birthday list?</p>
+    <span className="flex gap-2">{CT ? <button type="button" className={cls} onClick={yes}>Start a birthday list</button>
+      : <a className={cls} href={SITE + '#bl=' + encodeURIComponent(p.name) + '&bd=' + p.bd} target="_blank" rel="noopener" onClick={yes}>Start a birthday list</a>}
+      <Button size="sm" variant="ghost" onClick={() => mark('n')}>Not now</Button></span></div>
 }
 function PersonDlg({ pid, S, close }) {
   const p = pid ? S.people.find(x => x.id === pid) : null, z = p?.sizes || {}, [e, setE] = useState('')

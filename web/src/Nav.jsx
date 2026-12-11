@@ -12,7 +12,8 @@ const W = 'mx-auto w-[min(760px,calc(100%-24px))]', smooth = () => matchMedia('(
 export const secName = (s, pm, myP) => s === myP ? 'My wishes' : s === '_shared' ? 'Shared presents' : s === '_none' ? 'Assign to a person' : pm[s]?.name || 'Someone'
 /* Open the section (and its folds), then scroll to it; an item gets a short highlight. */
 export function jump(id, sec, openSec, r) { if (window.ctClean?.(id)) return; if (sec) { openSec(sec); reveal(sec, r) }
-  setTimeout(() => { const el = document.getElementById(id); if (!el) return; el.scrollIntoView({ behavior: smooth(), block: 'start' }); if (id.startsWith('it-')) { el.classList.add('ring-2', 'ring-gold'); setTimeout(() => el.classList.remove('ring-2', 'ring-gold'), 2500) } }, 250) }
+  /* 350ms: the folds have opened and a phone's keyboard has closed, so the page has stopped moving */
+  setTimeout(() => { const el = document.getElementById(id); if (!el) return; el.scrollIntoView({ behavior: smooth(), block: id.startsWith('it-') ? 'center' : 'start' }); if (id.startsWith('it-')) { el.classList.add('ring-2', 'ring-gold'); setTimeout(() => el.classList.remove('ring-2', 'ring-gold'), 2500) } }, 350) }
 
 export function SearchBar({ S, openSec, def }) {
   const [t, setT] = useState(''), [hi, setHi] = useState(-1), [show, setShow] = useState(false), pm = PM(S), q = norm(t), words = q.split(' ')
@@ -21,14 +22,16 @@ export function SearchBar({ S, openSec, def }) {
     for (const { it, key } of allRows(S, pm)) { const g = it.got[key], hay = ' ' + norm([it.name, it.brand, it.color, it.store, g?.what].join(' '))
       if (words.every(w => hay.includes(' ' + w))) { const f = vf(it, pm), sec = key !== '_' ? key : f.length === 1 ? f[0] : f.length > 1 ? '_shared' : '_none'; hits.push({ l: g?.what || it.name, s: secName(sec, pm) + (g ? ' · bought' : ''), go: () => jump(`it-${it.id}-${key}`, sec, openSec, { it, key }) }) } } }
   const H = hits.slice(0, 12), go = i => { const h = H[i]; if (!h) return; setShow(false); document.activeElement?.blur(); h.go() }
-  return <div className={cn(W, 'relative mt-3')} role="search" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setShow(false) }}>
+  /* Dec 11 (Jake, iPhone): tapping a suggestion did nothing. iPhone doesn't focus a tapped button, so the box lost focus to nothing
+     and the list closed before the tap landed. Now a press on the list keeps focus in the box, and losing focus closes the list a beat later. */
+  return <div className={cn(W, 'relative mt-3')} role="search" onBlur={e => { const box = e.currentTarget; if (!box.contains(e.relatedTarget)) setTimeout(() => { if (!box.contains(document.activeElement)) setShow(false) }, 250) }}>
     <div className="flex gap-2"><label className="relative flex-1"><Search size={18} className="absolute left-3 top-3 text-mute" />
       <input id="q" type="search" value={t} placeholder="Jump to a present or person" aria-label="Jump to a present or person" autoComplete="off" aria-controls="qres"
         onChange={e => { setT(e.target.value); setHi(-1); setShow(true) }} onFocus={() => setShow(true)}
         onKeyDown={e => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && H.length) { e.preventDefault(); setHi(h => (h + (e.key === 'ArrowDown' ? 1 : -1) + H.length) % H.length) } else if (e.key === 'Enter') { e.preventDefault(); go(hi < 0 ? 0 : hi) } else if (e.key === 'Escape') { setT(''); setShow(false) } }}
         className="min-h-11 w-full rounded-full border border-line bg-card pl-9 pr-3 text-base" /></label>
       <Button id="qadd" size="default" onClick={() => openAdd(def)}><Plus size={18} />Add</Button></div>
-    {show && q && <ul id="qres" className="absolute inset-x-0 top-12 z-20 max-h-80 overflow-y-auto rounded-xl border border-line bg-bg p-1 shadow-xl">
+    {show && q && <ul id="qres" onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} className="absolute inset-x-0 top-12 z-20 max-h-80 overflow-y-auto rounded-xl border border-line bg-bg p-1 shadow-xl">
       {H.length ? H.map((h, i) => <li key={i}><button type="button" onClick={() => go(i)} className={cn('flex w-full flex-col rounded-lg px-3 py-2 text-left', i === hi && 'bg-card')}><span className="font-semibold">{h.l}</span><small className="text-mute">{h.s}</small></button></li>)
         : <li className="px-3 py-2 text-mute">No present or person matches.</li>}</ul>}
   </div>

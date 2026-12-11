@@ -265,8 +265,10 @@ const invMsg=(name,link)=>`Join our list "${name}" on Checked Twice. Open this l
 /* ---------- set up a new list (Jake, Dec 9): Family or Friends, its name, who's on it,
    an optional gift exchange, then one invite per person. Nothing is sent from here: each
    invite opens the phone's own Messages, Mail or share sheet. ---------- */
-function setupList(first){return new Promise(done=>{
+/* Dec 11 (Jake): "Start a birthday list?" opens this already filled in: a Family list named for them, with them on it as a Child and their birthday kept. */
+function setupList(first,bl){return new Promise(done=>{
  const W={st:1,lk:'',name:'',me:'',rows:[{name:'',to:'',k:'child'}],ex:{ss:false,we:false,budget:'',date:''}};
+ if(bl&&bl.name)Object.assign(W,{st:2,lk:'family',name:(bl.name+"'s birthday").slice(0,60),me:cache.people.find(p=>p.member===USER.id)?.name||'',rows:[{name:bl.name.slice(0,40),to:'',k:'child',bd:bl.bd}]});
  const s=sheet('',first);
  const draw=()=>{const fam=W.lk!=='friends',who=r=>esc(r.name||'this person');let h=`<p class="m">Step ${W.st} of 4</p>`;
   if(W.st===1)h+=`<h2 id="cthT">${first?'Welcome to Checked Twice. ':''}Who's this list for?</h2><div class="wopts"><button type="button" class="tile" data-k="family"><b>A family</b><span>Parents and children. Parents see every present. Children see everyone's wishes and only the presents they add.</span></button><button type="button" class="tile" data-k="friends"><b>A group of friends</b><span>Everyone is equal, with no parents or children. You each see everyone's wishes and only the presents you add.</span></button></div>`;
@@ -309,7 +311,7 @@ function setupList(first){return new Promise(done=>{
   if(error){b.disabled=false;err(/open lists|10/i.test(error.message||'')?'You have 10 open lists. Archive one to start another.':'Couldn\'t make the list. Try again.');return}
   const grp=W.lk==='friends'?'friends':'family',id=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   const rows=W.rows.filter(r=>r.name.trim()).map(r=>({...r,pid:id()}));
-  const pe=await sb.from('people').insert([{household_id:hid,id:id(),data:{name:W.me.trim().slice(0,40),grp,member:USER.id,ord:0}},...rows.map((r,i)=>({household_id:hid,id:r.pid,data:{name:r.name.trim().slice(0,40),grp,ord:i+1}}))]);
+  const pe=await sb.from('people').insert([{household_id:hid,id:id(),data:{name:W.me.trim().slice(0,40),grp,member:USER.id,ord:0}},...rows.map((r,i)=>({household_id:hid,id:r.pid,data:{name:r.name.trim().slice(0,40),grp,ord:i+1,...(/^(\d{4}-)?\d\d-\d\d$/.test(r.bd||'')?{bd:r.bd,bl:'y'}:{})}}))]);
   const bud=parseFloat(String(W.ex.budget).replace(/[^0-9.]/g,'')),ex=W.ex.ss||W.ex.we||bud>0||W.ex.date?{ss:!!W.ex.ss,we:!!W.ex.we,budget:bud>0?Math.round(bud*100)/100:null,date:/^\d{4}-\d{2}-\d{2}$/.test(W.ex.date)?W.ex.date:null}:null;
   const xe=ex?(await sb.from('households').update({profile:{v:2,tax:null,exchange:ex}}).eq('id',hid)).error:null;
   /* Dec 9 review: an invite is made only when you tap Text, Email or Share for that person, so a child with no phone, or anyone you never send to, has no open invite. */
@@ -436,6 +438,7 @@ window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,
     so only whoever may change that copy (its buyer, or a parent) may add it. No copy yet means this person's own mark is still saving. Anything else keeps it on the present itself. '' = can't. */
  photoSpot:id=>{const d=cache.items.get(id);if(!d||id.startsWith(WP))return'';if(!wishy(d))return id;const c=cache.items.get(WP+id);return !c||c.mine||isPar()?WP+id:''},
  listName:()=>cur().name||'',
+ newList:bl=>{if(HH.filter(h=>!h.arch).length>=10)return 'You have 10 open lists. Archive one to start another.';setupList(false,bl);return ''},
  /* Dec 9 review: the gift exchange setup saves (Secret Santa, White Elephant, budget, date), for the page to show. */
  exchange:()=>{const x=cache.ex;return x&&typeof x==='object'?{ss:x.ss===true,we:x.we===true,budget:typeof x.budget==='number'&&x.budget>0?x.budget:null,date:typeof x.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:null}:null},
  kid:()=>{const h=cur();return h.lk==='family'&&h.me==='child'},
@@ -474,7 +477,7 @@ async function pushOn(){const fail='Couldn\'t turn reminders on. Try again.';
  const j=s.toJSON(),{data}=await sb.rpc('push_on',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone});return data?'':fail}
 async function pushOff(){const s=await pushSub().catch(()=>null);await sb.rpc('push_off',{p_endpoint:s?s.endpoint:null});if(s)await s.unsubscribe().catch(()=>{})}
 async function pushIsOn(){const s=await pushSub().catch(()=>null);if(!s)return false;const {data}=await sb.rpc('push_is_on',{p_endpoint:s.endpoint});return !!data}
-const PUSH_TXT='A fun nudge every few days until Christmas Eve about presents you still need to add or check off. It never shows what the presents are.';
+const PUSH_TXT='A fun nudge every few days until Christmas Eve about presents you still need to add or check off, and a heads-up a month before each birthday on your lists. It never shows what the presents are.';
 /* The Reminders part of Household: fills itself in once it knows whether this phone can get them. */
 async function pushRow(el){if(!el)return;
  if(!pushOK()||isIOS()&&!installed()){el.innerHTML=`<p class="m">${isIOS()?'To get reminders on an iPhone, add Checked Twice to your Home Screen first, open it from there and turn them on here.':'This browser can\'t show reminders.'}</p>${isIOS()?'<div class="shr"><span></span><span></span><button type="button" id="ctAdd">Show me how</button></div>':''}`;const ab=el.querySelector('#ctAdd');if(ab)ab.onclick=setupStart;return}

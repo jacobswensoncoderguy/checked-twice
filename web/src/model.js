@@ -13,17 +13,18 @@ const DOM = /^(?=.{3,60}$)[a-z0-9-]+(\.[a-z0-9-]+)+$/i
 const uu = v => typeof v === 'string' && UUIDRE.test(v)
 /* birthday (Dec 11): MM-DD, or YYYY-MM-DD when the year is known */
 export const bdOk = v => typeof v === 'string' && /^(\d{4}-)?(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v)
+/* a birthday's next date on or after today, { days, date, turns }; Feb 29 falls on Feb 28 in other years */
+export function nextBd(bd, now = new Date()) {
+  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), [m, d] = bd.slice(-5).split('-').map(Number), yr = bd.length > 5 ? +bd.slice(0, 4) : 0
+  const on = y => { const x = new Date(y, m - 1, d); return x.getMonth() === m - 1 ? x : new Date(y, m, 0) }
+  let at = on(t0.getFullYear()); if (at < t0) at = on(t0.getFullYear() + 1)
+  return { days: Math.round((at - t0) / 864e5), date: at, turns: yr && at.getFullYear() - yr > 0 ? at.getFullYear() - yr : 0 } }
 /* birthdays 0 to 31 days away, soonest first: { p, days, date, turns } */
-export function soonBdays(S, now = new Date()) {
-  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), out = []
-  for (const p of S.people) { if (!bdOk(p.bd)) continue; const [m, d] = p.bd.slice(-5).split('-').map(Number), yr = p.bd.length > 5 ? +p.bd.slice(0, 4) : 0
-    let at = new Date(t0.getFullYear(), m - 1, d); if (at < t0) at = new Date(t0.getFullYear() + 1, m - 1, d)
-    const days = Math.round((at - t0) / 864e5); if (days <= 31) out.push({ p, days, date: at, turns: yr && at.getFullYear() - yr > 0 ? at.getFullYear() - yr : 0 }) }
-  return out.sort((a, b) => a.days - b.days) }
+export const soonBdays = (S, now) => S.people.filter(p => bdOk(p.bd)).map(p => ({ p, ...nextBd(p.bd, now) })).filter(b => b.days <= 31).sort((a, b) => a.days - b.days)
 export const fixP = p => p && typeof p === 'object' && typeof p.id === 'string' && typeof p.name === 'string' ? {
   id: p.id.slice(0, 40), name: p.name.slice(0, 40), age: str(p.age, 12), note: str(p.note, 400),
   sizes: { shirt: str(p.sizes?.shirt, 20), pants: str(p.sizes?.pants, 20), shoe: str(p.sizes?.shoe, 20), other: str(p.sizes?.other, 60) },
-  grp: GRPS.includes(p.grp) ? p.grp : 'family', pv: p.pv === true, ...(bdOk(p.bd) ? { bd: p.bd } : {}),
+  grp: GRPS.includes(p.grp) ? p.grp : 'family', pv: p.pv === true, ...(bdOk(p.bd) ? { bd: p.bd } : {}), ...(p.bl === 'y' || p.bl === 'n' ? { bl: p.bl } : {}),
   ...(fnum(p.lim) != null ? { lim: fnum(p.lim) } : {}), ...(uu(p.by) ? { by: p.by } : {}), ...(uu(p.member) ? { member: p.member } : {}),
   ...(Array.isArray(p.hf) && p.hf.some(uu) ? { hf: p.hf.filter(uu).slice(0, 20) } : {})
 } : null
