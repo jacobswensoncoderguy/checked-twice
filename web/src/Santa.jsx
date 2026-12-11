@@ -69,8 +69,9 @@ export function SantaBar({ S, myP, ss, list }) { const d = useDraw(S); useEffect
   return <div className={cn(W, 'mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-gold/60 bg-card p-3')}>
     <Gift size={20} className="shrink-0 text-cran" aria-hidden="true" />
     <span className="min-w-40 flex-1"><b>Secret Santa draw</b> · {all ? 'everyone has drawn' : `${d.drawn.length} of ${d.ids.length} have drawn`}</span>
-    <Button size="sm" onClick={() => openSS('draw', mine)}>{mine || all ? 'See my name' : 'Draw a name'}</Button>
-    {mine && d.ids.some(id => id !== myP && mayFor(S, id)) && <Button size="sm" variant="ghost" onClick={() => openSS('draw')}>Pass the phone</Button>}</div> }
+    <span className="flex gap-2">{/* the two buttons wrap together, never one alone on a row */}
+      <Button size="sm" onClick={() => openSS('draw', mine)}>{mine || all ? 'See my name' : 'Draw a name'}</Button>
+      {mine && d.ids.some(id => id !== myP && mayFor(S, id)) && <Button size="sm" variant="ghost" onClick={() => openSS('draw')}>Pass the phone</Button>}</span></div> }
 
 export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setSt] = useState({}), still = useReducedMotion()
   const close = () => { dlg = null; setSt({}); emit() }, err = m => setSt(s => ({ ...s, busy: false, err: m }))
