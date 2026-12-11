@@ -16,20 +16,20 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); DP = e; bump(
 const body = C.text + ' ' + C.url, canNative = () => { try { return !!(navigator.share && (!navigator.canShare || navigator.canShare({ title: C.title, text: C.text, url: C.url }))) } catch (e) { return false } }
 const native = async () => { try { await navigator.share({ title: C.title, text: C.text, url: C.url }); return 'ok' } catch (e) { return e?.name === 'AbortError' ? 'cancel' : 'fail' } }
 
-/* Gift List: carry a signed-out list from Safari or Chrome to the Home Screen app, which has its own storage (Jake, Dec 11) */
+/* Gift List and Boys' list: carry a signed-out list from Safari or Chrome to the Home Screen app, which has its own storage (Jake, Dec 11) */
 export function Carry({ onDone }) {
   const { mode, why, S } = useApp(), [show, setShow] = useState(''), [txt, setTxt] = useState('')
-  if (M !== 'artifact') return null
+  if (SITE) return null
   if (!solo) {
     if (mode !== 'local' || why === 'chosen' || !S.people.length) return null
     const copy = async () => { const c = listCode(); try { await navigator.clipboard.writeText(c); toast('List copied. Now add the Home Screen icon, open it and tap Paste my list.') } catch (e) { setShow(c) } }
-    return <div className="mt-2 rounded-lg border border-gold p-2 text-sm"><b>Moving to the Home Screen app?</b> It keeps its own storage, so bring your list along: tap <b>Copy my list</b> here, add the icon, open it, then tap <b>Paste my list</b> there.
+    return <div className="mt-2 rounded-lg border border-gold p-2 text-sm"><b>Moving to the Home Screen app?</b> It keeps its own storage, so bring your list along: tap <b>Copy my list</b> here, add the icon, open it, then tap <b>Paste my list</b> there. Photos stay in this browser.
       <div className="mt-2"><Button size="sm" onClick={copy}>Copy my list</Button></div>
       {show && <><p className="mt-2">Copying is blocked here. Press and hold the box, tap Select All, then Copy.</p><textarea readOnly value={show} onFocus={e => e.target.select()} className="mt-1 h-20 w-full rounded border border-line p-1 text-xs" /></>}</div>
   }
-  const add = async t => { const r = takeCode(t); if (r == null) return toast("That isn't a copied list. In Safari or Chrome, open Checked Twice, tap Share, then Copy my list.", false, true); setTxt(''); onDone?.(); toast(r === 'nothing new' ? 'Everything in that list is already here.' : 'Added ' + r + ' from your browser.') }
+  const add = async t => { const r = takeCode(t); if (r == null) return toast("That isn't a copied list. In Safari or Chrome, open this list, tap Share, then Copy my list.", false, true); setTxt(''); onDone?.(); toast(r === 'nothing new' ? 'Everything in that list is already here.' : 'Added ' + r + ' from your browser.') }
   const paste = async () => { try { const t = await navigator.clipboard.readText(); if (t) return add(t) } catch (e) { } toast('Press and hold the box below, tap Paste, then tap Add my list.') }
-  return <div className="mt-2 rounded-lg border border-gold p-2 text-sm"><b>Started your list in Safari or Chrome?</b> Open it there, tap <b>Share</b>, then <b>Copy my list</b>. Come back here and tap <b>Paste my list</b>.
+  return <div className="mt-2 rounded-lg border border-gold p-2 text-sm"><b>Started your list in Safari or Chrome?</b> Open it there, tap <b>Share</b>, then <b>Copy my list</b>. Come back here and tap <b>Paste my list</b>. People, presents and prices come over; photos stay in the browser.
     <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" onClick={paste}>Paste my list</Button></div>
     <textarea value={txt} onChange={e => setTxt(e.target.value)} placeholder="Or paste it here" aria-label="Paste your copied list here" className="mt-2 h-14 w-full rounded border border-line p-1 text-xs" />
     {txt && <Button size="sm" className="mt-1" onClick={() => add(txt)}>Add my list</Button>}</div>
