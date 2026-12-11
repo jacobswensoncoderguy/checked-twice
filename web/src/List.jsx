@@ -210,8 +210,8 @@ export function Card({ it, k, S, pm, sec }) {
 /* A completed purchase: one line, switch on; turning it off asks, then moves it back with Undo. */
 export function Mini({ it, k, S, pm }) {
   const g = it.got[k], nm = g.what || it.name
-  const sw = () => ask({ title: 'Move back to To buy?', body: nm + ' leaves Completed purchases and goes back on the to-buy list.', yes: 'Move back' })
-    .then(ok => ok && mutate(s => { delete s.items[it.id]?.got[k] }, 'Back on the to-buy list: ' + nm))
+  const sw = () => ask({ title: "Move back to Haven't Bought Yet?", body: nm + " leaves Completed purchases and goes back under Haven't Bought Yet.", yes: 'Move back' })
+    .then(ok => ok && mutate(s => { delete s.items[it.id]?.got[k] }, nm + " is back under Haven't Bought Yet"))
   return <motion.div layout="position" id={`it-${it.id}-${k}`} className="vgot relative mb-1.5 flex flex-col rounded-xl border border-line bg-mini py-1.5 pl-2.5 pr-11">
     <div className="flex min-w-0 items-center gap-2"><Switch checked onCheckedChange={sw} aria-label={'Bought: ' + nm} label="" className="min-h-8 gap-0" /><Thumb it={it} className="order-last m-0 [&_img]:size-10" />
       <Opener className="min-w-0 flex-1" k={'mr|' + it.id + '|' + k} label={<span className="flex min-w-0 items-baseline gap-2 text-ink"><b className="truncate">{nm}</b>{g.store && <span className="vstore truncate text-xs text-mute">{g.store}</span>}<span className="vprice ml-auto font-bold tabular-nums">{money(paid(it, k))}</span></span>}>{done => <div className="flex flex-col gap-2">
@@ -237,7 +237,7 @@ function AddForm({ sec, pm, S, mine }) {
       <Field label="Present" className="col-span-full"><Input name="name" maxLength={140} autoComplete="off" autoFocus /></Field>
       <Field label="Price ($)"><Input name="price" inputMode="decimal" placeholder="0.00" autoComplete="off" /></Field>
       <Field label="Store"><Input name="store" maxLength={80} autoComplete="off" /></Field>
-      <Field label="Status"><select name="status" className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal"><option value="will">Still to buy</option><option value="bought">Already bought</option></select></Field>
+      <Field label="Status"><select name="status" className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal"><option value="will">Haven't bought yet</option><option value="bought">Already bought</option></select></Field>
       <Field label="Link (optional)" className="col-span-full"><Input name="url" type="url" inputMode="url" placeholder="https://" autoComplete="off" /></Field>
       <TagSet />
       <div className="col-span-full flex items-center gap-2"><Button type="submit">Add present</Button><Err e={e} /></div>

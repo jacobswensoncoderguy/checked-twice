@@ -266,6 +266,10 @@ const invMsg=(name,link)=>`Join our list "${name}" on Checked Twice. Open this l
    an optional gift exchange, then one invite per person. Nothing is sent from here: each
    invite opens the phone's own Messages, Mail or share sheet. ---------- */
 /* Dec 11 (Jake): "Start a birthday list?" opens this already filled in: a Family list named for them, with them on it as a Child and their birthday kept. */
+/* Birthday on step 3 rows (Dec 11 review): month and day, year if known, like the app's own Birthday field. r.bp keeps a half-picked date while they choose. */
+const MON3=['January','February','March','April','May','June','July','August','September','October','November','December'],two=n=>String(n).padStart(2,'0');
+function bdParts(bd){const v=/^(\d{4}-)?\d\d-\d\d$/.test(bd||'')?bd:'';return{by:v.length>5?v.slice(0,4):'',bm:v.slice(-5,-3),bdd:v.slice(-2)}}
+function bdSel(r,w){const b=r.bp||bdParts(r.bd);return `<span class="bdr"><select data-s="bm" aria-label="Birthday month for ${w}"><option value="">Birthday month</option>${MON3.map((l,i)=>`<option value="${two(i+1)}"${b.bm===two(i+1)?' selected':''}>${l}</option>`).join('')}</select><select data-s="bdd" aria-label="Birthday day for ${w}"><option value="">Day</option>${Array.from({length:31},(_,i)=>`<option value="${two(i+1)}"${b.bdd===two(i+1)?' selected':''}>${i+1}</option>`).join('')}</select><input data-s="by" inputmode="numeric" maxlength="4" value="${esc(b.by)}" placeholder="Year" aria-label="Birth year for ${w}, optional" autocomplete="off"></span>`}
 function setupList(first,bl){return new Promise(done=>{
  const W={st:1,lk:'',name:'',me:'',rows:[{name:'',to:'',k:'child'}],ex:{ss:false,we:false,budget:'',date:''}};
  if(bl&&bl.name)Object.assign(W,{st:2,lk:'family',name:(bl.name+"'s birthday").slice(0,60),me:cache.people.find(p=>p.member===USER.id)?.name||'',rows:[{name:bl.name.slice(0,40),to:'',k:'child',bd:bl.bd}]});
@@ -275,7 +279,7 @@ function setupList(first,bl){return new Promise(done=>{
   if(W.st===2)h+=`<h2 id="cthT">Name this list</h2><form id="stF" class="ctrow"><input id="stN" data-s="name" maxlength="60" value="${esc(W.name)}" placeholder="e.g. Xmas 2026, New Year 2026, Anniversary 2027" aria-label="List name" autocomplete="off"></form>`;
   if(W.st===3)h+=`<h2 id="cthT">Who's on it?</h2><p class="m">Add each person with their mobile number or email. Each one gets their own invite link.${fam?' Parents see everything. Children see only their own.':''}</p>
    <div class="strow"><input data-s="me" maxlength="40" value="${esc(W.me)}" placeholder="Your name" aria-label="Your name" autocomplete="given-name"><span class="m">You, ${fam?'Parent':'owner'}</span></div>
-   ${W.rows.map((r,i)=>`<div class="strow" data-i="${i}"><input data-s="rn" maxlength="40" value="${esc(r.name)}" placeholder="Name" aria-label="Name" autocomplete="off"><input data-s="to" maxlength="200" value="${esc(r.to)}" placeholder="Mobile or email" aria-label="Mobile number or email for ${who(r)}" autocomplete="off">${fam?`<select data-s="k" aria-label="Role for ${who(r)}"><option value="child"${r.k==='child'?' selected':''}>Child (sees only their own)</option><option value="parent"${r.k==='parent'?' selected':''}>Parent (sees everything)</option></select>`:''}<button type="button" class="lnk" data-s="rm" aria-label="Remove ${who(r)}">Remove</button></div>`).join('')}
+   ${W.rows.map((r,i)=>`<div class="strow" data-i="${i}"><input data-s="rn" maxlength="40" value="${esc(r.name)}" placeholder="Name" aria-label="Name" autocomplete="off"><input data-s="to" maxlength="200" value="${esc(r.to)}" placeholder="Mobile or email" aria-label="Mobile number or email for ${who(r)}" autocomplete="off">${fam?`<select data-s="k" aria-label="Role for ${who(r)}"><option value="child"${r.k==='child'?' selected':''}>Child (sees only their own)</option><option value="parent"${r.k==='parent'?' selected':''}>Parent (sees everything)</option></select>`:''}${bdSel(r,who(r))}<button type="button" class="lnk" data-s="rm" aria-label="Remove ${who(r)}">Remove</button></div>`).join('')}
    <p><button type="button" class="lnk" data-s="add">+ Add another person</button></p>`;
   if(W.st===4)h+=`<h2 id="cthT">Gift exchange (optional)</h2><p class="m">Everyone on the list sees these. Skip this if you're not doing one.</p>
    <label class="stck"><input type="checkbox" data-s="ss"${W.ex.ss?' checked':''}> Secret Santa</label><label class="stck"><input type="checkbox" data-s="we"${W.ex.we?' checked':''}> White Elephant</label>
@@ -286,7 +290,7 @@ function setupList(first,bl){return new Promise(done=>{
  const err=t=>{s.querySelector('#stE').textContent=t};
  const shp=s.querySelector('.shp');
  shp.oninput=e=>{const t=e.target,k=t.dataset.s,r=W.rows[+t.closest('[data-i]')?.dataset.i];
-  if(k==='name')W.name=t.value;else if(k==='me')W.me=t.value;else if(k==='rn')r.name=t.value;else if(k==='to')r.to=t.value;else if(k==='k')r.k=t.value;
+  if(k==='name')W.name=t.value;else if(k==='me')W.me=t.value;else if(k==='rn')r.name=t.value;else if(k==='to')r.to=t.value;else if(k==='k')r.k=t.value;else if(k==='bm'||k==='bdd'||k==='by'){const b=r.bp||bdParts(r.bd);b[k]=t.value.trim();r.bd=b.bm&&b.bdd?(/^\d{4}$/.test(b.by)?b.by+'-':'')+b.bm+'-'+b.bdd:'';r.bp=b}
   else if(k==='ss'||k==='we')W.ex[k]=t.checked;else if(k==='budget'||k==='date')W.ex[k]=t.value};
  shp.onchange=shp.oninput;
  shp.onsubmit=e=>{e.preventDefault();next()};

@@ -45,8 +45,8 @@ const every = xs => xs.filter(x => !x.got).concat(xs.filter(x => x.got))
 let buyRes = null
 export const buyIt = (it, k, pre) => new Promise(res => { buyRes?.(false); buyRes = res; set({ buy: { id: it.id, k, pre: pre || null, step: 1 } }) })
 const endBuy = v => { const r = buyRes; buyRes = null; set({ buy: null }); r?.(v) }
-const unbuyIt = (it, k, nm) => ask({ title: 'Move back to To buy?', body: nm + ' leaves Completed purchases and goes back on the to-buy list.', yes: 'Move back' })
-  .then(ok => { if (ok) mutate(s => { delete s.items[it.id]?.got[k] }, 'Back on the to-buy list: ' + nm); return ok })
+const unbuyIt = (it, k, nm) => ask({ title: "Move back to Haven't Bought Yet?", body: nm + " leaves Completed purchases and goes back under Haven't Bought Yet.", yes: 'Move back' })
+  .then(ok => { if (ok) mutate(s => { delete s.items[it.id]?.got[k] }, nm + " is back under Haven't Bought Yet"); return ok })
 const tagIt = (it, m) => mutate(s => { const x = s.items[it.id]; if (!x) return; if (m === 'star') x.star = !x.star; else x.tags = x.tags.includes(m) ? x.tags.filter(t => t !== m) : TAGS.map(t => t[0]).filter(t => t === m || x.tags.includes(t)) })
 
 const Marks = ({ x }) => x.tg.length ? <span className="cmk">{MKS.filter(m => x.tg.includes(m[0])).map(([k, l]) => k === 'star' ? <i key={k} className="m-star"><Star /><span className="csr">{l}</span></i> : <i key={k} className={'m-' + k}>{l}</i>)}</span> : null
@@ -125,7 +125,7 @@ export function Deck() {
   const act = async a => {
     if (a === 'later') { if (nx) set({ cur: nx.k }); else step(1); return setMsg(null) }
     if (a === 'buy') { if (await buyIt(x.it, x.key)) { setMsg('Wrapped: ' + x.name); if (nx) set({ cur: nx.k }) } return }
-    if (a === 'unbuy') { if (await unbuyIt(x.it, x.key, x.name)) setMsg('Back on the to-buy list: ' + x.name) } }
+    if (a === 'unbuy') { if (await unbuyIt(x.it, x.key, x.name)) setMsg(x.name + " is back under Haven't Bought Yet") } }
   const ln = [x.sub && <p key="s" className="cdl">{x.sub}</p>, x.size && <p key="z" className="cdl vsize">Size {x.size}</p>,
     x.store && <p key="t" className="cdl vstore">{x.url ? <a className="vlink-a" href={x.url} target="_blank" rel="noopener">{x.store}</a> : x.store}</p>, x.note && <p key="n" className="cdl vnote">{x.note}</p>]
   return <div className="cdk" role="dialog" aria-modal="true" aria-label="One present at a time" onKeyDown={e => { if (e.key === 'Escape') close(); else if (!e.target.matches('input')) { if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1) } }}>
