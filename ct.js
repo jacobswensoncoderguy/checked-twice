@@ -489,6 +489,8 @@ window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,
   if(hh.arch)return{h:'Archived list: '+n,m:'Kept for review. Nothing on it can be changed. Its owner can bring it back from Your lists.'};
   return{h:(hh.lk==='friends'?'Friends list: ':'Family list: ')+n,m:hh.lk==='friends'?'Saved online. Everyone on this list is equal: you each see everyone\'s wishes and only the presents you add.':hh.me==='child'?'Saved online. You see everyone\'s wishes and the presents you add. Parents on this list see your presents too.':'Saved online, so it\'s on any device you sign in on. Parents see everything on this list, except anything another parent hid from them or marked Only for my eyes, and presents other people add for them.'}},
  list:()=>{const h=cur();return{kind:h.lk,me:h.me,archived:h.arch,runs:runs()}},
+ /* Feedback bubble (Dec 11): add one row; nobody can read the table from the page. */
+ feedback:async f=>{const {error}=await sb.from('feedback').insert({household:HID||null,name:f.name||null,kind:f.kind,body:f.body,page:f.page,version:f.version,shot:f.shot||null});if(error)throw errOf(error)},
  /* My wishes (Dec 9): add the entry linked to this account when the list has none, and invite people to the list. */
  addMe:async name=>{const n=String(name||'').trim().slice(0,40);if(!n)throw Object.assign(new Error('name'),{code:'failed'});
   const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);

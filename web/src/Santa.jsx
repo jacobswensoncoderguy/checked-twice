@@ -4,7 +4,7 @@
 import { useState, useEffect, useSyncExternalStore } from 'react'
 import { useReducedMotion } from 'motion/react'
 import { Gift } from 'lucide-react'
-import { mutate, shared, getS } from './store'
+import { mutate, shared, getS, uidOf } from './store'
 import { Button, Dialog, cn } from './components/ui'
 import { ask } from './ask'
 import { ssPick } from './model'
@@ -15,7 +15,10 @@ const site = () => shared() && !!window.CT?.ss
 let srv, ver = 0, dlg = null; const subs = new Set(), emit = () => { ver++; subs.forEach(f => f()) }
 const useVer = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => ver)
 const refresh = async () => { if (!site()) return; try { srv = await window.CT.ss.state() } catch (e) { srv = undefined } emit() }
-const openSS = m => { dlg = m; emit(); refresh() }
+/* On the two artifacts the label is remembered per account on this phone, and cleared whenever someone opens the draw, so
+   passing the phone around never shows one person's match to the next (reviewer, Dec 11). */
+const WK = () => 'ct-ss-who:' + uidOf(), forget = () => { try { localStorage.removeItem(WK()) } catch (e) { } }
+const openSS = m => { if (m === 'draw' && !site()) forget(); dlg = m; emit(); refresh() }
 
 /* { ids, drawn, names } or null; undefined while the site's draw can't be read */
 function useDraw(S) { useVer()
@@ -23,14 +26,14 @@ function useDraw(S) { useVer()
   return S.ss ? { ids: S.ss.ids, drawn: Object.keys(S.ss.m), names: {} } : null }
 const nm = (S, d, id) => S.people.find(p => p.id === id)?.name || d?.names[id] || 'Someone'
 /* the name you drew, for the label on that person's section: on the site the server gives back only your own; on the two
-   artifacts this phone remembers who drew here (honor system) */
-const WK = 'ct-ss-who'; let mt = null
+   artifacts this phone remembers who drew here (honor system). Nothing shows while the name is still spinning. */
+let mt = null, hold = false
 export function useMySanta(S, myP) { const d = useDraw(S)
-  if (!d) return ''
+  if (!d || hold) return ''
   if (site()) { if (!myP || !d.drawn.includes(myP)) return ''
     if (mt?.id === myP) return mt.to || ''
     mt = { id: myP }; window.CT.ss.draw(myP).then(to => { mt = { id: myP, to }; emit() }, () => { mt = null }); return '' }
-  let who = myP && S.ss.m[myP] ? myP : ''; if (!who) try { who = localStorage.getItem(WK) || '' } catch (e) { }
+  let who = myP && S.ss.m[myP] ? myP : ''; if (!who) try { who = localStorage.getItem(WK()) || '' } catch (e) { }
   return S.ss.m[who] || '' }
 const runs = () => !site() || !!window.CT.list?.()?.runs
 const kept = ok => { if (!ok) throw new Error('not saved') }
@@ -65,8 +68,10 @@ export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setS
   const start = async () => { setSt(s => ({ ...s, busy: true })); try { await act.start(pick); await refresh(); dlg = 'draw'; setSt({}) } catch (e) { err("Couldn't start the draw. Try again.") } }
   const stop = async () => { if (!await ask({ title: 'End the Secret Santa draw?', body: 'Everyone\'s drawn names are cleared, and nobody can see them again.', yes: 'End the draw', danger: true })) return
     try { await act.stop(); await refresh(); close() } catch (e) { err("Couldn't end the draw. Try again.") } }
-  const draw = async id => { setSt({ busy: true, who: id }); try { const to = await act.draw(id); refresh(); if (site()) { if (id === myP) mt = { id, to } } else try { localStorage.setItem(WK, id) } catch (e) { } emit(); setSt({ who: id, to, spin: !still }); if (!still) setTimeout(() => setSt(s => s.to === to ? { ...s, spin: false } : s), 1800) }
-    catch (e) { err(e.message === 'none' ? 'No names are left to draw.' : "Couldn't draw a name. Try again.") } }
+  const draw = async id => { setSt({ busy: true, who: id }); hold = true; try { const to = await act.draw(id); refresh()
+      const keep = () => { hold = false; if (site()) { if (id === myP) mt = { id, to } } else try { localStorage.setItem(WK(), id) } catch (e) { } emit() }
+      setSt({ who: id, to, spin: !still }); if (still) keep(); else setTimeout(() => { keep(); setSt(s => s.to === to ? { ...s, spin: false } : s) }, 1800) }
+    catch (e) { hold = false; emit(); err(e.message === 'none' ? 'No names are left to draw.' : "Couldn't draw a name. Try again.") } }
   /* on the site you draw for yourself, or for someone with no account yet (pass the phone) */
   const fixed = site() && d?.ids.includes(myP) ? myP : '', uid = site() ? window.CT.uid() : ''
   const mayFor = id => !site() || !S.people.find(p => p.id === id)?.member || S.people.find(p => p.id === id)?.member === uid
@@ -74,7 +79,7 @@ export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setS
   const open = !!dlg && d !== undefined
   return <Dialog open={open} onOpenChange={o => !o && close()} title={dlg === 'setup' ? 'Secret Santa draw' : st.to ? (st.spin ? 'Drawing a name…' : "You're Secret Santa for") : 'Draw a name'}>
     {dlg === 'setup' && (d ? <div className="flex flex-col gap-3"><p>{d.drawn.length} of {d.ids.length} have drawn: {d.ids.map(id => nm(S, d, id)).join(', ')}.</p>
-        <div className="flex flex-wrap gap-2"><Button onClick={() => { dlg = 'draw'; emit() }}>Draw a name</Button><Button variant="ghost" onClick={stop}>End this draw</Button></div></div>
+        <div className="flex flex-wrap gap-2"><Button onClick={() => openSS('draw')}>Draw a name</Button><Button variant="ghost" onClick={stop}>End this draw</Button></div></div>
       : <div className="flex flex-col gap-3"><p className="text-mute">Pick who's in it. Each person then draws one name. Nobody draws themselves, and {site() ? 'nobody can see who drew whom, you included.' : 'the names are saved with this list, so it works on the honor system: each person taps only their own name.'}</p>
         <fieldset className="flex flex-col gap-1"><legend className="sr-only">Who's in the draw</legend>{people.map(p => <label key={p.id} className="flex min-h-10 items-center gap-3">
           <input type="checkbox" className="size-5 accent-pine" checked={pick.includes(p.id)} onChange={e => setSt(s => ({ ...s, pick: e.target.checked ? [...pick, p.id] : pick.filter(x => x !== p.id) }))} />{p.name}</label>)}</fieldset>

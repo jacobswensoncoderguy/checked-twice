@@ -17,7 +17,7 @@ const set = p => { st = { ...st, ...p }; subs.forEach(f => f()) }
 export const useApp = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => st)
 export const getS = () => st.S
 
-let UID = 'anon', PREF = null, OWN = null, BASE = { prof: '', items: {} }, OBASE = { prof: '', items: {} }
+let UID = 'anon', DB = null, PREF = null, OWN = null, BASE = { prof: '', items: {} }, OBASE = { prof: '', items: {} }
 const UNSUB = [], UNDO = [], Q = {}
 const LK = () => (FAM ? 'boys-list-v2:' : 'giftlist-share-v1:') + UID
 const profOf = S => ({ v: 2, people: S.people, tax: S.tax, ss: S.ss })
@@ -111,7 +111,7 @@ export async function start(seed) {
   let id = null, canW = null; if (user) { try { id = await user.id() } catch (e) { } try { canW = await user.can('data.write') } catch (e) { } }
   UID = id && /^[\w.~:@+-]{1,120}$/.test(id) ? id : 'anon'
   if (!db || !id || canW === false) return loadLocal(!db || !id ? 'nodb' : 'nowrite')
-  set({ mode: 'cloud' }); PREF = db.doc('data/users/' + id + '/profile')
+  set({ mode: 'cloud' }); DB = db; PREF = db.doc('data/users/' + id + '/profile')
   const timer = setTimeout(() => { if (!st.ready) set({ why: 'slow' }) }, 10000)
   const fail = e => { if (st.mode === 'cloud' && !st.ready) { clearTimeout(timer); toLocal(e && e.code === 'invalid_argument' ? 'nowrite' : 'nodb') } }
   const R = [{ ref: PREF, base: BASE }]
@@ -135,6 +135,14 @@ async function move(r) { const S = await r.make(), items = r.ref.collection('ite
 /* one server read of each collection: [{ id, v }] */
 const onceAll = (db, paths) => Promise.all(paths.map(p => new Promise((res, rej) => { let u = null, done = false
   u = db.collection(p).onSnapshot(q => { if (done || q.metadata?.fromCache) return; done = true; res(q.docs.map(d => ({ id: d.id, v: d.data() }))); setTimeout(() => u && u()) }, e => done ? 0 : (done = true, p.startsWith('data/') ? res([]) : rej(e))) })))
+/* Feedback bubble (Dec 11): the site sends a row to Supabase; the shared pages save it under feedback/<you>/items, which only you and the page's owner can read. */
+export async function sendFeedback(f) { if (window.CT?.feedback) return window.CT.feedback(f)
+  if (window.pvFeedback) return window.pvFeedback(f) /* the reviewer's preview only */
+  if (!DB || UID === 'anon') throw Object.assign(new Error('nodb'), { code: 'nodb' })
+  const ref = DB.doc('feedback/' + UID), id = 'f' + Date.now().toString(36)
+  await ref.collection('items').doc(id).set({ ...f, at: Date.now(), status: 'new' }); await ref.set({ name: f.name || '', last: Date.now() }) }
+/* this account's id on the two shared pages ('anon' when not saving to an account) */
+export const uidOf = () => UID
 export const useLocalOnly = () => toLocal('chosen')
 
 /* Small per-device memory: open sections, sort mode, folded groups. */
