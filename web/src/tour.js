@@ -62,5 +62,5 @@ window.ctTour = { start: () => when(start), now: () => setTimeout(start, 250), b
 /* ?tour in the address shows it again (for a second look, and for testing) */
 if (/[?&]tour\b/.test(location.search)) window.ctTour.reset()
 /* Dec 11 (reviewer, Jake's list): the tour no longer opens by itself in the Gift List and the Boys' list, where it covered the Share sheet
-   and the sign-in note; Take the tour in How this page works starts it. ?tour still starts it at once, for testing. */
-if (!window.CT && /[?&]tour\b/.test(location.search)) setTimeout(() => when(start), 1500)
+   and the sign-in note; Take the tour in How this page works starts it. ?tour starts it in every version, for testing. */
+if (/[?&]tour\b/.test(location.search)) setTimeout(() => when(start), 1500)
