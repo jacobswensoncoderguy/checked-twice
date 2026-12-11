@@ -577,8 +577,9 @@ function shopping(){if(SJ)return shopWheel(true);if(SRES){const h=SRES;SRES='';s
 const shopLoc=()=>{try{const d=JSON.parse(ls('ct.shopLoc')||'null');return d&&Date.now()-d.at<432e5?d:null}catch(e){return null}};
 const usd=n=>'$'+Number(n).toFixed(2),slk=(o,t)=>/^https:\/\//.test(o.url||'')?`<a href="${esc(o.url)}" target="_blank" rel="noopener">${t}</a>`:t;
 window.shopRank=id=>{const d=shopLoc(),m=d&&d.items[id];return !m?2:m.better?0:1};
+window.shopOffer=id=>{const d=shopLoc(),m=d&&d.items[id];return m?m.loc:null};
 window.shopMark=id=>{const d=shopLoc(),m=d&&d.items[id];if(!m)return'';
- return `<div class="shm${m.better?' best':''}">${m.better?'Best price near you':'In store near you'}: ${slk(m.loc,`${esc(m.loc.store)} ${usd(m.loc.price)}`)}${m.web?` · ${m.better?`saves ${usd(m.web.price-m.loc.price)} vs online`:`online ${esc(m.web.store)} ${usd(m.web.price)}`}`:''}</div>`};
+ return `<div class="shm${m.better?' best':''}"><span class="shmt">${m.better?'Best: ':''}<b>${usd(m.loc.price)}</b> at ${slk(m.loc,esc(m.loc.store))}, in store near you${m.better?`, saves ${usd(m.web.price-m.loc.price)}`:''}</span><button type="button" class="ibh" data-act="buyat" data-i="loc">I bought it here</button></div>`};
 /* Serper search credits: $50 for 50,000 after the free 2,500 (serper.dev, as read Dec 9 2026). */
 const SERPER=0.001;
 async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shopRows?window.shopRows():[],list=todo.slice(0,25);
@@ -596,7 +597,8 @@ async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shop
  const cnt={};for(const r of list)if(r.loc)cnt[r.loc.store]=(cnt[r.loc.store]||0)+1;
  const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,6);let near=[];
  if(top.length)try{const j=await callAI({mode:'stores',area,stores:top});near=j.stores||[];cost+=(j.serper||0)*SERPER}catch(e){}
- const items={};for(const r of list)if(r.loc&&r.id)items[r.id]={loc:r.loc,web:r.web||null,better:!r.web||r.loc.price<=r.web.price};
+ /* Reviewer (Dec 11): Best only when it beats both the lowest online price and the price saved on the present. */
+ const items={};for(const r of list)if(r.loc&&r.id)items[r.id]={loc:r.loc,web:r.web||null,better:!!r.web&&r.loc.price<r.web.price&&(typeof r.price!=='number'||r.loc.price<r.price)};
  ls('ct.shopLoc',JSON.stringify({area,at:Date.now(),items}));dispatchEvent(new Event('ct-shop'));
  const by={};for(const r of list)for(const w of r.who)(by[w]=by[w]||[]).push(r);
  const line=r=>{const l=r.loc,w=r.web,b=[];
@@ -609,7 +611,7 @@ async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shop
   return `<h3>${esc(n)}</h3><ul style="padding-left:18px;margin:0">${rs.map(line).join('')}</ul>`}).join('');
  const st=top.map(c=>{const m=near.find(x=>x.store===c&&x.name);return `<li style="margin:4px 0"><b>${esc(c)}</b>: ${cnt[c]} present${cnt[c]===1?'':'s'}${m?`<br><span class="m">${esc(m.name)}, ${esc(m.address)}</span>`:''}</li>`}).join('');
  const nl=Object.keys(items).length;
- const html=`<h2 id="cthT">Shopping near ${esc(area)}</h2><p>${nl===1?'1 present has a store price near you. It\'s marked on your list and comes first in its Will buy list.':nl?`${nl} presents have a store price near you. They\'re marked on your list and come first in each Will buy list.`:''}</p>${st?`<h3>Stores to hit</h3><ul style="padding-left:18px;margin:0">${st}</ul>`:`<p>No store near ${esc(area)} lists these presents in stock on Google Shopping. Online prices are below.</p>`}${per}
+ const html=`<h2 id="cthT">Shopping near ${esc(area)}</h2><p>${nl===1?'1 present has a store price near you. It\'s marked on your list and comes first in its Will buy list.':nl?`${nl} presents have a store price near you. They\'re marked on your list and come first in each Will buy list.`:''}</p>${st?`<h3>Stores to hit</h3><ul style="padding-left:18px;margin:0">${st}</ul>`:`<p>No store near ${esc(area)} shows these presents in stock. Online prices are below.</p>`}${per}
   <p class="m" style="margin-top:14px">${todo.length>list.length?`Searched the first ${list.length} of ${todo.length} presents, favorites first. `:''}${fail?fail+' search'+(fail===1?'':'es')+' failed. ':''}This search cost ${'$'+cost.toFixed(4)}, AI and searches together.</p>
   <button type="button" class="btn ghost" data-ct="shop">Search another area</button>`;
  SJ=null;const w=$('#shopW');if(w)w.hidden=true;
