@@ -13,6 +13,7 @@ import { Wizard, StartTiles, useWiz, maybeWiz, Bday } from './Setup'
 import { jump } from './Nav'
 import { Board, Deck, Every, BuyFlow, AddSheet, BottomBar, ViewBar, presents, openSheet } from './Clean'
 import { useView, on } from './view'
+import { SantaBtn, SantaBar, SantaDlg } from './Santa'
 import { purgeFiles } from './services'
 import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank, bdOk, soonBdays, nextBd } from './model'
 
@@ -78,7 +79,8 @@ export default function App() {
         <details className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-sm" open={!ready && why === 'slow'}>
           <summary className="cursor-pointer"><b>{w.h}</b>{saveMsg && <span className={cn('ml-2', save !== 'busy' && 'font-semibold text-gold')}>{saveMsg}</span>}</summary>
           {w.m && <p className="mt-2 text-white/90">{w.m}</p>}
-          {CT && <div className="mt-2 flex flex-wrap gap-2">{[['lists', 'Switch list or start a new one'], ['hh', 'Household and sharing'], ['who', 'Who sees what']].map(([k, l]) => <button key={k} type="button" data-ct={k} className="min-h-9 rounded-full border border-white/40 px-3 font-semibold">{l}</button>)}</div>}
+          {CT && <div className="mt-2 flex flex-wrap gap-2">{[['lists', 'Switch list or start a new one'], ['hh', 'Household and sharing'], ['who', 'Who sees what']].map(([k, l]) => <button key={k} type="button" data-ct={k} className="min-h-9 rounded-full border border-white/40 px-3 font-semibold">{l}</button>)}<SantaBtn S={S} ro={ro} /></div>}
+          {!CT && ready && <div className="mt-2 flex flex-wrap gap-2"><SantaBtn S={S} ro={ro} /></div>}
           {!ready && why === 'slow' && <Button variant="ghost" size="sm" className="mt-2 border-white/40 text-white" onClick={useLocalOnly}>Use this browser only</Button>}
           <label className="mt-2 flex items-center justify-between gap-2">Sales tax rate for the estimate (%)<input key={S.tax} defaultValue={S.tax ?? ''} inputMode="decimal" placeholder="0" className="h-9 w-20 rounded-lg border-0 bg-white/15 px-2 text-white" onBlur={e => { const v = num(e.target.value); if (Number.isNaN(v) || (v != null && v > 30)) { e.target.value = S.tax ?? ''; return hint('Tax rate must be a number from 0 to 30.') } mutate(s => { s.tax = v }) }} /></label>
         </details></div>
@@ -97,6 +99,7 @@ export default function App() {
       {!ro && !clean && <StartTiles onReview={() => jump('review', null, openSec)} />}
       {ro && <p className={cn(W, 'mb-3 rounded-xl border border-gold bg-gold/10 p-3')}><b>This list is archived.</b> You can look through it, but nothing can be changed. Its owner can bring it back from Your lists.</p>}
       {x && (xk.length || x.budget || x.date) && <p className={cn(W, 'mb-3 rounded-xl bg-card p-3')}><b>Gift exchange{xk.length ? ': ' + xk.join(' and ') : ''}</b>{x.budget ? ` · ${money(x.budget)} per gift` : ''}{x.date ? ' · ' + new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''}</p>}
+      {ready && <SantaBar S={S} myP={myP} ss={x?.ss} list={CT?.listName?.()} />}
       {CT && !ro && !myP && (clean ? vw : !filt) && CT.addMe && <AddMe />}
       {clean ? <Board xs={xs} filt={filt} setFilt={setFilt} mt={on(V, 'total')} vm={vm} setVm={setVm} you={!!CT && !ro && !!(myP || (CT.addMe && !vw))} onYou={onYou} /> : <>
       {!S.people.length && !live(S).length ? <p className={cn(W, 'rounded-xl border border-line bg-card p-4')}>Your list is empty. Tap <b>Add a person</b> to add the first person you're shopping for.</p>
@@ -111,7 +114,7 @@ export default function App() {
     {!clean && <footer className={cn(W, 'pb-28 pt-4 text-sm text-mute')}>Find best price searches the web for the exact item and shows the lowest prices it finds, with a link to each store and whether the seller is the brand, a known store or a marketplace seller. Prices change, so check the store before you buy. Nothing is bought.</footer>}
     {clean && <><Deck /><Every /><AddSheet adders={adders} S={S} /><BottomBar onFind={onFind} onAdd={() => adders.length ? openSheet() : openAdd('')} /></>}</>}
     <PersonDlg pid={person} S={S} close={() => setPerson(null)} />
-    <BuyFlow S={S} /><Ask /><AddDlg /><ShareSheet /><div id="ov" hidden />
+    <BuyFlow S={S} /><SantaDlg S={S} myP={myP} /><Ask /><AddDlg /><ShareSheet /><div id="ov" hidden />
     <AnimatePresence>{toast && <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} role="status"
       className="ctoast fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-xl bg-ink px-4 py-3 text-bg shadow-xl">
       <span className="flex-1">{toast}</span>{canUndo && <Button size="sm" variant="ghost" className="shrink-0 whitespace-nowrap border-bg/40 text-bg" onClick={() => { undoLast() }}><Undo2 size={16} />Undo</Button>}</motion.div>}</AnimatePresence>

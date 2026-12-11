@@ -46,7 +46,7 @@ export const fixI = (id, o) => {
     lt: typeof o.lt === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.lt) ? o.lt : '', lb: uu(o.lb) ? o.lb : ''
   }
 }
-export const fixS = o => { const s = { people: [], tax: null, items: {} }; if (!o || typeof o !== 'object') return s; if (Array.isArray(o.people)) s.people = o.people.map(fixP).filter(Boolean); s.tax = fnum(o.tax); if (o.items && typeof o.items === 'object') for (const id of Object.keys(o.items)) { const it = fixI(id, o.items[id]); if (it) s.items[id] = it } return s }
+export const fixS = o => { const s = { people: [], tax: null, items: {} }; if (!o || typeof o !== 'object') return s; if (Array.isArray(o.people)) s.people = o.people.map(fixP).filter(Boolean); s.tax = fnum(o.tax); const ss = fixSS(o.ss); if (ss) s.ss = ss; if (o.items && typeof o.items === 'object') for (const id of Object.keys(o.items)) { const it = fixI(id, o.items[id]); if (it) s.items[id] = it } return s }
 
 /* rows: one per present per person it counts for (Each gets one splits it) */
 export const PM = S => Object.fromEntries(S.people.map(p => [p.id, p]))
@@ -110,3 +110,15 @@ export function grouped(rows, m) {
   if (m === 'price') return [['', o]]
   const gs = []; for (const r of o) { const g = grpOf(m, r); if (!gs.length || gs.at(-1)[0] !== g) gs.push([g, []]); gs.at(-1)[1].push(r) } return gs
 }
+/* Secret Santa draw on the two artifacts (Dec 11): who's in it (ids) and who drew whom (m, giver id: person id).
+   The site keeps its draw on the server instead, where nobody can read the pairs. */
+const pid = v => typeof v === 'string' && v.length > 0 && v.length <= 40
+export function fixSS(o) { if (!o || typeof o !== 'object' || !Array.isArray(o.ids)) return undefined
+  const ids = [...new Set(o.ids.filter(pid))].slice(0, 60), m = {}; if (ids.length < 3) return undefined
+  if (o.m && typeof o.m === 'object') for (const k of Object.keys(o.m)) if (ids.includes(k) && ids.includes(o.m[k]) && o.m[k] !== k && !Object.values(m).includes(o.m[k])) m[k] = o.m[k]
+  return { ids, m } }
+/* a name for this person: never themselves or anyone already drawn, and the second-to-last drawer takes the last person
+   when needed, so the last person is never left with only their own name (same rule as the site's ss_draw) */
+export function ssPick(ss, me, rnd = Math.random) { const got = Object.values(ss.m), und = ss.ids.filter(i => i !== me && !ss.m[i])
+  let pool = ss.ids.filter(i => i !== me && !got.includes(i)); if (und.length === 1 && pool.includes(und[0])) pool = und
+  return pool.length ? pool[Math.floor(rnd() * pool.length)] : null }

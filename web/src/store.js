@@ -1,7 +1,7 @@
 /* The list's state and saving, ported from src.html. Storage is window.claude.use('db'|'user'): the Claude artifact runtime
    on the two artifacts, ct.js (Supabase) on the site. Same records, same paths, so the new app opens today's lists. */
 import { useSyncExternalStore } from 'react'
-import { fixP, fixI, fixS, fnum } from './model.js'
+import { fixP, fixI, fixS, fnum, fixSS } from './model.js'
 import { unflat, build, buildPv } from './fam.js'
 /* The Boys' list (family build): one list the owners share at fam/root, plus each person's own private part
    (people and presents marked Only for my eyes) at their own profile, which nobody else can read. */
@@ -20,7 +20,7 @@ export const getS = () => st.S
 let UID = 'anon', PREF = null, OWN = null, BASE = { prof: '', items: {} }, OBASE = { prof: '', items: {} }
 const UNSUB = [], UNDO = [], Q = {}
 const LK = () => (FAM ? 'boys-list-v2:' : 'giftlist-share-v1:') + UID
-const profOf = S => ({ v: 2, people: S.people, tax: S.tax })
+const profOf = S => ({ v: 2, people: S.people, tax: S.tax, ss: S.ss })
 
 let tT = 0
 export function toast(msg, undo = false) { clearTimeout(tT); set({ toast: msg, canUndo: undo && UNDO.length > 0 }); tT = setTimeout(() => set({ toast: null }), 8000) }
@@ -32,7 +32,7 @@ function persist() {
   if (st.mode !== 'cloud') return
   if (!FAM) return saveTo(PREF, BASE, profOf(S), S.items)
   const pv = pvIds(S), sh = {}, ow = {}; for (const id of Object.keys(S.items)) (priv(S.items[id], pv) ? ow : sh)[id] = S.items[id]
-  saveTo(PREF, BASE, { v: 2, people: S.people.filter(p => !p.pv), tax: S.tax }, sh); saveTo(OWN, OBASE, { v: 2, people: S.people.filter(p => p.pv), tax: null }, ow)
+  saveTo(PREF, BASE, { v: 2, people: S.people.filter(p => !p.pv), tax: S.tax, ss: S.ss }, sh); saveTo(OWN, OBASE, { v: 2, people: S.people.filter(p => p.pv), tax: null }, ow)
 }
 const pvIds = S => new Set(S.people.filter(p => p.pv).map(p => p.id)), priv = (it, pv) => !!it && (it.pv || it.for.some(x => pv.has(x)))
 function saveTo(ref, base, prof, its) {
@@ -120,12 +120,12 @@ export async function start(seed) {
     UNSUB.push(db.collection('prices').onSnapshot(q => { const m = {}; for (const d of q.docs) { const v = d.data(); if (v && typeof v === 'object') m[d.id] = v } set({ cl: m }) }, () => { })) }
   const push = () => { if (R.some(r => !r.P || !r.I)) return
     const people = R.flatMap(r => r.own ? r.P.people.map(p => ({ ...p, pv: true })) : r.P.people), items = Object.assign({}, ...R.map(r => r.I))
-    set({ S: { people, tax: R[0].P.tax, items } }); if (R.every(r => r.liveP && r.liveI) && !st.ready && st.mode === 'cloud') { clearTimeout(timer); set({ ready: true, why: '' }) } }
+    set({ S: { people, tax: R[0].P.tax, ...(R[0].P.ss ? { ss: R[0].P.ss } : {}), items } }); if (R.every(r => r.liveP && r.liveI) && !st.ready && st.mode === 'cloud') { clearTimeout(timer); set({ ready: true, why: '' }) } }
   for (const r of R) {
     UNSUB.push(r.ref.onSnapshot(s => { if (st.mode !== 'cloud') return; const d = s.exists ? s.data() : null
       /* first open of the new Boys' list: move the old records over once (the profile is written last, so it marks the move done) */
       if (r.make && !d && !s.metadata.fromCache) { if (!r.moving) { r.moving = true; move(r).catch(() => toLocal('nowrite')) } return }
-      r.P = { people: (Array.isArray(d?.people) ? d.people : []).map(fixP).filter(Boolean), tax: fnum(d?.tax) }; r.base.prof = JSON.stringify({ v: 2, ...r.P }); if (!s.metadata.fromCache) r.liveP = true; push() }, fail))
+      r.P = { people: (Array.isArray(d?.people) ? d.people : []).map(fixP).filter(Boolean), tax: fnum(d?.tax), ss: r.own ? undefined : fixSS(d?.ss) }; r.base.prof = JSON.stringify({ v: 2, ...r.P }); if (!s.metadata.fromCache) r.liveP = true; push() }, fail))
     UNSUB.push(r.ref.collection('items').onSnapshot(qs => { if (st.mode !== 'cloud') return; const m = {}, b = {}; for (const d of qs.docs) { const it = fixI(d.id, d.data()); if (it) { m[d.id] = it; b[d.id] = JSON.stringify(it) } } r.I = m; r.base.items = b; if (!qs.metadata.fromCache) r.liveI = true; push() }, fail))
   }
 }
