@@ -2,6 +2,7 @@
 import { useState, useEffect, useSyncExternalStore } from 'react'
 import { Share, X } from 'lucide-react'
 import { Button, Dialog } from './components/ui'
+import { useApp, listCode, takeCode, toast } from './store'
 
 const M = import.meta.env.MODE, SITE = M !== 'artifact' && M !== 'family'
 export const C = M === 'family' ? { k: 'bgc-a2hs-off', url: 'https://claude.ai/artifact/9B1KJ1czYfj8ncGuroPpeQ', title: 'Our gift checklist', text: 'Our gift checklist for the boys:', note: "Only people invited from the page's Share menu on claude.ai can open this link." }
@@ -9,11 +10,30 @@ export const C = M === 'family' ? { k: 'bgc-a2hs-off', url: 'https://claude.ai/a
   : { url: location.origin + location.pathname, title: 'Checked Twice', text: 'Checked Twice: a Christmas gift list that starts fresh for you. Add the people you shop for and track every present.', note: 'Anyone with this link can sign in and start their own list. To let someone help with yours, use Household and sharing instead.' }
 const ua = navigator.userAgent || '', ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), ios = /iPhone|iPod/.test(ua) || ipad, and = /Android/i.test(ua)
 const crios = /CriOS/.test(ua) || !!window.__gCrWeb, oth = /FxiOS|EdgiOS|OPiOS|GSA\//.test(ua)
-const solo = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches } catch (e) { return false } })()
+export const solo = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches } catch (e) { return false } })()
 let DP = null, subs = new Set(), ver = 0; const bump = () => { ver++; subs.forEach(f => f()) }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); DP = e; bump() }); addEventListener('appinstalled', () => { DP = null; bump() })
 const body = C.text + ' ' + C.url, canNative = () => { try { return !!(navigator.share && (!navigator.canShare || navigator.canShare({ title: C.title, text: C.text, url: C.url }))) } catch (e) { return false } }
 const native = async () => { try { await navigator.share({ title: C.title, text: C.text, url: C.url }); return 'ok' } catch (e) { return e?.name === 'AbortError' ? 'cancel' : 'fail' } }
+
+/* Gift List: carry a signed-out list from Safari or Chrome to the Home Screen app, which has its own storage (Jake, Dec 11) */
+export function Carry({ onDone }) {
+  const { mode, why, S } = useApp(), [show, setShow] = useState(''), [txt, setTxt] = useState('')
+  if (M !== 'artifact') return null
+  if (!solo) {
+    if (mode !== 'local' || why === 'chosen' || !S.people.length) return null
+    const copy = async () => { const c = listCode(); try { await navigator.clipboard.writeText(c); toast('List copied. Now add the Home Screen icon, open it and tap Paste my list.') } catch (e) { setShow(c) } }
+    return <div className="mt-2 rounded-lg border border-gold p-2 text-sm"><b>Moving to the Home Screen app?</b> It keeps its own storage, so bring your list along: tap <b>Copy my list</b> here, add the icon, open it, then tap <b>Paste my list</b> there.
+      <div className="mt-2"><Button size="sm" onClick={copy}>Copy my list</Button></div>
+      {show && <><p className="mt-2">Copying is blocked here. Press and hold the box, tap Select All, then Copy.</p><textarea readOnly value={show} onFocus={e => e.target.select()} className="mt-1 h-20 w-full rounded border border-line p-1 text-xs" /></>}</div>
+  }
+  const add = async t => { const r = takeCode(t); if (r == null) return toast("That isn't a copied list. In Safari or Chrome, open Checked Twice, tap Share, then Copy my list.", false, true); setTxt(''); onDone?.(); toast(r === 'nothing new' ? 'Everything in that list is already here.' : 'Added ' + r + ' from your browser.') }
+  const paste = async () => { try { const t = await navigator.clipboard.readText(); if (t) return add(t) } catch (e) { } toast('Press and hold the box below, tap Paste, then tap Add my list.') }
+  return <div className="mt-2 rounded-lg border border-gold p-2 text-sm"><b>Started your list in Safari or Chrome?</b> Open it there, tap <b>Share</b>, then <b>Copy my list</b>. Come back here and tap <b>Paste my list</b>.
+    <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" onClick={paste}>Paste my list</Button></div>
+    <textarea value={txt} onChange={e => setTxt(e.target.value)} placeholder="Or paste it here" aria-label="Paste your copied list here" className="mt-2 h-14 w-full rounded border border-line p-1 text-xs" />
+    {txt && <Button size="sm" className="mt-1" onClick={() => add(txt)}>Add my list</Button>}</div>
+}
 
 /* The browser's own steps (artifacts only). */
 function How({ nb }) {
@@ -25,7 +45,7 @@ function How({ nb }) {
       : <>In <b>Safari</b>, tap <b>Share</b> {S}{ipad ? ' at the top' : ''} (on newer iPhones, tap <b>⋯</b> first, then <b>Share</b>), then{fin}{sw('Using Chrome?')}</>)
     : and && DP ? <>Tap <b>Install</b> to put Checked Twice on your home screen as an app. <Button size="sm" onClick={() => { const d = DP; DP = null; d.prompt(); d.userChoice.finally(bump) }}>Install</Button></>
     : and ? <>Open your browser's menu <b>⋮</b>, choose <b>Add to Home screen</b> or <b>Install app</b>, and name it Checked Twice.</> : <>On your phone, open this page in Safari or Chrome, then choose <b>Add to Home Screen</b> from the browser's Share or ⋮ menu.</>
-  return <p>{nb && (ios || and) && !solo && !(and && DP) && <><b>Use your browser's own button in its address bar</b>, not the Share button at the top of Checked Twice. That one only sends the link. </>}{t}</p>
+    return <><p>{nb && (ios || and) && !solo && !(and && DP) && <><b>Use your browser's own button in its address bar</b>, not the Share button at the top of Checked Twice. That one only sends the link. </>}{t}</p><Carry /></>
 }
 export function A2Banner() {
   const [off, setOff] = useState(() => { try { return localStorage.getItem(C.k) === '1' } catch (e) { return true } })

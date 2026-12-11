@@ -2,7 +2,8 @@
 import { useState, useSyncExternalStore, useEffect, useRef } from 'react'
 import { Plus, X, Camera, ClipboardList, Users, BarChart3 } from 'lucide-react'
 import { Button, Input, cn } from './components/ui'
-import { getS, mutate } from './store'
+import { getS, mutate, useApp } from './store'
+import { Carry, solo as onHome } from './Share'
 import { nid, bdOk } from './model'
 import { useAI } from './services'
 import { openPaste, pickPhotos, PHX } from './Add'
@@ -42,6 +43,7 @@ export function StartTiles({ onReview }) {
 
 export function Wizard({ w, S }) {
   const ai = useAI(), [e, setE] = useState(''), top = useRef(null), focusLast = useRef(false)
+  const { mode, why } = useApp(), loc = mode === 'local' && why !== 'chosen'
   const go = n => { set({ ...W, step: n }); setE(''); top.current?.scrollIntoView({ block: 'start' }) }
   const row = (i, p) => set({ ...W, rows: w.rows.map((r, j) => j === i ? { ...r, ...p } : r) })
   const add = () => { focusLast.current = true; set({ ...W, rows: [...w.rows, blank()] }) }
@@ -61,7 +63,7 @@ export function Wizard({ w, S }) {
   return <section ref={top} className="mx-auto my-4 w-[min(560px,calc(100%-24px))] rounded-2xl border border-line bg-bg p-4">
     {w.step === 1 && !w.redo && <div className="mb-3"><h2 className="font-display text-2xl font-extrabold text-cran">Checked Twice</h2><p className="text-mute">Every gift, every kid, one list.</p></div>}
     <div className="mb-1 flex gap-1.5" aria-hidden="true">{[1, 2, 3].map(i => <i key={i} className={cn('h-1.5 flex-1 rounded-full', i <= w.step ? 'bg-pine' : 'bg-line')} />)}</div><p className="mb-3 text-sm text-mute">Step {w.step} of 3</p>
-    {w.step === 1 && <><h2 className="text-xl font-extrabold">Who are you shopping for?</h2><p className="mb-3">Add each person's name. Age is optional and helps Claude read your lists.</p>
+    {w.step === 1 && <><h2 className="text-xl font-extrabold">Who are you shopping for?</h2><p className="mb-3">Add each person's name. Age is optional and helps Claude read your lists.</p>{onHome ? <div className="mb-3"><Carry onDone={end} /></div> : loc && <p className="mb-3 rounded-lg border border-gold bg-card p-2 text-sm"><b>You're not signed in, so this list stays on this browser only.</b> If you already started a list, open Checked Twice in the browser you used then. Sign in to Claude to keep one list everywhere.</p>}
       {w.rows.map((r, i) => <div key={i} className="mb-2 flex items-end gap-2">
         <label className="flex flex-1 flex-col gap-1 text-sm font-semibold">Name<Input data-w="name" maxLength={40} value={r.name} autoFocus={i === 0 && !r.name} autoComplete="off" enterKeyHint="next" onChange={e => row(i, { name: e.target.value })}
           onKeyDown={e => { if (e.key !== 'Enter') return; e.preventDefault(); if (i === w.rows.length - 1 && e.target.value.trim()) add(); else top.current.querySelectorAll('[data-w=name]')[i + 1]?.focus() }} /></label>

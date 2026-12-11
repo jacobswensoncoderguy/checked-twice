@@ -8,7 +8,7 @@ import { Ask } from './ask'
 import { Section, Tip, Opener } from './List'
 import { AddDlg, openAdd } from './Add'
 import { SearchBar, Tabs, ReviewBox } from './Nav'
-import { ShareSheet, A2Banner } from './Share'
+import { ShareSheet, A2Banner, solo as onHome, Carry } from './Share'
 import { Wizard, StartTiles, useWiz, maybeWiz, Bday } from './Setup'
 import { jump } from './Nav'
 import { Board, Deck, Every, BuyFlow, AddSheet, BottomBar, ViewBar, presents, openSheet } from './Clean'
@@ -55,7 +55,7 @@ export default function App() {
   const anyT = live(S).some(it => it.star || it.tags.length), ro = !!CT?.list?.()?.archived
   const setOpen = s => setOpenSecs(o => ({ ...o, [s]: !o[s] })), openSec = s => setOpenSecs(o => ({ ...o, [s]: 1 }))
   const saveMsg = { busy: 'Saving…', err: "Last change didn't save. Check your connection and try again.", quota: 'Storage is full: delete some presents or receipt photos.', full: "This browser's storage is full." }[save]
-  const w = CT ? CT.where() : { h: mode === 'demo' ? 'Sample list' : mode === 'local' ? 'Saved in this browser only' : !ready ? 'Opening your list…' : fam ? 'Shared with everyone who opens this link' : 'Saved to your Claude account', m: mode === 'local' ? (why === 'nowrite' ? "Your account can't save to this list, so " : '') + 'your list stays in this browser on this device. Other people who open the link start their own empty list.' : !ready ? '' : fam ? 'Everyone with the link sees the same list. People and presents marked Only for my eyes stay yours.' : "It's there on any device you sign in on. Other people who open this link start their own empty list and can't see yours." }
+  const w = CT ? CT.where() : { h: mode === 'demo' ? 'Sample list' : mode === 'local' ? (why === 'nowrite' ? 'Not saving to your account: only on this browser' : why === 'chosen' ? 'Saved in this browser only' : 'Not signed in: this list is only on this browser') : !ready ? 'Opening your list…' : fam ? 'Shared with everyone who opens this link' : 'Saved to your Claude account', m: mode === 'local' ? (why === 'nowrite' ? "Your account can't save to this list, so your" : 'Your') + " list stays in this browser on this device. A Home Screen icon or another browser starts with an empty list, so to bring it along tap Share, then Copy my list. Signing in to Claude also keeps one list on every device, and anything here moves into your account the first time you open it signed in. Other people who open the link start their own empty list." : !ready ? '' : fam ? 'Everyone with the link sees the same list. People and presents marked Only for my eyes stay yours.' : "It's there on any device you sign in on. Other people who open this link start their own empty list and can't see yours." }
   const x = CT?.exchange?.(), xk = [x?.ss && 'Secret Santa', x?.we && 'White Elephant'].filter(Boolean)
   const xs = clean && ready ? presents(S, pm, secs, myP, filt, ro) : []
   const adders = ro ? [] : secs.map((s, i) => ({ id: s, i })).filter(x => x.id !== '_none').map(({ id, i }) => ({ id, n: id === myP ? 'Me' : id === '_shared' ? 'Everyone' : pm[id]?.name || 'Someone', pp: 'pp' + i % 6, mine: id === myP }))
@@ -104,7 +104,7 @@ export default function App() {
       {ready && <SantaBar S={S} myP={myP} ss={x?.ss} list={CT?.listName?.()} />}
       {CT && !ro && !myP && (clean ? vw : !filt) && CT.addMe && <AddMe />}
       {clean ? <Board xs={xs} filt={filt} setFilt={setFilt} mt={on(V, 'total')} vm={vm} setVm={setVm} you={!!CT && !ro && !!(myP || (CT.addMe && !vw))} onYou={onYou} /> : <>
-      {!S.people.length && !live(S).length ? <p className={cn(W, 'rounded-xl border border-line bg-card p-4')}>Your list is empty. Tap <b>Add a person</b> to add the first person you're shopping for.</p>
+      {!S.people.length && !live(S).length ? <p className={cn(W, 'rounded-xl border border-line bg-card p-4')}>{onHome && !fam && !CT ? <><b>Nothing here yet.</b> Tap <b>Add a person</b> to start, or bring over a list you began in Safari or Chrome:<Carry /></> : mode === 'local' && why !== 'chosen' ? <><b>Nothing saved here yet.</b> This list is only on this browser. If you added people before, open Checked Twice in the browser you used then; they're still there. Or tap <b>Add a person</b> to start here.</> : <>Your list is empty. Tap <b>Add a person</b> to add the first person you're shopping for.</>}</p>
         : filt && !shown.length ? <p className={cn(W, 'text-mute')}>No presents match this filter yet. Tap All to see everything.</p>
         : shown.map(s => { const p = pm[s]; let h = null; if (p && s !== myP && new Set(S.people.map(gi)).size > 1 && gi(p) !== lastG) { lastG = gi(p); h = <h2 className={cn(W, 'mb-2 mt-4 block text-lg font-extrabold text-mute')}>{GRPN[GRPS[lastG]]}</h2> }
           return <div key={s}>{h}<Section sec={s} S={S} pm={pm} filt={filt} openSecs={openSecs} setOpen={setOpen} onPerson={setPerson} mine={s === myP} santa={!!ssTo && s === ssTo} /></div> })}
