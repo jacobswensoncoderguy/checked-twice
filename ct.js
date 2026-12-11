@@ -219,6 +219,32 @@ async function phGet(id){const {data,error}=await sb.storage.from('photos').down
 function filesGone(id,was){const k=Object.keys(was.got||{});sb.storage.from('photos').remove([phPath(id),phPath(WP+id)]).catch(()=>{});
  if(k.length)sb.storage.from('receipts').remove(k.flatMap(x=>['shared',USER.id].map(f=>`${HID}/${f}/${rcName(id+'.'+x)}`))).catch(()=>{})}
 
+/* ---------- Move a present to another of your lists (Jake, Dec 11) ----------
+   It goes with its price, bought marks, photo, receipts, category and notes. The people it's for are matched by name on that list,
+   and added there when missing. The copy is made first; if this list then won't let you take it off, the copy is taken back. */
+async function moveItem(id,toHid,who,fresh){
+ const d=cache.items.get(id),to=HH.find(h=>h.id===toHid)||fresh;
+ if(!d||id.startsWith(WP)||!to||to.arch||toHid===HID)throw Object.assign(new Error('move'),{code:'failed'});
+ const {pv,mine,hx,hs,kid,cb,...data}=d,key=v=>String(v||'').trim().toLowerCase();
+ const {data:tp,error:pe}=await sb.from('people').select('id,data').eq('household_id',toHid);if(pe)throw errOf(pe);
+ const map={},add=[];let ord=(tp||[]).length+1;
+ for(const p of (Array.isArray(who)?who:[])){if(!p||!p.id||!p.name)continue;const hit=(tp||[]).find(r=>key(r.data?.name)===key(p.name));
+  if(hit){map[p.id]=hit.id;continue}
+  const nid='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);map[p.id]=nid;
+  add.push({household_id:toHid,id:nid,data:{name:String(p.name).slice(0,40),grp:to.lk==='friends'?'friends':'family',ord:ord++,...(p.sizes?{sizes:p.sizes}:{}),...(/^(\d{4}-)?\d\d-\d\d$/.test(p.bd||'')?{bd:p.bd,bl:p.bl||'y'}:{})}})}
+ const got={};for(const k of Object.keys(data.got||{}))got[k==='_'?'_':map[k]||k]=data.got[k];
+ const row={household_id:toHid,id,data:{...data,for:(data.for||[]).map(x=>map[x]).filter(Boolean),got,lt:'',lb:''}};if(mine)row.is_private=!!pv;
+ if(add.length){const {error}=await sb.from('people').insert(add);if(error)throw errOf(error)}
+ {const {error}=await sb.from('items').upsert(row,{onConflict:'household_id,id'});if(error)throw errOf(error)}
+ /* photo and receipts: copied under the other list's folder (best effort) */
+ const safe=x=>String(x).replace(/[^\w.~-]/g,'_');
+ try{const {data:b}=await sb.storage.from('photos').download(phPath(id));if(b)await sb.storage.from('photos').upload(`${toHid}/${safe(id)}.jpg`,b,{upsert:true,contentType:'image/jpeg'})}catch(e){}
+ for(const k of Object.keys(data.got||{}))for(const f of ['shared',USER.id]){try{const {data:b}=await sb.storage.from('receipts').download(`${HID}/${f}/${rcName(id+'.'+k)}`);
+  if(b)await sb.storage.from('receipts').upload(`${toHid}/${f}/${rcName(id+'.'+(k==='_'?'_':map[k]||k))}`,b,{upsert:true,contentType:b.type||'image/jpeg'})}catch(e){}}
+ const {data:gone,error}=await sb.from('items').delete().eq('household_id',HID).in('id',[id,WP+id]).select('id');
+ if(error||!gone?.some(r=>r.id===id)){await sb.from('items').delete().eq('household_id',toHid).eq('id',id).then(()=>{},()=>{});throw error?errOf(error):Object.assign(new Error('refused'),{code:'refused'})}
+ filesGone(id,d);for(const r of gone)cache.items.delete(r.id);cache.mine.delete(id);emitItems();return to.name}
+
 /* ---------- the db object the page expects ---------- */
 function docRef(path){
  if(/\/ph\/[^/]+$/.test(path)){const id=path.split('/').pop();return{path,set:d=>phSet(id,d),get:()=>phGet(id),delete:async()=>{const {error}=await sb.storage.from('photos').remove([phPath(id)]);if(error)throw errOf(error)}}}
@@ -273,6 +299,8 @@ function bdSel(r,w){const b=r.bp||bdParts(r.bd);return `<span class="bdr"><selec
 function setupList(first,bl){return new Promise(done=>{
  const W={st:1,lk:'',name:'',me:'',rows:[{name:'',to:'',k:'child'}],ex:{ss:false,we:false,budget:'',date:''}};
  if(bl&&bl.name)Object.assign(W,{st:2,lk:'family',name:(bl.name+"'s birthday").slice(0,60),me:cache.people.find(p=>p.member===USER.id)?.name||'',rows:[{name:bl.name.slice(0,40),to:'',k:'child',bd:bl.bd}]});
+ /* + New list from Move (Dec 11): the people the present is for start on the new list, and the present moves there once it's made */
+ if(bl&&bl.mv){const me=cache.people.find(p=>p.member===USER.id)?.name||'';W.me=me;W.rows=(bl.who||[]).filter(p=>p&&p.name&&p.name!==me).map(p=>({name:p.name.slice(0,40),to:'',k:'child',bd:p.bd||''}));if(!W.rows.length)W.rows=[{name:'',to:'',k:'child'}]}
  const s=sheet('',first);
  const draw=()=>{const fam=W.lk!=='friends',who=r=>esc(r.name||'this person');let h=`<p class="m">Step ${W.st} of 4</p>`;
   if(W.st===1)h+=`<h2 id="cthT">${first?'Welcome to Checked Twice. ':''}Who's this list for?</h2><div class="wopts"><button type="button" class="tile" data-k="family"><b>A family</b><span>Parents and children. Parents see every present. Children see everyone's wishes and only the presents they add.</span></button><button type="button" class="tile" data-k="friends"><b>A group of friends</b><span>Everyone is equal, with no parents or children. You each see everyone's wishes and only the presents you add.</span></button></div>`;
@@ -319,10 +347,11 @@ function setupList(first,bl){return new Promise(done=>{
   const bud=parseFloat(String(W.ex.budget).replace(/[^0-9.]/g,'')),ex=W.ex.ss||W.ex.we||bud>0||W.ex.date?{ss:!!W.ex.ss,we:!!W.ex.we,budget:bud>0?Math.round(bud*100)/100:null,date:/^\d{4}-\d{2}-\d{2}$/.test(W.ex.date)?W.ex.date:null}:null;
   const xe=ex?(await sb.from('households').update({profile:{v:2,tax:null,exchange:ex}}).eq('id',hid)).error:null;
   /* Dec 9 review: an invite is made only when you tap Text, Email or Share for that person, so a child with no phone, or anyone you never send to, has no open invite. */
+  let mvBad='';if(bl&&bl.mv){try{await moveItem(bl.mv,hid,bl.who,{id:hid,name:W.name,lk:W.lk,arch:false})}catch(e){mvBad=e&&e.code==='refused'?'The present stayed on your other list: that list doesn\'t let you take it off.':'The present couldn\'t be moved. It is still on your other list.'}}
   const inv=rows.map(r=>({r,c:contact(r.to),link:''}));
   const mk=async x=>{if(x.link)return x.link;const {data,error}=await sb.from('invites').insert({household_id:hid,email:x.c.email,phone:x.c.phone,role:'manager',kind:W.lk==='family'?x.r.k:'parent',person_id:x.r.pid,created_by:USER.id}).select('token').single();if(error)throw error;return x.link=shareUrl()+'?invite='+data.token};
   try{localStorage.setItem(HK,hid)}catch(e){}
-  sendInvites(s,W.name,inv,(pe.error||xe)?'Some details didn\'t save. Check the people and settings once the list opens.':'',()=>{s.dataset.lock='';s.hidden=true;done(hid);if(!first)location.reload()},mk)}
+  sendInvites(s,W.name,inv,[(pe.error||xe)?'Some details didn\'t save. Check the people and settings once the list opens.':'',mvBad].filter(Boolean).join(' '),()=>{s.dataset.lock='';s.hidden=true;done(hid);if(!first)location.reload()},mk)}
  draw()})}
 /* One row per person: Text, Email and Share open the phone's own apps with the message filled in. */
 function sendInvites(s,name,inv,warn,fin,mk){
@@ -442,6 +471,8 @@ window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,
     so only whoever may change that copy (its buyer, or a parent) may add it. No copy yet means this person's own mark is still saving. Anything else keeps it on the present itself. '' = can't. */
  photoSpot:id=>{const d=cache.items.get(id);if(!d||id.startsWith(WP))return'';if(!wishy(d))return id;const c=cache.items.get(WP+id);return !c||c.mine||isPar()?WP+id:''},
  listName:()=>cur().name||'',
+ otherLists:()=>HH.filter(h=>!h.arch&&h.id!==HID).map(h=>({id:h.id,name:h.name||'Gift list'})),
+ moveItem,
  newList:bl=>{if(HH.filter(h=>!h.arch).length>=10)return 'You have 10 open lists. Archive one to start another.';setupList(false,bl);return ''},
  /* Dec 9 review: the gift exchange setup saves (Secret Santa, White Elephant, budget, date), for the page to show. */
  exchange:()=>{const x=cache.ex;return x&&typeof x==='object'?{ss:x.ss===true,we:x.we===true,budget:typeof x.budget==='number'&&x.budget>0?x.budget:null,date:typeof x.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:null}:null},

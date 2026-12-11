@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X } from 'lucide-react'
 import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly, getS, toast as hint, fam } from './store'
+import { BackNote, Later } from './Move'
 import { Button, Dialog, Field, Input, cn } from './components/ui'
 import { Ask } from './ask'
 import { Section, Tip, Opener } from './List'
@@ -92,7 +93,7 @@ export default function App() {
       {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filt === k} onClick={() => { setFilt(k); if (k) setOpenSecs(Object.fromEntries(S.people.map(p => [p.id, 1]))) }} className={cn('min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold', filt === k ? 'border-pine bg-pine text-white' : 'border-line bg-card')}>{l}</button>)}</div></nav>}
     </>}
     <main id="main" data-busy={!ready || !!wz || undefined} className="pt-4"><fieldset disabled={ro} className="contents">
-      {!ro && <><BdayAsk S={S} myP={myP} CT={CT} /><BdayNote S={S} openSec={openSec} /></>}
+      {!ro && <><BdayAsk S={S} myP={myP} CT={CT} /><BdayNote S={S} openSec={openSec} /><BackNote S={S} /></>}
       {!ro && !clean && <StartTiles onReview={() => jump('review', null, openSec)} />}
       {ro && <p className={cn(W, 'mb-3 rounded-xl border border-gold bg-gold/10 p-3')}><b>This list is archived.</b> You can look through it, but nothing can be changed. Its owner can bring it back from Your lists.</p>}
       {x && (xk.length || x.budget || x.date) && <p className={cn(W, 'mb-3 rounded-xl bg-card p-3')}><b>Gift exchange{xk.length ? ': ' + xk.join(' and ') : ''}</b>{x.budget ? ` · ${money(x.budget)} per gift` : ''}{x.date ? ' · ' + new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''}</p>}
@@ -104,7 +105,7 @@ export default function App() {
           return <div key={s}>{h}<Section sec={s} S={S} pm={pm} filt={filt} openSecs={openSecs} setOpen={setOpen} onPerson={setPerson} mine={s === myP} /></div> })}
       <div className={W}><Button variant="ghost" onClick={() => setPerson('')}><Plus size={18} />Add a person</Button></div>
       <ReviewBox S={S} secs={secs} myP={myP} openSec={openSec} />
-      {gone.length > 0 && <Removed gone={gone} pm={pm} />}
+      <Later S={S} pm={pm} />{gone.length > 0 && <Removed gone={gone} pm={pm} />}
       </>}
     </fieldset></main>
     {!clean && <footer className={cn(W, 'pb-28 pt-4 text-sm text-mute')}>Find best price searches the web for the exact item and shows the lowest prices it finds, with a link to each store and whether the seller is the brand, a known store or a marketplace seller. Prices change, so check the store before you buy. Nothing is bought.</footer>}

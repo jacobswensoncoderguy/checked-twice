@@ -41,7 +41,8 @@ export function message(d: Due): string {
 }
 
 type Bday = { n: string; days: number; date: string; turns: number | null; h: string; p: string; yr: number };
-type BDue = { endpoint: string; p256dh: string; auth: string; user: string; b: Bday[] };
+type Back = { h: string; hn: string; n: number; ids: string[]; ym: number };
+type BDue = { endpoint: string; p256dh: string; auth: string; user: string; b: Bday[]; l?: Back[] };
 const when = (d: number) => d <= 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`;
 export function bdayTitle(b: Bday[]): string {
   return b.length === 1 ? `${b[0].n}'s birthday is ${when(b[0].days)}` : `${b.length} birthdays coming up`;
@@ -55,6 +56,14 @@ export function bdayBody(b: Bday[]): string {
   const more = b.length > 3 ? `, plus ${b.length - 3} more` : "";
   return `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}${more}.`;
 }
+
+// Saved for later (Dec 11): presents back on a list this month. Never names a present.
+export function laterTitle(l: Back[]): string {
+  const n = l.reduce((a, x) => a + x.n, 0);
+  return l.length === 1 ? `${n === 1 ? "A saved present is" : `${n} saved presents are`} back on ${l[0].hn || "your list"}`
+    : `${n} saved presents are back on your lists`;
+}
+export const laterBody = () => "You saved them for this month. They're back on the list now.";
 
 let server: webpush.ApplicationServer | null = null;
 let publicKey = "";
@@ -94,10 +103,17 @@ async function send(list: Due[], bdays: BDue[], test = false) {
     if (r === "sent") sent.push(d.endpoint); else if (r === "gone") gone.add(d.endpoint); else failed++;
   }
   for (const d of bdays) {
-    if (gone.has(d.endpoint) || !d.b.length) continue;
-    const r = await push1(d, bdayTitle(d.b), bdayBody(d.b));
-    if (r === "sent") { bsent++; for (const x of d.b) bdone.set(`${d.user}|${x.h}|${x.p}|${x.yr}`, { ...x, u: d.user }); }
-    else if (r === "gone") gone.add(d.endpoint); else failed++;
+    if (gone.has(d.endpoint)) continue;
+    if (d.b.length) {
+      const r = await push1(d, bdayTitle(d.b), bdayBody(d.b));
+      if (r === "sent") { bsent++; for (const x of d.b) bdone.set(`${d.user}|${x.h}|${x.p}|${x.yr}`, { ...x, u: d.user }); }
+      else if (r === "gone") { gone.add(d.endpoint); continue; } else failed++;
+    }
+    if (d.l?.length) {
+      const r = await push1(d, laterTitle(d.l), laterBody());
+      if (r === "sent") { bsent++; for (const x of d.l) for (const id of x.ids) bdone.set(`${d.user}|${x.h}|i:${id}|${x.ym}`, { h: x.h, p: "i:" + id, yr: x.ym, u: d.user } as Bday & { u: string }); }
+      else if (r === "gone") gone.add(d.endpoint); else failed++;
+    }
   }
   if (!test) { // a test doesn't push back the next real reminder or use up a birthday
     if (sent.length) await call("sent", { endpoints: sent });

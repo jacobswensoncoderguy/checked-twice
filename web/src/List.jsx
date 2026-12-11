@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react'
 import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag } from 'lucide-react'
 import { Button, Switch, Popover, PopoverTrigger, PopoverContent, Field, Input, cn } from './components/ui'
 import { ask, showPic } from './ask'
+import { moveIt } from './Move'
 import { pickPhotos, openPaste, openAdd } from './Add'
 import { buyIt, Prog } from './Clean'
 import { useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked } from './services'
@@ -184,6 +185,7 @@ function AddPrice({ it, photo }) {
   </form>}</Opener>
 }
 
+const MoveB = ({ it }) => <button type="button" className="self-start text-sm font-semibold text-pine underline" onClick={() => moveIt(it)}>{shared() ? 'Move or save for later' : 'Save for later'}</button>
 /* A present still to buy (Jake, Dec 11): name and price, the Bought switch, then who it's for and the details tucked away. */
 export function Card({ it, k, S, pm, sec }) {
   const ai = useAI(), f = vf(it, pm), own = k !== '_' ? pm[k] : f.length === 1 ? pm[f[0]] : null
@@ -203,7 +205,7 @@ export function Card({ it, k, S, pm, sec }) {
       {(it.store || it.url) && <div className="vstore"><span className="mr-2 text-xs font-bold uppercase text-mute">Store</span>{https(it.url) ? <a href={it.url} target="_blank" rel="noopener" className="vlink-a font-semibold text-pine underline">{it.store || 'Link'}</a> : it.store}</div>}
       {it.note && <p className="vnote text-mute">{it.note}</p>}<PhotoCtl it={it} />
       {!ai.on && <a className="vlink text-sm font-semibold text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}
-      <EditForm it={it} done={done} /></div>}</Opener>
+      <MoveB it={it} /><EditForm it={it} done={done} /></div>}</Opener>
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
   </motion.div>
 }
@@ -218,7 +220,7 @@ export function Mini({ it, k, S, pm }) {
         {g.what && g.what !== it.name && <p className="text-mute">listed as {it.name}</p>}
         <div className="flex flex-wrap items-center gap-3">{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink font-semibold text-pine underline">link</a>}
           {g.rc && <button type="button" className="inline-flex items-center gap-1 font-semibold text-pine underline" onClick={() => showPic('Receipt', getRc(it.id, k), 'Receipt photo', "This receipt photo couldn't be found on this device.")}><Receipt size={15} />Receipt</button>}</div>
-        <PhotoCtl it={it} />
+        <PhotoCtl it={it} />{shared() && <MoveB it={it} />}
         <Field label="Who it's for" className="col-span-full"><ForPick it={it} k={k} S={S} pm={pm} /></Field>
         <BuyForm it={it} k={k} g={g} done={done} /></div>}</Opener></div>
     <TrashB it={it} k={k} pm={pm} nm={nm} />

@@ -5,22 +5,25 @@
 -- so someone added late still gets one. The text uses the person's name, the date and the age if the year was given.
 -- Who gets it follows the people read rule: a person you added, or, as a Parent on a Family list, anyone not "only for me"
 -- and not hidden from you. Never your own birthday.
-create table if not exists private.bday_sent (
+-- Saved for later (Dec 11): a present someone saved for later comes back in its month; that person gets one alert per list
+-- that month ("2 saved presents are back on Our family"), never the present's name. Only the person who saved it (data.lb).
+-- push_once records what was sent: a birthday by person id and year, a saved present by 'i:' + its id and YYYYMM.
+create table if not exists private.push_once (
   user_id uuid not null references auth.users(id) on delete cascade,
   household_id uuid not null references public.households(id) on delete cascade,
-  person_id text not null,
+  ref text not null,
   yr int not null,
   at timestamptz not null default now(),
-  primary key (user_id, household_id, person_id, yr)
+  primary key (user_id, household_id, ref, yr)
 );
-alter table private.bday_sent enable row level security;
-revoke all on private.bday_sent from public, anon, authenticated;
+alter table private.push_once enable row level security;
+revoke all on private.push_once from public, anon, authenticated;
 
--- Per subscription: the birthdays due, nearest first, at most 3. p_user (the owner's test) skips the hours and "already sent".
+-- Per subscription: the birthdays due, nearest first (b), and lists with saved presents back this month (l). p_user (the owner's test) skips the hours and "already sent".
 create or replace function private.bday_due(p_user uuid default null) returns jsonb
 language sql stable security definer set search_path = '' as $$
   with s as (
-    select ps.endpoint, ps.p256dh, ps.auth, ps.user_id, (now() at time zone ps.tz)::date ld
+    select ps.endpoint, ps.p256dh, ps.auth, ps.user_id, (now() at time zone ps.tz)::date ld, to_char(now() at time zone ps.tz, 'YYYY-MM') lm
     from public.push_subs ps
     where (p_user is not null and ps.user_id = p_user)
        or (p_user is null and extract(hour from now() at time zone ps.tz) between 10 and 18)
@@ -45,22 +48,38 @@ language sql stable security definer set search_path = '' as $$
   ), due as (
     select n.*, n.nd - n.ld days from n
     where n.nd - n.ld <= 31
-      and (p_user is not null or not exists (select 1 from private.bday_sent t
-        where t.user_id = n.user_id and t.household_id = n.h and t.person_id = n.pid and t.yr = extract(year from n.nd)::int))
-  )
-  select coalesce(jsonb_agg(jsonb_build_object('endpoint', e.endpoint, 'p256dh', e.p256dh, 'auth', e.auth, 'user', e.user_id, 'b', e.b)), '[]'::jsonb)
-  from (
+      and (p_user is not null or not exists (select 1 from private.push_once t
+        where t.user_id = n.user_id and t.household_id = n.h and t.ref = n.pid and t.yr = extract(year from n.nd)::int))
+  ), lat as (
+    select s.endpoint, s.p256dh, s.auth, s.user_id, it.household_id h, hh.name hn, it.id iid, replace(s.lm, '-', '')::int ym
+    from s
+    join public.items it on it.data->>'lb' = s.user_id::text
+    join public.household_members m on m.user_id = s.user_id and m.household_id = it.household_id
+    join public.households hh on hh.id = it.household_id and not coalesce(hh.archived, false)
+    where coalesce(it.data->>'lt', '') ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' and it.data->>'lt' <= s.lm
+      and coalesce(nullif(it.data->>'gone', ''), '0') in ('0', 'false')
+      and (p_user is not null or not exists (select 1 from private.push_once t
+        where t.user_id = s.user_id and t.household_id = it.household_id and t.ref = 'i:' || it.id and t.yr = replace(s.lm, '-', '')::int))
+  ), bb as (
     select d.endpoint, d.p256dh, d.auth, d.user_id, jsonb_agg(jsonb_build_object(
         'n', d.n, 'days', d.days, 'date', to_char(d.nd, 'FMMonth FMDD'),
         'turns', case when length(d.bd) = 10 then extract(year from d.nd)::int - left(d.bd, 4)::int end,
         'h', d.h, 'p', d.pid, 'yr', extract(year from d.nd)::int) order by d.days, d.n) b
     from (select distinct on (endpoint, h, pid) * from due order by endpoint, h, pid) d
     group by d.endpoint, d.p256dh, d.auth, d.user_id
-  ) e;
+  ), ll as (
+    select x.endpoint, x.p256dh, x.auth, x.user_id, jsonb_agg(jsonb_build_object('h', x.h, 'hn', x.hn, 'n', x.n, 'ids', x.ids, 'ym', x.ym) order by x.hn) l
+    from (select endpoint, p256dh, auth, user_id, h, hn, ym, count(*) n, jsonb_agg(iid) ids from (select distinct on (endpoint, h, iid) * from lat) z
+          group by endpoint, p256dh, auth, user_id, h, hn, ym) x
+    group by x.endpoint, x.p256dh, x.auth, x.user_id
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('endpoint', coalesce(bb.endpoint, ll.endpoint), 'p256dh', coalesce(bb.p256dh, ll.p256dh),
+      'auth', coalesce(bb.auth, ll.auth), 'user', coalesce(bb.user_id, ll.user_id), 'b', coalesce(bb.b, '[]'::jsonb), 'l', coalesce(ll.l, '[]'::jsonb))), '[]'::jsonb)
+  from bb full join ll on ll.endpoint = bb.endpoint;
 $$;
 revoke all on function private.bday_due(uuid) from public, anon, authenticated;
 
--- push_admin gains two calls for the push function (service role only): the birthday list, and marking birthdays sent.
+-- push_admin gains two calls for the push function (service role only): what is due (birthdays and saved presents), and marking them sent.
 create or replace function public.push_admin(p_do text, p_arg jsonb default '{}'::jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -76,7 +95,7 @@ begin
   elsif p_do = 'sent' then
     update public.push_subs set last_sent = now() where endpoint in (select jsonb_array_elements_text(p_arg->'endpoints'));
   elsif p_do = 'bday_sent' then
-    insert into private.bday_sent(user_id, household_id, person_id, yr)
+    insert into private.push_once(user_id, household_id, ref, yr)
     select (x->>'u')::uuid, (x->>'h')::uuid, x->>'p', (x->>'yr')::int from jsonb_array_elements(p_arg->'rows') x
     on conflict do nothing;
   elsif p_do = 'gone' then

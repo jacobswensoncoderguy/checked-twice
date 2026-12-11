@@ -5,7 +5,8 @@ import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { X, ChevronLeft, ChevronRight, Camera, Gift, Star, Check, List, Search, Plus, Share2, CircleHelp, Link2, PenLine, Images, SlidersHorizontal } from 'lucide-react'
 import { Dialog, Button, cn } from './components/ui'
 import { ask } from './ask'
-import { mutate, undoLast, toast, getS } from './store'
+import { mutate, undoLast, toast, getS, shared } from './store'
+import { moveIt } from './Move'
 import { usePhoto, phOf, canPhoto, addPhoto, dropPhoto, useAI } from './services'
 import { pickPhotos, openAdd } from './Add'
 import { money, num, https, nid, fixI, vf, paid, rowsFor, TAGS } from './model'
@@ -135,13 +136,14 @@ export function Deck() {
       <div className="cdph" onPointerDown={e => { sx.current = e.clientX }} onPointerUp={e => { if (sx.current == null) return; const dx = e.clientX - sx.current; sx.current = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1) }}>{src ? <img alt="" src={src} /> : <span><Gift /></span>}{x.got && <Wrap see={!!src} />}</div>
       {x.up && <label className="cdadd"><Camera /><span>{phOf(x.it) ? 'Change photo' : x.got ? 'Add a photo of what you bought' : 'Add a photo'}</span><input type="file" accept="image/*" aria-label={'Photo: ' + x.name} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(x.it.id, f) }} /></label>}
       {x.up && phOf(x.it) && <button type="button" className="cdrm" onClick={() => dropPhoto(x.it.id)}>Remove photo</button>}
+      {x.buy && <button type="button" className="cdrm" onClick={() => moveIt(x.it)}>{shared() ? 'Move or save for later' : 'Save for later'}</button>}
       <h2>{x.name}</h2>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
       {x.mk && <div className="cdt" role="group" aria-label="Tags">{MKS.map(([k, l]) => <button key={k} type="button" data-cm={k} aria-pressed={x.tg.includes(k)} onClick={() => tagIt(x.it, k)}>{k === 'star' && <Star />}{l}</button>)}</div>}</div>
     <div className="cdu" role="status">{msg && <><span>{msg}</span><button type="button" onClick={() => { undoLast(); setMsg(null) }}>Undo</button></>}</div>
     <div className="cda" style={x.wish || x.got ? { gridTemplateColumns: '1fr' } : undefined}>
       {x.wish ? <p className="cdl wide">Your wish. Everyone else on the list can buy it; you won't see when they do.</p>
         : x.got ? (x.unbuy ? <button type="button" className="wide" onClick={() => act('unbuy')}>Not bought yet</button> : <p className="cdl wide">Bought.</p>)
-        : x.buy ? <><button type="button" data-ca="buy" onClick={() => act('buy')}>Bought it</button><button type="button" onClick={() => act('later')}>Later</button></> : null}</div>
+        : x.buy ? <><button type="button" data-ca="buy" onClick={() => act('buy')}>Bought it</button><button type="button" onClick={() => act('later')}>Skip</button></> : null}</div>
   </div>
 }
 

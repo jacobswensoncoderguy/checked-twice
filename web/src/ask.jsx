@@ -4,6 +4,7 @@ import { Button, Dialog } from './components/ui'
 let cur = null; const subs = new Set(); const emit = () => subs.forEach(f => f())
 export const ask = o => new Promise(res => { cur = { ...o, res }; emit() })
 const done = v => { const c = cur; cur = null; emit(); c?.res(v) }
+export const closeAsk = () => done(false)
 export function Ask() {
   const c = useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => cur)
   return <Dialog open={!!c} onOpenChange={o => !o && done(false)} title={c?.title} desc={c?.body}>

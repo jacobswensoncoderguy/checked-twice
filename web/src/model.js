@@ -42,7 +42,8 @@ export const fixI = (id, o) => {
     for: Array.isArray(o.for) ? o.for.filter(x => typeof x === 'string').slice(0, 30) : [], mode: o.mode === 'each' ? 'each' : 'shared', d: 'will', got, t: typeof o.t === 'number' ? o.t : 0,
     gone: typeof o.gone === 'number' && o.gone ? o.gone : o.d === 'wont' && !Object.keys(got).length ? (typeof o.t === 'number' && o.t > 0 ? o.t : 1) : 0,
     gb: typeof o.gb === 'string' ? o.gb.slice(0, 40) : '', bp: fixBp(o.bp), pv: o.pv === true, hx: Array.isArray(o.hx) ? o.hx.filter(uu).slice(0, 20) : [], mine: o.mine !== false, star: o.star === true,
-    ph: typeof o.ph === 'number' && o.ph > 0 ? o.ph : 0, gph: typeof o.gph === 'number' && o.gph > 0 ? o.gph : 0, tags: Array.isArray(o.tags) ? TAGS.filter(t => o.tags.includes(t[0])).map(t => t[0]) : [], found: fixFound(o.found)
+    ph: typeof o.ph === 'number' && o.ph > 0 ? o.ph : 0, gph: typeof o.gph === 'number' && o.gph > 0 ? o.gph : 0, tags: Array.isArray(o.tags) ? TAGS.filter(t => o.tags.includes(t[0])).map(t => t[0]) : [], found: fixFound(o.found),
+    lt: typeof o.lt === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.lt) ? o.lt : '', lb: uu(o.lb) ? o.lb : ''
   }
 }
 export const fixS = o => { const s = { people: [], tax: null, items: {} }; if (!o || typeof o !== 'object') return s; if (Array.isArray(o.people)) s.people = o.people.map(fixP).filter(Boolean); s.tax = fnum(o.tax); if (o.items && typeof o.items === 'object') for (const id of Object.keys(o.items)) { const it = fixI(id, o.items[id]); if (it) s.items[id] = it } return s }
@@ -51,7 +52,10 @@ export const fixS = o => { const s = { people: [], tax: null, items: {} }; if (!
 export const PM = S => Object.fromEntries(S.people.map(p => [p.id, p]))
 export const vf = (it, pm) => it.for.filter(id => pm[id])
 export const keysOf = (it, pm) => { const f = vf(it, pm); return f.length > 1 && it.mode === 'each' ? f : ['_'] }
-export const live = S => Object.values(S.items).filter(it => !it.gone).sort((a, b) => a.t - b.t || a.id.localeCompare(b.id))
+/* Save for later (Jake, Dec 10-11): lt is the month a present comes back (YYYY-MM). Until then it is off the list and the totals. */
+export const ym = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+export const away = (it, now = ym()) => !!it.lt && it.lt > now
+export const live = S => { const now = ym(); return Object.values(S.items).filter(it => !it.gone && !away(it, now)).sort((a, b) => a.t - b.t || a.id.localeCompare(b.id)) }
 export const rank = it => it.star ? 0 : it.tags.includes('santa') ? 1 : 2
 export function rowsFor(S, sec, pm) {
   const out = []; for (const it of live(S)) {
