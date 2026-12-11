@@ -1105,12 +1105,11 @@ window.ctConfirm=(title,msg,ok,bad)=>new Promise(res=>{let d=document.getElement
 
 <header class="band"><div class="wrap">
 <div class="hd"><span class="logo" aria-hidden="true"></span><h1>Boys' gift checklist</h1><button type="button" class="shb" data-share><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Share</button><details class="info"><summary aria-label="How this page works">i</summary><div><ul>
-<li><b>Completed purchase</b> on a present asks what you paid, then moves it to Bought. The trash icon moves it to Removed at the bottom of the page.</li>
-<li><b>Tick the box</b> once bought: it folds to one line and its price moves to Bought. Untick to undo.</li>
-<li><b>Log purchase</b>: enter what you bought, the store and price, plus a receipt photo. Claude checks it.</li>
+<li><b>Completed purchase</b> on a present opens the price you paid and the store, filled in from the list. Change them if needed, add a receipt photo, then tap Confirm purchase to move it to Bought.</li>
 <li><b>Find best price</b>: opens Checked Twice, which searches the web for this exact present and lists today's lowest prices with a link to each store. <b>Ask Claude</b> sends it to Claude to check and save the new price and link on this list.</li>
 <li><b>For</b>: pick one or more boys. Shared counts it once; Each gets one adds a copy per boy.</li>
-<li><b>Add</b> a present at the bottom of any list; <b>&#10005;</b> deletes it (Undo or Restore brings it back).</li>
+<li><b>Add</b> a present at the bottom of any list. The <b>trash icon</b> moves a present to Removed at the bottom of the page, where you can put it back or delete it forever.</li>
+<li><b>Sort</b>: the sort icon on a list groups presents by type, category or price, A to Z inside each group.</li>
 <li>Every list starts folded. Tap a name or a chip to open it; use the search box to jump to any present or boy.</li>
 <li>Prices checked Dec 7, 2026 unless a present says otherwise. Choices and sizes save in this browser only.</li>
 <li>Research only: Claude adds nothing to a cart and buys nothing.</li>
@@ -1557,7 +1556,7 @@ for(const sec of document.querySelectorAll('section.boy')){const h=sec.querySele
  const inf=h.querySelector('.info');const t=(h.firstChild&&h.firstChild.nodeType===3?h.firstChild.textContent:h.textContent).trim();h.textContent='';const bt=document.createElement('button');bt.type='button';bt.className='tog';
  bt.innerHTML='<span class="chev" aria-hidden="true">&#9660;</span><span></span><span class="hint"></span>';bt.children[1].textContent=t;h.appendChild(bt);if(inf)h.appendChild(inf);
  // Dec 9 (Taylor): Shared and Assign are pop-outs: one compact row that opens as a sheet over the page.
- const pop=sec.id==='all3'||sec.id==='assign',sm=sec.querySelector('.sum');if(pop)sec.classList.add('pop');
+ const pop=sec.id==='all3'||sec.id==='assign',sm=sec.querySelector('.sum');if(pop)sec.classList.add('pop');if(!pop)bt.dataset.act='col';
  const tot=()=>{const m=(sm&&sm.textContent||'').match(/\$[\d,]+(?:\.\d\d)?(?![\s\S]*\$)/);return m?m[0]+' · ':''};
  const set=c=>{sec.classList.toggle('col',c);bt.setAttribute('aria-expanded',String(!c));bt.children[2].textContent=pop?(c?tot()+'Open':'Close'):(c?'Show':'Hide');
   if(pop){sec.classList.toggle('popsheet',!c);const on=!!document.querySelector('section.popsheet');document.body.classList.toggle('sheeton',on);SCRIM.hidden=!on}};
