@@ -160,7 +160,7 @@ details.add summary{cursor:pointer;font-weight:600;color:var(--pine);min-height:
 .item.mini .chk{width:18px;height:18px;font-size:11px}
 .mrow summary{list-style:none;display:flex;gap:8px;align-items:baseline;cursor:pointer;font-size:13px}
 .mrow summary::-webkit-details-marker{display:none}
-.mrow .mname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
+.mrow .mst{flex:0 1 auto;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:13px;margin-right:8px}.mrow .mname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
 .mrow .price{font-size:13px;color:var(--mute)}
 .mrow .row2{margin-top:4px}
 .item.mini .del{top:1px}
@@ -496,7 +496,7 @@ label.phc{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;
 .crw .cn{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cgrid .crw .cp{font-size:15px;flex:none;margin-left:auto;color:var(--ink);font-weight:700}
 .crw.wont .cth{opacity:.45}.crw.got .cn{color:var(--mute)}
-.shm{margin:4px 0;padding:4px 8px;border-radius:8px;background:#eef4ef;color:#1E4A38;font-size:13px;font-weight:600}.shm.best{background:#1E4A38;color:#fff}.shm.best a{color:#fff}.csm{display:block;margin:2px 0;color:#1E4A38;font-size:12px;font-weight:700}
+.shm{margin:4px 0;padding:4px 8px;border-radius:8px;background:#eef4ef;color:#1E4A38;font-size:13px;font-weight:600}.shm.best{background:#1E4A38;color:#fff}.shm.best a{color:#fff}.shm.best .ibh{color:#fff;border-color:#fff}.csm{display:block;margin:2px 0;color:#1E4A38;font-size:12px;font-weight:700}
 .cmk{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0}
 .cmk i{display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;font:700 11px/1.5 Inter,system-ui,sans-serif;font-style:normal}
 .cmk .m-star{padding:0 2px;color:#b9820a}.cmk .m-star svg{width:16px;height:16px;fill:#f6d98a}
@@ -982,7 +982,7 @@ const STEPS=[
  {t:'Welcome to Checked Twice',p:'Here is a quick look at where everything is. It takes a minute, and you can skip any time.'},
  {s:['#qadd'],t:'Add a present',p:'Tap + Add to type a present, paste a list or a link, or add one from a photo.'},
  {s:['[data-go="match"]'],t:'Add photos',p:'Snap or pick pictures of presents. Each one is matched to the present on your list, or added as a new one.'},
- {s:['#main [data-act="buy"]','#main [data-act="col"]'],t:'Mark it bought',p:'Tap a name to open that person\'s list, then tap Bought on a present and save. Its price moves to Spent, and Undo puts it back.'},
+ {s:['#main section:not(.mine) [data-act="buy"]','#main section:not(.mine) [data-act="col"]'],t:'Mark it bought',p:'Tap a name to open that person\'s list, then tap Bought on a present and save. Its price moves to Spent, and Undo puts it back.'},
  {s:['.vsw'],t:'Detailed or Clean',p:'Detailed shows every detail. Clean shows photo cards with progress for each person. Switch any time.'},
  {s:['.lsb[data-ct="lists"]'],t:'Your lists',p:'Keep separate lists, like one for family and one for friends. Switch lists or start a new one here.'},
  {s:['[data-ct="hh"]','.shb'],t:'Share and invite',p:'Invite someone to help with your list, or send the app to friends so they can start their own.'},
@@ -1291,8 +1291,8 @@ const phSpot=id=>SHARED()?(CT.photoSpot?CT.photoSpot(id):''):id;
 /* Every present can get, change or lose its photo from its row and its full screen (Jake, Dec 9). */
 const phCtl=it=>phSpot(it.id)&&!(SHARED()&&RO())?`<div class="phc"><label>${phOf(it)?'Change photo':'+ Photo'}<input type="file" accept="image/*" data-phup="${esc(it.id)}" hidden></label>${phOf(it)?`<button type="button" data-phrm="${esc(it.id)}">Remove photo</button>`:''}</div>`:'';
 function mini(it,key,pm){const g=it.got[key],id=it.id,p=paid(it,key),nm=g.what||it.name;
- return `<div class="item mini bought" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"${tg(it)}>${mkc()}<input type="checkbox" data-act="got" checked aria-label="Bought: ${esc(nm)} (untick to undo)"><div class="mwrap">${phBtn(it)}${phCtl(it)}${dk('mr|'+id+'|'+key,`<span class="mname">${esc(nm)}</span><span class="price">${money(p)}</span>`,`
- <div class="row2"><span class="tag got">Bought</span>${g.store?`<span>${esc(g.store)}</span>`:''}${https(it.url)?aLink(it.url,'link'):''}${g.what&&g.what!==it.name?`<span class="note">listed as ${esc(it.name)}</span>`:''}${g.rc?`<button type="button" class="lnk" data-act="rc">Receipt</button>`:''}</div>${lpForm(it,key,g,pm)}`,'mrow')}${vf(it,pm).length?'':`<div class="mfor">${forPick(it,key,pm,'o')}</div>`}</div><button type="button" class="del" data-act="del" aria-label="Delete ${esc(nm)}" title="Delete">&#10005;</button></div>`}
+ return `<div class="item mini bought" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"${tg(it)}>${mkc()}<input type="checkbox" data-act="got" checked aria-label="Bought: ${esc(nm)} (untick to undo)"><div class="mwrap">${phBtn(it)}${phCtl(it)}${dk('mr|'+id+'|'+key,`<span class="mname">${esc(nm)}</span>${g.store?`<span class="mst">${esc(g.store)}</span>`:''}<span class="price">${money(p)}</span>`,`
+ <div class="row2"><span class="tag got">Bought</span>${https(it.url)?aLink(it.url,'link'):''}${g.what&&g.what!==it.name?`<span class="note">listed as ${esc(it.name)}</span>`:''}${g.rc?`<button type="button" class="lnk" data-act="rc">Receipt</button>`:''}</div>${lpForm(it,key,g,pm)}`,'mrow')}${vf(it,pm).length?'':`<div class="mfor">${forPick(it,key,pm,'o')}</div>`}</div><button type="button" class="del" data-act="del" aria-label="Delete ${esc(nm)}" title="Delete">&#10005;</button></div>`}
 function addForm(sec,pm){const who=sec==='_shared'?' everyone shares':sec==='_none'?' with no one picked yet':' for '+esc(pm[sec]?.name||''),tk='type|'+sec,typing=OPEN.has(tk);
  return dk('add|'+sec,sec===MYP()?'+ Add a wish':`+ Add a present${who}`,`<div class="addopts" role="group" aria-label="How to add"><button type="button" class="btn ghost sm" data-go="match" data-sec="${esc(sec)}"${PHOTO?'':' aria-disabled="true"'}>Add photos</button><button type="button" class="btn ghost sm" data-go="notes" data-sec="${esc(sec)}">Paste a list</button><button type="button" class="btn ghost sm${typing?' on':''}" data-act="type" data-sec="${esc(sec)}" aria-expanded="${typing}">Type it in</button></div>
 ${PHOTO?'':'<p class="note">Photo needs Claude, which isn\'t available here.</p>'}<form class="af" data-form="add" data-sec="${esc(sec)}" novalidate${typing?'':' hidden'}>
@@ -1314,7 +1314,7 @@ const solo=(it,pm,me)=>vf(it,pm).join()===me;
 function section(sec,pm){const all=rowsFor(sec,pm),rows=all.filter(r=>fits(r.it)),open=rows.filter(r=>!r.it.got[r.key]),done=rows.filter(r=>r.it.got[r.key]),p=pm[sec],pop=!p,mw=sec===MYP(),wl=mw?all.filter(r=>solo(r.it,pm,sec)):[];
  let got=0,wb=0;for(const{it,key}of all){if(it.got[key])/* Dec 9: totals count every present, whatever filter is on */got+=paid(it,key);else if(it.d==='will')wb+=it.price||0}
  const hint=pop?(!OPN[sec]?`${all.length} present${all.length===1?'':'s'} · ${money(got+wb)} · Open`:'Close'):(!OPN[sec]?'Show':'Hide');
- return `${pop&&OPN[sec]?`<div class="scrim" data-act="col" data-sec="${esc(sec)}"></div>`:''}<section class="band wrap boy${pop?' pop':''}${!OPN[sec]?' col':pop?' popsheet':''}" id="sec-${esc(sec)}" data-sec="${esc(sec)}">
+ return `${pop&&OPN[sec]?`<div class="scrim" data-act="col" data-sec="${esc(sec)}"></div>`:''}<section class="band wrap boy${mw?' mine':''}${pop?' pop':''}${!OPN[sec]?' col':pop?' popsheet':''}" id="sec-${esc(sec)}" data-sec="${esc(sec)}">
  <h2><button type="button" class="tog" data-act="col" aria-expanded="${!OPN[sec]?'false':'true'}"><span class="chev" aria-hidden="true">&#9660;</span><span>${esc(secName(sec,pm))}</span>${mw?`<span class="gtag">${esc(p.name)}</span>`:p?`<span class="gtag">${GRPN[p.grp]||'Family'}${p.pv&&MODE==='cloud'?' · Only for my eyes':''}${!p.pv&&p.hf&&p.hf.length&&MODE==='cloud'?' · Hidden from '+esc(window.CT&&CT.memberName?CT.memberName(p.hf[0]):'a member'):''}</span>`:''}<span class="hint">${hint}</span></button>${mw?'':p?personInfo(p):secInfo[sec]}</h2>
  ${mw?addForm(sec,pm)+wishTop(wl.length):p?`<p class="sub">${esc(ageSizes(p)||'No sizes yet')} · <button type="button" class="lnk" data-act="person" data-pid="${esc(sec)}">Edit</button></p>`:''}
  ${mw?(wl.length?`<p class="sum">${wl.length} wish${wl.length===1?'':'es'} · ${money(wl.reduce((a,r)=>a+(r.it.price||0),0))}</p>`:''):`<p class="sum">${sec==='_none'?`Not yet assigned: ${money(got+wb)}`:`Bought ${money(got)} · Will buy ${money(wb)} · Total ${money(got+wb)} (before tax)`}</p>${p&&p.lim!=null?limLine(p.lim,got,wb):''}`}

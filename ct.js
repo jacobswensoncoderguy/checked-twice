@@ -581,7 +581,7 @@ const shopBest=(m,p)=>!!m.web&&m.loc.price<m.web.price&&(typeof p!=='number'||!(
 window.shopRank=(id,p)=>{const d=shopLoc(),m=d&&d.items[id];return !m?2:shopBest(m,p)?0:1};
 window.shopOffer=id=>{const d=shopLoc(),m=d&&d.items[id];return m?m.loc:null};
 window.shopMark=(id,p)=>{const d=shopLoc(),m=d&&d.items[id];if(!m)return'';const bt=shopBest(m,p);
- return `<div class="shm${bt?' best':''}"><span class="shmt">${bt?'Best: ':''}<b>${usd(m.loc.price)}</b> at ${slk(m.loc,esc(m.loc.store))}, in store near you${bt?`, saves ${usd(m.web.price-m.loc.price)}`:''}</span><button type="button" class="ibh" data-act="buyat" data-i="loc">I bought it here</button></div>`};
+ return `<div class="shm${bt?' best':''}"><span class="shmt">${bt?'Best: ':''}<b>${usd(m.loc.price)}</b> at ${slk(m.loc,esc(m.loc.store))}, in store near you${bt?`, saves ${usd((p>0?p:m.web.price)-m.loc.price)}`:''}</span><button type="button" class="ibh" data-act="buyat" data-i="loc">I bought it here</button></div>`};
 /* Serper search credits: $50 for 50,000 after the free 2,500 (serper.dev, as read Dec 9 2026). */
 const SERPER=0.001;
 async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shopRows?window.shopRows():[],list=todo.slice(0,25);
@@ -606,7 +606,7 @@ async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shop
  const line=r=>{const l=r.loc,w=r.web,b=[];
   if(l)b.push('In store: '+slk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
   if(w)b.push('Online: '+slk(w,`${esc(w.store)} ${usd(w.price)}`));
-  if(l&&w&&Math.abs(l.price-w.price)>=0.01)b.push(l.price<w.price?`Store saves ${usd(w.price-l.price)}`:`Online saves ${usd(l.price-w.price)}`);
+  if(l&&w&&Math.abs(l.price-w.price)>=0.01)b.push(l.price<w.price?`Store is ${usd(w.price-l.price)} less than online`:`Online is ${usd(l.price-w.price)} less than the store`);
   if(!b.length)b.push(r.offers?'No store or online price found'+(r.price!=null&&r.store?`. Your saved price: ${esc(r.store)} ${usd(r.price)}`:''):'Search failed');
   return `<li style="margin:6px 0">${r.star?'<span aria-label="Favorite">&#9734;</span> ':''}${esc(r.name)}<br><span class="m">${b.join(' · ')}</span></li>`};
  const per=Object.keys(by).map(n=>{const rs=by[n].sort((a,b)=>(a.loc?0:1)-(b.loc?0:1)||a.r-b.r||(a.loc?a.loc.price:1e9)-(b.loc?b.loc.price:1e9));
