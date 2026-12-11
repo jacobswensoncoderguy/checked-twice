@@ -550,11 +550,11 @@ async function setupRun(){const sh=$('#cth');if(sh&&!sh.hidden){setTimeout(()=>s
  if(phone&&n<4){ls('ct-a2hs',String(n+1));askAdd()}}
 
 /* Owner-only Activity page. The server answers only the app's owner; everyone else never sees the button. */
-let TOUR=0,ADMIN=false;
-/* Jake (Dec 10): "I'm going out shopping", owner only for now. Asks where (a ZIP code or a place in town), searches every present
+let TOUR=0,ADMIN=false,SHOP=false;
+/* Jake (Dec 10): "I'm going out shopping", for the owner and the accounts listed in private.shoppers (public.can_shop()). Asks where (a ZIP code or a place in town), searches every present
    still to buy, and gives each person a short list: favorites first, then the best store price nearby, with the best online price
    beside it, and the stores worth a stop. Every price shows its store and links to its listing; nothing is guessed. */
-function shopBtn(){if(!ADMIN||$('#shopGo'))return;const h=$('header .hd');if(!h)return;
+function shopBtn(){if(!SHOP||$('#shopGo'))return;const h=$('header .hd');if(!h)return;
  h.insertAdjacentHTML('afterend','<button type="button" id="shopGo" class="cthb" data-ct="shop"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>I\'m going out shopping</button>')}
 function shopping(){const a=ls('ct.shopArea')||'';
  const s=sheet(`<h2 id="cthT">Where are you shopping?</h2><p class="m">A ZIP code or a place in town.</p><form class="shu" id="shopF"><input id="shopA" maxlength="80" autocomplete="postal-code" placeholder="ZIP code, or a place like The Village Meridian" value="${esc(a)}" required><button class="shc">Go</button></form>`);
@@ -605,7 +605,7 @@ async function start(session){
  try{await pickHousehold()}catch(e){gate(`<h1>Checked Twice</h1><p>Couldn't open your list: ${esc(e.message||e)}.</p><button class="btn" onclick="location.reload()">Try again</button> <button class="btn ghost" id="ctSo">Sign out</button>`);$('#ctSo').onclick=async()=>{await sb.auth.signOut();location.reload()};return}
  AI=await aiStatus()?SAMPLE:null;
  loadMembers().catch(()=>{});
- sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data;shopBtn()},()=>{}).then(()=>setTimeout(()=>setupCheck().catch(()=>{}),1500));
+ sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data},()=>{}).then(()=>sb.rpc('can_shop')).then(r=>{SHOP=ADMIN||!!(r&&r.data);shopBtn()},()=>{}).then(()=>setTimeout(()=>setupCheck().catch(()=>{}),1500));
  ok()}
 let started=false;
 sb.auth.onAuthStateChange((ev,session)=>{

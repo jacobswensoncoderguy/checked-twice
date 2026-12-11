@@ -350,9 +350,9 @@ Deno.serve(async (req) => {
   const f = (body.facts && typeof body.facts === "object" ? body.facts : {}) as Record<string, unknown>;
 
   if (mode === "shop" || mode === "stores") {
-    // The app owner only (Jake, Dec 10: "add that to just my instance for now").
+    // The app owner and the accounts in private.shoppers (Jake, Dec 10-11).
     const me = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
-    const { data: ok } = await me.rpc("is_app_admin");
+    const { data: ok } = await me.rpc("can_shop");
     if (!ok) return json({ error: "not_granted" }, 403);
     const skey = Deno.env.get("SERPER_API_KEY") || Deno.env.get("SERPER_KEY") || Deno.env.get("SERPER");
     if (!skey) return json({ error: "unavailable" }, 503);
