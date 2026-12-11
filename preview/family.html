@@ -76,6 +76,10 @@ section.boy h2{font-size:clamp(28px,4vw,38px);color:var(--cran)}
 .seg{display:inline-flex;margin-top:10px;border:1px solid var(--line);border-radius:999px;overflow:hidden}
 .seg label{display:flex;align-items:center;gap:6px;padding:0 14px;min-height:44px;cursor:pointer;font-weight:600;font-size:15px}
 .seg input{position:absolute;opacity:0;pointer-events:none}
+.seg button{border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);background:transparent;padding:0 14px;min-height:44px;font:600 14px Inter,system-ui,sans-serif;color:var(--ink);cursor:pointer}.seg button[aria-pressed=true]{background:var(--pine);color:#fff}
+.item.u{grid-template-columns:minmax(0,1fr)}.item.u details.lp>summary{display:none}.lpf .m{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.ibh{margin-left:auto;min-height:32px;padding:0 10px;border:1px solid var(--pine);border-radius:6px;background:transparent;color:var(--pine);font:600 13px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.pl,.offs li{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.pl{margin-top:8px}.offs{list-style:none;padding:0;margin:6px 0}.offs li{padding:6px 0;border-top:1px solid var(--line)}.offs li:first-child{border-top:0}
 .seg label:has(input:checked){background:var(--pine);color:#fff}.seg label.no:has(input:checked){background:var(--mute);color:var(--bg)}
 .seg label:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:-3px}
 .item.wont{opacity:.5}.item.wont .opt,.item.wont .note,.item.wont .size{display:none}
@@ -310,7 +314,7 @@ html.vh-note .item .note,html.vh-note .cdk .cdn{display:none!important}
 html.vh-photo .item .phb{display:none!important}
 html.vh-total header .top>.panel:first-child,html.vh-total section.boy .sum,html.vh-total section.boy .lim,html.vh-total section.boy .limb{display:none!important}
 html.vh-who .item .fp:not(.need),html.vh-who .item .mv:not(.need){display:none!important}
-html.vh-will .item .seg,html.vh-will .cdk [data-ca=wont],html.vh-will .cdk [data-ca=will]{display:none!important}
+html.vh-will .item .seg label,html.vh-will .cdk [data-ca=wont],html.vh-will .cdk [data-ca=will]{display:none!important}
 html.vh-prog .prog{display:none!important}
 html.vh-got .item.bought,html.vh-got .item.done,html.vh-got .ctile.got{display:none!important}
 .vgh{display:none;margin:4px 0 8px;font:600 14px Inter,system-ui,sans-serif;color:var(--mute)}
@@ -630,7 +634,7 @@ function read(r){const el=r.el,img=el.querySelector('.phb img'),cb=cbOf(el),got=
  return{k:r.k,sec:secName(r.s),sid:r.s.id||r.k.split('|')[0],pp:'pp'+(r.si%6),name:tx(el,'h3>:not(.star)')||tx(el,'h3')||tx(el,'.mname'),price:tx(el,'.row1 .price')||tx(el,'.mname~.price')||tx(el,'.price'),
   ph:img&&okSrc(img.getAttribute('src'))?img.getAttribute('src'):'',got,wont:el.classList.contains('wont'),wish:el.classList.contains('wish'),
   buy:!!cb&&!got,unbuy:!!cb&&got&&cb.checked,dec:!!el.querySelector('input[type=radio][value=wont]:not(:disabled)'),up:!!upOf(el),rm:!!el.querySelector('[data-phrm]'),
-  sub,tg:(el.dataset.tg||'').split(' ').filter(Boolean),mk:!!el.querySelector('[data-ctl]'),size:sz?sz.value.trim():'',store:a?a.textContent.trim():tx(el,'.opt'),url:a&&/^https:\/\//.test(a.getAttribute('href'))?a.getAttribute('href'):'',note:tx(el,'.note'),sm:tx(el,'.shm')}}
+  sub,tg:(el.dataset.tg||'').split(' ').filter(Boolean),mk:!!el.querySelector('[data-ctl]'),size:sz?sz.value.trim():'',store:a?a.textContent.trim():tx(el,'.opt'),url:a&&/^https:\/\//.test(a.getAttribute('href'))?a.getAttribute('href'):'',note:tx(el,'.note'),sm:tx(el,'.shmt')}}
 /* EVERY: every present on the page (the List sheet). ALL: what the board shows now, in the order one at a time steps through. */
 let EVERY=[],ALL=[],CUR=null,UNDO=null,OVO=false,deck=null,ov=null,lastFocus=null,PEND=null,FIL='',board=null,PB=null,cpq=null,LASTF=null,cas=null;
 const wrapH=x=>`<span class="cwrap${x.ph&&on('photo')?' see':''}">${IC.bow}<b>Wrapped</b></span>`;
@@ -912,7 +916,9 @@ function onPair(e){if(!PR)return;if(e.target===cbp&&!PR.busy){closePair();return
 const phSrc=k=>{const e=find(k),i=e&&e.querySelector('.phb img');return i?i.getAttribute('src')||'':''};
 async function attach(k,f){const was=phSrc(k);if(!upOf(find(k)))return false;upload(k,f);return until(()=>{const s=phSrc(k);return!!s&&s!==was},25000)}
 /* A purchase is saved through the present's own Log purchase form, as if typed there (quiet: no follow-up note per present). */
-async function paid(k,r,pr){const el=find(k),f=el&&el.querySelector('form.lpf[data-form="lp"],form.lpf[data-lp]');if(!f)return false;
+async function paid(k,r,pr){const Q='form.lpf[data-form="lp"],form.lpf[data-lp]',fo=()=>{const e=find(k);return e&&e.querySelector(Q)};let f=fo();
+ /* The purchase form shows only after Bought is tapped (Dec 11 card), so open it first. */
+ if(!f){const bb=find(k)?.querySelector('[data-act="buy"]');if(bb){bb.click();await until(()=>!!fo(),3000);f=fo()}}if(!f)return false;
  const set=(nm,v)=>{const e=f.elements[nm];if(e)e.value=v};if(pr!=null)set('price',pr);if(r.so)set('store',r.so);const rc=f.elements.rc;if(rc&&r.src)try{const dt=new DataTransfer();dt.items.add(r.src);rc.files=dt.files}catch(e){}f.dataset.quiet='1';
  if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
  return until(()=>{const e=find(k);return!!e&&e.matches('.bought,.done')},15000)}
@@ -961,7 +967,7 @@ function mount(){const w=$('header .wrap');if(!w||$('.vbar'))return;
   else if(b.hasAttribute('data-ccall')){const o=!board.querySelector('.cpsh[aria-expanded=true]');board.querySelectorAll('.cpsh').forEach(h=>setOp(h.dataset.co,o));save();sync()}
   else if(b.hasAttribute('data-cflt')){const a=$('#flt [data-flt=""]');if(a)a.click()}
   /* + You: your own wishes open in the same add sheet; with no My wishes yet, the page's "Make your own wish list" note shows (reviewer, Dec 10). */
-  else if(b.hasAttribute('data-cwish')){const m=$('.mywish');const s=m&&m.closest('section.boy');if(s&&adderForm(s.id)){AD.who=s.id;openAdd()}else{H.classList.add('vw');tick();if(m){m.scrollIntoView({block:'center'});const i=m.querySelector('button,input');if(i)i.focus({preventScroll:true})}}}});
+  else if(b.hasAttribute('data-cwish')){const m=$('.mywish');const s=m&&m.closest('section.boy');if(s&&adderForm(s.id)){AD.who=s.id;openAdd()}else{H.classList.add('vw');tick();if(m){if(m.tagName==='DETAILS')m.open=true;m.scrollIntoView({block:'center'});const i=m.querySelector('button,input');if(i)i.focus({preventScroll:true})}}}});
  document.addEventListener('change',noteBuy,true);
  /* Cards: open one, or add its photo. */
  document.addEventListener('click',e=>{const b=e.target.closest('.cgrid [data-copen]');if(!b)return;const t=b.closest('[data-ck]');if(t)openDeck(t.dataset.ck)});
@@ -985,7 +991,7 @@ const STEPS=[
  {t:'Welcome to Checked Twice',p:'Here is a quick look at where everything is. It takes a minute, and you can skip any time.'},
  {s:['#qadd'],t:'Add a present',p:'Tap + Add to type a present, paste a list or a link, or add one from a photo.'},
  {s:['[data-go="match"]'],t:'Add photos',p:'Snap or pick pictures of presents. Each one is matched to the present on your list, or added as a new one.'},
- {s:['#main [data-act="got"]','#main [data-act="col"]'],t:'Check it off',p:'Tap a name to open that person\'s list, then tick a present when it is bought. Its price moves to Spent, and you can untick it to undo.'},
+ {s:['#main [data-act="buy"]','#main [data-act="col"]'],t:'Mark it bought',p:'Tap a name to open that person\'s list, then tap Bought on a present and save. Its price moves to Spent, and Undo puts it back.'},
  {s:['.vsw'],t:'Detailed or Clean',p:'Detailed shows every detail. Clean shows photo cards with progress for each person. Switch any time.'},
  {s:['.lsb[data-ct="lists"]'],t:'Your lists',p:'Keep separate lists, like one for family and one for friends. Switch lists or start a new one here.'},
  {s:['[data-ct="hh"]','.shb'],t:'Share and invite',p:'Invite someone to help with your list, or send the app to friends so they can start their own.'},
@@ -1213,8 +1219,8 @@ const paidS=r=>{const b=gb(r[1]);return b?(typeof b.price==='number'?b.price:0):
 const paidB=r=>{const b=lb(r[1]);return b&&typeof b.price==='number'?b.price:r[4]};
 const lpForm=(id,b,name,fpk)=>`<details class="lp"><summary>${b?'Edit purchase':'Log purchase'}</summary><form class="lpf" data-lp="${id}" novalidate>${b&&fpk?`<div class="full lpfor"><span class="lbl">Who it's for</span>${fpk}</div>`:''}
 <label class="full">What you bought<input name="what" maxlength="120" value="${esc(b?.what||name)}"></label>
-<label>Store<input name="store" maxlength="60" value="${esc(b?.store||'')}" autocomplete="off"></label>
-<label>Price paid ($)<input name="price" inputmode="decimal" value="${b&&typeof b.price==='number'?b.price:''}" placeholder="0.00" autocomplete="off"></label>
+${b&&b.url?`<input type="hidden" name="url" value="${esc(b.url)}">`:''}<label>Store<input name="store" maxlength="60" value="${esc(b?.store||'')}" autocomplete="off"></label>
+<label>Price paid ($)<input name="price" inputmode="decimal" value="${b&&typeof b.price==='number'?b.price:''}" placeholder="0.00" autocomplete="off"><span class="m">Include shipping and tax</span></label>
 <label class="full rc">Receipt photo (optional)<input name="rc" type="file" accept="image/*,application/pdf"></label>
 <div class="full"><button class="btn" type="submit">Save as bought</button> <span class="err" role="alert"></span></div></form></details>`;
 const revLine=id=>{const x=REV[id];if(!x||typeof x!=='object'||!x.note)return'';return `<div class="found"><span class="tag new">Claude checked${x.checked?' '+esc(x.checked):''}</span> ${httpsOk(x.url)?a(x.url,x.store||'link'):''} ${esc(x.note)}</div>`};
@@ -1284,25 +1290,31 @@ const foundLine=(id,old)=>{const x=RES[id];const lk=httpsOk(x.url)?a(x.url,x.sto
 const mini=(r,kind)=>{let id,name,p,store,url,note,cur=own(r),sug='';
  if(kind==='b'){[,id,name,store,p,note,url]=r;p=paidB(r)}else{const b=r[4],x=fr(r[1]);id=r[1];name=r[2];p=paidS(r);store=x?x.store:(b?b[0]:'');url=x?x.url:(b?b[4]:'');note=''}
  const bu=kind==='b'?lb(id):gb(id);
- if(bu){if(bu.what&&bu.what!==name){sug=name;name=bu.what}if(bu.store)store=bu.store;if(kind!=='b')url='';note=''}
+ if(bu){if(bu.what&&bu.what!==name){sug=name;name=bu.what}if(bu.store)store=bu.store;if(kind!=='b')url=httpsOk(bu.url)?bu.url:'';note=''}
  const box=kind==='b'?'<span class="chk" aria-hidden="true">&#10003;</span>':`<input type="checkbox" id="c-${id}" checked aria-label="Bought: ${esc(name)} (untick to undo)">`;
  const fw=r.who||whoOf(r),unset=!fw.boys.length&&own(r)==='x';
  return `<div class="item mini bought" data-id="${id}"${tg(id)}>${mkc()}${box}<div>${phThumb(id,name)}${phCtl(id)}${unset?`<div style="margin:2px 0 4px">${forPick(r,kind)}</div>`:''}<details class="mrow"><summary><span class="mname">${esc(name)}</span><span class="price">${p>0||(bu&&typeof bu.price==='number')?$(p):(bu?'price ?':'')}</span></summary>
  <div class="row2"><span class="tag got">Bought</span>${store?`<span>${esc(store)}</span>`:''}${note?`<span>${esc(note)}</span>`:''}${url&&okUrl(url)?a(url,'link'):''}${sug?`<span class="note">suggested: ${esc(sug)}</span>`:''}${bu&&bu.receipt&&/^[A-Za-z0-9_-]{8,64}$/.test(bu.receipt)?a(pvb(bu.receipt),'receipt'):''}${forPick(r,kind)}</div>${revLine(id)}${lpForm(id,bu,name,forPick(r,kind))}</details></div>${delBtn(id,name)}</div>`};
-const card=r=>{const[,id,name,s,b,k,n,f,sz,p,more]=r;const ck=isGot(id),d=dec(r),cur=own(r),bk=r.base||id,def=ST[bk]?sizeFor(ST[bk],cur,r.who&&r.who.boys):'';
- return `<div class="item${ck?' done':''}${d==='wont'?' wont':''}" data-id="${id}"${tg(id)}>${mkc()}<input type="checkbox" id="c-${id}" aria-label="Mark bought: ${esc(name)}"${ck?' checked':''}><div>${phThumb(id,name)}${phCtl(id)}
- <div class="row1"><h3>${starB(id,name)}<label for="c-${id}">${esc(name)}</label></h3><span class="price">${pr(r)>0?$(pr(r)):'no price'}</span></div>${tagsH(id)}${tagPick(id,name)}
- <div class="row2"><span class="seg"><label><input type="radio" name="d-${id}" value="will"${d==='will'?' checked':''}>Will buy</label><label class="no"><input type="radio" name="d-${id}" value="wont"${d==='wont'?' checked':''}>Won't</label></span>${tag[s]||''}${sz?`<span class="size"><label for="s-${id}">Size</label><input id="s-${id}" placeholder="fill in" value="${esc(st[id]?.s??def)}"></span>`:''}${r.sec==='a'&&r.who?`<span class="tag">${esc(r.who.boys.map(b=>NAMES[b]).join(', '))}</span>`:''}${forPick(r,'s')}${pending(id)?'<span class="tag wait">Claude is checking</span>':''}<a class="fbp" href="${esc(LIVE({name,size:sizeOf(id,r),store:b?String(b[0]||''):'',link:b?String(b[4]||''):''}))}" target="_blank" rel="noopener">Find best price</a><button type="button" class="fbp" data-find="${id}"${pending(id)?' disabled':''}>Ask Claude</button></div>
- ${lpForm(id,null,name)}
- ${(()=>{const k=RES[id]&&RES[id].store?id:(r.base&&RES[r.base]&&RES[r.base].store?r.base:null);return k?foundLine(k,p):''})()}
- ${b?`<div class="opt"><span class="lbl">Best</span>${a(b[4],b[0])} <span class="price">${esc(b[1])}</span>${b[3]?' · by <b>'+esc(b[3])+'</b>':''}</div>`:''}
+/* Taylor (Dec 11): one status control, Will buy | Bought | Won't. Bought opens the purchase form; I bought it here on a price fills in its store, price and link. */
+const FOPEN=new Set(),FPRE={},FOPT={},numP=x=>{const v=typeof x==='number'?x:parseFloat(String(x||'').replace(/[^0-9.]/g,''));return v>0?v:null};
+const card=r=>{const[,id,name,s,b,k,n,f,sz,p,more]=r;const ck=isGot(id),d=dec(r),cur=own(r),bk=r.base||id,def=ST[bk]?sizeFor(ST[bk],cur,r.who&&r.who.boys):'',bo=FOPEN.has(id);
+ const x=frr(r),op=FOPT[id]=[x&&{st:String(x.store||''),pr:x.price,u:x.url},b&&{st:String(b[0]||''),pr:numP(b[1]),u:b[4],w:/marketplace/i.test(String(b[3]||''))?'Marketplace':''},k&&{st:String(k[0]||''),pr:numP(k[1]),u:k[3]}].map((o,i)=>o&&o.pr?{...o,i}:null).filter(Boolean).sort((a1,a2)=>a1.pr-a2.pr);
+ const ibh=i=>`<button type="button" class="ibh" data-fbuyat="${id}" data-i="${i}">I bought it here</button>`,top=op[0],plan=pr(r),go=`<a class="fbp" href="${esc(LIVE({name,size:sizeOf(id,r),store:b?String(b[0]||''):'',link:b?String(b[4]||''):''}))}" target="_blank" rel="noopener">Find best price</a><button type="button" class="fbp" data-find="${id}"${pending(id)?' disabled':''}>Ask Claude</button>`;
+ const lnk=o=>httpsOk(o.u)?a(o.u,o.st||'Store'):esc(o.st||'Store');
+ return `<div class="item u${ck?' done':''}${d==='wont'?' wont':''}" data-id="${id}"${tg(id)}>${mkc()}<input type="checkbox" id="c-${id}" hidden aria-label="Mark bought: ${esc(name)}"${ck?' checked':''}><div>${phThumb(id,name)}
+ <div class="row1"><h3>${starB(id,name)}<span>${esc(name)}</span></h3><span class="price">${plan>0?$(plan):'no price'}</span></div>${tagsH(id)}${tagPick(id,name)}
+ <div class="row2"><span class="seg st" role="group" aria-label="Status"><label><input type="radio" name="d-${id}" value="will"${d==='will'&&!bo?' checked':''}>Will buy</label><button type="button" data-act="buy" data-fbuy="${id}" aria-pressed="${bo}">Bought</button><label class="no"><input type="radio" name="d-${id}" value="wont"${d==='wont'?' checked':''}>Won't</label></span>${tag[s]||''}${pending(id)?'<span class="tag wait">Claude is checking</span>':''}</div>
+ ${bo?lpForm(id,FPRE[id]||null,name).replace('<details class="lp">','<details class="lp" open>'):''}
+ ${top?`<div class="pl"><span>${!(plan>0)||top.pr<plan?'Best: ':''}<b>${$(top.pr)}</b> at ${lnk(top)}</span>${ibh(top.i)}</div>`:''}
+ ${op.length>1?`<details class="more"><summary>Other prices (${op.length-1})</summary><ul class="offs">${op.slice(1).map(o=>`<li><b>${$(o.pr)}</b> ${lnk(o)}${o.w?' <span class="tag warn">'+o.w+'</span>':''}${ibh(o.i)}</li>`).join('')}</ul><div class="pl">${go}</div></details>`:`<div class="pl">${go}</div>`}
  ${f?`<div class="flag">${esc(f)}</div>`:''}
- ${(b&&b[2])||k||n||more?`<details class="more"><summary>Details${k?' and backup':''}</summary>
+ <div class="row2 fsl">${r.sec==='a'&&r.who?`<span class="tag">${esc(r.who.boys.map(b=>NAMES[b]).join(', '))}</span>`:''}${forPick(r,'s')}${sz?`<span class="size"><label for="s-${id}">Size</label><input id="s-${id}" placeholder="fill in" value="${esc(st[id]?.s??def)}"></span>`:''}</div>
+ <details class="more"><summary>Details</summary>
  ${b&&b[2]?`<div class="note">${esc(b[2])}</div>`:''}
- ${k?`<div class="opt"><span class="lbl">Backup</span>${a(k[3],k[0])} <span class="price">${esc(k[1])}</span>${k[2]?' · '+esc(k[2]):''}</div>`:''}
  ${n||more?`<div class="note">${n?esc(n):''}${more?' '+more.map(m=>a(m[1],m[0])).join(' · '):''}</div>`:''}
- </details>`:''}
- </div>${delBtn(id,name)}</div>`};
+ ${phCtl(id)}<button type="button" class="btn ghost sm" data-del="${id}" aria-label="Delete ${esc(name)}">Delete present</button>
+ </details>
+ </div></div>`};
 {const ax=document.getElementById('add-x');if(ax)ax.innerHTML=''}
 for(const b of ['h','f','o','l','a'])document.getElementById('add-'+b).innerHTML=`<details class="add"><summary>+ Add a present ${b==='x'?'(no boy yet)':b==='a'?'(shared)':'for '+NAMES[b]}</summary>
 <div class="seg"><button type="button" data-imp="photo" data-boy="${b}">Add photos</button><button type="button" data-imp="list" data-boy="${b}">Paste a list</button><button type="button" aria-pressed="true" disabled>Type it in</button></div>
@@ -1369,9 +1381,13 @@ const tally=()=>{const got=r=>isGot(r[1]),will=allS().filter(r=>dec(r)==='will'|
   set('sum-'+b,b==='x'?`Not yet assigned: ${$(got)}`:`Bought ${$(got)} · Will buy ${$(wb)} · Total ${$(got+wb)} (before tax)`)}};
 let undoId=null,tmr=null;const toast=document.getElementById('toast');
 const showToast=(msg,id)=>{if(document.documentElement.dataset.batch)return;undoId=id;document.getElementById('undo').hidden=!id;document.getElementById('tmsg').textContent=msg;toast.hidden=false;clearTimeout(tmr);tmr=setTimeout(()=>{toast.hidden=true;undoId=null},8000)};
-document.getElementById('undo').addEventListener('click',()=>{if(undoId&&st.del[undoId]!==-1){delete st.del[undoId];save();render()}toast.hidden=true;undoId=null});
+document.getElementById('undo').addEventListener('click',()=>{if(typeof undoId==='function')undoId();else if(undoId&&st.del[undoId]!==-1){delete st.del[undoId];save();render()}toast.hidden=true;undoId=null});
 carEl.addEventListener('change',()=>{st.car=carEl.checked;save();tally()});
-document.addEventListener('click',e=>{if(openFp&&!e.target.closest('.fp'))openFp=null;const d=e.target.closest('[data-del]'),r=e.target.closest('[data-restore]');
+document.addEventListener('click',e=>{const fb=e.target.closest('[data-fbuy],[data-fbuyat]');if(fb){const id=fb.dataset.fbuy||fb.dataset.fbuyat,o=fb.dataset.fbuyat?(FOPT[id]||[]).find(q=>String(q.i)===fb.dataset.i):null;
+  if(o)FPRE[id]={what:'',store:o.st,price:o.pr,url:httpsOk(o.u)?o.u:''};else delete FPRE[id];
+  if(!o&&FOPEN.has(id)){FOPEN.delete(id);render();return}FOPEN.add(id);render();
+  setTimeout(()=>{const n=document.querySelector(`form[data-lp="${id}"] input[name=price]`);if(n){n.focus();n.select&&n.select()}},30);return}
+ if(openFp&&!e.target.closest('.fp'))openFp=null;const d=e.target.closest('[data-del]'),r=e.target.closest('[data-restore]');
  if(d){const id=d.dataset.del;const nm=d.closest('.item')?.querySelector('h3')?.textContent||'Present';st.del[id]=Date.now();st[id]={...st[id],gb:ME};save();render();showToast('Deleted: '+nm,id)}
  else if(r){const id=r.dataset.restore;delete st.del[id];if(st[id])delete st[id].gb;save();render()}
  const pu=e.target.closest('[data-purge]');if(pu){PURGE=pu.dataset.purge;render();document.querySelector('#gone [data-pgo]')?.focus()}
@@ -1385,8 +1401,8 @@ document.addEventListener('submit',async e=>{const fm=e.target.closest('form.lpf
  const price=raw===''?null:Number(raw);
  if(!what){er.textContent='Say what you bought.';return}
  if(price!==null&&(!isFinite(price)||price<0)){er.textContent='Price must be a number, like 24.99.';return}
- const prev=lb(id)||{};const buy={what,store,price:price===null?null:Math.round(price*100)/100,at:Date.now()};if(prev.receipt)buy.receipt=prev.receipt;
- st[id]={...st[id],c:true,buy};save();
+ const prev=lb(id)||{},url=fm.elements.url?fm.elements.url.value:'';const buy={what,store,price:price===null?null:Math.round(price*100)/100,at:Date.now()};if(prev.receipt)buy.receipt=prev.receipt;if(httpsOk(url))buy.url=url;else if(prev.url)buy.url=prev.url;FOPEN.delete(id);delete FPRE[id];
+ const was=st[id]?{...st[id]}:undefined;st[id]={...st[id],c:true,buy};save();
  const rS=allS().find(x=>x[1]===id),rB=allB().find(x=>x[1]===id),r=rS||rB,sugName=r?r[2]:'',boy=r?(r.who?whoLabel(r.who):(NAMES[own(r)]||'not assigned')):'',sugP=rS?pr(rS):(rB?rB[4]:0);
  const text=`Logged purchase: ${what}${store?' from '+store:''} for ${buy.price!==null?$(buy.price):'price not given'}\nFor: ${boy}\nSuggested was: ${sugName}${sugP>0?' at '+$(sugP):''}\nItem id: ${id}${file?'\nReceipt photo: saved in purchases/'+id+' on this page':''}\nReview it: fill in the item details, check what it sells for now at that store, and flag any gap from what I paid. Keep my price as the bought price. Research only, no buying.`;
  let sent=false;const canSend=!quiet&&!!(CM&&CAN==='available'&&'sendToClaude' in CM);if(!canSend&&!quiet)copyAsk(text);
@@ -1396,7 +1412,8 @@ document.addEventListener('submit',async e=>{const fm=e.target.closest('form.lpf
  render();
  if(canSend&&!sent)copyAsk(text);
  if(quiet)return;
- showToast(sent?'Saved as bought and sent to Claude to check.':'Saved as bought. Copied a note for Claude: paste it in Claude Duet.',null)});
+ /* Undo puts the present back as it was, here and in the shared purchase log. */
+ showToast(sent?'Saved as bought and sent to Claude to check.':'Saved as bought. Copied a note for Claude: paste it in Claude Duet.',()=>{if(was)st[id]=was;else delete st[id];save();render();if(DB){const d=DB.doc('purchases/'+id);(was&&was.buy?d.set(was.buy):d.delete()).catch(()=>{})}})});
 document.addEventListener('submit',e=>{const fm=e.target.closest('form.af');if(!fm)return;e.preventDefault();
  const g=n=>fm.elements[n].value.trim(),er=fm.querySelector('.err');
  const store=g('store'),name=g('name'),raw=g('price').replace(/[$,\s]/g,''),url=g('url'),status=g('status');

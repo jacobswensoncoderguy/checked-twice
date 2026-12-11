@@ -127,6 +127,10 @@ section.popsheet h2{position:sticky;top:0;background:var(--bg);z-index:2;padding
 .seg input{position:absolute;opacity:0;pointer-events:none}
 .seg label:has(input:checked){background:var(--pine);color:#fff}.seg label.no:has(input:checked){background:var(--mute);color:var(--bg)}
 .seg label:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:-3px}
+.seg button{border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);background:transparent;padding:0 10px;min-height:28px;font:600 12px Inter,system-ui,sans-serif;color:var(--ink);cursor:pointer}.seg button[aria-pressed=true]{background:var(--pine);color:#fff}
+.item.u{grid-template-columns:minmax(0,1fr)}.item.u>div{padding-right:0}.item .fs{margin-top:4px}.dsub{font-size:13px;color:var(--mute)}
+.ibh{margin-left:auto;min-height:30px;padding:0 10px;border:1px solid var(--pine);border-radius:6px;background:transparent;color:var(--pine);font:600 12px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.pl,.offs li,.shm{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.pl{margin-top:6px;font-size:14px}
 .size{display:inline-flex;gap:4px;align-items:center}
 .size input{font:13px Inter,sans-serif;width:9em;min-height:28px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .opt{margin-top:3px;font-size:12.5px;line-height:1.35}.opt .lbl{font-weight:600;color:var(--mute);margin-right:4px}
@@ -218,6 +222,7 @@ table.rvt{width:100%;border-collapse:collapse;font-size:13px}table.rvt th,table.
 .review h2{font-size:22px;color:var(--head);margin-bottom:8px}
 .load{padding:30px max(3vw,12px);color:var(--mute)}
 .item.wish{grid-template-columns:minmax(0,1fr)}.mywish p{margin:4px 0}.mywish .hintbox{margin-top:8px}.phb{float:right;margin:0 0 6px 8px;border:0;padding:0;background:none;cursor:pointer}.phb img{display:block;width:64px;height:64px;object-fit:contain;border-radius:8px;background:#fff}.phc{font-size:13px;margin:2px 0 4px;display:flex;gap:12px;align-items:center}.phc label{cursor:pointer;color:var(--pine);text-decoration:underline}.phc button{all:unset;cursor:pointer;color:var(--bad);text-decoration:underline}html.vh-photo .item .phc{display:none!important}
+.wbar>summary{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px dashed var(--line);border-radius:999px;font:600 14px Inter,system-ui,sans-serif;color:var(--pine);cursor:pointer;list-style:none}.wbar>summary::-webkit-details-marker{display:none}.wbar[open]>summary{border-style:solid}.wbar .m{font-size:12px;color:var(--mute);margin:4px 2px 0}
 .hintbox{background:var(--card);border-left:4px solid var(--gold);border-radius:8px;padding:10px 12px;font-size:13px}
 footer{color:var(--mute);font-size:12px}
 body.wiz .stick,body.wiz #main,body.wiz #review,body.wiz #deleted,body.wiz footer,body.wiz header .top{display:none}
@@ -311,7 +316,7 @@ html.vh-note .item .note,html.vh-note .cdk .cdn{display:none!important}
 html.vh-photo .item .phb{display:none!important}
 html.vh-total header .top>.panel:first-child,html.vh-total section.boy .sum,html.vh-total section.boy .lim,html.vh-total section.boy .limb{display:none!important}
 html.vh-who .item .fp:not(.need),html.vh-who .item .mv:not(.need){display:none!important}
-html.vh-will .item .seg,html.vh-will .cdk [data-ca=wont],html.vh-will .cdk [data-ca=will]{display:none!important}
+html.vh-will .item .seg label,html.vh-will .cdk [data-ca=wont],html.vh-will .cdk [data-ca=will]{display:none!important}
 html.vh-prog .prog{display:none!important}
 html.vh-got .item.bought,html.vh-got .item.done,html.vh-got .ctile.got{display:none!important}
 .vgh{display:none;margin:4px 0 8px;font:600 14px Inter,system-ui,sans-serif;color:var(--mute)}
@@ -631,7 +636,7 @@ function read(r){const el=r.el,img=el.querySelector('.phb img'),cb=cbOf(el),got=
  return{k:r.k,sec:secName(r.s),sid:r.s.id||r.k.split('|')[0],pp:'pp'+(r.si%6),name:tx(el,'h3>:not(.star)')||tx(el,'h3')||tx(el,'.mname'),price:tx(el,'.row1 .price')||tx(el,'.mname~.price')||tx(el,'.price'),
   ph:img&&okSrc(img.getAttribute('src'))?img.getAttribute('src'):'',got,wont:el.classList.contains('wont'),wish:el.classList.contains('wish'),
   buy:!!cb&&!got,unbuy:!!cb&&got&&cb.checked,dec:!!el.querySelector('input[type=radio][value=wont]:not(:disabled)'),up:!!upOf(el),rm:!!el.querySelector('[data-phrm]'),
-  sub,tg:(el.dataset.tg||'').split(' ').filter(Boolean),mk:!!el.querySelector('[data-ctl]'),size:sz?sz.value.trim():'',store:a?a.textContent.trim():tx(el,'.opt'),url:a&&/^https:\/\//.test(a.getAttribute('href'))?a.getAttribute('href'):'',note:tx(el,'.note'),sm:tx(el,'.shm')}}
+  sub,tg:(el.dataset.tg||'').split(' ').filter(Boolean),mk:!!el.querySelector('[data-ctl]'),size:sz?sz.value.trim():'',store:a?a.textContent.trim():tx(el,'.opt'),url:a&&/^https:\/\//.test(a.getAttribute('href'))?a.getAttribute('href'):'',note:tx(el,'.note'),sm:tx(el,'.shmt')}}
 /* EVERY: every present on the page (the List sheet). ALL: what the board shows now, in the order one at a time steps through. */
 let EVERY=[],ALL=[],CUR=null,UNDO=null,OVO=false,deck=null,ov=null,lastFocus=null,PEND=null,FIL='',board=null,PB=null,cpq=null,LASTF=null,cas=null;
 const wrapH=x=>`<span class="cwrap${x.ph&&on('photo')?' see':''}">${IC.bow}<b>Wrapped</b></span>`;
@@ -913,7 +918,9 @@ function onPair(e){if(!PR)return;if(e.target===cbp&&!PR.busy){closePair();return
 const phSrc=k=>{const e=find(k),i=e&&e.querySelector('.phb img');return i?i.getAttribute('src')||'':''};
 async function attach(k,f){const was=phSrc(k);if(!upOf(find(k)))return false;upload(k,f);return until(()=>{const s=phSrc(k);return!!s&&s!==was},25000)}
 /* A purchase is saved through the present's own Log purchase form, as if typed there (quiet: no follow-up note per present). */
-async function paid(k,r,pr){const el=find(k),f=el&&el.querySelector('form.lpf[data-form="lp"],form.lpf[data-lp]');if(!f)return false;
+async function paid(k,r,pr){const Q='form.lpf[data-form="lp"],form.lpf[data-lp]',fo=()=>{const e=find(k);return e&&e.querySelector(Q)};let f=fo();
+ /* The purchase form shows only after Bought is tapped (Dec 11 card), so open it first. */
+ if(!f){const bb=find(k)?.querySelector('[data-act="buy"]');if(bb){bb.click();await until(()=>!!fo(),3000);f=fo()}}if(!f)return false;
  const set=(nm,v)=>{const e=f.elements[nm];if(e)e.value=v};if(pr!=null)set('price',pr);if(r.so)set('store',r.so);const rc=f.elements.rc;if(rc&&r.src)try{const dt=new DataTransfer();dt.items.add(r.src);rc.files=dt.files}catch(e){}f.dataset.quiet='1';
  if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
  return until(()=>{const e=find(k);return!!e&&e.matches('.bought,.done')},15000)}
@@ -962,7 +969,7 @@ function mount(){const w=$('header .wrap');if(!w||$('.vbar'))return;
   else if(b.hasAttribute('data-ccall')){const o=!board.querySelector('.cpsh[aria-expanded=true]');board.querySelectorAll('.cpsh').forEach(h=>setOp(h.dataset.co,o));save();sync()}
   else if(b.hasAttribute('data-cflt')){const a=$('#flt [data-flt=""]');if(a)a.click()}
   /* + You: your own wishes open in the same add sheet; with no My wishes yet, the page's "Make your own wish list" note shows (reviewer, Dec 10). */
-  else if(b.hasAttribute('data-cwish')){const m=$('.mywish');const s=m&&m.closest('section.boy');if(s&&adderForm(s.id)){AD.who=s.id;openAdd()}else{H.classList.add('vw');tick();if(m){m.scrollIntoView({block:'center'});const i=m.querySelector('button,input');if(i)i.focus({preventScroll:true})}}}});
+  else if(b.hasAttribute('data-cwish')){const m=$('.mywish');const s=m&&m.closest('section.boy');if(s&&adderForm(s.id)){AD.who=s.id;openAdd()}else{H.classList.add('vw');tick();if(m){if(m.tagName==='DETAILS')m.open=true;m.scrollIntoView({block:'center'});const i=m.querySelector('button,input');if(i)i.focus({preventScroll:true})}}}});
  document.addEventListener('change',noteBuy,true);
  /* Cards: open one, or add its photo. */
  document.addEventListener('click',e=>{const b=e.target.closest('.cgrid [data-copen]');if(!b)return;const t=b.closest('[data-ck]');if(t)openDeck(t.dataset.ck)});
@@ -986,7 +993,7 @@ const STEPS=[
  {t:'Welcome to Checked Twice',p:'Here is a quick look at where everything is. It takes a minute, and you can skip any time.'},
  {s:['#qadd'],t:'Add a present',p:'Tap + Add to type a present, paste a list or a link, or add one from a photo.'},
  {s:['[data-go="match"]'],t:'Add photos',p:'Snap or pick pictures of presents. Each one is matched to the present on your list, or added as a new one.'},
- {s:['#main [data-act="got"]','#main [data-act="col"]'],t:'Check it off',p:'Tap a name to open that person\'s list, then tick a present when it is bought. Its price moves to Spent, and you can untick it to undo.'},
+ {s:['#main [data-act="buy"]','#main [data-act="col"]'],t:'Mark it bought',p:'Tap a name to open that person\'s list, then tap Bought on a present and save. Its price moves to Spent, and Undo puts it back.'},
  {s:['.vsw'],t:'Detailed or Clean',p:'Detailed shows every detail. Clean shows photo cards with progress for each person. Switch any time.'},
  {s:['.lsb[data-ct="lists"]'],t:'Your lists',p:'Keep separate lists, like one for family and one for friends. Switch lists or start a new one here.'},
  {s:['[data-ct="hh"]','.shb'],t:'Share and invite',p:'Invite someone to help with your list, or send the app to friends so they can start their own.'},
@@ -1201,12 +1208,15 @@ const whoLabel=(f,mode,pm)=>{if(!f.length)return'Not set';const n=f.map(id=>pm[i
 /* ---------- rendering ---------- */
 const OPEN=new Set();let OPN={},MEOPEN='';
 const dk=(k,summary,inner,cls)=>`<details class="${cls}" data-k="${esc(k)}"${OPEN.has(k)?' open':''}><summary>${summary}</summary>${inner}</details>`;
-function forPick(it,key,pm,sfx=''){const f=vf(it,pm),nm=`fpm-${esc(it.id)}-${esc(key)}${sfx}`;
- return dk('for|'+it.id+'|'+key+sfx,f.length?`<span class="forchip">For: ${esc(whoLabel(f,it.mode,pm))} <span aria-hidden="true">&#9662;</span></span>`:'<span class="pickfor">Pick who it\'s for <span aria-hidden="true">&#9662;</span></span>',`<div class="fpp"><span class="fpb">${S.people.map(p=>`<label><input type="checkbox" data-act="for" value="${esc(p.id)}"${f.includes(p.id)?' checked':''}>${esc(p.name)}</label>`).join('')}<button type="button" class="lnk" data-act="addfor">+ Add someone</button></span>${f.length>1?`<span class="fpm"><label><input type="radio" name="${nm}" data-act="mode" value="shared"${it.mode!=='each'?' checked':''}>Shared: one, counted once</label><label><input type="radio" name="${nm}" data-act="mode" value="each"${it.mode==='each'?' checked':''}>Each gets one</label></span>`:''}</div>`,f.length?'fp':'fp need')}
-function lpForm(it,key,g,pm){return dk('lp|'+it.id+'|'+key,g?'Edit purchase':'Log purchase',`<form class="lpf" data-form="lp" novalidate>${g&&pm?`<div class="full lpfor"><span class="lbl">Who it's for</span>${forPick(it,key,pm,'e')}</div>`:''}
+function forPick(it,key,pm,sfx=''){const f=vf(it,pm);
+ return dk('for|'+it.id+'|'+key+sfx,f.length?`<span class="forchip">For: ${esc(whoLabel(f,it.mode,pm))} <span aria-hidden="true">&#9662;</span></span>`:'<span class="pickfor">Pick who it\'s for <span aria-hidden="true">&#9662;</span></span>',fpIn(it,key,pm,sfx),f.length?'fp':'fp need')}
+function fpIn(it,key,pm,sfx=''){const f=vf(it,pm),nm=`fpm-${esc(it.id)}-${esc(key)}${sfx}`;return `<div class="fpp"><span class="fpb">${S.people.map(p=>`<label><input type="checkbox" data-act="for" value="${esc(p.id)}"${f.includes(p.id)?' checked':''}>${esc(p.name)}</label>`).join('')}<button type="button" class="lnk" data-act="addfor">+ Add someone</button></span>${f.length>1?`<span class="fpm"><label><input type="radio" name="${nm}" data-act="mode" value="shared"${it.mode!=='each'?' checked':''}>Shared: one, counted once</label><label><input type="radio" name="${nm}" data-act="mode" value="each"${it.mode==='each'?' checked':''}>Each gets one</label></span>`:''}</div>`}
+/* Jake (Dec 11): one status control, Will buy | Bought | Won't. Bought opens this form; I bought it here on a price fills in its store, price and link. */
+const PRE={};
+function lpForm(it,key,g,pm){const q=!g&&PRE[it.id];return dk('lp|'+it.id+'|'+key,g?'Edit purchase':'Bought',`<form class="lpf" data-form="lp" novalidate>${q&&q.url?`<input type="hidden" name="url" value="${esc(q.url)}">`:''}${g&&pm?`<div class="full lpfor"><span class="lbl">Who it's for</span>${forPick(it,key,pm,'e')}</div>`:''}
 <label class="full">What you bought<input name="what" maxlength="140" value="${esc(g?.what||it.name)}"></label>
-<label>Store<input name="store" maxlength="80" value="${esc(g?g.store:it.store)}" autocomplete="off"></label>
-<label>Price paid ($)<input name="price" inputmode="decimal" value="${g?.price!=null?g.price:(it.price??'')}" placeholder="0.00" autocomplete="off"></label>
+<label>Store<input name="store" maxlength="80" value="${esc(g?g.store:q?q.store:it.store)}" autocomplete="off"></label>
+<label>Price paid ($)<input name="price" inputmode="decimal" value="${g?.price!=null?g.price:q?q.price:(it.price??'')}" placeholder="0.00" autocomplete="off"><span class="m">Include shipping and tax</span></label>
 <label class="full">Receipt photo (optional)<input name="rc" type="file" accept="image/*"></label>
 <div class="full"><button class="btn" type="submit">Save as bought</button> <span class="err" role="alert"></span></div></form>`,'lp')}
 function editForm(it,key){return dk('ed|'+it.id+'|'+key,'Edit details',`<form class="lpf" data-form="ed" novalidate>
@@ -1228,26 +1238,27 @@ let ADDL=false,SAMPLE_OFF=false,FBWHY='',LASTASK=null;const BPQ=new Set();
 const bpOn=()=>!!SAMPLE&&!SAMPLE_OFF;
 function shopLinks(b){const q=encodeURIComponent(b.q),L=[['Google Shopping','https://www.google.com/search?tbm=shop&q='+q],['eBay','https://www.ebay.com/sch/i.html?_nkw='+q],['Amazon','https://www.amazon.com/s?k='+q],['Walmart','https://www.walmart.com/search?q='+q]];
  if(b.site)L.push([b.site,'https://www.google.com/search?q='+encodeURIComponent('site:'+b.site+' '+b.q)]);return L}
-/* Jake (Dec 10): once a price check has run, the card shows one line (lowest price and store); a tap opens the rest. */
-function bpBlock(it){const b=it.bp,busy=BPQ.has(it.id),mp=()=>dk('mp|'+it.id,'Add a price I found',`<form class="lpf" data-form="mp" novalidate>
+/* Jake (Dec 11): one price line. Best: $X at Store with I bought it here (a store near you when the shopping search found one),
+   then the other prices folded away. Best only when it beats the price saved on the present. */
+function priceLine(it){const id=it.id,b=it.bp,busy=BPQ.has(id),loc=window.shopMark?shopMark(id):'',ibh=i=>`<button type="button" class="ibh" data-act="buyat" data-i="${i}">I bought it here</button>`;
+ const offs=[...(b&&b.offers||[]).map((o,i)=>({...o,i:String(i)})),...(it.found?[{...it.found,i:'f'}]:[])].sort((x,y)=>x.price-y.price);
+ const unsure=!!(b&&b.offers&&b.conf==='low'&&!it.found),top=!unsure&&!loc&&offs[0],beat=top&&(it.price==null||top.price<it.price);
+ const li=o=>`<li><a href="${esc(o.url)}" target="_blank" rel="noopener"><b>${money(o.price)}</b> ${esc(o.store||'Store')}</a>${o.stock===false?' <span class="tag warn">Out of stock</span>':o.legit==='marketplace'?' <span class="tag warn">Marketplace</span>':''}${ibh(o.i)}</li>`;
+ const go=bpOn()?`<button type="button" class="fbp" data-act="bp"${b&&b.offers?' data-fresh="1"':''}${busy?' disabled':''}>${busy?'<span class="spin"></span>Checking prices…':b&&b.offers?'Check again':'Find best price'}</button>`:'';
+ const add='<button type="button" class="lnk" data-act="mpopen">Add a price</button>',rest=top?offs.slice(1):offs;
+ let h=loc||(top?`<div class="pl"><span>${beat?'Best: ':''}<b>${money(top.price)}</b> at ${aLink(top.url,top.store||'Store')}</span>${ibh(top.i)}</div>`:unsure?`<div class="pl">No sure match yet · ${add}</div>`:b&&!b.offers?`<div class="pl">Exact item: ${esc(b.label||b.q)}</div>`:'');
+ if(rest.length)h+=dk('bp|'+id,`${unsure?'Possible matches':'Other prices'} (${rest.length})`,`<ul class="offs">${rest.map(li).join('')}</ul>${unsure?'':add} ${busy?'':go}`,'more bpd');
+ if(!rest.length||busy)h+=`<div class="pl">${go}${unsure?'':' '+add}</div>`;
+ if(OPEN.has('mp|'+id))h+=dk('mp|'+id,'Add a price',`<form class="lpf" data-form="mp" novalidate>
 <label>Price ($)<input name="price" inputmode="decimal" value="${it.found?it.found.price:''}" placeholder="0.00" autocomplete="off"></label>
 <label>Store<input name="store" maxlength="80" value="${esc(it.found?.store||'')}" autocomplete="off"></label>
 <label class="full">Link (optional)<input name="url" type="url" inputmode="url" value="${esc(it.found?.url||'')}" placeholder="https://" autocomplete="off"></label>
 ${PHOTO?'<label class="full">Or read it from a screenshot<input name="shot" type="file" accept="image/*"></label>':''}
 <div class="full"><button class="btn" type="submit">Save price</button>${it.found?' <button class="btn ghost sm" type="button" data-act="mpx">Remove</button>':''} <span class="err" role="alert"></span></div></form>`,'more');
- const btn=bpOn()?`<button type="button" class="fbp" data-act="bp"${b&&b.offers?' data-fresh="1"':''}${busy?' disabled':''}>${busy?'<span class="spin"></span>'+(SAMPLE.price?'Checking prices… up to a minute':'Finding the exact item…'):b&&b.offers?'Check again':b?'Find best price again':'Find best price'}</button>${b&&b.offers&&!busy?'<span class="note" style="display:inline"> Uses one of today\'s checks.</span>':''}`:'';
- if(!b&&!it.found)return btn+mp();
- const o=b&&b.offers&&b.offers[0],f=it.found,when=b&&b.at?new Date(b.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
- const line=[o?`Lowest <b>${money(o.price)}</b> ${esc(o.store||'Store')}${b.offers.length>1?' · '+b.offers.length+' stores':''}`:b&&b.offers?'No prices found':b?'Exact item found':'',f?`Yours <b>${money(f.price)}</b> ${esc(f.store)}`:''].filter(Boolean).join(' · ');
- let h=b?`<div class="bpb"><span class="lbl">${b.offers?'Lowest prices found':'Exact item'}</span>${esc(b.label||b.q)}${b.model?` <span class="note" style="display:inline">(model ${esc(b.model)})</span>`:''}${b.conf==='low'?' <span class="tag warn">best guess</span>':''}
-  ${!b.offers?'':b.offers.length?`<ul class="offs">${b.offers.map(o=>`<li><a href="${esc(o.url)}" target="_blank" rel="noopener"><b>${money(o.price)}</b> ${esc(o.store||'Store')}</a>${o.seller&&o.seller.toLowerCase()!==String(o.store).toLowerCase()?` <span class="note" style="display:inline">sold by ${esc(o.seller)}</span>`:''}${o.legit==='authorized'?' <span class="tag">authorized seller</span>':o.legit==='marketplace'?' <span class="tag warn">marketplace seller</span>':''}${o.stock===false?' <span class="tag warn">out of stock</span>':''}</li>`).join('')}</ul>`:'<div class="note">No prices for this exact item came back from the search. Try the stores below, or add a brand or model under Details.</div>'}
-  <div class="note">${b.offers?`From a web search${when?' on '+esc(when):''}. Prices change, so check the store before you buy.`:'Tap a store to see today\'s price there.'}${b.note?' '+esc(b.note):''}</div>
-  ${b.q?`<details class="more"><summary>Search more stores</summary><div class="shops">${shopLinks(b).map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div></details>`:''}</div>`:'';
- if(f)h+=`<div class="bpb mine"><span class="lbl">Price you found</span><b>${money(f.price)}</b> ${f.url?aLink(f.url,f.store||'Link'):esc(f.store)}</div>`;
- return (busy?btn:'')+dk('bp|'+it.id,line,h+(busy?'':btn)+mp(),'more bpd')}
+ return h}
 /* Jake (Dec 9): 25 price checks a day each. A notice after half are used and one when 3 are left, each with a reminder that
    a price you found yourself can always be added. A price reused from the 7-day cache doesn't count. */
-const PRICE_CAP=25,OWNP='You can always add a price you found yourself with Add a price I found.';
+const PRICE_CAP=25,OWNP='You can always add a price you found yourself with Add a price.';
 function priceNote(r){if(!r||r.cached||typeof r.used!=='number')return;const cap=r.limit||PRICE_CAP,left=cap-r.used;
  if(r.used===Math.ceil(cap/2))setTimeout(()=>toast(`You've used ${r.used} of today's ${cap} price checks, so ${left} are left. ${OWNP}`,false),400);
  else if(left===Math.ceil(cap/10))setTimeout(()=>toast(`${left} price checks are left today. ${OWNP}`,false),400)}
@@ -1264,15 +1275,15 @@ async function bestPrice(id,fresh){const it=S.items[id];if(!it||!bpOn()||BPQ.has
  catch(e){BPQ.delete(id);const c=e&&e.code;if(c==='not_granted'||c==='sampling_disabled'){SAMPLE_OFF=true}render();
   toast({no_credits:'Claude is out of credits for this app. The app owner needs to add credits.',key_invalid:'The app\'s Claude key isn\'t working. The app owner needs to replace it.',not_granted:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',sampling_disabled:'Claude isn\'t switched on for this app yet, so Find best price is hidden.',rate_limited:'You\'ve reached today\'s limit for Claude in this app, or it\'s busy. Try again later.',price_limit:`You've used all ${PRICE_CAP} of today's price checks. They start again at midnight. ${OWNP}`,busy_today:`The app has used all of today's price checks. They start again at midnight. ${OWNP}`,session_expired:'Sign in again, then retry.',web_search_off:'Web search isn\'t switched on for this app\'s Claude account yet. The app owner needs to turn it on.'}[c]||'Couldn\'t find that item just now. Try again.',false)}}
 function card(it,key,pm){const id=it.id,cid=`c-${id}-${key}`,f=vf(it,pm),own=key!=='_'?pm[key]:(f.length===1?pm[f[0]]:null),ph=own?sizeLine(own).replace('Sizes: ',''):'';
- const sub=[it.brand,it.color].filter(Boolean).join(' · ');
- return `<div class="item${it.d==='wont'?' wont':''}" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"${tg(it)}>${mkc()}<input type="checkbox" id="${esc(cid)}" data-act="got" aria-label="Mark bought: ${esc(it.name)}"><div>${phBtn(it)}${phCtl(it)}
- <div class="row1"><h3>${starB(it)}<label for="${esc(cid)}">${esc(it.name)}</label></h3><span class="price">${priceTxt(it.price)}</span></div>${tagsH(it)}${window.shopMark?shopMark(id):''}
- <div class="row2"><span class="seg"><label><input type="radio" name="d-${esc(id)}-${esc(key)}" data-act="d" value="will"${it.d!=='wont'?' checked':''}>Will buy</label><label class="no"><input type="radio" name="d-${esc(id)}-${esc(key)}" data-act="d" value="wont"${it.d==='wont'?' checked':''}>Won't</label></span>${sub?`<span>${esc(sub)}</span>`:''}${it.pv?'<span class="tag">Only for my eyes</span>':''}<span class="size"><label for="s-${esc(id)}-${esc(key)}">Size</label><input id="s-${esc(id)}-${esc(key)}" data-act="size" value="${esc(it.size)}" placeholder="${esc(ph?ph.slice(0,40):'fill in')}" maxlength="40"></span>${forPick(it,key,pm)}</div>
- ${lpForm(it,key,null)}
- ${bpBlock(it)}
- ${it.store||it.url?`<div class="opt"><span class="lbl">Store</span>${aLink(it.url,it.store||'Link')} <span class="price">${it.price!=null?money(it.price):''}</span></div>`:''}
- ${dk('more|'+id+'|'+key,'Details',`${it.note?`<div class="note">${esc(it.note)}</div>`:''}${bpOn()?'':`<div class="note"><a href="${esc(shopQ(it))}" target="_blank" rel="noopener">Compare prices</a></div>`}${editForm(it,key)}`,'more')}
- </div><button type="button" class="del" data-act="del" aria-label="Delete ${esc(it.name)}" title="Delete">&#10005;</button></div>`}
+ const sub=[it.brand,it.color].filter(Boolean).join(' · '),bo=OPEN.has('lp|'+id+'|'+key),nm=`d-${esc(id)}-${esc(key)}`;
+ return `<div class="item u${it.d==='wont'?' wont':''}" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"${tg(it)}>${mkc()}<input type="checkbox" id="${esc(cid)}" data-act="got" hidden aria-label="Mark bought: ${esc(it.name)}"><div>${phBtn(it)}
+ <div class="row1"><h3>${starB(it)}<span>${esc(it.name)}</span></h3><span class="price">${priceTxt(it.price)}</span></div>${tagsH(it)}
+ <div class="row2"><span class="seg st" role="group" aria-label="Status"><label><input type="radio" name="${nm}" data-act="d" value="will"${it.d!=='wont'&&!bo?' checked':''}>Will buy</label><button type="button" data-act="buy" aria-pressed="${bo}">Bought</button><label class="no"><input type="radio" name="${nm}" data-act="d" value="wont"${it.d==='wont'?' checked':''}>Won't</label></span>${it.pv?'<span class="tag">Only for my eyes</span>':''}</div>
+ ${bo?lpForm(it,key,null):''}
+ ${priceLine(it)}
+ ${dk('fs|'+id+'|'+key,`<span class="${f.length?'forchip':'pickfor'}">${f.length?'For '+esc(whoLabel(f,it.mode,pm)):'Pick who it\'s for'} · ${it.size?'Size '+esc(it.size):'Add size'} <span aria-hidden="true">&#9662;</span></span>`,`<span class="size"><label for="s-${esc(id)}-${esc(key)}">Size</label><input id="s-${esc(id)}-${esc(key)}" data-act="size" value="${esc(it.size)}" placeholder="${esc(ph?ph.slice(0,40):'fill in')}" maxlength="40"></span>${fpIn(it,key,pm)}`,f.length?'fp':'fp need')}
+ ${dk('more|'+id+'|'+key,'Details',`${sub?`<div class="dsub">${esc(sub)}</div>`:''}${it.store||it.url?`<div class="opt"><span class="lbl">Store</span>${aLink(it.url,it.store||'Link')} <span class="price">${it.price!=null?money(it.price):''}</span></div>`:''}${it.note?`<div class="note">${esc(it.note)}</div>`:''}${phCtl(it)}${bpOn()?'':`<div class="note"><a href="${esc(shopQ(it))}" target="_blank" rel="noopener">Compare prices</a></div>`}${editForm(it,key)}<button type="button" class="btn ghost sm" data-act="del">Delete present</button>`,'more')}
+ </div></div>`}
 /* My wishes (Dec 9): your own wish shows only what you'd change on it. Buying it is for everyone else, so no Bought box, Will buy or purchase form. */
 function wishCard(it,key){const id=it.id,sub=[it.brand,it.color].filter(Boolean).join(' · ');
  return `<div class="item wish" id="${esc(`it-${id}-${key}`)}" data-id="${esc(id)}" data-key="${esc(key)}"${tg(it)}>${mkc()}<div>${phBtn(it)}${phCtl(it)}
@@ -1354,8 +1365,7 @@ function render(){const pm=PM();showWhere();
  {const x=MODE==='cloud'&&window.CT&&CT.exchange?CT.exchange():null,k=[x?.ss&&'Secret Santa',x?.we&&'White Elephant'].filter(Boolean);
   if(x&&(k.length||x.budget||x.date)){const dt=x.date?new Date(x.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}):'';
    $('#main').insertAdjacentHTML('afterbegin',`<div class="band wrap"><p class="xbar"><b>Gift exchange${k.length?': '+esc(k.join(' and ')):''}</b>${x.budget?` · ${money(x.budget)} per gift`:''}${dt?` · ${esc(dt)}`:''}</p></div>`)}}
- if(SHARED()&&!RO()&&!me&&!FILT&&CT.addMe)$('#main').insertAdjacentHTML('afterbegin',`<div class="band wrap"><div class="hintbox mywish"><b>Make your own wish list.</b> Add yourself to this list, then add what you'd like. Everyone else on the list sees your wishes under your name, and you never see what they buy for you.
- <form class="ctrow" data-form="addme" novalidate style="margin-top:8px;flex-wrap:wrap"><input name="name" maxlength="40" placeholder="Your name" aria-label="Your name" autocomplete="given-name"><button class="btn sm" type="submit">Add me</button><span class="err" role="alert" style="flex-basis:100%"></span></form></div></div>`);
+ if(SHARED()&&!RO()&&!me&&!FILT&&CT.addMe)$('#main').insertAdjacentHTML('afterbegin',`<div class="band wrap">${dk('mywish','<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add your own wish list',`<form class="ctrow" data-form="addme" novalidate style="margin-top:8px;flex-wrap:wrap"><input name="name" maxlength="40" placeholder="Your name" aria-label="Your name" autocomplete="given-name"><button class="btn sm" type="submit">Add me</button><span class="err" role="alert" style="flex-basis:100%"></span></form><p class="m">Everyone else sees your wishes. You never see what they buy you.</p>`,'mywish wbar')}</div>`);
  if(RO()){document.body.classList.add('ro');$('#main').insertAdjacentHTML('afterbegin','<div class="band wrap"><p class="robar"><b>This list is archived.</b> You can look through it, but nothing can be changed. Its owner can bring it back from Your lists.</p></div>');$('#main').querySelectorAll('input,select,textarea').forEach(e=>e.disabled=true)}else document.body.classList.remove('ro');
  renderReview(pm,all,t);loadPhotos();
  const gone=Object.values(S.items).filter(it=>it.gone).sort((a,b)=>b.gone-a.gone);
@@ -1381,7 +1391,7 @@ $('#main').addEventListener('change',e=>{const t=e.target,a=t.dataset.act,c=ctx(
  else if(a==='for'){const it=S.items[c.id],set=new Set(vf(it,PM()));t.checked?set.add(t.value):set.delete(t.value);if(!set.size){t.checked=true;toast('Pick at least one person. To clear it, delete the present.',false);return}
   mutate(s=>{const x=s.items[c.id];x.for=S.people.map(p=>p.id).filter(id=>set.has(id));for(const k of Object.keys(x.got))if(k!=='_'&&!x.for.includes(k))delete x.got[k];
    if(x.for.length<2||x.mode!=='each'){if(!x.got._){const k=Object.keys(x.got)[0];if(k){x.got._=x.got[k];delete x.got[k]}}}
-   const nk=x.for.length>1&&x.mode==='each'?(x.for.includes(c.key)?c.key:x.for[0]):'_';OPEN.add('for|'+c.id+'|'+nk)},'For: '+whoLabel(S.people.map(p=>p.id).filter(id=>set.has(id)),it.mode,PM()))}
+   const nk=x.for.length>1&&x.mode==='each'?(x.for.includes(c.key)?c.key:x.for[0]):'_';OPEN.add('fs|'+c.id+'|'+nk)},'For: '+whoLabel(S.people.map(p=>p.id).filter(id=>set.has(id)),it.mode,PM()))}
  else if(a==='mode')mutate(s=>{const it=s.items[c.id];it.mode=t.value==='each'?'each':'shared';const f=vf(it,PM());
   if(it.mode==='shared'){const k=Object.keys(it.got).find(k=>k!=='_');if(k&&!it.got._)it.got._=it.got[k];for(const k2 of Object.keys(it.got))if(k2!=='_')delete it.got[k2]}else if(it.got._){const g=it.got._;delete it.got._;it.got[f[0]]=g}
   OPEN.add('for|'+c.id+'|'+(it.mode==='each'?(f.includes(c.key)?c.key:f[0]):'_'))})});
@@ -1392,6 +1402,11 @@ $('#main').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='share'){shareMine();return}
  const c=ctx(b);if(!c||!S.items[c.id])return;
  if(a==='ph'){const q=phOf(S.items[c.id]),d=q&&PHC.get(q[0]+':'+q[1]);openDlg('Photo',d?`<img alt="Photo of ${esc(S.items[c.id].name)}" src="${d}" style="max-width:100%;border-radius:8px">`:'<p>This photo hasn\'t loaded yet. Try again in a moment.</p>');return}
+ if(a==='buy'||a==='buyat'){const it=S.items[c.id],i=b.dataset.i,o=a==='buy'?null:i==='loc'?(window.shopOffer&&shopOffer(c.id)):i==='f'?it.found:it.bp?.offers?.[+i],k='lp|'+c.id+'|'+c.key;
+  if(o)PRE[c.id]={store:str(o.store,80),price:o.price,url:https(o.url)?o.url:''};else delete PRE[c.id];
+  if(a==='buy'&&OPEN.has(k)){OPEN.delete(k);render();return}OPEN.add(k);render();
+  setTimeout(()=>{const n=document.getElementById(`it-${c.id}-${c.key}`)?.querySelector('form[data-form="lp"] input[name=price]');if(n){n.focus();n.select&&n.select()}},30);return}
+ if(a==='mpopen'){OPEN.add('mp|'+c.id);render();return}
  if(a==='del'){const it=S.items[c.id],nm=it.got[c.key]?.what||it.name;
   mutate(s=>{const x=s.items[c.id];if(x.mode==='each'&&c.key!=='_'&&vf(x,PM()).length>1){x.for=x.for.filter(y=>y!==c.key);delete x.got[c.key]}else{x.gone=Date.now();x.gb=ME()}},'Deleted: '+nm)}
  if(a==='rc')showRc(c.id,c.key);
@@ -1444,8 +1459,8 @@ $('#main').addEventListener('submit',async e=>{const f=e.target;e.preventDefault
  if(f.dataset.form==='lp'){const what=g('what');if(!what){er.textContent='Say what you bought.';return}
   const file=f.elements.rc?.files?.[0];let rc=!!S.items[c.id].got[c.key]?.rc;
   if(file){const btn=f.querySelector('button');btn.disabled=true;er.textContent='Saving photo…';try{await saveRc(c.id,c.key,await shrink(file));rc=true;er.textContent=''}catch(x){btn.disabled=false;er.textContent='Couldn\'t save that photo. Try a JPEG or PNG, or save without it.';return}}
-  OPEN.delete('lp|'+c.id+'|'+c.key);
-  mutate(s=>{const it=s.items[c.id];it.got[c.key]={price,store:g('store').slice(0,80),what:what===it.name?'':what.slice(0,140),at:Date.now(),rc}},'Saved as bought')}});
+  OPEN.delete('lp|'+c.id+'|'+c.key);delete PRE[c.id];
+  mutate(s=>{const it=s.items[c.id];if(url){it.url=url;it.store=g('store').slice(0,80)}it.got[c.key]={price,store:g('store').slice(0,80),what:what===it.name?'':what.slice(0,140),at:Date.now(),rc}},'Saved as bought')}});
 
 /* ---------- receipts ---------- */
 async function shrink(file){const u=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=u});
