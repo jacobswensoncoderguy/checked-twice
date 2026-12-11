@@ -22,6 +22,16 @@ function useDraw(S) { useVer()
   if (site()) return srv === undefined ? undefined : srv && { ids: srv.ids || [], drawn: srv.drawn || [], names: srv.names || {} }
   return S.ss ? { ids: S.ss.ids, drawn: Object.keys(S.ss.m), names: {} } : null }
 const nm = (S, d, id) => S.people.find(p => p.id === id)?.name || d?.names[id] || 'Someone'
+/* the name you drew, for the label on that person's section: on the site the server gives back only your own; on the two
+   artifacts this phone remembers who drew here (honor system) */
+const WK = 'ct-ss-who'; let mt = null
+export function useMySanta(S, myP) { const d = useDraw(S)
+  if (!d) return ''
+  if (site()) { if (!myP || !d.drawn.includes(myP)) return ''
+    if (mt?.id === myP) return mt.to || ''
+    mt = { id: myP }; window.CT.ss.draw(myP).then(to => { mt = { id: myP, to }; emit() }, () => { mt = null }); return '' }
+  let who = myP && S.ss.m[myP] ? myP : ''; if (!who) try { who = localStorage.getItem(WK) || '' } catch (e) { }
+  return S.ss.m[who] || '' }
 const runs = () => !site() || !!window.CT.list?.()?.runs
 const kept = ok => { if (!ok) throw new Error('not saved') }
 const act = {
@@ -55,7 +65,7 @@ export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setS
   const start = async () => { setSt(s => ({ ...s, busy: true })); try { await act.start(pick); await refresh(); dlg = 'draw'; setSt({}) } catch (e) { err("Couldn't start the draw. Try again.") } }
   const stop = async () => { if (!await ask({ title: 'End the Secret Santa draw?', body: 'Everyone\'s drawn names are cleared, and nobody can see them again.', yes: 'End the draw', danger: true })) return
     try { await act.stop(); await refresh(); close() } catch (e) { err("Couldn't end the draw. Try again.") } }
-  const draw = async id => { setSt({ busy: true, who: id }); try { const to = await act.draw(id); refresh(); setSt({ who: id, to, spin: !still }); if (!still) setTimeout(() => setSt(s => s.to === to ? { ...s, spin: false } : s), 1800) }
+  const draw = async id => { setSt({ busy: true, who: id }); try { const to = await act.draw(id); refresh(); if (site()) { if (id === myP) mt = { id, to } } else try { localStorage.setItem(WK, id) } catch (e) { } emit(); setSt({ who: id, to, spin: !still }); if (!still) setTimeout(() => setSt(s => s.to === to ? { ...s, spin: false } : s), 1800) }
     catch (e) { err(e.message === 'none' ? 'No names are left to draw.' : "Couldn't draw a name. Try again.") } }
   /* on the site you draw for yourself, or for someone with no account yet (pass the phone) */
   const fixed = site() && d?.ids.includes(myP) ? myP : '', uid = site() ? window.CT.uid() : ''

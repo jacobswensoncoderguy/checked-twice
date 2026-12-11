@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag } from 'lucide-react'
+import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag, Gift } from 'lucide-react'
 import { Button, Switch, Popover, PopoverTrigger, PopoverContent, Field, Input, cn } from './components/ui'
 import { ask, showPic } from './ask'
 import { moveIt } from './Move'
@@ -120,7 +120,7 @@ const Ico = ({ c, size = 15 }) => { const I = CI[c] || Tag; return <I size={size
 function CatChip({ it, k, sec, S }) {
   const [o, setO] = useState(false), [nw, setNw] = useState(null), cur = typeOf(it)
   const all = [...TYPES, ...[...new Set(Object.values(S.items).map(x => x.cat).filter(c => c && !TYPES.includes(c)))].sort(ab)]
-  const pick = raw => { const c = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 30); setO(false); setNw(null); if (!c || c === cur) return
+  const pick = raw => { const c = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 30); setO(false); setNw(null); if (!c || c === it.cat) return
     if (!mutate(s => { const x = s.items[it.id]; if (x) x.cat = c /* a hand pick is always kept, even when it matches the guess, so a later rename can't re-sort it */ }, 'Moved to ' + c)) return
     const x = getS().items[it.id]; if (x) reveal(sec, { it: x, key: k })
     setTimeout(() => { const el = document.getElementById(`it-${it.id}-${k}`); if (!el) return; el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center' }); el.classList.add('ring-2', 'ring-gold'); setTimeout(() => el.classList.remove('ring-2', 'ring-gold'), 2000) }, 250) }
@@ -271,7 +271,7 @@ const WishTop = ({ n }) => <div className="my-2 rounded-xl bg-card p-3 text-sm">
   {!n && <p className="mt-2 rounded-lg border border-gold bg-gold/10 p-2"><b>Start here:</b> tap <b>Add a wish</b> above and type the first thing you'd like, with a link if you have one. Then tap <b>Share my list</b> to invite the people you want to see it.</p>}</div>
 
 /* A person's block (Jake, Dec 11): a clear card with their name, totals, presents to buy in folding groups, then Completed purchases A to Z. */
-export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine }) {
+export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, santa }) {
   const m = sortM.use(), all = rowsFor(S, sec, pm), rows = all.filter(r => !filt || (filt === 'star' ? r.it.star : r.it.tags.includes(filt)))
   const todo = rows.filter(r => !r.it.got[r.key]), done = rows.filter(r => r.it.got[r.key]), p = pm[sec], isOpen = !!openSecs[sec]
   const solo = it => vf(it, pm).join() === sec, wl = mine ? all.filter(r => solo(r.it)) : []
@@ -290,6 +290,7 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine })
       {isOpen && rows.length > 1 && !mine && <SortBtn />}
       {p && !mine ? <Button variant="ghost" size="icon" className="border-0" aria-label={'About ' + p.name} onClick={() => onPerson(p.id)}><Info size={20} /></Button> : SECTIP[sec] && <Tip label={'About ' + name}>{SECTIP[sec]}</Tip>}
     </div>
+    {santa && <p className="mb-1 ml-8 flex items-center gap-1 text-sm font-semibold text-cran"><Gift size={15} aria-hidden="true" />Your Secret Santa person</p>}
     <AnimatePresence initial={false}>{isOpen && <motion.div {...H} className="overflow-hidden">
       {mine ? <><AddForm sec={sec} pm={pm} S={S} mine /><WishTop n={wl.length} />{wl.length > 0 && <p className="my-1 text-sm font-semibold">{wl.length} wish{wl.length === 1 ? '' : 'es'} · {money(wl.reduce((a, r) => a + (r.it.price || 0), 0))}</p>}</> : <>
         {p && <p className="text-sm text-mute">{p.age && 'Age ' + p.age + ' · '}{p.bd && 'Birthday ' + new Date(2000, +p.bd.slice(-5, -3) - 1, +p.bd.slice(-2)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · '}<span className="vsize">{sizeLine(p) ? 'Sizes: ' + sizeLine(p) : 'No sizes yet'} · </span><button type="button" className="font-semibold text-pine underline" onClick={() => onPerson(p.id)}>Edit</button></p>}
