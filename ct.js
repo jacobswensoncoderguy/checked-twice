@@ -576,10 +576,12 @@ function shopping(){if(SJ)return shopWheel(true);if(SRES){const h=SRES;SRES='';s
    (better than online first). Kept on this device for 12 hours; only the person who searched sees them. */
 const shopLoc=()=>{try{const d=JSON.parse(ls('ct.shopLoc')||'null');return d&&Date.now()-d.at<432e5?d:null}catch(e){return null}};
 const usd=n=>'$'+Number(n).toFixed(2),slk=(o,t)=>/^https:\/\//.test(o.url||'')?`<a href="${esc(o.url)}" target="_blank" rel="noopener">${t}</a>`:t;
-window.shopRank=id=>{const d=shopLoc(),m=d&&d.items[id];return !m?2:m.better?0:1};
+/* Best is worked out when the card draws, against the price saved on the present now, so an edited price or an older search never shows a wrong Best. */
+const shopBest=(m,p)=>!!m.web&&m.loc.price<m.web.price&&(typeof p!=='number'||!(p>0)||m.loc.price<p);
+window.shopRank=(id,p)=>{const d=shopLoc(),m=d&&d.items[id];return !m?2:shopBest(m,p)?0:1};
 window.shopOffer=id=>{const d=shopLoc(),m=d&&d.items[id];return m?m.loc:null};
-window.shopMark=id=>{const d=shopLoc(),m=d&&d.items[id];if(!m)return'';
- return `<div class="shm${m.better?' best':''}"><span class="shmt">${m.better?'Best: ':''}<b>${usd(m.loc.price)}</b> at ${slk(m.loc,esc(m.loc.store))}, in store near you${m.better?`, saves ${usd(m.web.price-m.loc.price)}`:''}</span><button type="button" class="ibh" data-act="buyat" data-i="loc">I bought it here</button></div>`};
+window.shopMark=(id,p)=>{const d=shopLoc(),m=d&&d.items[id];if(!m)return'';const bt=shopBest(m,p);
+ return `<div class="shm${bt?' best':''}"><span class="shmt">${bt?'Best: ':''}<b>${usd(m.loc.price)}</b> at ${slk(m.loc,esc(m.loc.store))}, in store near you${bt?`, saves ${usd(m.web.price-m.loc.price)}`:''}</span><button type="button" class="ibh" data-act="buyat" data-i="loc">I bought it here</button></div>`};
 /* Serper search credits: $50 for 50,000 after the free 2,500 (serper.dev, as read Dec 9 2026). */
 const SERPER=0.001;
 async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shopRows?window.shopRows():[],list=todo.slice(0,25);
@@ -598,7 +600,7 @@ async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shop
  const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,6);let near=[];
  if(top.length)try{const j=await callAI({mode:'stores',area,stores:top});near=j.stores||[];cost+=(j.serper||0)*SERPER}catch(e){}
  /* Reviewer (Dec 11): Best only when it beats both the lowest online price and the price saved on the present. */
- const items={};for(const r of list)if(r.loc&&r.id)items[r.id]={loc:r.loc,web:r.web||null,better:!!r.web&&r.loc.price<r.web.price&&(typeof r.price!=='number'||r.loc.price<r.price)};
+ const items={};for(const r of list)if(r.loc&&r.id)items[r.id]={loc:r.loc,web:r.web||null};
  ls('ct.shopLoc',JSON.stringify({area,at:Date.now(),items}));dispatchEvent(new Event('ct-shop'));
  const by={};for(const r of list)for(const w of r.who)(by[w]=by[w]||[]).push(r);
  const line=r=>{const l=r.loc,w=r.web,b=[];
