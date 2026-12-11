@@ -48,7 +48,8 @@ export const Opener = ({ k, label, children, className }) => { const [o, setO] =
 /* progress lines (ending in …) and prompts stay plain; anything else is an error with Still stuck? Tell us */
 const Err = ({ e }) => !e ? null : /…$|^Check the price/.test(e) ? <span role="status" className="text-sm text-mute">{e}</span> : <Stuck msg={e} />
 const vals = f => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]))
-const TagSet = ({ it }) => <fieldset className="col-span-full grid grid-cols-2 gap-x-3 text-sm min-[480px]:flex min-[480px]:flex-wrap"><legend className="sr-only">Tags</legend>
+/* tags sit two by two on phones, so no label is left alone on a row; one row on wider screens (reviewer, Dec 11) */
+const TagSet = ({ it }) => <fieldset className="col-span-full grid grid-cols-2 gap-x-3 text-sm sm:flex sm:flex-wrap"><legend className="sr-only">Tags</legend>
   <label className="flex min-h-9 items-center gap-1"><input type="checkbox" name="star" defaultChecked={it?.star} className="size-4 accent-pine" />Favorite</label>
   {TAGS.map(t => <label key={t[0]} className="flex min-h-9 items-center gap-1"><input type="checkbox" name={'tag:' + t[0]} defaultChecked={it?.tags.includes(t[0])} className="size-4 accent-pine" />{t[1]}</label>)}</fieldset>
 const tagVals = v => ({ star: v.star === 'on', tags: TAGS.filter(t => v['tag:' + t[0]] === 'on').map(t => t[0]) })
