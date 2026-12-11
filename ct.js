@@ -298,7 +298,7 @@ const MON3=['January','February','March','April','May','June','July','August','S
 function bdParts(bd){const v=/^(\d{4}-)?\d\d-\d\d$/.test(bd||'')?bd:'';return{by:v.length>5?v.slice(0,4):'',bm:v.slice(-5,-3),bdd:v.slice(-2)}}
 function bdSel(r,w){const b=r.bp||bdParts(r.bd);return `<span class="bdr"><select data-s="bm" aria-label="Birthday month for ${w}"><option value="">Birthday month</option>${MON3.map((l,i)=>`<option value="${two(i+1)}"${b.bm===two(i+1)?' selected':''}>${l}</option>`).join('')}</select><select data-s="bdd" aria-label="Birthday day for ${w}"><option value="">Day</option>${Array.from({length:31},(_,i)=>`<option value="${two(i+1)}"${b.bdd===two(i+1)?' selected':''}>${i+1}</option>`).join('')}</select><input data-s="by" inputmode="numeric" maxlength="4" value="${esc(b.by)}" placeholder="Year" aria-label="Birth year for ${w}, optional" autocomplete="off"></span>`}
 function setupList(first,bl){return new Promise(done=>{
- const W={st:1,lk:'',name:'',me:'',rows:[{name:'',to:'',k:'child'}],ex:{ss:false,we:false,budget:'',date:''}};
+ const W={st:1,lk:'',name:'',me:cache.people.find(p=>p.member===USER.id)?.name||'',rows:[{name:'',to:'',k:'child'}],ex:{ss:false,we:false,budget:'',date:''}};
  if(bl&&bl.name)Object.assign(W,{st:2,lk:'family',name:(bl.name+"'s birthday").slice(0,60),me:cache.people.find(p=>p.member===USER.id)?.name||'',rows:[{name:bl.name.slice(0,40),to:'',k:'child',bd:bl.bd}]});
  /* + New list from Move (Dec 11): the people the present is for start on the new list, and the present moves there once it's made */
  if(bl&&bl.mv){const me=cache.people.find(p=>p.member===USER.id)?.name||'';W.me=me;W.rows=(bl.who||[]).filter(p=>p&&p.name&&p.name!==me).map(p=>({name:p.name.slice(0,40),to:'',k:'child',bd:p.bd||''}));if(!W.rows.length)W.rows=[{name:'',to:'',k:'child'}]}
@@ -352,7 +352,7 @@ function setupList(first,bl){return new Promise(done=>{
   const inv=rows.map(r=>({r,c:contact(r.to),link:''}));
   const mk=async x=>{if(x.link)return x.link;const {data,error}=await sb.from('invites').insert({household_id:hid,email:x.c.email,phone:x.c.phone,role:'manager',kind:W.lk==='family'?x.r.k:'parent',person_id:x.r.pid,created_by:USER.id}).select('token').single();if(error)throw error;return x.link=shareUrl()+'?invite='+data.token};
   try{localStorage.setItem(HK,hid)}catch(e){}
-  sendInvites(s,W.name,inv,[(pe.error||xe)?'Some details didn\'t save. Check the people and settings once the list opens.':'',mvBad].filter(Boolean).join(' '),()=>{s.dataset.lock='';s.hidden=true;done(hid);if(!first)location.reload()},mk)}
+  sendInvites(s,W.name,inv,[(pe.error||xe)?'Some details didn\'t save. Check the people and settings once the list opens.':'',mvBad].filter(Boolean).join(' '),()=>{s.dataset.lock='';s.hidden=true;done(hid);location.reload()},mk)}
  draw()})}
 /* One row per person: Text, Email and Share open the phone's own apps with the message filled in. */
 function sendInvites(s,name,inv,warn,fin,mk){

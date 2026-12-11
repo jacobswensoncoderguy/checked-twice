@@ -88,9 +88,9 @@ export default function App() {
     </header>
     {ready && wz ? <Wizard w={wz} S={S} /> : !ready ? <p className="p-6 text-center text-mute">{why === 'slow' ? "Your saved list hasn't answered yet. It may still be loading." : 'Opening your list…'}</p> : <>
     <A2Banner />
-    {(!clean || vq) && <SearchBar S={S} openSec={openSec} def="" />}
+    {(!clean || vq) && <SearchBar S={S} openSec={openSec} def="" ro={ro} />}
     {!clean && <>
-    <Tabs S={S} secs={secs} myP={myP} openSec={openSec} onPerson={setPerson} empty={!S.people.length && !live(S).length} />
+    <Tabs S={S} secs={secs} myP={myP} openSec={openSec} onPerson={setPerson} ro={ro} empty={!S.people.length && !live(S).length} />
     {(anyT || filt) && <nav className="sticky top-0 z-10 border-b border-line bg-bg/95 py-2 backdrop-blur" aria-label="Filter presents"><div className={cn(W, 'flex gap-2 overflow-x-auto no-bar')}>
       {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filt === k} onClick={() => { setFilt(k); if (k) setOpenSecs(Object.fromEntries(S.people.map(p => [p.id, 1]))) }} className={cn('min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold', filt === k ? 'border-pine bg-pine text-white' : 'border-line bg-card')}>{l}</button>)}</div></nav>}
     </>}

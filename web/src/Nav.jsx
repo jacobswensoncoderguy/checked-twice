@@ -15,7 +15,7 @@ export function jump(id, sec, openSec, r) { if (window.ctClean?.(id)) return; if
   /* 350ms: the folds have opened and a phone's keyboard has closed, so the page has stopped moving */
   setTimeout(() => { const el = document.getElementById(id); if (!el) return; el.scrollIntoView({ behavior: smooth(), block: id.startsWith('it-') ? 'center' : 'start' }); if (id.startsWith('it-')) { el.classList.add('ring-2', 'ring-gold'); setTimeout(() => el.classList.remove('ring-2', 'ring-gold'), 2500) } }, 350) }
 
-export function SearchBar({ S, openSec, def }) {
+export function SearchBar({ S, openSec, def, ro }) {
   const [t, setT] = useState(''), [hi, setHi] = useState(-1), [show, setShow] = useState(false), pm = PM(S), q = norm(t), words = q.split(' ')
   const hits = []
   if (q) { for (const p of S.people) if (norm(p.name).startsWith(q)) hits.push({ l: p.name, s: 'Jump to list', go: () => jump('sec-' + p.id, p.id, openSec) })
@@ -30,17 +30,17 @@ export function SearchBar({ S, openSec, def }) {
         onChange={e => { setT(e.target.value); setHi(-1); setShow(true) }} onFocus={() => setShow(true)}
         onKeyDown={e => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && H.length) { e.preventDefault(); setHi(h => (h + (e.key === 'ArrowDown' ? 1 : -1) + H.length) % H.length) } else if (e.key === 'Enter') { e.preventDefault(); go(hi < 0 ? 0 : hi) } else if (e.key === 'Escape') { setT(''); setShow(false) } }}
         className="min-h-11 w-full rounded-full border border-line bg-card pl-9 pr-3 text-base" /></label>
-      <Button id="qadd" size="default" onClick={() => openAdd(def)}><Plus size={18} />Add</Button></div>
+      {!ro && <Button id="qadd" size="default" onClick={() => openAdd(def)}><Plus size={18} />Add</Button>}</div>
     {show && q && <ul id="qres" onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} className="absolute inset-x-0 top-12 z-20 max-h-80 overflow-y-auto rounded-xl border border-line bg-bg p-1 shadow-xl">
       {H.length ? H.map((h, i) => <li key={i}><button type="button" onClick={() => go(i)} className={cn('flex w-full flex-col rounded-lg px-3 py-2 text-left', i === hi && 'bg-card')}><span className="font-semibold">{h.l}</span><small className="text-mute">{h.s}</small></button></li>)
         : <li className="px-3 py-2 text-mute">No present or person matches.</li>}</ul>}
   </div>
 }
 
-export function Tabs({ S, secs, myP, openSec, onPerson, empty }) {
+export function Tabs({ S, secs, myP, openSec, onPerson, empty, ro }) {
   const pm = PM(S), a = 'shrink-0 whitespace-nowrap rounded-full border border-line bg-card px-3 py-1.5 text-sm font-semibold'
   return <nav id="tabs" aria-label="Sections" className={cn(W, 'no-bar mt-3 flex gap-2 overflow-x-auto')}>
-    {S.people.length > 0 && <a href="#" className={cn(a, 'border-dashed text-pine')} onClick={e => { e.preventDefault(); onPerson('') }}>+ Add someone else?</a>}
+    {!ro && S.people.length > 0 && <a href="#" className={cn(a, 'border-dashed text-pine')} onClick={e => { e.preventDefault(); onPerson('') }}>+ Add someone else?</a>}
     {secs.map(s => <a key={s} href={'#sec-' + s} className={a} onClick={e => { e.preventDefault(); jump('sec-' + s, s, openSec) }}>{s === '_shared' ? 'Shared' : s === '_none' ? 'Assign' : secName(s, pm, myP)}</a>)}
     {!empty && <a href="#review" className={a} onClick={e => { e.preventDefault(); jump('review', null, openSec) }}>Review</a>}</nav>
 }
