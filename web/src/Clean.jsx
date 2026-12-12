@@ -72,13 +72,13 @@ const Strip = ({ a, div }) => { const T = div ? 'div' : 'span'
 /* The board. vm: the page's totals opened from the summary line. */
 export function Board({ xs, filt, setFilt, mt, vm, setVm, you, onYou }) {
   const P = useView(), c = useC(), fil = xs.some(x => x.sid === c.fil) ? c.fil : ''
-  const secs = []; for (const x of xs) { let o = secs.find(s => s.id === x.sid); if (!o) secs.push(o = { id: x.sid, n: x.sec, pp: x.pp, g: 0, t: 0 }); if (x.got) { if (counts(x.it, x.key)) { o.g++; o.t++ } } else if (!x.wish && x.buy) o.t++ }
+  const secs = []; for (const x of xs) { let o = secs.find(s => s.id === x.sid); if (!o) secs.push(o = { id: x.sid, n: x.sec, pp: x.pp, g: 0, t: 0 }); if (x.got) { if (counts(x.it, x.key)) { o.g++; o.t++ } } else if (!x.wish && x.buy && counts(x.it, x.key)) o.t++ }
   const sh = xs.filter(x => !fil || x.sid === fil), tb = sh.filter(x => !x.got && !x.wont), nbl = sh.filter(x => x.wont), got = sh.filter(x => x.got), og = on(P, 'got'), rows = P.lay === 'rows'
   const per = !fil && secs.length > 1, ps = secs.filter(s => tb.some(x => x.sid === s.id)), anyOpen = ps.some(s => isOp(P, 'p:' + s.id))
   ALL = tb.concat(nbl, og ? got : []); EVERY = every(xs)
   const grid = a => a.length ? <div className={cn('cgrid cmain', rows && 'crs', tb.length > 6 ? 'g8' : 'g6')}>{a.map(x => <Tile key={x.k} x={x} rows={rows} fil={fil} />)}</div> : null
   const wrp = (a, s) => a.length ? <div key={s?.id} className={cn('cwr', s?.pp)}>{s && <p className="cwl">{s.n} <span className="cbn">{a.length}</span></p>}<div className={cn('cgrid', rows && 'crs')}>{a.map(x => <Tile key={x.k} x={x} rows={rows} fil={s ? s.id : fil} />)}</div></div> : null
-  const ga = xs.filter(x => x.got), g = ga.length, n = secs.reduce((a, s) => a + s.t, 0), sp = ga.reduce((a, x) => a + (num(x.price) || 0), 0)
+  const ga = xs.filter(x => x.got && counts(x.it, x.key)), g = ga.length, n = secs.reduce((a, s) => a + s.t, 0), sp = ga.reduce((a, x) => a + (num(x.price) || 0), 0)
   const line = (n ? `${g} of ${n} wrapped` : '') + (mt && on(P, 'price') && g ? `${n ? ' · ' : ''}$${Math.round(sp).toLocaleString('en-US')} spent` : '')
   const fl = filt ? (filt === 'star' ? 'Favorites' : TAGS.find(t => t[0] === filt)?.[1]) : ''
   const tbo = isOp(P, 'tb'), wro = isOp(P, 'wr'), nbo = isOp(P, 'nb')
@@ -93,7 +93,7 @@ export function Board({ xs, filt, setFilt, mt, vm, setVm, you, onYou }) {
         Dec 11: wrapped presents sit with their own person, in that person's paper). Dec 12: Wrapped had moved inside Still to get, so it showed only after opening that. */}
     {tb.length > 0 && <div className="csec cst"><button type="button" className="cbh" aria-expanded={tbo} onClick={() => setOp('tb', !tbo)}><span>Still to get <span className="cbn">{tb.length}</span></span><ChevronRight />{!tbo && <Strip a={tb} />}</button>
       {tbo && (per ? <><div className="cstc"><button type="button" onClick={() => setView(p => { const op = { ...p.op }; for (const s of ps) if (anyOpen) delete op['p:' + s.id]; else op['p:' + s.id] = 1; return { op } })}>{anyOpen ? 'Collapse all' : 'Expand all'}</button></div>
-        {ps.map(s => { const its = tb.filter(x => x.sid === s.id), op = isOp(P, 'p:' + s.id), cg = got.filter(x => x.sid === s.id)
+        {ps.map(s => { const its = tb.filter(x => x.sid === s.id), op = isOp(P, 'p:' + s.id), cg = got.filter(x => x.sid === s.id && counts(x.it, x.key))
           return <section key={s.id} className={cn('cps', s.pp)}><button type="button" className="cpsh" aria-expanded={op} onClick={() => setOp('p:' + s.id, !op)}><span className="cring" style={{ '--pct': ring(s.g, s.t) + '%' }}><b aria-hidden="true">{ini(s.n, 1)}</b></span><span className="cpn">{s.n}<small>{its.length} to get · {cg.length} wrapped</small></span><ChevronRight /></button>
             {op ? grid(its) : <Strip a={its} div />}</section> })}</> : grid(tb))}</div>}
     {nbl.length > 0 && <div className="csec cnb"><button type="button" className="cbh" aria-expanded={nbo} onClick={() => setOp('nb', !nbo)}><span>Not buying <span className="cbn">{nbl.length}</span></span><ChevronRight />{!nbo && <Strip a={nbl} />}</button>
@@ -122,8 +122,9 @@ window.ctClean = id => { if (getView().v !== 'clean') return false
 const CHG = 'That present changed. Have another look.'
 /* One at a time: a present full screen, decide, then the next. */
 export function Deck() {
-  const c = useC(), P = useView(), [msg, setMsg] = useState(null), sx = useRef(null), first = useRef(null)
-  let i = ALL.findIndex(x => x.k === c.cur); const x = c.cur ? ALL[i < 0 ? 0 : i] : null; if (i < 0) i = 0
+  const c = useC(), P = useView(), [msg, setMsg] = useState(null), sx = useRef(null), first = useRef(null), last = useRef(null)
+  /* A present that went while its card was open stays on the card, so the next press says it changed instead of acting on another present. */
+  let i = ALL.findIndex(x => x.k === c.cur); const x = !c.cur ? null : i >= 0 ? ALL[i] : last.current?.k === c.cur ? last.current : ALL[0]; if (i < 0) i = 0; if (x) last.current = x
   const src = usePhoto(x && on(P, 'photo') ? phOf(x.it) : null)
   useEffect(() => { if (!c.cur) return; const el = document.activeElement; document.body.style.overflow = 'hidden'; first.current?.focus(); setMsg(null)
     return () => { document.body.style.overflow = ''; el?.focus?.() } }, [!!c.cur])

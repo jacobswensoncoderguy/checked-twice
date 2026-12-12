@@ -18,17 +18,17 @@ const STEPS = [
   { s: ['[aria-label="How this page works"]'], t: 'Tips any time', p: 'Tap the i for a tip on every button.' }
 ]
 const CSS = `.ctt-ring{position:fixed;z-index:2147483000;border-radius:14px;box-shadow:0 0 0 9999px rgba(29,20,22,.62);outline:3px solid #E3A82B;outline-offset:2px;pointer-events:none;transition:all .25s ease}.ctt-ring.full{top:50%;left:50%;width:0;height:0;outline:0}
-body:has(#cth:not([hidden])) :is(.ctt-card,.ctt-ring){visibility:hidden}.ctt-card{position:fixed;z-index:2147483001;left:16px;right:16px;max-width:420px;margin:0 auto;background:#FBF7F3;color:#1d1416;border-radius:20px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.28);font:15px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}
+body:is(:has(#cth:not([hidden])),:has([role="dialog"]:not(.ctt-card):not([hidden] *)),:has(dialog[open])) :is(.ctt-card,.ctt-ring){visibility:hidden}.ctt-card{position:fixed;z-index:2147483001;left:16px;right:16px;max-width:420px;margin:0 auto;background:#FBF7F3;color:#1d1416;border-radius:20px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.28);font:15px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}
 .ctt-card h2{margin:0;font:800 20px/1.2 Archivo,system-ui,sans-serif}.ctt-card p{margin:0}.ctt-top{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:#A3181F}
 .ctt-dots{display:flex;gap:6px}.ctt-dots i{width:8px;height:8px;border-radius:4px;background:#ead9d6}.ctt-dots i.on{background:#A3181F}.ctt-dots i.cur{width:22px}
 .ctt-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ctt-card button{min-height:46px;border-radius:14px;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
 .ctt-b{border:1px solid #ead9d6;background:#fff;color:#1d1416}.ctt-b:disabled{opacity:.45;cursor:default}.ctt-n{border:0;background:#1E4A38;color:#fff}.ctt-x{min-height:44px!important;border:0;background:transparent;color:#6b5c5f;font-weight:500!important;padding:0 6px;text-decoration:underline}
 @media (prefers-reduced-motion:reduce){.ctt-ring{transition:none}}`
 let ring, card, list = [], i = 0
-/* Wait while the list loads, setup runs, or any panel, sheet or dialog is open. #ctg and #cth are ct.js's phone setup sheets. */
+/* A dialog opened while the tour shows (Add a person, Dec 12 review) hides the tour until it closes. Wait while the list loads, setup runs, or any panel, sheet or dialog is open. #ctg and #cth are ct.js's phone setup sheets. */
 function blocked() { const g = $('#ctg'), h = $('#cth'), ov = $('#ov'); return !!(g && !g.hidden) || !!(h && !h.hidden) || !!(ov && !ov.hidden) || !!$('[role="dialog"]:not(.ctt-card),dialog[open]') || !!$('#main[data-busy]') || !vis($('#main')) }
 function close() { mark(); ring?.remove(); card?.remove(); ring = card = null; removeEventListener('resize', place); removeEventListener('scroll', place, true); document.removeEventListener('keydown', key, true) }
-function key(e) { if (!card) return; const k = { Escape: () => close(), ArrowRight: () => go(i + 1), ArrowLeft: () => go(i - 1) }[e.key]; if (k) { e.preventDefault(); k() } }
+function key(e) { if (!card || [...document.querySelectorAll('[role="dialog"]:not(.ctt-card),dialog[open]')].some(d => !d.closest('[hidden]'))) return; const k = { Escape: () => close(), ArrowRight: () => go(i + 1), ArrowLeft: () => go(i - 1) }[e.key]; if (k) { e.preventDefault(); k() } }
 const target = () => list[i]?.s ? pick(list[i].s) : null
 function place() {
   if (!card) return; const el = target(), pad = 6

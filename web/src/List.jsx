@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, Images, Link2, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag, Gift } from 'lucide-react'
+import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, Link2, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag, Gift } from 'lucide-react'
 import { Button, Switch, Popover, PopoverTrigger, PopoverContent, Field, Input, cn } from './components/ui'
 import { ask, showPic } from './ask'
 import { moveIt } from './Move'
@@ -236,7 +236,7 @@ function AddForm({ sec, pm, S, mine }) {
     f.reset(); setE(''); f.elements.name.focus() }
   return <Opener k={'add|' + sec} label={<span className="inline-flex items-center gap-1"><Plus size={18} />{mine ? 'Add a wish' : 'Add a present' + who}</span>} className="mt-1">{() =>
     <form onSubmit={sub} noValidate className={grid}>
-      {!mine && <div className="col-span-full flex flex-wrap gap-2">{ai.photo && <Button size="sm" variant="ghost" onClick={() => pickPhotos(sec, true)}><Camera size={16} />Take a photo</Button>}<Button size="sm" variant="ghost" onClick={ev => { setLk(true); setTimeout(() => ev.target.closest('form')?.elements.url?.focus(), 0) }}><Link2 size={16} />Paste a link</Button><Button size="sm" variant="ghost" data-go="match" onClick={() => ai.photo ? pickPhotos(sec) : openAdd(sec)}><Images size={16} />Add photos</Button><Button size="sm" variant="ghost" onClick={() => openPaste(sec)}><ClipboardList size={16} />Paste a list</Button><span className="self-center text-sm text-mute">or type it in:</span></div>}
+      {!mine && <div className="col-span-full flex flex-wrap gap-2">{ai.photo && <Button size="sm" variant="ghost" onClick={() => pickPhotos(sec, true)}><Camera size={16} />Take a photo</Button>}<Button size="sm" variant="ghost" onClick={ev => { setLk(true); setTimeout(() => ev.target.closest('form')?.elements.url?.focus(), 0) }}><Link2 size={16} />Paste a link</Button><Button size="sm" variant="ghost" data-go="match" onClick={() => ai.photo ? pickPhotos(sec) : openAdd(sec)}><Camera size={16} />Add photos</Button><Button size="sm" variant="ghost" onClick={() => openPaste(sec)}><ClipboardList size={16} />Paste a list</Button><span className="self-center text-sm text-mute">or type it in:</span></div>}
       {lk && <Field label="Link" className="col-span-full"><Input name="url" type="url" inputMode="url" placeholder="https://" autoComplete="off" /></Field>}
       <Field label="Present" className="col-span-full"><Input name="name" maxLength={140} autoComplete="off" autoFocus={!lk} /></Field>
       <Field label="Price ($)"><Input name="price" inputMode="decimal" placeholder="0.00" autoComplete="off" /></Field>
@@ -263,7 +263,8 @@ function WishCard({ it, k, pm }) {
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
   </motion.div>
 }
-export const Tip = ({ label, children, className }) => <Popover><PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={label} className={cn('border-0', className)}><Info size={20} /></Button></PopoverTrigger><PopoverContent className="text-sm">{children}</PopoverContent></Popover>
+/* Long help (Boys' list on a phone, Dec 12 review) scrolls inside the bubble instead of running off the screen. */
+export const Tip = ({ label, children, className }) => <Popover><PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={label} className={cn('border-0', className)}><Info size={20} /></Button></PopoverTrigger><PopoverContent className="max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain text-sm">{children}</PopoverContent></Popover>
 const SECTIP = { _shared: 'One present for two or more people, counted once. Use For on any present to pick people, then Shared or Each gets one.', _none: "Presents saved before a person was picked. Tap Pick who it's for on each one and it moves into that person's section and subtotal." }
 async function shareMine() { let ok = false; try { ok = await window.CT.invite() } catch (e) { }
   if (!ok) toast(`${window.CT.owner?.() || 'The list owner'} runs this list, so ask them to invite the people you'd like. Everyone already on it sees your wishes.`) }
@@ -278,7 +279,7 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
   const todo = rows.filter(r => !r.it.got[r.key] && r.it.d !== 'wont'), nb = rows.filter(r => !r.it.got[r.key] && r.it.d === 'wont'), done = rows.filter(r => r.it.got[r.key]), p = pm[sec], isOpen = !!openSecs[sec]
   const solo = it => vf(it, pm).join() === sec, wl = mine ? all.filter(r => solo(r.it)) : []
   /* totals count every present, whatever filter is on (Dec 9) */
-  const { spent: got, plan: wb } = tally(all)
+  const { spent: got, plan: wb, will } = tally(all)
   const name = mine ? 'My wishes' : sec === '_shared' ? 'Shared presents' : sec === '_none' ? 'Assign to a person' : p?.name || 'Someone'
   const cloud = shared(), chip = mine ? p?.name : p ? GRPN[p.grp] + ((cloud || fam) && p.pv ? ' · Only for my eyes' : '') + (cloud && !p.pv && p.hf?.length ? ' · Hidden from ' + (window.CT.memberName?.(p.hf[0]) || 'a member') : '') : ''
   const draw = (r, D) => <D key={r.it.id + r.key} it={r.it} k={r.key} S={S} pm={pm} sec={sec} />
@@ -288,7 +289,7 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
         <ChevronDown size={22} className={cn('shrink-0 text-head transition-transform', !isOpen && '-rotate-90')} />
         <h2 className="truncate text-[22px] font-extrabold text-head">{name}</h2>
         {chip && <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-mute">{chip}</span>}
-        <span className="ml-auto shrink-0 text-sm font-semibold text-mute">{isOpen ? 'Hide' : `${all.length} · ${money(got + wb)}`}</span></button>
+        <span className="ml-auto shrink-0 text-sm font-semibold text-mute">{isOpen ? 'Hide' : `${will} · ${money(got + wb)}`}</span></button>
       {isOpen && rows.length > 1 && !mine && <SortBtn />}
       {p && !mine ? <Button variant="ghost" size="icon" className="border-0" aria-label={'About ' + p.name} onClick={() => onPerson(p.id)}><Info size={20} /></Button> : SECTIP[sec] && <Tip label={'About ' + name}>{SECTIP[sec]}</Tip>}
     </div>

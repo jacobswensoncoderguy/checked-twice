@@ -21,6 +21,6 @@
 ["x","xb3","Baggy jeans, grey","Sample Store",20,"shipping to you"]],
 "NEED":["Jordan's shoe size, and what's on their list.","Riley's helmet brand: the sample list names two that fit different visors.","Sam's sweatshirt: which one of the two on the list."],
 "NOTES":{"t":"Adversarial review","l":[["Stale prices","Some sample prices came from stored page copies. Check the price on the product page before you pay."],["Promo codes untested","Totals here use the code price only where marked."],["Totals","Spent uses the receipt totals with tax. To buy uses best prices before tax and shipping."]]},
-"HELP":["Prices checked Dec 7, 2026 unless a present says otherwise.","Research only: Claude adds nothing to a cart and buys nothing."],
+"HELP":["Prices checked Dec 7, 2026 unless a present says otherwise. Choices and sizes save in this browser only.","Research only: Claude adds nothing to a cart and buys nothing."],
 "PNOTE":{"h":"Kept light because of the big present.","f":"Sample note: the sports gear ships free over $30.","o":"Sample note: prices from screenshots, so recheck before ordering.","l":"No gift list on file for Jordan yet. Add presents below, or move one here from someone else."},
 "TIPS":{"spent":"Store receipts (with tax) plus purchases logged here at the price paid. Online screenshot prices are before tax and shipping.","plan":"Best price found for each present still to buy, before tax and shipping.","tax":"To buy plus 6%, the sample receipt rate.","got":"Presents bought, out of all presents on the lists."}}
