@@ -126,3 +126,6 @@ export function fixSS(o) { if (!o || typeof o !== 'object' || !Array.isArray(o.i
 export function ssPick(ss, me, rnd = Math.random) { const got = Object.values(ss.m), und = ss.ids.filter(i => i !== me && !ss.m[i])
   let pool = ss.ids.filter(i => i !== me && !got.includes(i)); if (und.length === 1 && pool.includes(und[0])) pool = und
   return pool.length ? pool[Math.floor(rnd() * pool.length)] : null }
+/* "I bought it here" on the price page copies "Store · $12.34 · link"; pasting it into a Store box fills Store and Price. */
+export const pasteBuy = e => { const m = (e.clipboardData?.getData('text') || '').match(/^(.{1,80}?) · \$(\d+(?:\.\d\d)?)(?: · |$)/); if (!m) return
+  e.preventDefault(); const f = e.target.form; f.elements.store.value = m[1]; f.elements.price.value = m[2] }

@@ -9,7 +9,7 @@ import { mutate, undoLast, toast, getS, shared, useApp } from './store'
 import { moveIt } from './Move'
 import { usePhoto, phOf, canPhoto, addPhoto, dropPhoto, useAI } from './services'
 import { pickPhotos, openAdd } from './Add'
-import { money, num, https, nid, fixI, vf, paid, rowsFor, TAGS, counts } from './model'
+import { money, num, https, nid, fixI, vf, paid, rowsFor, TAGS, counts, pasteBuy } from './model'
 import { KS, VN, useView, setView, on, setOn, isOp, setOp, getView } from './view'
 
 /* module state: the person picked, the open present, the sheets */
@@ -194,7 +194,7 @@ export function BuyFlow({ S }) {
   return <div className="cpq" onClick={ev => ev.target === ev.currentTarget && !busy && endBuy(false)} onKeyDown={ev => ev.key === 'Escape' && !busy && endBuy(false)}>
     <div role="dialog" aria-modal="true" aria-labelledby="cbyH"><div className="cbyt"><span>Step {b.step} of 2</span><button type="button" className="cbyx" aria-label="Close, leave it unbought" disabled={busy} onClick={() => endBuy(false)}><X /></button></div>
       {b.step === 1 ? <form onSubmit={step1} noValidate><h2 id="cbyH">Confirm the price</h2><p>{it.name}. Include shipping and any fees.</p>
-        <div className="cbyf"><label>Price paid ($)<input ref={ref} name="price" inputMode="decimal" defaultValue={price0 ?? ''} placeholder="0.00" autoComplete="off" /></label><label>Store<input name="store" maxLength={80} defaultValue={store0 || ''} autoComplete="off" /></label></div>
+        <div className="cbyf"><label>Price paid ($)<input ref={ref} name="price" inputMode="decimal" defaultValue={price0 ?? ''} placeholder="0.00" autoComplete="off" /></label><label>Store<input name="store" maxLength={80} defaultValue={store0 || ''} autoComplete="off" onPaste={pasteBuy} /></label></div>
         {e && <p role="alert" className="cbye">{e}</p>}
         <div className="cpa"><button type="submit" className="cbyp">Confirm</button><button type="button" onClick={() => set({ buy: { ...b, step: 2 } })}>Skip{price0 != null ? ', keep ' + money(price0) : ''}</button></div></form>
       : <><h2 id="cbyH">Add a picture</h2><p>A photo of the present, the order or the receipt. It shows on its card, for the same people who can see the present.</p>

@@ -9,7 +9,7 @@ import { buyIt, Prog, willIt } from './Clean'
 import { useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked } from './services'
 import { mutate, toast, me, shared, fam, clOf, getS } from './store'
 import { askText, FX } from './fam.js'
-import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, grpOf, az, ab, rowsFor, PM, TYPES, typeOf, tally } from './model'
+import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, grpOf, az, ab, rowsFor, PM, TYPES, typeOf, tally, pasteBuy } from './model'
 
 /* The sort is remembered per device (same key as before). Open groups are not: every group starts folded on each visit (Jake, Dec 11). */
 const mem = (key, init) => { let v = init; if (key) try { v = JSON.parse(localStorage.getItem(key)) ?? init } catch (e) { } const subs = new Set()
@@ -55,8 +55,6 @@ const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2'
 /* Completed purchase (Jake, Dec 11): confirm saves it, with what you paid including shipping and tax, and a receipt photo if you like.
    From I bought it here it starts filled in with that store's price and link. */
 /* I bought it here on the price page (Gift List, Boys' list) copies "Store · $12.34 · link"; pasting that into Store fills Store and Price. */
-const pasteBuy = e => { const m = (e.clipboardData?.getData('text') || '').match(/^(.{1,80}?) · \$(\d+(?:\.\d\d)?)(?: · |$)/); if (!m) return
-  e.preventDefault(); const f = e.target.form; f.elements.store.value = m[1]; f.elements.price.value = m[2] }
 function BuyForm({ it, k, g, done }) {
   const [e, setE] = useState(''), [busy, setBusy] = useState(false)
   const sub = async ev => { ev.preventDefault(); const f = ev.target, v = vals(f), price = num(v.price)
