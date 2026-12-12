@@ -29,7 +29,8 @@ export function Carry({ onDone }) {
   }
   const add = async t => { const r = takeCode(t); if (r == null) return toast("That isn't a copied list. In Safari or Chrome, open this list, tap Share, then Copy my list.", false, true); setTxt(''); setNo(false); onDone?.(); toast(r === 'nothing new' ? 'Everything in that list is already here.' : 'Added ' + r + ' from your browser.') }
   /* iPhone may refuse or hand back nothing; then say so right here and point to the box beside the button (Jake, Dec 12) */
-  const paste = async () => { setNo(false); try { const t = await navigator.clipboard.readText(); if (t?.trim()) return add(t) } catch (e) { } setNo(true) }
+  /* a browser can also leave the read waiting with no answer, so after 3 seconds point to the box anyway (a late answer still adds) */
+  const paste = async () => { setNo(false); const w = setTimeout(() => setNo(true), 3000); try { const t = await navigator.clipboard.readText(); clearTimeout(w); if (t?.trim()) return add(t) } catch (e) { clearTimeout(w) } setNo(true) }
   return <div className="mt-2 rounded-lg border border-gold p-2 text-sm"><b>Started your list in Safari or Chrome?</b> Open it there, tap <b>Share</b>, then <b>Copy my list</b>. Come back here and tap <b>Paste my list</b>. People, presents and prices come over; photos stay in the browser.
     <div className="mt-2 flex items-start gap-2"><Button size="sm" onClick={paste}>Paste my list</Button>
       <textarea value={txt} onChange={e => { setTxt(e.target.value); setNo(false) }} placeholder="Or paste it here" aria-label="Paste your copied list here" className="h-14 min-w-0 flex-1 rounded border border-line p-1 text-xs" /></div>
