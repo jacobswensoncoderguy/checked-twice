@@ -220,7 +220,7 @@ const storeName = (h: string) => ({ "amazon.com": "Amazon", "walmart.com": "Walm
 const splitSource = (s: string) => { const m = s.match(/^(Amazon(?:\.com)?|Walmart(?:\.com)?|eBay|Target(?:\.com)?)\s+-\s+(.+)$/i); return m ? { store: m[1].replace(/\.com$/i, ""), seller: m[2] } : { store: s, seller: "" }; };
 function candidates(shop: Record<string, unknown>[], web: Record<string, unknown>[], sites: string[]) {
   const out: Cand[] = [];
-  for (const s of shop.slice(0, 14)) {
+  for (const s of shop.slice(0, 30)) {
     const link = str(s.link, 600);
     if (!/^https:\/\//i.test(link)) continue;
     const src = splitSource(str(s.source, 80));
@@ -253,13 +253,15 @@ const FIND_RULES = `You compare prices for a Christmas gift-tracking app. You ge
 from Google Shopping and from stores' own pages (Amazon, Walmart, Target, eBay, the brand's own site and others). Pick every result that sells that product new.
 The product's name can be short, like "Quarter-zip"; its label, brand, store, link and notes say which item it is.
 Rules:
-- Same item: the same brand and the same product line, and the same model or style number when one is known. Leave out other products,
+- Same item: the same brand and the same product line. When a result shows a model or style number, it must be the same one; a result that
+  shows none still counts when its brand, product name and type match (stores often leave the number out). Leave out other products,
   lookalikes, kids' or women's versions of a men's item (and the other way round), multipacks, bundles, accessories, and used, renewed,
   refurbished, open-box or pre-owned items.
 - Color: leave a result out only when it names a different color. A result that names no color, or sells several colors, still counts:
   give it "match": "likely" and "color not shown" in its note. When the result names the shopper's color, or the shopper gave no color: "match": "exact".
 - Sizes don't matter: most listings sell every size.
-- "price": the price written in that same result, as a number. Leave out a result that shows no price. Never guess or change a price.
+- "price": the price written in that same result, as a number. Never guess or change a price. A store's own page (not Google Shopping) that
+  sells this product but shows no price: include it with price 0, and the app reads the price from the page itself.
 - "legit": "authorized" for the brand's own site or a store selling it itself; "marketplace" for eBay, Poshmark, Mercari, or an Amazon or
   Walmart listing sold by another seller; "unknown" if you can't tell.
 - "in_stock": true or false only if the result says so, else null.
@@ -312,7 +314,77 @@ function lastJson(text: string) {
   const cand = fence ? fence[1] : text.slice(text.indexOf("{\"label\""), text.lastIndexOf("}") + 1);
   try { return JSON.parse(cand); } catch { return null; }
 }
-type Offer = { store: string; price: number; url: string; seller: string; legit: string; match: string; in_stock: boolean | null; in_store: boolean; note: string };
+type Offer = { store: string; price: number; url: string; seller: string; legit: string; match: string; in_stock: boolean | null; in_store: boolean; note: string; title?: string; warn?: boolean };
+// Dec 12 test run (4 of 13 right): Google Shopping hands back google.com links, eBay offered category pages, one cheap shop had closed,
+// and two prices had changed since Google read them. So every offer is checked before it is shown:
+// - only a store's product page counts (no Google, search or category pages); a Google Shopping link is swapped for the store's own page;
+// - the price is read from that page when the page shows one, and a page that is gone drops the offer;
+// - a shop nobody vouches for that sells far under the brand or a known store is flagged.
+const NOT_PRODUCT = /\/(b|shop|sch|search|s|browse|category|categories|c)(\/|$)|[?&](q|k|_nkw|query|keyword|searchterm|text)=/i;
+function productPage(u: string) {
+  let x: URL; try { x = new URL(u); } catch { return false; }
+  const h = x.hostname.replace(/^www\./, "").toLowerCase();
+  if (x.protocol !== "https:" || /(^|\.)google\./.test(h)) return false;
+  if (/(^|\.)ebay\.com$/.test(h)) return /\/itm\//.test(x.pathname);
+  if (/(^|\.)amazon\.com$/.test(h)) return /\/(dp|gp\/product)\//.test(x.pathname);
+  return x.pathname.length > 1 && !NOT_PRODUCT.test(x.pathname + x.search);
+}
+const letters = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+// "DICK'S Sporting Goods" and dickssportinggoods.com, "Academy Sports + Outdoors" and academy.com.
+function sameShop(store: string, u: string) {
+  const label = letters(host(u).split(".").slice(-2, -1)[0] || ""), name = letters(store.replace(/\.com\b/i, ""));
+  return label.length > 2 && !!name && (name.includes(label) || label.includes(name.slice(0, 6)));
+}
+// The price a product page shows: its structured data (JSON-LD offers, product meta tags, itemprop="price").
+function pagePrices(html: string) {
+  const out: number[] = [];
+  const add = (v: unknown) => { const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")); if (n > 0 && n < 100000) out.push(Math.round(n * 100) / 100); };
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== "object") return;
+    const o = v as Record<string, unknown>, ty = String(o["@type"] || "");
+    if (/Offer/.test(ty)) { if (!/OutOfStock|SoldOut|Discontinued/i.test(String(o.availability || ""))) add(o.price ?? o.lowPrice); if (o.priceSpecification) walk(o.priceSpecification); }
+    else if (/PriceSpecification/.test(ty)) add(o.price);
+    for (const k of ["offers", "@graph", "hasVariant", "priceSpecification"]) if (o[k]) walk(o[k]);
+  };
+  for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) { try { walk(JSON.parse(m[1].trim())); } catch { /* not JSON */ } }
+  if (!out.length) for (const m of html.matchAll(/<meta[^>]+(?:property|name|itemprop)=["'](?:product:price:amount|og:price:amount|price)["'][^>]*>/gi)) add((m[0].match(/content=["']([^"']+)/i) || [])[1]);
+  if (!out.length) for (const m of html.matchAll(/itemprop=["']price["'][^>]*content=["']([^"']+)/gi)) add(m[1]);
+  return out;
+}
+async function readPage(u: string): Promise<{ gone: boolean; price: number | null }> {
+  try {
+    const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(7000), headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", Accept: "text/html", "Accept-Language": "en-US" } });
+    if (r.status === 404 || r.status === 410) return { gone: true, price: null };
+    const html = r.ok ? (await r.text()).slice(0, 2_000_000) : "";
+    const title = (html.match(/<title[^>]*>([^<]*)/i) || [])[1] || "";
+    if (/store is unavailable|page not found|\b404\b|no longer available/i.test(title) || r.ok && !productPage(r.url || u)) return { gone: true, price: null };
+    const ps = pagePrices(html);
+    return { gone: false, price: ps.length ? Math.min(...ps) : null };
+  } catch { return { gone: false, price: null }; } // blocked or slow: keep what the search said
+}
+async function checkOffers(list: Offer[], skey?: string | null) {
+  let credits = 0, swapped = 0;
+  const out = (await Promise.all(list.map(async (o) => {
+    if (!productPage(o.url)) {
+      // A Google Shopping link: find the store's own page for that listing (at most 6 searches a check).
+      if (!skey || !/(^|\.)google\./.test(host(o.url)) || swapped++ >= 6) return null;
+      const r = await serper("search", (o.title || "") + " " + o.store, skey); credits += r.credits;
+      const hit = r.list.map((w) => str(w.link, 600)).find((l) => productPage(l) && sameShop(o.store, l));
+      if (!hit) return null;
+      o = { ...o, url: hit };
+    }
+    const p = await readPage(o.url);
+    if (p.gone) return null;
+    if (p.price != null) o = { ...o, price: p.price };
+    return o.price > 0 ? o : null;
+  }))).filter(Boolean) as Offer[];
+  // Far under what the brand or a known store asks, from a shop nobody vouches for: flagged, not hidden.
+  const known = out.filter((o) => o.legit === "authorized").map((o) => o.price).sort((a, b) => a - b);
+  const ref = known.length ? known[Math.floor(known.length / 2)] : 0;
+  for (const o of out) { delete o.title; if (ref && o.legit === "unknown" && o.price < ref * 0.6) o.warn = true; }
+  return { offers: out, credits };
+}
 const legit = (v: unknown) => (["authorized", "marketplace", "unknown"].includes(String(v)) ? String(v) : "unknown");
 const conf = (v: unknown) => (["high", "medium", "low"].includes(String(v)) ? String(v) : "");
 const money = (v: unknown) => (typeof v === "number" && v > 0 && v < 100000 ? Math.round(v * 100) / 100 : null);
@@ -329,7 +401,8 @@ async function askJson(client: Anthropic, t: Tally, rules: string, schema: unkno
   const params: any = { model: MODEL, max_tokens: max, system: sys(rules), output_config: { effort: "low", format: { type: "json_schema", schema } }, messages: [{ role: "user", content }] };
   const msg = await client.messages.create(params);
   addUsage(t, MODEL, msg.usage as Usage);
-  try { return JSON.parse(msg.content.filter((c) => c.type === "text").map((c) => (c as Anthropic.TextBlock).text).join("")) as Record<string, unknown>; } catch { return null; }
+  try { return JSON.parse(msg.content.filter((c) => c.type === "text").map((c) => (c as Anthropic.TextBlock).text).join("")) as Record<string, unknown>; }
+  catch { console.error("json answer unreadable", msg.stop_reason); return null; }
 }
 // Find best price and shopping (Dec 12 rebuild, one way for both):
 // 1. Haiku names the exact product from everything the present holds (Jake, Dec 11: a bare "Quarter-zip" found nothing alone).
@@ -356,25 +429,29 @@ async function findOffers(client: Anthropic, skey: string, f: Record<string, unk
   const offers: Offer[] = [];
   const town = (near?.loc || "").split(",")[0].trim().toLowerCase(), zip = near?.zip || "";
   if (cands.length) {
-    const r = await askJson(client, t, FIND_RULES, FIND_SCHEMA, "Product: " + JSON.stringify({ label, model, query: q, shopper_near: near ? near.loc || near.area : "", ...factsOf(f) }) + "\nResults:\n" + JSON.stringify(cands), 3000);
+    const r = await askJson(client, t, FIND_RULES, FIND_SCHEMA, "Product: " + JSON.stringify({ label, model, query: q, shopper_near: near ? near.loc || near.area : "", ...factsOf(f) }) + "\nResults:\n" + JSON.stringify(cands), 6000);
     if (r) {
       label = str(r.label, 140) || label; model = str(r.model, 60) || model; confidence = conf(r.confidence) || confidence; note = str(r.note, 240) || note;
       for (const o of arr(r.offers)) {
         picked++;
         const c = cands.find((x) => x.n === o.n), price = money(o.price);
-        if (!c || price == null || !priceInText(price, c.price + " " + c.info)) continue;
+        const unpriced = !!c && c.src === "web" && o.price === 0;
+        if (!c || !unpriced && (price == null || !priceInText(price, c.price + " " + c.info))) continue;
         // Reviewer (Dec 11): in store only from a Google Shopping listing that says in store or pick up today ("in-store pickup" alone does
         // not count), or a store's own page that names the shopper's town or ZIP. Never Amazon or eBay, which have no stores to walk into.
         const txt = (c.info + " " + c.title).toLowerCase();
         const local = !!near && (c.src === "shopping" ? /in[- ]?store(?![- ]?pick)|pick ?up today|in stock (nearby|at)|nearby/.test(txt) : (!!town && txt.includes(town)) || (!!zip && txt.includes(zip)));
         const market = MARKETS.test(c.store) || !!c.seller && !/^(amazon|walmart|target)(\.com)?$/i.test(c.seller);
-        offers.push({ store: c.store, price, url: c.link, seller: c.seller || c.store, legit: market ? "marketplace" : own.includes(host(c.link)) ? "authorized" : legit(o.legit),
+        offers.push({ store: c.store, price: unpriced ? 0 : price as number, url: c.link, seller: c.seller || c.store, legit: market ? "marketplace" : own.includes(host(c.link)) ? "authorized" : legit(o.legit),
           match: o.match === "likely" ? "likely" : "exact", in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null,
-          in_store: o.in_store === true && local && !/amazon|ebay/i.test(c.store + " " + host(c.link)), note: str(o.note, 120) });
+          in_store: o.in_store === true && local && !/amazon|ebay/i.test(c.store + " " + host(c.link)), note: str(o.note, 120), title: c.title });
       }
-    }
+    } else console.log("find: picker gave no answer");
   }
-  console.log("find", near ? "shop" : "price", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.list.length, w2.list.length, "cands", cands.length, "picked", picked, "kept", offers.length, "loc", !!near?.loc);
+  const kept = offers.length, checked = await checkOffers(offers, skey);
+  credits += checked.credits;
+  offers.splice(0, offers.length, ...checked.offers);
+  console.log("find", near ? "shop" : "price", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.list.length, w2.list.length, "cands", cands.length, "picked", picked, "kept", kept, "checked", offers.length, "loc", !!near?.loc);
   return { label, model, confidence, note, offers, credits };
 }
 // Claude's own web search, when the search above finds too little. Only links Claude's search actually returned are kept.
@@ -400,7 +477,9 @@ async function claudeOffers(client: Anthropic, t: Tally, f: Record<string, unkno
     .map((o) => ({ store: str(o.store, 60), price: money(o.price) as number, url: str(o.url, 500), seller: str(o.seller, 60), legit: MARKETS.test(str(o.store, 60)) ? "marketplace" : legit(o.legit),
       match: "exact", in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null, in_store: false, note: str(o.note, 120) }))
     .filter((o) => o.price != null && /^https:\/\//i.test(o.url) && seen.has(normUrl(o.url)));
-  return { label: str(r.label, 140), model: str(r.model, 60), confidence: conf(r.confidence), note: str(r.note, 240), offers };
+  const checked = (await checkOffers(offers)).offers;
+  console.log("claude offers", offers.length, "checked", checked.length);
+  return { label: str(r.label, 140), model: str(r.model, 60), confidence: conf(r.confidence), note: str(r.note, 240), offers: checked };
 }
 
 Deno.serve(async (req) => {
