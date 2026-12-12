@@ -5,7 +5,7 @@ import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { X, ChevronLeft, ChevronRight, Camera, Gift, Star, Check, List, Search, Plus, Share2, CircleHelp, Link2, PenLine, Images, SlidersHorizontal } from 'lucide-react'
 import { Dialog, Button, cn } from './components/ui'
 import { ask } from './ask'
-import { mutate, undoLast, toast, getS, shared } from './store'
+import { mutate, undoLast, toast, getS, shared, useApp } from './store'
 import { moveIt } from './Move'
 import { usePhoto, phOf, canPhoto, addPhoto, dropPhoto, useAI } from './services'
 import { pickPhotos, openAdd } from './Add'
@@ -54,15 +54,15 @@ const tagIt = (it, m) => mutate(s => { const x = s.items[it.id]; if (!x) return;
 
 const Marks = ({ x }) => x.tg.length ? <span className="cmk">{MKS.filter(m => x.tg.includes(m[0])).map(([k, l]) => k === 'star' ? <i key={k} className="m-star"><Star /><span className="csr">{l}</span></i> : <i key={k} className={'m-' + k}>{l}</i>)}</span> : null
 function Tile({ x, rows, fil }) {
-  const P = useView(), src = usePhoto(on(P, 'photo') ? phOf(x.it) : null), st = x.got ? 'Bought' : x.wish ? 'Your wish' : x.wont ? "Won't buy" : '', nm = !src, c = useC()
+  const P = useView(), src = usePhoto(on(P, 'photo') ? phOf(x.it) : null), nc = x.got && !counts(x.it, x.key), st = x.got ? (nc ? 'Bought, not counted' : 'Bought') : x.wish ? 'Your wish' : x.wont ? "Won't buy" : '', nm = !src, c = useC()
   const open = () => set({ cur: x.k }), who = fil ? null : <span className="cwho">{x.sec}</span>
   if (rows) return <div id={'ck-' + x.k} className={cn('ctile crw', x.pp, x.got && 'got', x.wont && 'vwont', c.glow === x.k && 'glow')}><button type="button" className="cname" onClick={open}>
     <span className="cth" aria-hidden="true">{src ? <img alt="" src={src} /> : x.got ? null : <b>{ini(x.name, 2)}</b>}{x.got && <Wrap see={!!src} />}</span>
-    <span className="crt">{who}<span className="cn">{x.name}</span><Marks x={x} />{x.sm && <span className="csm">{x.sm}</span>}</span>{x.price && <span className="cp">{x.price}</span>}{st && <span className="csr">, {st}</span>}</button></div>
+    <span className="crt">{who}<span className="cn">{x.name}</span><Marks x={x} />{x.sm && <span className="csm">{x.sm}</span>}</span>{x.price && <span className="cp">{x.price}</span>}{st && <span className="csr">, {st}</span>}{nc && <span className="cbad">Not counted</span>}</button></div>
   return <div id={'ck-' + x.k} className={cn('ctile', x.pp, nm && 'nm', x.got && 'got', x.wont && 'vwont', c.glow === x.k && 'glow')}>
     <div className="cph"><span className="cpo" aria-hidden="true" onClick={open}>{src ? <img alt="" src={src} /> : <span className={cn('cnm', x.name.length > 14 && 'cl')}><b>{x.name}</b></span>}</span>{x.got && <Wrap see={!!src} />}{!x.got && st && !nm && <span className="cbad">{st}</span>}</div>
     <button type="button" className="cname" onClick={open}>{who}<span className="cn">{x.name}</span><Marks x={x} />{x.sm && <span className="csm">{x.sm}</span>}{x.price && <span className="cp">{x.price}</span>}
-      {!x.got && st && nm ? <><span className="csr">, </span><span className="cbad">{st}</span></> : st ? <span className="csr">, {st}</span> : null}</button></div>
+      {!x.got && st && nm ? <><span className="csr">, </span><span className="cbad">{st}</span></> : st ? <span className="csr">, {st}</span> : null}{nc && <span className="cbad">Not counted</span>}</button></div>
 }
 const Chip = ({ x }) => { const P = useView(), src = usePhoto(on(P, 'photo') && !x.got ? phOf(x.it) : null)
   return <i className={cn(x.pp, x.got && 'got')}>{x.got ? '' : src ? <img alt="" src={src} /> : ini(x.name, 2)}</i> }
@@ -77,8 +77,9 @@ export function Board({ xs, filt, setFilt, mt, vm, setVm, you, onYou }) {
   const per = !fil && secs.length > 1, ps = secs.filter(s => tb.some(x => x.sid === s.id)), anyOpen = ps.some(s => isOp(P, 'p:' + s.id))
   ALL = tb.concat(nbl, og ? got : []); EVERY = every(xs)
   const grid = a => a.length ? <div className={cn('cgrid cmain', rows && 'crs', tb.length > 6 ? 'g8' : 'g6')}>{a.map(x => <Tile key={x.k} x={x} rows={rows} fil={fil} />)}</div> : null
-  const wrp = (a, s) => a.length ? <div key={s?.id} className={cn('cwr', s?.pp)}>{s && <p className="cwl">{s.n} <span className="cbn">{a.length}</span></p>}<div className={cn('cgrid', rows && 'crs')}>{a.map(x => <Tile key={x.k} x={x} rows={rows} fil={s ? s.id : fil} />)}</div></div> : null
-  const ga = xs.filter(x => x.got && counts(x.it, x.key)), g = ga.length, n = secs.reduce((a, s) => a + s.t, 0), sp = ga.reduce((a, x) => a + (num(x.price) || 0), 0)
+  const wrp = (a, s) => a.length ? <div key={s?.id} className={cn('cwr', s?.pp)}>{s && <p className="cwl">{s.n} <span className="cbn">{gn(a)}</span></p>}<div className={cn('cgrid', rows && 'crs')}>{a.map(x => <Tile key={x.k} x={x} rows={rows} fil={s ? s.id : fil} />)}</div></div> : null
+  /* Counts here agree with the summary line: a present left out of the totals (the car switched off) shows in Wrapped, marked not counted (reviewer, Dec 12). */
+  const ga = xs.filter(x => x.got && counts(x.it, x.key)), g = ga.length, gn = a => a.filter(x => counts(x.it, x.key)).length, n = secs.reduce((a, s) => a + s.t, 0), sp = ga.reduce((a, x) => a + (num(x.price) || 0), 0)
   const line = (n ? `${g} of ${n} wrapped` : '') + (mt && on(P, 'price') && g ? `${n ? ' · ' : ''}$${Math.round(sp).toLocaleString('en-US')} spent` : '')
   const fl = filt ? (filt === 'star' ? 'Favorites' : TAGS.find(t => t[0] === filt)?.[1]) : ''
   const tbo = isOp(P, 'tb'), wro = isOp(P, 'wr'), nbo = isOp(P, 'nb')
@@ -98,7 +99,7 @@ export function Board({ xs, filt, setFilt, mt, vm, setVm, you, onYou }) {
             {op ? grid(its) : <Strip a={its} div />}</section> })}</> : grid(tb))}</div>}
     {nbl.length > 0 && <div className="csec cnb"><button type="button" className="cbh" aria-expanded={nbo} onClick={() => setOp('nb', !nbo)}><span>Not buying <span className="cbn">{nbl.length}</span></span><ChevronRight />{!nbo && <Strip a={nbl} />}</button>
       {nbo && grid(nbl)}</div>}
-    {og && got.length > 0 && <div className="csec cwrs"><button type="button" className="cbh" aria-expanded={wro} onClick={() => setOp('wr', !wro)}><span>Wrapped <span className="cbn">{got.length}</span></span><ChevronRight />{!wro && <Strip a={got} />}</button>
+    {og && got.length > 0 && <div className="csec cwrs"><button type="button" className="cbh" aria-expanded={wro} onClick={() => setOp('wr', !wro)}><span>Wrapped <span className="cbn">{gn(got)}</span></span><ChevronRight />{!wro && <Strip a={got} />}</button>
       {wro && (per ? secs.map(s => wrp(got.filter(x => x.sid === s.id), s)) : wrp(got))}</div>}
     {!tb.length && !nbl.length && !(og && got.length) && <p className="cempty">{got.length ? 'Everything here is wrapped.' : xs.length ? 'No presents here yet.' : 'No presents yet. Tap + to add one.'}</p>}
     {got.length > 0 && !og && <p className="cline">{got.length} wrapped, hidden. Turn on Bought presents in What shows to see them.</p>}
@@ -122,7 +123,7 @@ window.ctClean = id => { if (getView().v !== 'clean') return false
 const CHG = 'That present changed. Have another look.'
 /* One at a time: a present full screen, decide, then the next. */
 export function Deck() {
-  const c = useC(), P = useView(), [msg, setMsg] = useState(null), sx = useRef(null), first = useRef(null), last = useRef(null)
+  const c = useC(), P = useView(), ap = useApp(), [msg, setMsg] = useState(null), sx = useRef(null), first = useRef(null), last = useRef(null)
   /* A present that went while its card was open stays on the card, so the next press says it changed instead of acting on another present. */
   let i = ALL.findIndex(x => x.k === c.cur); const x = !c.cur ? null : i >= 0 ? ALL[i] : last.current?.k === c.cur ? last.current : ALL[0]; if (i < 0) i = 0; if (x) last.current = x
   const src = usePhoto(x && on(P, 'photo') ? phOf(x.it) : null)
@@ -153,7 +154,8 @@ export function Deck() {
       {x.buy && <button type="button" className="cdrm" onClick={() => moveIt(x.it)}>{shared() ? 'Move or save for later' : 'Save for later'}</button>}
       <h2>{x.name}</h2>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
       {x.mk && <div className="cdt" role="group" aria-label="Tags">{MKS.map(([k, l]) => <button key={k} type="button" data-cm={k} aria-pressed={x.tg.includes(k)} onClick={() => gone() || tagIt(x.it, k)}>{k === 'star' && <Star />}{l}</button>)}</div>}</div>
-    <div className="cdu" role="status">{msg && <><span>{msg}</span>{msg !== CHG && <button type="button" onClick={() => { undoLast(); setMsg(null) }}>Undo</button>}</>}</div>
+    {/* the page's own messages (Photo saved, with its Undo) show here while the card covers the page (reviewer, Dec 12: they sat behind the card) */}
+    <div className="cdu" role="status">{msg ? <><span>{msg}</span>{msg !== CHG && <button type="button" onClick={() => { undoLast(); setMsg(null) }}>Undo</button>}</> : ap.toast && <><span>{ap.toast}</span>{ap.canUndo && <button type="button" onClick={() => undoLast()}>Undo</button>}</>}</div>
     <div className="cda" style={x.wish || x.got || x.will ? { gridTemplateColumns: '1fr' } : undefined}>
       {x.wish ? <p className="cdl wide">Your wish. Everyone else on the list can buy it; you won't see when they do.</p>
         : x.got ? (x.unbuy ? <button type="button" className="wide" onClick={() => act('unbuy')}>Not bought yet</button> : <p className="cdl wide">Bought.</p>)

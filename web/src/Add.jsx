@@ -209,7 +209,11 @@ function Photos({ a }) {
     const ds = o.sids.length || o.ks.length ? '' : (people.find(p => p.id === a.def) || people.find(p => p.id === ss) || (people.length === 1 ? people[0] : null))?.id || ''
     setPick({ i, ks: new Set(o.ks), sids: new Set(o.sids), nm: o.nm, who: o.sc.some(s => cs.some(x => x.k === s.k)) || o.ks.length ? 'best' : (cs.find(x => x.sid === ds) || cs[0])?.sid || 'best' }) }
   /* a photo with no present and no person is never dropped: Save opens its picker instead and saves nothing (Dec 12, reviewer L15) */
-  const save = async () => { const u = rows.findIndex(r => r.st === 'ok' && !n2(r)); if (u >= 0) { setNeed(true); return choose(u) }
+  /* the picker's ticks, as Done keeps them; false when a new present still needs its name */
+  const keep = p => { const nm = p.nm.trim(); if (p.sids.size && !nm) return false; upd(p.i, { ks: [...p.ks], sids: [...p.sids], nm: nm ? nm.slice(0, 120) : rows[p.i].nm }); setPick(null); return true }
+  /* Save with the picker still open keeps what was ticked, as if Done was tapped (reviewer, Dec 12: it was thrown away) */
+  const save = async () => { if (pick && !keep(pick)) return setNeed(true)
+    const u = rows.findIndex(r => r.st === 'ok' && !n2(r)); if (u >= 0) { setNeed(true); return choose(u) }
     const todo = rows.filter(r => r.st === 'ok' && n2(r)); let ok = 0, add = 0, bad = 0, bt = 0, n = 0; setPick(null)
     for (const r of todo) { set({ ...A, busy: `Saving ${++n} of ${todo.length}…` }); const ks = r.ks.map(k => { const x = xOf(k); return { id: x.id, key: x.key, ph: x.ph, got: x.got } })
       if (r.sids.length) mutate(s => { for (const sid of r.sids) { if (!s.people.some(p => p.id === sid)) { bad++; continue } const id = nid('i'); s.items[id] = fixI(id, { name: r.nm, price: r.pr, store: r.so, brand: r.br, color: r.co, for: [sid], mode: 'shared', t: Date.now() + add }); ks.push({ id, key: '_' }); add++ } }, null)
@@ -239,8 +243,9 @@ function Photos({ a }) {
             <div className="flex flex-wrap gap-1">{list.length ? list.map(x => <span key={x.k}>{chip(p.ks.has(x.k), (p.who === 'best' ? x.sec + ': ' : '') + x.name, () => tg('ks', x.k))}</span>) : <p className="text-sm text-mute">No presents left here without a photo.</p>}</div>
             <p className="text-sm text-mute">Or add it as a new present for</p><div className="flex flex-wrap gap-1">{people.map(y => <span key={y.id}>{chip(p.sids.has(y.id), '+ ' + y.name, () => tg('sids', y.id))}</span>)}</div>
             {p.sids.size > 0 && <label className="flex flex-col gap-1 text-sm font-semibold">What is it?<Input maxLength={120} value={p.nm} onChange={e => setPick({ ...p, nm: e.target.value })} /></label>}
-            <div className="flex gap-2"><Button size="sm" onClick={() => { const nm = p.nm.trim(); if (p.sids.size && !nm) return; upd(i, { ks: [...p.ks], sids: [...p.sids], nm: nm ? nm.slice(0, 120) : r.nm }); setPick(null) }}>Done</Button><Button size="sm" variant="ghost" onClick={() => setPick(null)}>Cancel</Button></div></div>}
+            <div className="flex gap-2"><Button size="sm" onClick={() => keep(p)}>Done</Button><Button size="sm" variant="ghost" onClick={() => setPick(null)}>Cancel</Button></div></div>}
         </div></li> })}</ul>
+    {need && pick?.sids.size > 0 && !pick.nm.trim() && <p role="alert" className="text-sm">Type what the new present is under What is it?, then tap Save.</p>}
     {need && un > 0 && !a.busy && <p role="alert" className="text-sm">Nothing is saved yet. Each photo marked "Which present is this?" needs a present or a person ({un} left). Tap Choose, or Skip it.</p>}
     {!a.busy && <Button disabled={!!rd || !(go + un)} onClick={save}>Save</Button>}</div>
 }

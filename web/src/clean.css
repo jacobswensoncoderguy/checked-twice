@@ -217,3 +217,5 @@ html.vc .ctoast{bottom:calc(88px + env(safe-area-inset-bottom))}
 html.vh-link .vlink-a{pointer-events:none;color:inherit;text-decoration:none}
 html.vc .csub{display:none}html.vc:not(.vm) .ctop{display:none}
 .vwont{opacity:.6}
+/* while a present card is open its own status line shows the page's messages, so the page's copy behind the card is hidden (Dec 12) */
+body:has(.cdk) .ctoast{display:none}

@@ -12,6 +12,7 @@ const READS_PER_DAY = 30; // photo and list reads one person can make in a day
 const READS_ALL_PER_DAY = 300; // reads the whole app can make in a day
 const PRICE_PER_DAY = 25; // price checks per person per day; people who aren't signed in share one count (Jake, Dec 9)
 const PRICE_ALL_PER_DAY = 300; // price checks the whole app can make in a day
+const SHOP_ANON_PER_DAY = 100; // shopping searches from the shared pages (not signed in), all of them together, per day (Dec 12)
 const CACHE_HOURS = 24 * 7; // a price check is shared with everyone who checks the same item for 7 days (Jake, Dec 9)
 const CLAUDE_SEARCHES = 2; // Claude's own web search, only when Serper can't answer (Jake, Dec 9: 2 searches a check)
 // Per million tokens [input, output, cache read]; a cache write is 1.25x input. Haiku 5.5 $0.10 / $0.50 / $0.01, Sonnet 5.5 $2 / $10 / $0.10.
@@ -344,8 +345,10 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: u, error: ue } = token.startsWith("ey") ? await admin.auth.getUser(token) : { data: null, error: true };
   const uid = !ue && u?.user ? u.user.id : null;
-  // Price checks also work without signing in, for the price link on the shareable page; anything else needs a session.
-  if (!uid && mode !== "price") return json({ error: "session_expired" }, 401);
+  // Price checks and shopping searches also work without signing in, for the Gift List and the Boys' list (price.html, shop.html);
+  // anything else needs a session.
+  const shopMode = mode === "shop" || mode === "stores" || mode === "where";
+  if (!uid && mode !== "price" && !shopMode) return json({ error: "session_expired" }, 401);
 
   // One row per call in the cost log: counts and cost only, never what was asked or answered.
   const log = async (row: Record<string, unknown>) => {
@@ -355,16 +358,19 @@ Deno.serve(async (req) => {
   const client = new Anthropic({ apiKey: key });
   const f = (body.facts && typeof body.facts === "object" ? body.facts : {}) as Record<string, unknown>;
 
-  if (mode === "shop" || mode === "stores" || mode === "where") {
-    // The app owner and the accounts in private.shoppers (Jake, Dec 10-11).
-    const me = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
-    const { data: ok } = await me.rpc("can_shop");
-    if (!ok) return json({ error: "not_granted" }, 403);
+  if (shopMode) {
+    // Signed in: members of a list (public.can_shop). Not signed in: the shared pages' shopping button (Jake, Dec 12),
+    // all of them together held to SHOP_ANON_PER_DAY searches a day.
+    if (uid) {
+      const me = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+      const { data: ok } = await me.rpc("can_shop");
+      if (!ok) return json({ error: "not_granted" }, 403);
+    }
     const skey = Deno.env.get("SERPER_API_KEY") || Deno.env.get("SERPER_KEY") || Deno.env.get("SERPER");
     if (!skey) return json({ error: "unavailable" }, 503);
     const area = str(body.area, 80).trim();
     if (!area) return json({ error: "failed" }, 400);
-    const { data: used, error: ce } = await admin.rpc("price_take", { p_who: "shop:" + uid, p_cap: 200, p_global: PRICE_ALL_PER_DAY });
+    const { data: used, error: ce } = await admin.rpc("price_take", { p_who: "shop:" + (uid || "anon"), p_cap: uid ? 200 : SHOP_ANON_PER_DAY, p_global: PRICE_ALL_PER_DAY });
     if (ce) { console.error("price_take failed", ce.message); return json({ error: "unavailable" }, 500); }
     if (used === -1 || used === -2) return json({ error: "busy_today" }, 429);
     if (mode === "stores") {

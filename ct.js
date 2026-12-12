@@ -626,9 +626,8 @@ function remindStep(){const o=obShow(`${obDots(4,4)}${OI.bell.replace('<svg','<s
 const askAdd=()=>{const o=obShow(`${OI.home.replace('<svg','<svg class="obbig"')}<h2 id="cthT">Add Checked Twice to your Home Screen?</h2><p>Would you like to add Checked Twice as an app on your phone's Home Screen? It takes a few taps.</p><button type="button" class="obgo" data-ob="go">Yes, show me how</button><button type="button" class="oblater" data-ob="later">Not now</button>`);
  o.onclick=e=>{const b=e.target.closest('[data-ob]');if(!b)return;if(b.dataset.ob==='later')obClose();else setupStart()}};
 /* Runs once per app open, after the list shows. */
-/* The guided tour of the real buttons, once, after the phone setup: for a new account (first 2 days) and once for the owner. */
-function guideCheck(){if(ls('ct-tour:seen')||!window.ctTour)return;if(!ADMIN&&!(Date.now()-Date.parse(USER&&USER.created_at||0)<1728e5))return;ctTour.start()}
-const setupCheck=async()=>{if(await setupRun()!=='wait')guideCheck()};
+/* The guided tour no longer opens by itself, here either (Jake's list C20; reviewer, Dec 12): Take the tour in How this page works starts it. */
+const setupCheck=()=>setupRun();
 async function setupRun(){const sh=$('#cth');if(sh&&!sh.hidden){setTimeout(()=>setupCheck().catch(()=>{}),3000);return 'wait'}/* wait for list setup or any open sheet */
  if(ADMIN&&!ls('ct-setup2')){ls('ct-setup2','1');ls('ct-tour:seen',null);if(!ls('ct-a2hs'))ls('ct-a2hs',installed()?'done':'1');TOUR=1;setupStart();return}/* the owner sees the whole setup once (Jake, Dec 10) */
  if(installed()){ls('ct-a2hs','done');

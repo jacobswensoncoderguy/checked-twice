@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X } from 'lucide-react'
+import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X, ShoppingBag } from 'lucide-react'
 import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly, getS, toast as hint, fam } from './store'
 import { BackNote, Later } from './Move'
 import { Button, Dialog, Field, Input, Switch, cn } from './components/ui'
@@ -39,6 +39,25 @@ const HOW = ['Your household shares this list. Use Household and sharing to invi
   'Add a present at the bottom of any list. The trash icon moves a present to Removed at the bottom of the page, where you can put it back or delete it forever.', 'Sort: the sort icon on a list groups presents by type, category or price, A to Z inside each group.', 'Every list starts folded. Tap a name to open or fold it, or use the search box to jump to any present or person.',
   'Find best price shows the lowest prices found for the exact item, with I bought it here to log a purchase at that store.', 'Prices are what you or Claude entered. Claude buys nothing.']
 
+/* Jake (Dec 10-12): "I'm going out shopping" for every member here too. These pages can't search the web, so Go opens the site's
+   shopping page with what's left to buy after the # (shop.html runs the same searches as the site's button and shows the same results). */
+const SHOP = 'https://jacobswensoncoderguy.github.io/checked-twice/shop.html'
+function shopUrl(area) { const rows = window.shopRows(), cut = (v, n) => typeof v === 'string' ? v.slice(0, n) : ''
+  const r = rows.slice(0, 25).map(x => ({ name: cut(x.name, 140), brand: cut(x.brand, 60), color: cut(x.color, 40), size: cut(x.size, 40), store: cut(x.store, 80), link: cut(x.link, 300), notes: cut(x.notes, 140), price: x.price, star: !!x.star, r: x.r, who: x.who }))
+  return SHOP + '#d=' + encodeURIComponent(JSON.stringify({ a: area, n: rows.length, r })) }
+function ShopGo() {
+  const [o, setO] = useState(false), [a, setA] = useState(() => { try { return localStorage.getItem('ct.shopArea') || '' } catch (e) { return '' } }), v = a.trim()
+  return <>
+    <button type="button" onClick={() => setO(true)} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/50 px-3 text-sm font-semibold"><ShoppingBag size={15} />I'm going out shopping</button>
+    <Dialog open={o} onOpenChange={setO} title="Where are you shopping?" desc="A ZIP code or a place in town.">
+      <form className="flex gap-2" onSubmit={e => e.preventDefault()}>
+        <Input value={a} onChange={e => setA(e.target.value)} maxLength={80} autoComplete="postal-code" placeholder="ZIP code, or a place in town" aria-label="ZIP code or a place in town" />
+        <a href={v ? shopUrl(v) : undefined} aria-disabled={!v} target="_blank" rel="noopener" onClick={e => { if (!v) return e.preventDefault(); try { localStorage.setItem('ct.shopArea', v) } catch (x) {} setO(false) }} className={cn('inline-flex min-h-11 shrink-0 items-center rounded-lg bg-cran px-4 font-semibold text-white', !v && 'opacity-50')}>Go</a>
+      </form>
+      <p className="mt-2 text-xs text-mute">Opens the results in a new page: stores near you that have the presents still to buy, and the lowest price online.</p>
+    </Dialog></>
+}
+
 export default function App() {
   const { S, ready, mode, why, save, toast, canUndo } = useApp(), pm = PM(S), [, tick] = useState(0)
   const [filt, setFilt] = useState(''), [openSecs, setOpenSecs] = useState({}), [person, setPerson] = useState(null)
@@ -76,8 +95,9 @@ export default function App() {
           <img src={logo} alt="" data-logo className="size-[46px] shrink-0 rounded-xl bg-[#faf4ec]" /><h1 className="text-[28px] font-extrabold">{fam ? "Boys' gift checklist" : 'Checked Twice'}</h1>
           {CT && ready && CT.listName?.() && <button type="button" data-ct="lists" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/15 px-3 text-sm font-semibold"><ListIcon size={16} />{CT.listName()}<ChevronDown size={14} /></button>}
           <span className="ml-auto" /><button type="button" data-share className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold"><Link2 size={17} />Share</button>
-          <Tip label="How this page works" className="text-white hover:bg-white/15"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.concat(fam ? FX.help : []).map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li>{!CT && <li><button type="button" className="font-semibold text-pine underline" onClick={() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.ctTour?.now() }}>Take the tour</button>: a quick walk through the main buttons.</li>}</ul></Tip>
+          <Tip label="How this page works" className="text-white hover:bg-white/15"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.concat(fam ? FX.help : []).map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li><li><button type="button" className="font-semibold text-pine underline" onClick={() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.ctTour?.now() }}>Take the tour</button>: a quick walk through the main buttons.</li></ul></Tip>
         </div>
+        {!window.CT && ready && !wz && <ShopGo />}
         <p className="csub mt-1 text-sm text-white/85">{fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'}</p>
         <div className="ctop"><div className="vtotal"><div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {[['Total potential spend', money(total)], ['Spent', money(t.spent), TT.spent], ['To buy', money(t.plan), TT.plan]].map(([l, v, h]) => <div key={l} className="rounded-xl bg-white/12 px-2 py-2"><div className="flex items-center justify-center text-xs font-semibold uppercase tracking-wide text-white/80">{l}{h && <Tip label={'About ' + l} className={TI}>{h}</Tip>}</div><div className="font-display text-lg font-extrabold tabular-nums">{v}</div></div>)}

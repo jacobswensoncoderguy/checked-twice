@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shopping near you · Checked Twice</title>
+<meta name="description" content="Checked Twice shopping search: which stores near you have the presents still to buy, and the lowest price online.">
+<meta name="theme-color" content="#a61e22">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a plain answer to "where can I buy these today?"
+   IDEA: the same results as the site's shopping search, for the shared lists
+   PICTURE: the stores to hit, then each person's presents
+   COLOUR and TYPE: Checked Twice red and pine on white, Archivo and Inter, same as the app
+   LAYOUT: one column, item, prices, store links, note */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141011);--ink:light-dark(#1d1416,#f3ecec);--mute:light-dark(#6b5c5f,#b9a9ac);--card:light-dark(#fbf7f6,#1f1819);--line:light-dark(#ead9d6,#3a2c2e);--cran:#a61e22;--pine:light-dark(#1d4a37,#5fae8a);--warn:light-dark(#9a5b00,#f0b458);--bad:light-dark(#b3141c,#ff8078);--head:light-dark(#a61e22,#ffa09a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--cran);color:#fff;padding:14px max(5vw,16px)}
+header a{color:#fff;text-decoration:none;font:800 20px/1.1 Archivo,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px max(5vw,16px) 48px}
+h1{font:800 clamp(24px,5vw,32px)/1.1 Archivo,system-ui,sans-serif;margin:0 0 6px;color:var(--head);text-wrap:balance}
+.m{color:var(--mute);font-size:14px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:18px}
+ul{list-style:none;padding:0;margin:0}
+li{padding:11px 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+li:first-child{border-top:0}
+li a{color:var(--ink);font-weight:600}
+li b{font:800 20px/1 Archivo,system-ui,sans-serif;color:var(--pine);white-space:nowrap}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--pine)}
+.tag.warn{color:var(--warn)}
+.shops{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.shops a{border:1px solid var(--line);border-radius:999px;padding:8px 14px;color:var(--ink);text-decoration:none;font-size:14px;min-height:40px;display:inline-flex;align-items:center}
+button{font:600 16px Inter,system-ui,sans-serif;background:var(--cran);color:#fff;border:0;border-radius:12px;padding:12px 18px;min-height:44px;margin-top:16px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.err{color:var(--bad)}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--cran);border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+h2{font:800 20px/1.2 Archivo,system-ui,sans-serif;margin:18px 0 6px}h3{font:800 17px/1.2 Archivo,system-ui,sans-serif;margin:16px 0 4px}
+.rs li{display:list-item;border:0;padding:0;margin:6px 0}.rs ul{list-style:disc;padding-left:18px}
+form{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}input{flex:1 1 180px;font:16px Inter,system-ui,sans-serif;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);color:var(--ink)}form button{margin-top:0}
+</style>
+</head>
+<body>
+<header><a href="./">Checked Twice</a></header>
+<main>
+<h1 id="t">Shopping near you</h1>
+<p class="m">Stores near you that show the presents still to buy, and the lowest price online for each.</p>
+<div id="out" class="card rs" aria-live="polite"></div>
+<form id="again"><input id="area" maxlength="80" autocomplete="postal-code" aria-label="ZIP code or a place in town" placeholder="ZIP code, or a place in town"><button type="submit">Search another area</button></form>
+<p class="m" style="margin-top:18px">Prices change, so check the store before you go. Nothing is bought.</p>
+</main>
+<script>
+/* Jake (Dec 10-12): "I'm going out shopping" for every member, on the Gift List and the Boys' list too (the site has it in ct.js).
+   Those pages can't search the web themselves, so their button opens this page with what's left to buy after the # (never sent to this site's server).
+   The same searches and the same results as the site's shopping search. */
+{
+const SB_URL='https://jqnjkipqkijndesrhnxe.supabase.co',SB_KEY='sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H',SERPER=0.001;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const usd=n=>'$'+Number(n).toFixed(2),slk=(o,t)=>/^https:\/\//.test(o.url||'')?`<a href="${esc(o.url)}" target="_blank" rel="noopener">${t}</a>`:t;
+const s=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+let D={};try{D=JSON.parse(decodeURIComponent(location.hash.replace(/^#d=/,'')))||{}}catch(e){}
+const todo=(Array.isArray(D.r)?D.r:[]).filter(r=>r&&s(r.name,140).trim()).map(r=>({name:s(r.name,140),brand:s(r.brand,60),color:s(r.color,40),size:s(r.size,40),store:s(r.store,80),link:s(r.link,500),notes:s(r.notes,400),price:typeof r.price==='number'?r.price:null,r:+r.r||0,star:!!r.star,who:(Array.isArray(r.who)?r.who:[]).map(w=>s(w,60)).filter(Boolean)}));
+const total=Math.max(todo.length,+D.n||0),out=document.getElementById('out'),inp=document.getElementById('area');
+const MSG={busy_today:'Today\'s store searches are used up. Try again tomorrow.',not_granted:'Store searches from this list aren\'t switched on yet. The app owner needs to turn them on.',session_expired:'Store searches from this list aren\'t switched on yet. The app owner needs to turn them on.'};
+async function ai(body){let r,j=null;try{r=await fetch(SB_URL+'/functions/v1/ai',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify(body)});j=await r.json()}catch(e){}
+ if(!r||!r.ok||!j||j.error){const e=new Error('failed');e.code=(j&&j.error)||'failed';throw e}return j.result||{}}
+let busy=false;
+async function run(area){if(busy)return;busy=true;inp.value=area;try{localStorage.setItem('ct.shopArea',area)}catch(e){}
+ document.getElementById('t').textContent='Shopping near '+area;
+ if(!todo.length){out.innerHTML='<p>Nothing left to buy was sent here. Open this from I\'m going out shopping on your list.</p>';busy=false;return}
+ const list=todo.slice(0,25).map(r=>({...r}));let done=0,now='',cost=0,i=0,fail=0,stop='',where={loc:'',zip:''};
+ const tick=()=>{out.innerHTML=`<p><span class="spin"></span>Searching ${done} of ${list.length}…</p><p class="m">${now?'Checking '+esc(now):'Finding stores'}</p>`};tick();
+ try{where=await ai({mode:'where',area});cost+=SERPER}catch(e){if(MSG[e.code])stop=e.code}
+ const one=async r=>{now=r.name;tick();
+  try{const j=await ai({mode:'shop',area,loc:where.loc||'',zip:where.zip||'',facts:{name:r.name,brand:r.brand,color:r.color,size:r.size,store:r.store,link:r.link,notes:r.notes}});r.offers=j.offers||[];cost+=(j.cost||0)+(j.serper||0)*SERPER}
+  catch(e){r.offers=null;fail++;if(MSG[e.code]){stop=e.code;i=list.length}}
+  done++;tick()};
+ if(!stop)await Promise.all([0,1,2,3].map(async()=>{while(i<list.length)await one(list[i++])}));
+ if(stop&&!list.some(r=>r.offers)){out.innerHTML=`<p class="err">${esc(MSG[stop])}</p>`;busy=false;return}
+ for(const r of list){const o=r.offers||[];r.loc=o.filter(x=>x.in_store).sort((a,b)=>a.price-b.price)[0];r.web=o.filter(x=>!x.in_store).sort((a,b)=>a.price-b.price)[0]}
+ const cnt={};for(const r of list)if(r.loc)cnt[r.loc.store]=(cnt[r.loc.store]||0)+1;
+ const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,6);let near=[];
+ if(top.length)try{const j=await ai({mode:'stores',area,stores:top});near=j.stores||[];cost+=(j.serper||0)*SERPER}catch(e){}
+ const by={};for(const r of list)for(const w of(r.who.length?r.who:['Not assigned yet']))(by[w]=by[w]||[]).push(r);
+ const line=r=>{const l=r.loc,w=r.web,b=[];
+  if(l)b.push('In store: '+slk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
+  if(w)b.push('Online: '+slk(w,`${esc(w.store)} ${usd(w.price)}`));
+  if(l&&w&&Math.abs(l.price-w.price)>=0.01)b.push(l.price<w.price?`Store is ${usd(w.price-l.price)} less than online`:`Online is ${usd(l.price-w.price)} less than the store`);
+  if(!b.length)b.push(r.offers?'No store or online price found'+(r.price!=null&&r.store?`. Your saved price: ${esc(r.store)} ${usd(r.price)}`:''):'Search failed');
+  return `<li>${r.star?'<span aria-label="Favorite">&#9734;</span> ':''}${esc(r.name)}<br><span class="m">${b.join(' · ')}</span></li>`};
+ const per=Object.keys(by).map(n=>`<h3>${esc(n)}</h3><ul>${by[n].sort((a,b)=>(a.loc?0:1)-(b.loc?0:1)||a.r-b.r||(a.loc?a.loc.price:1e9)-(b.loc?b.loc.price:1e9)).map(line).join('')}</ul>`).join('');
+ const st=top.map(c=>{const m=near.find(x=>x.store===c&&x.name);return `<li><b>${esc(c)}</b>: ${cnt[c]} present${cnt[c]===1?'':'s'}${m?`<br><span class="m">${esc(m.name)}, ${esc(m.address)}</span>`:''}</li>`}).join('');
+ out.innerHTML=`${st?`<h2>Stores to hit</h2><ul>${st}</ul>`:`<p>No store near ${esc(area)} shows these presents in stock. Online prices are below.</p>`}${per}
+  <p class="m" style="margin-top:14px">${total>list.length?`Searched the first ${list.length} of ${total} presents, favorites first. `:''}${fail?fail+' search'+(fail===1?'':'es')+' failed. ':''}This search cost ${'$'+cost.toFixed(4)}, AI and searches together.</p>`;
+ busy=false}
+document.getElementById('again').addEventListener('submit',e=>{e.preventDefault();const v=inp.value.trim();if(v)run(v)});
+const a0=s(D.a,80).trim();if(a0)run(a0);else{out.innerHTML='<p>Type a ZIP code or a place in town below.</p>';inp.focus()}
+}
+</script>
+</body>
+</html>
