@@ -221,8 +221,10 @@ const splitSource = (s: string) => { const m = s.match(/^(Amazon(?:\.com)?|Walma
 function candidates(shop: Record<string, unknown>[], web: Record<string, unknown>[], sites: string[]) {
   const out: Cand[] = [];
   for (const s of shop.slice(0, 30)) {
-    const link = str(s.link, 600);
-    if (!/^https:\/\//i.test(link)) continue;
+    // Google sometimes gives the store's own link beside its own one: use that first, so no paid search is needed to find it.
+    const links = Object.entries(s).filter(([k, v]) => /link$/i.test(k) && typeof v === "string" && /^https:\/\//i.test(v)).map(([, v]) => str(v as string, 600));
+    const link = links.find((l) => !/(^|\.)google\./.test(host(l))) || links[0] || "";
+    if (!link) continue;
     const src = splitSource(str(s.source, 80));
     out.push({ n: out.length + 1, src: "shopping", store: src.store.slice(0, 60), seller: src.seller.slice(0, 60), title: str(s.title, 160), price: str(s.price, 30), link,
       // Any other words Google gives (delivery, "in store", "pick up today", offers) go along as text.
@@ -257,8 +259,6 @@ Rules:
   that holds the other counts as the same, like 10061 and TB010061713); a result that shows none still counts when its brand, product name and type match (stores often leave the number out). Leave out other products,
   lookalikes, kids' or women's versions of a men's item (and the other way round), multipacks, bundles, accessories, and used, renewed,
   refurbished, open-box or pre-owned items.
-- When the shopper named only a brand and a kind of item, with no product line or model (like "Burton snowboard boots men's"), every new
-  item of that brand and kind counts: give it "match": "likely" and its model name in its note.
 - Color: leave a result out only when it names a different color. A result that names no color, or sells several colors, still counts:
   give it "match": "likely" and "color not shown" in its note. When the result names the shopper's color, or the shopper gave no color: "match": "exact".
 - Sizes don't matter: most listings sell every size.
@@ -327,15 +327,16 @@ const LISTED = "price read from the store's search listing; confirm on the page"
 /* Resale sites sell mostly used items (run 2: a Depop page at $15 beat every new price). */
 const RESALE = /(^|\.)(depop|poshmark|mercari|thredup|grailed|therealreal)\.com$/;
 const NOT_PRODUCT = /\/(b|shop|sch|search|s|browse|category|categories|c|collections|theme|themes)(\/|$)|[?&](q|k|_nkw|query|keyword|searchterm|text)=/i;
+// A men's, women's or kids' department followed by one plain word ("/mens/sweatshirts") is a category; "/mens/hoodie-k121" is not.
+const DEPT = /\/(mens?|womens?|kids|boys|girls|unisex)\/[a-z]+\/?$/i;
 function productPage(u: string) {
   let x: URL; try { x = new URL(u); } catch { return false; }
   const h = x.hostname.replace(/^www\./, "").toLowerCase();
   if (x.protocol !== "https:" || /(^|\.)google\./.test(h) || RESALE.test(h)) return false;
   if (/(^|\.)ebay\.com$/.test(h)) return /\/itm\//.test(x.pathname);
   if (/(^|\.)amazon\.com$/.test(h)) return /\/(dp|gp\/product)\//.test(x.pathname);
-  const last = x.pathname.split("/").filter(Boolean).pop() || "";
-  // Run 3: a category page ("/carhartt/mens/sweatshirts") came back as an offer. A product page has a product path or an id-like last part.
-  return (/\/(products?|p|pdp|dp|itm|ip|t)\//i.test(x.pathname) || /[0-9-]/.test(last)) && !NOT_PRODUCT.test(x.pathname + x.search);
+  // Run 3: a category page ("/carhartt/mens/sweatshirts") came back as an offer. Only known category, collection and search patterns are left out.
+  return x.pathname.length > 1 && !NOT_PRODUCT.test(x.pathname + x.search) && !DEPT.test(x.pathname);
 }
 const letters = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 // "DICK'S Sporting Goods" and dickssportinggoods.com, "Academy Sports + Outdoors" and academy.com.
@@ -380,24 +381,26 @@ async function readPage(u: string): Promise<{ gone: boolean; price: number | nul
     return { gone: false, price: ps.length ? Math.min(...ps) : null, out: soldOut(html, r.url || u), seen: true };
   } catch { return { gone: false, price: null }; } // blocked or slow: keep what the search said
 }
+const SWAP_SEARCHES = 6;
 const UNCHECKED = "couldn't open this page to check it's still for sale";
 async function checkOffers(list: Offer[], skey?: string | null, label = "") {
-  let credits = 0, swapped = 0;
+  let credits = 0, searches = 0;
   const drop: Record<string, number> = {};
   const no = (why: string) => { drop[why] = (drop[why] || 0) + 1; return null; };
   const out = (await Promise.all(list.map(async (o) => {
     if (!productPage(o.url)) {
       /* Run 3: most Google Shopping picks were lost here. Find the store's own page for that listing: by its title, then by the
-         product's name (at most 10 listings a check). */
+         product's name (at most 6 paid searches a check, Jake keeps costs down). */
       if (!skey || !/(^|\.)google\./.test(host(o.url))) return no("link");
-      if (swapped++ >= 10) return no("swapcap");
-      let hit = "";
+      let hit = "", tried = false;
       for (const q of [(o.title || "") + " " + o.store, label && label !== o.title ? label + " " + o.store : ""].filter(Boolean)) {
+        if (searches++ >= SWAP_SEARCHES) break;
+        tried = true;
         const r = await serper("search", q, skey); credits += r.credits;
         hit = r.list.map((w) => str(w.link, 600)).find((l) => productPage(l) && sameShop(o.store, l)) || "";
         if (hit) break;
       }
-      if (!hit) return no("noshop");
+      if (!hit) return no(tried ? "noshop" : "swapcap");
       o = { ...o, url: hit };
     }
     const p = await readPage(o.url);
