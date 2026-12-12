@@ -216,3 +216,4 @@ html.vc .ctoast{bottom:calc(88px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){.ctile,.prog .pb i{transition:none}}
 html.vh-link .vlink-a{pointer-events:none;color:inherit;text-decoration:none}
 html.vc .csub{display:none}html.vc:not(.vm) .ctop{display:none}
+.vwont{opacity:.6}

@@ -37,10 +37,11 @@ export function SearchBar({ S, openSec, def, ro }) {
   </div>
 }
 
-export function Tabs({ S, secs, myP, openSec, onPerson, empty, ro }) {
+export function Tabs({ S, secs, myP, openSec, onPerson, empty, ro, need }) {
   const pm = PM(S), a = 'shrink-0 whitespace-nowrap rounded-full border border-line bg-card px-3 py-1.5 text-sm font-semibold'
   return <nav id="tabs" aria-label="Sections" className={cn(W, 'no-bar mt-3 flex gap-2 overflow-x-auto')}>
     {!ro && S.people.length > 0 && <a href="#" className={cn(a, 'border-dashed text-pine')} onClick={e => { e.preventDefault(); onPerson('') }}>+ Add someone else?</a>}
+    {need && <a href="#need" className={cn(a, 'border-gold')} onClick={e => { e.preventDefault(); const d = document.getElementById('need'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }) } }}>Needs you</a>}
     {secs.map(s => <a key={s} href={'#sec-' + s} className={a} onClick={e => { e.preventDefault(); jump('sec-' + s, s, openSec) }}>{s === '_shared' ? 'Shared' : s === '_none' ? 'Assign' : secName(s, pm, myP)}</a>)}
     {!empty && <a href="#review" className={a} onClick={e => { e.preventDefault(); jump('review', null, openSec) }}>Review</a>}</nav>
 }
@@ -54,7 +55,7 @@ export function ReviewBox({ S, secs, myP, openSec }) {
   const all = allRows(S, pm).filter(r => !solo(r.it)), t = tally(all), noPrice = all.filter(r => !r.it.got[r.key] && r.it.price == null)
   const copy = async () => { const s = secs.map(s => { const rs = rowsFor(S, s, pm), p = pm[s]
       return secName(s, pm, myP) + ':' + (p && sizeLine(p) ? '\n(' + sizeLine(p) + ')' : '') + '\n' + rs.map(({ it, key }) => { const g = it.got[key], pr = g ? paid(it, key) : it.price
-        return '- ' + (g ? '[bought] ' : '') + [it.brand, it.name].filter(Boolean).join(' ') + (it.color ? ', ' + it.color : '') + (it.size ? ' size ' + it.size : '') + (pr != null ? ' ' + money(pr) : '') + (it.store ? ' (' + it.store + ')' : '') + (https(it.url) ? ' ' + it.url : '') }).join('\n') }).join('\n\n')
+        return '- ' + (g ? '[bought] ' : it.d === 'wont' ? "[won't buy] " : '') + [it.brand, it.name].filter(Boolean).join(' ') + (it.color ? ', ' + it.color : '') + (it.size ? ' size ' + it.size : '') + (pr != null ? ' ' + money(pr) : '') + (it.store ? ' (' + it.store + ')' : '') + (https(it.url) ? ' ' + it.url : '') }).join('\n') }).join('\n\n')
     try { await navigator.clipboard.writeText(s); setMsg('Copied.') } catch (e) { setTxt(s) } }
   const n = 'px-2 py-1.5 text-right tabular-nums'
   return <section id="review" className={cn(W, 'mb-3 rounded-2xl border border-line bg-bg p-3')}>
@@ -65,7 +66,7 @@ export function ReviewBox({ S, secs, myP, openSec }) {
     {noPrice.length > 0 && <p className="mt-2 text-sm text-mute">{noPrice.length} present{noPrice.length === 1 ? ' has' : 's have'} no price yet: {noPrice.slice(0, 12).map((r, i) => { const f = vf(r.it, pm), sec = r.key !== '_' ? r.key : f.length === 1 ? f[0] : f.length > 1 ? '_shared' : '_none'
       return <span key={i}>{i ? ', ' : ''}<button type="button" className="text-pine underline" onClick={() => jump(`it-${r.it.id}-${r.key}`, sec, openSec, r)}>{r.it.name}</button></span> })}{noPrice.length > 12 ? '…' : ''}</p>}
     <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={copy}>Copy list as text</Button><Button variant="ghost" onClick={() => startOver(S)}>Start over</Button><span role="status" className="text-sm text-mute">{msg}</span></div>
-    {txt && <><p className="mt-2 text-sm text-mute">Copying was blocked. Select all of this and copy it.</p><textarea readOnly value={txt} rows={8} className="w-full rounded-lg border border-line p-2 text-sm" /></>}
+    {txt && <><p className="mt-2 font-bold">Your list as text</p><p className="text-sm text-mute">Copying was blocked. Select all of this and copy it.</p><textarea readOnly value={txt} rows={8} className="w-full rounded-lg border border-line p-2 text-sm" /></>}
   </section>
 }
 function startOver(S) {

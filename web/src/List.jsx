@@ -1,15 +1,15 @@
 import { useState, useSyncExternalStore } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag, Gift } from 'lucide-react'
+import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, Images, Link2, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag, Gift } from 'lucide-react'
 import { Button, Switch, Popover, PopoverTrigger, PopoverContent, Field, Input, cn } from './components/ui'
 import { ask, showPic } from './ask'
 import { moveIt } from './Move'
 import { pickPhotos, openPaste, openAdd } from './Add'
-import { buyIt, Prog } from './Clean'
+import { buyIt, Prog, willIt } from './Clean'
 import { useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked } from './services'
 import { mutate, toast, me, shared, fam, clOf, getS } from './store'
-import { askText } from './fam.js'
-import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, grpOf, az, ab, rowsFor, PM, TYPES, typeOf } from './model'
+import { askText, FX } from './fam.js'
+import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, grpOf, az, ab, rowsFor, PM, TYPES, typeOf, tally } from './model'
 
 /* The sort is remembered per device (same key as before). Open groups are not: every group starts folded on each visit (Jake, Dec 11). */
 const mem = (key, init) => { let v = init; if (key) try { v = JSON.parse(localStorage.getItem(key)) ?? init } catch (e) { } const subs = new Set()
@@ -149,7 +149,7 @@ function PriceLine({ it, onBuy }) {
   const ai = useAI(), site = !!window.CT, busy = busyPrice(it.id), b = it.bp, c = fam ? clOf(it.id) : null
   const loc = site && window.shopMark ? window.shopMark(it.id, it.price) : ''
   const { o, unsure } = offers(it), top = !unsure && !loc && o[0], beat = top && (it.price == null || top.price < it.price), rest = top ? o.slice(1) : o
-  const go = site ? (ai.live && ai.on ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => bestPrice(it.id, !!b?.offers)}>{busy ? 'Checking prices…' : b?.offers ? 'Check again' : 'Find best price'}</Button> : null)
+  const go = site ? (ai.live && ai.on ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => bestPrice(it.id, !!b?.offers)}>{busy ? 'Checking prices…' : 'Find best price'}</Button> : null)
     : <a href={priceLink(it)} target="_blank" rel="noopener" className="inline-flex min-h-9 items-center rounded-lg border border-line px-3 text-sm font-semibold text-pine">Find best price</a>
   return <div className="mt-1 flex flex-col gap-1 text-sm">
     {loc ? <div onClick={e => e.target.closest('[data-act=buyat]') && onBuy('loc')} dangerouslySetInnerHTML={{ __html: loc }} />
@@ -188,15 +188,15 @@ function AddPrice({ it, photo }) {
 const MoveB = ({ it }) => <button type="button" className="self-start text-sm font-semibold text-pine underline" onClick={() => moveIt(it)}>{shared() ? 'Move or save for later' : 'Save for later'}</button>
 /* A present still to buy (Jake, Dec 11): name and price, the Bought switch, then who it's for and the details tucked away. */
 export function Card({ it, k, S, pm, sec }) {
-  const ai = useAI(), f = vf(it, pm), own = k !== '_' ? pm[k] : f.length === 1 ? pm[f[0]] : null
+  const ai = useAI(), f = vf(it, pm), own = k !== '_' ? pm[k] : f.length === 1 ? pm[f[0]] : null, wont = it.d === 'wont'
   const sub = [it.brand, it.color].filter(Boolean).join(' · ')
-  return <motion.div layout="position" id={`it-${it.id}-${k}`} className="relative mb-1.5 rounded-xl border border-line bg-card py-2 pl-2.5 pr-11">
+  return <motion.div layout="position" id={`it-${it.id}-${k}`} className={cn('relative mb-1.5 rounded-xl border border-line bg-card py-2 pl-2.5 pr-11', wont && 'vwont')}>
     <Thumb it={it} />
     <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span></h3>
       <span className="vprice shrink-0 pt-0.5 font-bold tabular-nums">{it.price != null ? money(it.price) : <span className="font-normal text-mute">no price</span>}</span></div>
-    <div className="mt-1 flex flex-wrap items-center gap-1"><CatChip it={it} k={k} sec={sec} S={S} /><Tags it={it} />{it.pv && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}</div>
-    <Switch label="Bought" checked={false} onCheckedChange={() => buyIt(it, k)} aria-label={'Bought: ' + it.name} className="mt-1" />
-    <PriceLine it={it} onBuy={i => { const o = offerAt(it, i); buyIt(it, k, o ? { store: str(o.store, 80), price: o.price, url: https(o.url) ? o.url : '' } : null) }} />
+    <div className="mt-1 flex flex-wrap items-center gap-1"><CatChip it={it} k={k} sec={sec} S={S} /><Tags it={it} />{it.pv && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}{wont && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Won't buy</span>}</div>
+    {wont ? <Button size="sm" variant="ghost" className="mt-1" onClick={() => willIt(it, true)}>Will buy after all</Button> : <Switch label="Bought" checked={false} onCheckedChange={() => buyIt(it, k)} aria-label={'Bought: ' + it.name} className="mt-1" />}
+    {!wont && <PriceLine it={it} onBuy={i => { const o = offerAt(it, i); buyIt(it, k, o ? { store: str(o.store, 80), price: o.price, url: https(o.url) ? o.url : '' } : null) }} />}
     <Opener k={'fs|' + it.id + '|' + k} label={<span><span className={f.length ? 'vwho' : 'text-bad'}>{f.length ? 'For ' + whoLabel(f, it.mode, pm) : "Pick who it's for"}</span><span className="vsize"> · {it.size ? 'Size ' + it.size : 'Add size'}</span></span>}>{() => <div className="flex flex-col gap-2">
       <Field label="Size" className="max-w-56"><Input defaultValue={it.size} maxLength={40} placeholder={own ? sizeLine(own).slice(0, 40) || 'fill in' : 'fill in'} onBlur={e => mutate(s => { s.items[it.id].size = e.target.value.trim().slice(0, 40) })} /></Field>
       <ForPick it={it} k={k} S={S} pm={pm} /></div>}</Opener>
@@ -205,6 +205,7 @@ export function Card({ it, k, S, pm, sec }) {
       {(it.store || it.url) && <div className="vstore"><span className="mr-2 text-xs font-bold uppercase text-mute">Store</span>{https(it.url) ? <a href={it.url} target="_blank" rel="noopener" className="vlink-a font-semibold text-pine underline">{it.store || 'Link'}</a> : it.store}</div>}
       {it.note && <p className="vnote text-mute">{it.note}</p>}<PhotoCtl it={it} />
       {!ai.on && <a className="vlink text-sm font-semibold text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}
+      {!wont && <Button size="sm" variant="ghost" className="self-start" onClick={() => willIt(it, false)}>Won't buy</Button>}
       <MoveB it={it} /><EditForm it={it} done={done} /></div>}</Opener>
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
   </motion.div>
@@ -216,7 +217,7 @@ export function Mini({ it, k, S, pm }) {
     .then(ok => ok && mutate(s => { delete s.items[it.id]?.got[k] }, nm + " is back under Haven't Bought Yet"))
   return <motion.div layout="position" id={`it-${it.id}-${k}`} className="vgot relative mb-1.5 flex flex-col rounded-xl border border-line bg-mini py-1.5 pl-2.5 pr-11">
     <div className="flex min-w-0 items-center gap-2"><Switch checked onCheckedChange={sw} aria-label={'Bought: ' + nm} label="" className="min-h-8 gap-0" /><Thumb it={it} className="order-last m-0 [&_img]:size-10" />
-      <Opener className="min-w-0 flex-1" k={'mr|' + it.id + '|' + k} label={<span className="flex min-w-0 items-baseline gap-2 text-ink"><b className="truncate">{nm}</b>{g.store && <span className="vstore truncate text-xs text-mute">{g.store}</span>}<span className="vprice ml-auto font-bold tabular-nums">{money(paid(it, k))}</span></span>}>{done => <div className="flex flex-col gap-2">
+      <Opener className="min-w-0 flex-1" k={'mr|' + it.id + '|' + k} label={<span className="flex min-w-0 items-baseline gap-2 text-ink"><b className="truncate">{nm}</b>{g.store && <span className="vstore truncate text-xs text-mute">{g.store}</span>}<span className="vprice ml-auto font-bold tabular-nums">{money(paid(it, k))}</span>{it.car && !it.cc && <span className="text-xs text-mute">not counted</span>}</span>}>{done => <div className="flex flex-col gap-2">
         {g.what && g.what !== it.name && <p className="text-mute">listed as {it.name}</p>}
         <div className="flex flex-wrap items-center gap-3">{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink font-semibold text-pine underline">link</a>}
           {g.rc && <button type="button" className="inline-flex items-center gap-1 font-semibold text-pine underline" onClick={() => showPic('Receipt', getRc(it.id, k), 'Receipt photo', "This receipt photo couldn't be found on this device.")}><Receipt size={15} />Receipt</button>}</div>
@@ -228,19 +229,20 @@ export function Mini({ it, k, S, pm }) {
 }
 function AddForm({ sec, pm, S, mine }) {
   const ai = useAI()
-  const [e, setE] = useState(''), who = sec === '_shared' ? ' everyone shares' : sec === '_none' ? '' : ' for ' + (pm[sec]?.name || '')
+  const [e, setE] = useState(''), [lk, setLk] = useState(false), who = sec === '_shared' ? ' everyone shares' : sec === '_none' ? '' : ' for ' + (pm[sec]?.name || '')
   const sub = ev => { ev.preventDefault(); const f = ev.target, v = vals(f), price = num(v.price)
     if (!v.name) return setE('Give the present a name.'); if (Number.isNaN(price)) return setE('Price must be a number, like 24.99.'); if (v.url && !https(v.url)) return setE('Link must start with https://')
     mutate(s => { const id = nid('i'), it = fixI(id, { name: v.name, price, store: v.store, url: v.url, for: sec === '_shared' ? s.people.map(p => p.id) : sec.startsWith('_') ? [] : [sec], mode: 'shared', t: Date.now(), ...tagVals(v) }); if (v.status === 'bought') it.got._ = { price, store: v.store, what: '', at: Date.now(), rc: false }; s.items[id] = it }, 'Added ' + v.name)
     f.reset(); setE(''); f.elements.name.focus() }
   return <Opener k={'add|' + sec} label={<span className="inline-flex items-center gap-1"><Plus size={18} />{mine ? 'Add a wish' : 'Add a present' + who}</span>} className="mt-1">{() =>
     <form onSubmit={sub} noValidate className={grid}>
-      {!mine && <div className="col-span-full flex flex-wrap gap-2"><Button size="sm" variant="ghost" data-go="match" onClick={() => ai.photo ? pickPhotos(sec) : openAdd(sec)}><Camera size={16} />Add photos</Button><Button size="sm" variant="ghost" onClick={() => openPaste(sec)}><ClipboardList size={16} />Paste a list</Button><span className="self-center text-sm text-mute">or type it in:</span></div>}
-      <Field label="Present" className="col-span-full"><Input name="name" maxLength={140} autoComplete="off" autoFocus /></Field>
+      {!mine && <div className="col-span-full flex flex-wrap gap-2">{ai.photo && <Button size="sm" variant="ghost" onClick={() => pickPhotos(sec, true)}><Camera size={16} />Take a photo</Button>}<Button size="sm" variant="ghost" onClick={ev => { setLk(true); setTimeout(() => ev.target.closest('form')?.elements.url?.focus(), 0) }}><Link2 size={16} />Paste a link</Button><Button size="sm" variant="ghost" data-go="match" onClick={() => ai.photo ? pickPhotos(sec) : openAdd(sec)}><Images size={16} />Add photos</Button><Button size="sm" variant="ghost" onClick={() => openPaste(sec)}><ClipboardList size={16} />Paste a list</Button><span className="self-center text-sm text-mute">or type it in:</span></div>}
+      {lk && <Field label="Link" className="col-span-full"><Input name="url" type="url" inputMode="url" placeholder="https://" autoComplete="off" /></Field>}
+      <Field label="Present" className="col-span-full"><Input name="name" maxLength={140} autoComplete="off" autoFocus={!lk} /></Field>
       <Field label="Price ($)"><Input name="price" inputMode="decimal" placeholder="0.00" autoComplete="off" /></Field>
       <Field label="Store"><Input name="store" maxLength={80} autoComplete="off" /></Field>
       <Field label="Status"><select name="status" className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal"><option value="will">Haven't bought yet</option><option value="bought">Already bought</option></select></Field>
-      <Field label="Link (optional)" className="col-span-full"><Input name="url" type="url" inputMode="url" placeholder="https://" autoComplete="off" /></Field>
+      {!lk && <Field label="Link (optional)" className="col-span-full"><Input name="url" type="url" inputMode="url" placeholder="https://" autoComplete="off" /></Field>}
       <TagSet />
       <div className="col-span-full flex items-center gap-2"><Button type="submit">Add present</Button><Err e={e} /></div>
     </form>}</Opener>
@@ -273,10 +275,10 @@ const WishTop = ({ n }) => <div className="my-2 rounded-xl bg-card p-3 text-sm">
 /* A person's block (Jake, Dec 11): a clear card with their name, totals, presents to buy in folding groups, then Completed purchases A to Z. */
 export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, santa }) {
   const m = sortM.use(), all = rowsFor(S, sec, pm), rows = all.filter(r => !filt || (filt === 'star' ? r.it.star : r.it.tags.includes(filt)))
-  const todo = rows.filter(r => !r.it.got[r.key]), done = rows.filter(r => r.it.got[r.key]), p = pm[sec], isOpen = !!openSecs[sec]
+  const todo = rows.filter(r => !r.it.got[r.key] && r.it.d !== 'wont'), nb = rows.filter(r => !r.it.got[r.key] && r.it.d === 'wont'), done = rows.filter(r => r.it.got[r.key]), p = pm[sec], isOpen = !!openSecs[sec]
   const solo = it => vf(it, pm).join() === sec, wl = mine ? all.filter(r => solo(r.it)) : []
   /* totals count every present, whatever filter is on (Dec 9) */
-  let got = 0, wb = 0; for (const { it, key } of all) it.got[key] ? got += paid(it, key) : wb += it.price || 0
+  const { spent: got, plan: wb } = tally(all)
   const name = mine ? 'My wishes' : sec === '_shared' ? 'Shared presents' : sec === '_none' ? 'Assign to a person' : p?.name || 'Someone'
   const cloud = shared(), chip = mine ? p?.name : p ? GRPN[p.grp] + ((cloud || fam) && p.pv ? ' · Only for my eyes' : '') + (cloud && !p.pv && p.hf?.length ? ' · Hidden from ' + (window.CT.memberName?.(p.hf[0]) || 'a member') : '') : ''
   const draw = (r, D) => <D key={r.it.id + r.key} it={r.it} k={r.key} S={S} pm={pm} sec={sec} />
@@ -294,12 +296,14 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
     <AnimatePresence initial={false}>{isOpen && <motion.div {...H} className="overflow-hidden">
       {mine ? <><AddForm sec={sec} pm={pm} S={S} mine /><WishTop n={wl.length} />{wl.length > 0 && <p className="my-1 text-sm font-semibold">{wl.length} wish{wl.length === 1 ? '' : 'es'} · {money(wl.reduce((a, r) => a + (r.it.price || 0), 0))}</p>}</> : <>
         {p && <p className="text-sm text-mute">{p.age && 'Age ' + p.age + ' · '}{p.bd && 'Birthday ' + new Date(2000, +p.bd.slice(-5, -3) - 1, +p.bd.slice(-2)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · '}<span className="vsize">{sizeLine(p) ? 'Sizes: ' + sizeLine(p) : 'No sizes yet'} · </span><button type="button" className="font-semibold text-pine underline" onClick={() => onPerson(p.id)}>Edit</button></p>}
+        {fam && FX.pnote[sec] && <p className="vnote mt-1 text-sm text-mute">{FX.pnote[sec]}</p>}
         <p className="vtotal my-1 text-sm font-semibold">{sec === '_none' ? 'Not yet assigned: ' + money(got + wb) : `Bought ${money(got)} · To buy ${money(wb)} · Total ${money(got + wb)} (before tax)`}</p>
         {p?.lim != null && <div className="vtotal"><Limit lim={p.lim} got={got} wb={wb} /></div>}{sec !== '_none' && <Prog rows={rows} filt={filt} />}</>}
       <div className="mt-2">
         {mine ? az(rows).map(r => draw(r, solo(r.it) ? WishCard : r.it.got[r.key] ? Mini : Card)) : <>
           {todo.length > 0 && <div className="vtodo rounded-xl border border-line bg-todo p-2"><h3 className="mb-1 font-sans text-[15px] font-extrabold text-head">Haven't Bought Yet <span className="text-sm font-semibold text-mute">{todo.length}</span></h3>
             {grouped(todo, m).map(([g, rs]) => g ? <Fold key={g} hl id={sec + '|' + m + '|' + g} label={<span className="inline-flex items-center gap-1.5">{CI[g] && <Ico c={g} size={16} />}{g}</span>} n={rs.length} className="mb-1">{rs.map(r => draw(r, Card))}</Fold> : rs.map(r => draw(r, Card)))}</div>}
+          {nb.length > 0 && <Fold id={sec + '|nb'} label="Not buying" n={nb.length} className="vnb mt-2 border-t border-line pt-2">{az(nb).map(r => draw(r, Card))}</Fold>}
           {done.length > 0 && <Fold id={sec + '|done'} label="Completed purchases" n={done.length} className="vgot mt-2 border-t border-line pt-2">{az(done).map(r => draw(r, Mini))}</Fold>}</>}
         {rows.length < all.length && <p className="text-sm text-mute">Showing {rows.length} of {all.length}. The totals count all of them.</p>}
         {!all.length && !mine && <p className="text-mute">No presents yet.</p>}

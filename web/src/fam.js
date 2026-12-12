@@ -3,6 +3,8 @@
 import CAT from 'famcat'
 
 export const NAMES = CAT.NAMES, BOYS = Object.keys(CAT.SZ)
+/* Boys' list only (restored Dec 12): Need from you, the review notes, help lines, a note per boy and the totals' explanations. Kept with the list, not in the code. */
+export const FX = { need: CAT.NEED || [], notes: CAT.NOTES || null, help: CAT.HELP || [], pnote: CAT.PNOTE || {}, tips: CAT.TIPS || null }
 const TAX = .06, TAXED = p => Math.round(p * (1 + TAX) * 100) / 100
 const amt = s => { const v = parseFloat(String(s ?? '').replace(/[^0-9.]/g, '')); return v > 0 ? v : null }
 const https = u => /^https:\/\/[^\s"'<>]+$/i.test(u || '') ? u : ''
@@ -42,20 +44,20 @@ export function build(st, PUR) {
       for (const x of it.for) { const rid = x === home ? id : id + '@' + x; if (isGot(rid)) it.got[x] = paid(rid) } }
     else if (isGot(id)) it.got._ = paid(id)
     const wont = (s(id).d || (stat === 'hold' || stat === 'risk' || id === 'f18' ? 'wont' : 'will')) === 'wont'
-    it.gone = gone(id) || (wont && !Object.keys(it.got).length ? 1 : 0); items[id] = it
+    it.d = wont && !Object.keys(it.got).length ? 'wont' : 'will'; it.gone = gone(id); items[id] = it
   })
   /* bought on Dec 5, at the price paid with tax (the receipts: Cotton On $148.49, Sephora $139.92, American Eagle $98.52) */
   const PAID = { hb2: 139.92, xb3: 21.31 }, PRE = { hb3: 1 } /* the car: no tax */
   CAT.B.forEach(([boy, id, name, store, pre, note], i) => {
     if (gone(id) === -1) return; const w = whoOf(boy, id), g = lb(id), price = PAID[id] ?? (PRE[id] ? pre : TAXED(pre))
     items[id] = { name, price, store, url: '', note, t: 100 + i, ...base(id, w), mode: 'shared', got: s(id).ub ? {} : { _: { price: typeof g?.price === 'number' ? g.price : price, store: g?.store || store, what: g?.what || '', at: 0 } },
-      gone: gone(id) || (id === 'hb3' && !st.car ? 1 : 0) }
+      gone: gone(id), ...(id === 'hb3' ? { car: true, cc: !!st.car } : {}) }
   })
   st.added.forEach((x, i) => {
     const id = x.id; if (typeof id !== 'string' || gone(id) === -1) return; const w = whoOf(x.boy, id), g = lb(id)
     const got = s(id).c !== undefined ? !!s(id).c : x.status === 'bought'
     items[id] = { name: String(x.name || ''), price: typeof x.price === 'number' ? x.price : null, store: String(x.store || ''), url: https(x.url), note: String(x.note || ''), t: 200 + i, ...base(id, w),
-      got: got ? { _: { price: typeof g?.price === 'number' ? g.price : x.price || 0, store: g?.store || String(x.store || ''), what: g?.what || '', at: 0 } } : {}, gone: gone(id) || (x.status === 'wont' && !got ? 1 : 0) }
+      got: got ? { _: { price: typeof g?.price === 'number' ? g.price : x.price || 0, store: g?.store || String(x.store || ''), what: g?.what || '', at: 0 } } : {}, d: x.status === 'wont' && !got ? 'wont' : 'will', gone: gone(id) }
   })
   const people = BOYS.map(id => ({ id, name: NAMES[id], sizes: { shirt: CAT.SZ[id].shirt || '', pants: CAT.SZ[id].pants || '', shoe: CAT.SZ[id].shoe || '', other: '' }, grp: 'family' }))
   return { people, tax: TAX * 100, items }

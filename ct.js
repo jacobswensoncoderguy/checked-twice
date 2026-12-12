@@ -642,7 +642,7 @@ async function setupRun(){const sh=$('#cth');if(sh&&!sh.hidden){setTimeout(()=>s
 
 /* Owner-only Activity page. The server answers only the app's owner; everyone else never sees the button. */
 let TOUR=0,ADMIN=false,SHOP=false;
-/* Jake (Dec 10): "I'm going out shopping", for the owner and the accounts listed in private.shoppers (public.can_shop()). Asks where (a ZIP code or a place in town), searches every present
+/* Jake (Dec 10): "I'm going out shopping", for every member of a list (public.can_shop(), widened Dec 12). Asks where (a ZIP code or a place in town), searches every present
    still to buy, and gives each person a short list: favorites first, then the best store price nearby, with the best online price
    beside it, and the stores worth a stop. Every price shows its store and links to its listing; nothing is guessed. */
 function shopBtn(n=0){if(!SHOP||$('#shopGo'))return;const h=$('header .hd');if(!h){if(n<40)setTimeout(()=>shopBtn(n+1),250);return}

@@ -39,8 +39,8 @@ export const fixI = (id, o) => {
   if (o.got && typeof o.got === 'object') for (const k of Object.keys(o.got)) { const g = o.got[k]; if (g && typeof g === 'object') got[k] = { price: fnum(g.price), store: str(g.store, 80), what: str(g.what, 140), at: typeof g.at === 'number' ? g.at : 0, rc: !!g.rc } }
   return {
     id, name: o.name.slice(0, 140), brand: str(o.brand, 60), color: str(o.color, 40), price: fnum(o.price), store: str(o.store, 80), url: https(o.url) ? str(o.url, 500) : '', note: str(o.note, 1000), size: str(o.size, 40), cat: str(o.cat, 30),
-    for: Array.isArray(o.for) ? o.for.filter(x => typeof x === 'string').slice(0, 30) : [], mode: o.mode === 'each' ? 'each' : 'shared', d: 'will', got, t: typeof o.t === 'number' ? o.t : 0,
-    gone: typeof o.gone === 'number' && o.gone ? o.gone : o.d === 'wont' && !Object.keys(got).length ? (typeof o.t === 'number' && o.t > 0 ? o.t : 1) : 0,
+    for: Array.isArray(o.for) ? o.for.filter(x => typeof x === 'string').slice(0, 30) : [], mode: o.mode === 'each' ? 'each' : 'shared', d: o.d === 'wont' && !Object.keys(got).length ? 'wont' : 'will', got, t: typeof o.t === 'number' ? o.t : 0,
+    gone: typeof o.gone === 'number' && o.gone ? o.gone : 0, car: o.car === true, cc: o.cc === true,
     gb: typeof o.gb === 'string' ? o.gb.slice(0, 40) : '', bp: fixBp(o.bp), pv: o.pv === true, hx: Array.isArray(o.hx) ? o.hx.filter(uu).slice(0, 20) : [], mine: o.mine !== false, star: o.star === true,
     ph: typeof o.ph === 'number' && o.ph > 0 ? o.ph : 0, gph: typeof o.gph === 'number' && o.gph > 0 ? o.gph : 0, tags: Array.isArray(o.tags) ? TAGS.filter(t => o.tags.includes(t[0])).map(t => t[0]) : [], found: fixFound(o.found),
     lt: typeof o.lt === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.lt) ? o.lt : '', lb: uu(o.lb) ? o.lb : ''
@@ -67,7 +67,9 @@ export function rowsFor(S, sec, pm) {
 }
 export const allRows = (S, pm) => live(S).flatMap(it => keysOf(it, pm).map(key => ({ it, key })))
 export const paid = (it, key) => { const g = it.got[key]; return g ? (g.price ?? it.price ?? 0) : 0 }
-export function tally(rows) { let spent = 0, plan = 0, will = 0, got = 0; for (const { it, key } of rows) { if (it.got[key]) { spent += paid(it, key); got++; will++ } else { plan += it.price || 0; will++ } } return { spent, plan, will, got } }
+/* Won't buy (restored Dec 12) and the Boys' list car switch: a present marked Won't buy, or the car with its switch off, counts nowhere. */
+export const counts = (it, key) => !(it.car && !it.cc) && (!!it.got[key] || it.d !== 'wont')
+export function tally(rows) { let spent = 0, plan = 0, will = 0, got = 0; for (const { it, key } of rows) { if (!counts(it, key)) continue; if (it.got[key]) { spent += paid(it, key); got++; will++ } else { plan += it.price || 0; will++ } } return { spent, plan, will, got } }
 export const sizeLine = p => { const z = p.sizes, b = []; if (z.shirt) b.push('shirt ' + z.shirt); if (z.pants) b.push('pants ' + z.pants); if (z.shoe) b.push('shoes ' + z.shoe); if (z.other) b.push(z.other); return b.join(' · ') }
 export const whoLabel = (f, mode, pm) => { if (!f.length) return 'Not set'; const n = f.map(id => pm[id].name).join(' + '); return f.length > 1 ? n + (mode === 'each' ? ' (each gets one)' : ' (shared)') : n }
 export const nameOf = r => r.it.got[r.key]?.what || r.it.name

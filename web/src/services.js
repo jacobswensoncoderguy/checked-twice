@@ -1,6 +1,6 @@
 /* Photos, receipts and Claude, ported from the single-file apps. Same storage paths and keys, so nothing saved before goes missing. */
 import { useState, useEffect, useSyncExternalStore } from 'react'
-import { io, shared, mutate, toast, getS, clOf } from './store'
+import { io, shared, mutate, toast, getS, clOf, addUndo } from './store'
 import { str, https, fixBp } from './model'
 
 /* ---------- pictures: shrunk on this device before they're saved ---------- */
@@ -44,20 +44,25 @@ export function usePhoto(q) {
   }, [k])
   return src
 }
-export async function addPhoto(id, file) {
+export async function addPhoto(id, file, inStep) { // inStep: part of a bigger step (buying, matching photos) whose own Undo covers it
   if (!getS().items[id]) return; const pid = phSpot(id)
   if (!pid) return toast('Only the person who marked this present bought can add its photo.')
   toast('Saving photo…')
   try {
-    const d = await shrink(file), P = cloud(pid)
+    const d = await shrink(file), P = cloud(pid), d0 = await getPh(pid).catch(() => '')
     if (P) await P.collection('ph').doc(pid).set({ img: d, at: Date.now() }); else local.set(PK(pid), d)
-    const v = Date.now(); PHC.set(pid + ':' + v, d); mutate(s => { if (s.items[id]) s.items[id][pid === id ? 'ph' : 'gph'] = v }, 'Photo saved', false)
+    const v = Date.now(); PHC.set(pid + ':' + v, d); if (mutate(s => { if (s.items[id]) s.items[id][pid === id ? 'ph' : 'gph'] = v }, 'Photo saved', !inStep) && !inStep) addUndo(() => putPh(pid, d0))
   } catch (x) { toast(x && x.code === 'refused' ? 'Only the person who marked this present bought can add its photo.' : "Couldn't save that photo. Try a JPEG or PNG.") }
 }
 export async function dropPhoto(id) {
-  const pid = phSpot(id); if (!pid || !getS().items[id]) return
+  const pid = phSpot(id); if (!pid || !getS().items[id]) return; const d0 = await getPh(pid).catch(() => '')
   try { const P = cloud(pid); if (P) await P.collection('ph').doc(pid).delete(); else local.del(PK(pid)) } catch (e) { return toast("Couldn't remove the photo. Try again.") }
-  mutate(s => { if (s.items[id]) s.items[id][pid === id ? 'ph' : 'gph'] = 0 }, 'Photo removed', false)
+  if (mutate(s => { if (s.items[id]) s.items[id][pid === id ? 'ph' : 'gph'] = 0 }, 'Photo removed')) addUndo(() => putPh(pid, d0))
+}
+/* Undo after saving or removing a photo (restored Dec 12): put the stored picture back as it was, so the card and the file agree. */
+async function putPh(pid, d) {
+  try { const P = cloud(pid); if (d) { if (P) await P.collection('ph').doc(pid).set({ img: d, at: Date.now() }); else local.set(PK(pid), d) } else if (P) await P.collection('ph').doc(pid).delete(); else local.del(PK(pid))
+    for (const k of PHC.keys()) if (k.startsWith(pid + ':')) PHC.delete(k) } catch (e) { toast("Couldn't put the photo back. Try again.") }
 }
 
 /* ---------- receipts ---------- */
@@ -88,11 +93,13 @@ export async function initAI() {
   try { AI = await use('sample') || null; if (AI) { try { const l = await AI.limits(); PHOTO = !!(l && l.images) } catch (e) { PHOTO = false } } } catch (e) { AI = null }
   bump()
 }
-export const aiErr = c => ({
+/* Each error says the cause and the fix; reading and price checks say which part is off (restored Dec 12). */
+export const aiErr = (c, price) => ({
   cancelled: 'Stopped.', no_credits: 'Claude is out of credits for this app. The app owner needs to add credits.', key_invalid: "The app's Claude key isn't working. The app owner needs to replace it.",
-  not_granted: "Claude isn't switched on here, so it can't read or check prices.", sampling_disabled: "Claude isn't switched on here, so it can't read or check prices.",
+  not_granted: price ? "Claude wasn't allowed for this page, so Find best price is hidden." : "Claude wasn't allowed for this page, so it can't read these here.",
+  sampling_disabled: price ? "Claude isn't available for your account here, so Find best price is hidden." : "Claude isn't available for your account here.",
   rate_limited: "Claude is busy or you've hit today's limit. Try again later.", price_limit: `You've used all ${PRICE_CAP} of today's price checks. They start again at midnight. ${OWNP}`,
-  busy_today: `The app has used all of today's price checks. They start again at midnight. ${OWNP}`, session_expired: 'Sign in again, then retry.',
+  busy_today: `The app has used all of today's price checks. They start again at midnight. ${OWNP}`, session_expired: window.CT ? 'Sign in again, then retry.' : 'Sign in to Claude again, then retry.',
   web_search_off: "Web search isn't switched on for this app's Claude account yet. The app owner needs to turn it on.", image_rejected: "That picture couldn't be read. Try a JPEG or PNG under 20 MB.",
   images_unavailable: "This view can't send pictures to Claude.", refused: "Claude couldn't read that one. Try a clearer picture.", invalid_json: "Claude's answer didn't come back as a list. Try again."
 }[c])
@@ -152,7 +159,7 @@ export async function bestPrice(id, fresh) {
     const b = fixBp({ q: L || [it.brand, it.name].filter(Boolean).join(' '), label: L, model: str(r?.model, 60).trim(), site: '', conf: r?.confidence, note: str(r?.note, 240).trim().replace(/\$\s?\d[\d,.]*/g, '').trim(), at: typeof r?.checked_at === 'number' && r.checked_at > 0 ? r.checked_at : Date.now(), offers: (Array.isArray(r?.offers) ? r.offers : []).map(o => ({ ...o, stock: o?.in_stock })) })
     BPQ.delete(id); bump(); if (!b) return toast("Couldn't find prices for that item. Add a brand or model under Details and try again.")
     mutate(s => { if (s.items[id]) s.items[id].bp = b }, null, false)
-  } catch (e) { BPQ.delete(id); toast(aiErr(offIf(e)) || "Couldn't find that item just now. Try again."); bump() }
+  } catch (e) { BPQ.delete(id); toast(aiErr(offIf(e), 1) || "Couldn't find that item just now. Try again."); bump() }
 }
 /* the store prices to show, cheapest first: what the check found, plus a price you added yourself */
 export function offers(it) {

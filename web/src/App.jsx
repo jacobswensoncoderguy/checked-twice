@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'motion/react'
 import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X } from 'lucide-react'
 import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly, getS, toast as hint, fam } from './store'
 import { BackNote, Later } from './Move'
-import { Button, Dialog, Field, Input, cn } from './components/ui'
+import { Button, Dialog, Field, Input, Switch, cn } from './components/ui'
+import { FX } from './fam.js'
 import { Ask } from './ask'
 import logo from './logo'
 import { Section, Tip, Opener } from './List'
@@ -20,11 +21,14 @@ import { Feedback } from './Feedback'
 import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank, bdOk, soonBdays, nextBd } from './model'
 
 const FILTERS = [['', 'All'], ['star', 'Favorites'], ...TAGS]
+/* The totals' explanations (restored Dec 12). The Boys' list has its own, from its receipts. */
+const TT = (fam && FX.tips) || { spent: 'Presents ticked as bought, at the price you logged as paid (or the listed price if you logged none).', plan: 'The price of each present still to buy, before tax and shipping.', tax: "To buy plus your sales tax rate, set below. It's an estimate and leaves out shipping.", got: 'Presents bought, out of all presents on the lists.' }
+const TI = 'ml-0.5 size-7 min-h-0 min-w-0 text-white hover:bg-white/15 [&_svg]:size-4'
 const W = 'mx-auto w-[min(760px,calc(100%-24px))]'
 /* For the site's "I'm going out shopping" search (ct.js): what's left to buy, not your own wishes, favorites first.
    A present each person gets one of is searched once and listed under each person still waiting for it. */
 window.shopRows = () => { const S = getS(), pm = PM(S), me = myId(S), by = new Map()
-  for (const { it, key } of allRows(S, pm)) { if (it.got[key] || (me && vf(it, pm).join() === me)) continue
+  for (const { it, key } of allRows(S, pm)) { if (it.got[key] || it.d === 'wont' || (me && vf(it, pm).join() === me)) continue
     const f = vf(it, pm), w = key !== '_' ? pm[key].name : f.length ? f.map(id => pm[id].name).join(' + ') : 'Not assigned yet', r = by.get(it.id)
     if (r) { if (!r.who.includes(w)) r.who.push(w) } else by.set(it.id, { id: it.id, name: it.name, brand: it.brand, color: it.color, size: it.size, store: it.store, link: it.url, notes: it.note, price: it.price, star: it.star, r: rank(it), who: [w] }) }
   return [...by.values()].sort((a, b) => a.r - b.r) }
@@ -32,7 +36,7 @@ const myId = S => shared() && window.CT.uid ? S.people.find(p => p.member && p.m
 const HOW = ['Your household shares this list. Use Household and sharing to invite someone to help. Anyone else who opens the link starts their own list.', 'Only for my eyes: under Edit details, hide a present from the rest of the household.',
   'Bought is the switch on each present. Slide it on and confirm the price and store, or tap Change price or store first. The present moves to Completed purchases, A to Z. Slide it off to put it back.',
   'Photo or screenshot: upload a product photo, a store screenshot, a receipt or a written list, and Claude fills in the presents for you to check.', 'For: pick one or more people. Shared counts it once; Each gets one adds a copy per person.',
-  'Add a present at the bottom of any list. The trash icon moves a present to Removed at the bottom of the page, where you can put it back or delete it forever.', 'Sort: the sort icon on a list groups presents by type, category or price, A to Z inside each group.',
+  'Add a present at the bottom of any list. The trash icon moves a present to Removed at the bottom of the page, where you can put it back or delete it forever.', 'Sort: the sort icon on a list groups presents by type, category or price, A to Z inside each group.', 'Every list starts folded. Tap a name to open or fold it, or use the search box to jump to any present or person.',
   'Find best price shows the lowest prices found for the exact item, with I bought it here to log a purchase at that store.', 'Prices are what you or Claude entered. Claude buys nothing.']
 
 export default function App() {
@@ -49,6 +53,7 @@ export default function App() {
   useEffect(() => { const f = () => tick(x => x + 1); addEventListener('ct-shop', f); return () => removeEventListener('ct-shop', f) }, [])
   const solo = it => myP && vf(it, pm).join() === myP
   const t = tally(allRows(S, pm).filter(r => !solo(r.it))), total = t.spent + t.plan, rate = (S.tax || 0) / 100
+  const car = fam ? live(S).find(it => it.car) : null, carWho = car ? car.for.map(id => pm[id]?.name).filter(Boolean).join(' and ') || 'the' : ''
   const secs = S.people.filter(p => p.id !== myP).map((p, i) => [gi(p), i, p.id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2])
   if (myP) secs.unshift(myP); for (const k of ['_shared', '_none']) if (rowsFor(S, k, pm).length) secs.push(k)
   const shown = filt ? secs.filter(s => s === myP || rowsFor(S, s, pm).some(r => filt === 'star' ? r.it.star : r.it.tags.includes(filt))) : secs
@@ -71,14 +76,15 @@ export default function App() {
           <img src={logo} alt="" data-logo className="size-[46px] shrink-0 rounded-xl bg-[#faf4ec]" /><h1 className="text-[28px] font-extrabold">{fam ? "Boys' gift checklist" : 'Checked Twice'}</h1>
           {CT && ready && CT.listName?.() && <button type="button" data-ct="lists" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/15 px-3 text-sm font-semibold"><ListIcon size={16} />{CT.listName()}<ChevronDown size={14} /></button>}
           <span className="ml-auto" /><button type="button" data-share className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold"><Link2 size={17} />Share</button>
-          <Tip label="How this page works" className="text-white hover:bg-white/15"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li>{!CT && <li><button type="button" className="font-semibold text-pine underline" onClick={() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.ctTour?.now() }}>Take the tour</button>: a quick walk through the main buttons.</li>}</ul></Tip>
+          <Tip label="How this page works" className="text-white hover:bg-white/15"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.concat(fam ? FX.help : []).map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li>{!CT && <li><button type="button" className="font-semibold text-pine underline" onClick={() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.ctTour?.now() }}>Take the tour</button>: a quick walk through the main buttons.</li>}</ul></Tip>
         </div>
         <p className="csub mt-1 text-sm text-white/85">{fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'}</p>
         <div className="ctop"><div className="vtotal"><div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          {[['Total', money(total)], ['Spent', money(t.spent)], ['To buy', money(t.plan)]].map(([l, v]) => <div key={l} className="rounded-xl bg-white/12 px-2 py-2"><div className="text-xs font-semibold uppercase tracking-wide text-white/80">{l}</div><div className="font-display text-lg font-extrabold tabular-nums">{v}</div></div>)}
+          {[['Total potential spend', money(total)], ['Spent', money(t.spent), TT.spent], ['To buy', money(t.plan), TT.plan]].map(([l, v, h]) => <div key={l} className="rounded-xl bg-white/12 px-2 py-2"><div className="flex items-center justify-center text-xs font-semibold uppercase tracking-wide text-white/80">{l}{h && <Tip label={'About ' + l} className={TI}>{h}</Tip>}</div><div className="font-display text-lg font-extrabold tabular-nums">{v}</div></div>)}
         </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/25" aria-hidden="true"><motion.i className="block h-full bg-gold" animate={{ width: (total > 0 ? t.spent / total * 100 : 0) + '%' }} /></div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{t.got} of {t.will} bought</span><span>To buy with tax {money(t.plan * (1 + rate))}</span></div></div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span className="inline-flex items-center">{t.got} of {t.will} bought<Tip label="About Bought" className={TI}>{TT.got}</Tip></span><span className="inline-flex items-center">To buy with tax {money(t.plan * (1 + rate))}<Tip label="About the tax estimate" className={TI}>{TT.tax}</Tip></span></div>
+        {car && <label className="mt-2 flex items-center gap-2 text-sm font-semibold"><Switch checked={car.cc} onCheckedChange={v => mutate(s => { const x = s.items[car.id]; if (x) x.cc = v }, v ? 'Counting the car' : 'Car left out of the totals')} aria-label={"Count " + carWho + "'s car"} />Count {carWho}'s car ({money(car.price || 0)})</label>}</div>
         <details className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-sm" open={!ready && why === 'slow'}>
           <summary className="cursor-pointer"><b>{w.h}</b>{saveMsg && <span className={cn('ml-2', save !== 'busy' && 'font-semibold text-gold')}>{saveMsg}</span>}</summary>
           {w.m && <p className="mt-2 text-white/90">{w.m}</p>}
@@ -93,7 +99,8 @@ export default function App() {
     <A2Banner />
     {(!clean || vq) && <SearchBar S={S} openSec={openSec} def="" ro={ro} />}
     {!clean && <>
-    <Tabs S={S} secs={secs} myP={myP} openSec={openSec} onPerson={setPerson} ro={ro} empty={!S.people.length && !live(S).length} />
+    <Tabs S={S} secs={secs} myP={myP} openSec={openSec} onPerson={setPerson} ro={ro} empty={!S.people.length && !live(S).length} need={fam && FX.need.length > 0} />
+    {fam && FX.need.length > 0 && <details id="need" className={cn(W, 'mt-3 rounded-xl border-2 border-gold bg-card px-3 py-2')}><summary className="cursor-pointer font-bold">Need from you before ordering <span className="text-sm font-semibold text-mute">{FX.need.length}</span></summary><ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm">{FX.need.map(x => <li key={x}>{x}</li>)}</ul></details>}
     {(anyT || filt) && <nav className="sticky top-0 z-10 border-b border-line bg-bg/95 py-2 backdrop-blur" aria-label="Filter presents"><div className={cn(W, 'flex gap-2 overflow-x-auto no-bar')}>
       {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filt === k} onClick={() => { setFilt(k); if (k) setOpenSecs(Object.fromEntries(S.people.map(p => [p.id, 1]))) }} className={cn('min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold', filt === k ? 'border-pine bg-pine text-white' : 'border-line bg-card')}>{l}</button>)}</div></nav>}
     </>}
@@ -111,6 +118,7 @@ export default function App() {
           return <div key={s}>{h}<Section sec={s} S={S} pm={pm} filt={filt} openSecs={openSecs} setOpen={setOpen} onPerson={setPerson} mine={s === myP} santa={!!ssTo && s === ssTo} /></div> })}
       <div className={W}><Button variant="ghost" onClick={() => setPerson('')}><Plus size={18} />Add a person</Button></div>
       <ReviewBox S={S} secs={secs} myP={myP} openSec={openSec} />
+      {fam && FX.notes && <details className={cn(W, 'mb-3 rounded-xl border border-line bg-card px-3 py-2')}><summary className="cursor-pointer font-bold">{FX.notes.t}</summary><ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-sm">{FX.notes.l.map(([b, x]) => <li key={b}><b>{b}.</b> {x}</li>)}</ol></details>}
       <Later S={S} pm={pm} />{gone.length > 0 && <Removed gone={gone} pm={pm} />}
       </>}
     </fieldset></main>
@@ -130,8 +138,8 @@ function AddMe() {
   return <div id="addme" className={cn(W, 'mb-3 rounded-xl border border-line bg-card px-3 py-1')}><Opener k="mywish" label={<span className="inline-flex items-center gap-1"><Plus size={18} />Add your own wish list</span>}>{() =>
     <form noValidate className="flex flex-wrap items-center gap-2" onSubmit={async ev => { ev.preventDefault(); const nm = ev.target.elements.name.value.trim(); if (!nm) return setE('Type your name first.'); setBusy(true)
       try { await window.CT.addMe(nm); hint('Added you. Now add your first wish under My wishes.') } catch (x) { setBusy(false); setE("Couldn't add you. Try again.") } }}>
-      <Input name="name" maxLength={40} placeholder="Your name" aria-label="Your name" autoComplete="given-name" className="w-48" /><Button size="sm" type="submit" disabled={busy}>Add me</Button><span role="alert" className="w-full text-sm font-semibold text-bad">{e}</span>
-      <p className="w-full text-sm text-mute">Everyone else sees your wishes. You never see what they buy you.</p></form>}</Opener></div>
+      <p className="w-full text-sm"><b>Make your own wish list.</b> Add yourself to this list, then add what you'd like. Everyone else on the list sees your wishes under your name, and you never see what they buy for you.</p>
+      <Input name="name" maxLength={40} placeholder="Your name" aria-label="Your name" autoComplete="given-name" className="w-48" /><Button size="sm" type="submit" disabled={busy}>Add me</Button><span role="alert" className="w-full text-sm font-semibold text-bad">{e}</span></form>}</Opener></div>
 }
 /* Removed (Jake, Dec 11): at the bottom, each with Put back and Delete forever. */
 function Removed({ gone, pm }) {
@@ -177,19 +185,56 @@ function BdayAsk({ S, myP, CT }) {
       : <a className={cls} href={SITE + '#bl=' + encodeURIComponent(p.name) + '&bd=' + p.bd} target="_blank" rel="noopener" onClick={yes}>Start a birthday list</a>}
       <Button size="sm" variant="ghost" onClick={() => mark('n')}>Not now</Button></span></div>
 }
+/* Is this person someone who uses the list? Suggests a match by name, mobile number or email; the user confirms. Never links on its own.
+   Then who can see them: everyone, hidden from one member, or only me. Restored Dec 12 from the old site's person form. */
+const digs = s => String(s || '').replace(/\D/g, '').slice(-10)
+const matches = (name, contact, mem) => { const first = String(name || '').toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, ''), c = String(contact || '').trim().toLowerCase(), cd = digs(contact)
+  return mem.filter(m => { const em = m.email.toLowerCase(), lp = em.split('@')[0].replace(/[^a-z0-9]/g, '')
+    return (c.includes('@') && c === em) || (cd.length >= 7 && m.phones.some(x => digs(x) === cd)) || (first.length >= 3 && (lp.startsWith(first) || (first.length >= 4 && lp.startsWith(first.slice(0, 3))))) }) }
+function Who({ p, nm, S }) {
+  const CT = window.CT, oth = p ? CT.othersOf(p.id) : [], mine0 = (p?.hf || []).find(u => !oth.includes(u)), kid = !!CT.kid?.()
+  const [mem, setMem] = useState(null), [sel, setSel] = useState(p?.member || ''), [vis, setVis] = useState(p?.pv && !kid ? 'eyes' : mine0 ? 'hide' : 'all'), [hfm, setHfm] = useState(mine0 || ''), [ct, setCt] = useState(''), [no, setNo] = useState([])
+  useEffect(() => { let on = 1; CT.members().then(m => on && setMem(m || []), () => on && setMem([])); return () => { on = 0 } }, [])
+  const list = mem || [], lk = !!(p?.member && sel === p.member), opts = [...new Set([...(mine0 ? [mine0] : []), ...list.map(m => m.id)])]
+  const hide = sel || hfm || opts[0] || '', v = sel && vis === 'all' ? 'hide' : vis, eyesOff = !!(p?.by && p.by !== CT.me())
+  const who = nm.trim() || 'This person', q = !sel && nm.trim() ? matches(nm, ct, list).filter(m => !no.includes(m.id) && !S.people.some(x => x.id !== p?.id && x.member === m.id))[0] : null
+  const note = [kid ? 'Parents on this list can see everything you add. To keep someone a surprise for one parent, pick Hidden from them.' : '', !sel ? '' : lk ? who + ' uses this list. They see their own wishes under My wishes, never the presents other people add for them.' : who + ' and the presents for them are hidden from that account. To list their own wishes here, they can tap Add me.',
+    oth.length ? 'Also hidden from ' + oth.map(CT.memberName).join(', ') + ' by another member. Only they can change that, or the list owner once they have left the list.' : ''].filter(Boolean).join(' ')
+  const R = (val, label, dis, extra) => <label className="flex items-center gap-2 text-sm"><input type="radio" name="visr" value={val} checked={v === val} disabled={dis} onChange={() => setVis(val)} className="size-5 accent-pine" />{label}{extra}</label>
+  return <>
+    <input type="hidden" name="member" value={sel} /><input type="hidden" name="vis" value={v} /><input type="hidden" name="hfm" value={v === 'hide' ? hide : ''} />
+    {mem && list.length > 0 && <div className="col-span-2 grid gap-2">
+      <Field label="Do they use this list too?"><select value={sel} disabled={lk} onChange={e => setSel(e.target.value)} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal"><option value="">No, or not sure</option>{list.map(m => <option key={m.id} value={m.id}>Yes: {m.email}</option>)}</select></Field>
+      <Input value={ct} onChange={e => setCt(e.target.value)} maxLength={200} autoComplete="off" placeholder="Their mobile number or email (optional, helps find them)" aria-label="Their mobile number or email" />
+      {q && <div role="status" className="rounded-lg border border-line p-2 text-sm"><b>Is this the same {nm.trim()} who's on your list?</b> <span className="text-mute">{q.email}</span>
+        <div className="mt-1 flex gap-2"><Button size="sm" type="button" onClick={() => setSel(q.id)}>Yes, same person</Button><Button size="sm" variant="ghost" type="button" onClick={() => setNo([...no, q.id])}>No</Button></div></div>}
+    </div>}
+    <fieldset className="col-span-2 grid gap-1.5 rounded-lg border border-line p-3"><legend className="px-1 text-sm font-semibold">Who can see this person and their presents</legend>
+      {R('all', 'Everyone on this list', !!sel)}
+      {opts.length > 0 && R('hide', 'Hidden from', false, <select aria-label="Who to hide them from" value={hide} disabled={!!sel} onChange={e => { setHfm(e.target.value); setVis('hide') }} className="ml-1 min-h-9 flex-1 rounded-lg border border-line bg-bg px-2 text-sm">{opts.map(u => <option key={u} value={u}>{CT.memberName(u)}</option>)}</select>)}
+      {!kid && R('eyes', 'Only for my eyes', eyesOff)}
+      {note && <p className="text-sm text-mute">{note}</p>}
+    </fieldset></>
+}
 function PersonDlg({ pid, S, close }) {
-  const p = pid ? S.people.find(x => x.id === pid) : null, z = p?.sizes || {}, [e, setE] = useState('')
+  const p = pid ? S.people.find(x => x.id === pid) : null, z = p?.sizes || {}, [e, setE] = useState(''), [nm, setNm] = useState('')
+  useEffect(() => setNm(p?.name || ''), [pid])
   const sub = ev => { ev.preventDefault(); const v = Object.fromEntries([...new FormData(ev.target)].map(([k, x]) => [k, String(x).trim()])), lim = num(v.lim)
     if (!v.name) return setE('Add a name.'); if (Number.isNaN(lim)) return setE('Spending limit must be a number, like 200.')
-    if (S.people.some(x => x.id !== pid && !x.pv && !(x.hf && x.hf.length) && x.name.toLowerCase() === v.name.toLowerCase())) return setE('That name is already on your list.')
+    /* Site only (restored Dec 12): link to a member's account and who can see this person. A linked person is always hidden from that account. */
+    const cl = !!(window.CT && !fam), mem = cl ? v.member || '' : '', vis = !cl ? 'all' : mem && v.vis !== 'eyes' ? 'hide' : v.vis || 'all', hf = vis === 'hide' ? [mem || v.hfm].filter(Boolean) : []
+    if (vis === 'hide' && !hf.length) return setE('Pick who to hide them from.')
+    if (vis === 'all' && S.people.some(x => x.id !== pid && !x.pv && !(x.hf && x.hf.length) && x.name.toLowerCase() === v.name.toLowerCase())) return setE('That name is already on your list.')
+    const twin = mem && mem !== p?.member && S.people.find(x => x.id !== pid && x.member === mem); if (twin) return setE('That account is already ' + twin.name + ' on this list.')
+    const setV = x => { x.pv = vis === 'eyes'; if (hf.length) x.hf = hf; else delete x.hf; if (mem && mem === p?.member) x.member = mem; else delete x.member }
     const grp = GRPS.includes(v.grp) ? v.grp : 'family', sizes = { shirt: v.shirt, pants: v.pants, shoe: v.shoe, other: v.other }
-    mutate(s => { if (pid) { const x = s.people.find(x => x.id === pid); Object.assign(x, { name: v.name, age: v.age, sizes, note: v.note, grp }); if (bdOk(v.bd)) x.bd = v.bd; else delete x.bd; if (fam) x.pv = v.pv === 'on'; if (lim != null) x.lim = lim; else delete x.lim }
-      else s.people.push({ id: nid('p'), name: v.name, age: v.age, sizes, note: v.note, grp, ...(bdOk(v.bd) ? { bd: v.bd } : {}), ...(lim != null ? { lim } : {}), ...(fam && v.pv === 'on' ? { pv: true } : {}) }) }, pid ? 'Saved' : 'Added ' + v.name)
+    mutate(s => { if (pid) { const x = s.people.find(x => x.id === pid); Object.assign(x, { name: v.name, age: v.age, sizes, note: v.note, grp }); if (bdOk(v.bd)) x.bd = v.bd; else delete x.bd; if (fam) x.pv = v.pv === 'on'; if (cl) setV(x); if (lim != null) x.lim = lim; else delete x.lim }
+      else { const np = { id: nid('p'), name: v.name, age: v.age, sizes, note: v.note, grp, ...(bdOk(v.bd) ? { bd: v.bd } : {}), ...(lim != null ? { lim } : {}), ...(fam && v.pv === 'on' ? { pv: true } : {}) }; if (cl) setV(np); s.people.push(np) } }, pid ? 'Saved' : 'Added ' + v.name)
     setE(''); close() }
   const del = () => { mutate(s => { s.people = s.people.filter(x => x.id !== pid); for (const it of Object.values(s.items)) { it.for = it.for.filter(x => x !== pid); delete it.got[pid] } }, 'Removed ' + p.name + '; their presents moved to Assign'); close() }
   return <Dialog open={pid !== null} onOpenChange={o => !o && close()} title={p ? 'Edit ' + p.name : 'Add a person'}>
     <form key={pid} onSubmit={sub} noValidate className="grid grid-cols-2 gap-3">
-      <Field label="Name"><Input name="name" maxLength={40} defaultValue={p?.name} autoComplete="off" /></Field>
+      <Field label="Name"><Input name="name" maxLength={40} defaultValue={p?.name} autoComplete="off" onInput={ev => setNm(ev.target.value)} /></Field>
       <Field label="Age (optional)"><Input name="age" maxLength={12} inputMode="numeric" defaultValue={p?.age} autoComplete="off" /></Field>
       <Field label="Birthday (optional)" className="col-span-2"><Bday name="bd" value={p?.bd} /></Field>
       <Field label="Shirt size"><Input name="shirt" maxLength={20} defaultValue={z.shirt} placeholder="M" /></Field>
@@ -199,6 +244,7 @@ function PersonDlg({ pid, S, close }) {
       <Field label="Note" className="col-span-2"><Input name="note" maxLength={400} defaultValue={p?.note} /></Field>
       <Field label="Group"><select name="grp" defaultValue={p?.grp || 'family'} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal">{GRPS.map(g => <option key={g} value={g}>{GRPN[g]}</option>)}</select></Field>
       <Field label="Spending limit ($)"><Input name="lim" inputMode="decimal" defaultValue={p?.lim ?? ''} placeholder="200" /></Field>
+      {window.CT && !fam && pid !== null && <Who key={pid} p={p} nm={nm} S={S} />}
       {fam && <label className="col-span-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="pv" defaultChecked={p?.pv} className="size-5 accent-pine" />Only for my eyes: this person and their presents stay in your own part of the list</label>}
       <div className="col-span-2 flex flex-wrap items-center gap-2"><Button type="submit">{p ? 'Save' : 'Add person'}</Button>{p && <Button variant="ghost" onClick={del}>Remove person</Button>}{e && <span role="alert" className="text-sm font-semibold text-bad">{e}</span>}</div>
     </form></Dialog>

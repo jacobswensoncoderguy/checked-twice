@@ -74,7 +74,7 @@ function diffOf(b, a) {
   if (SJ(b.tax) !== SJ(a.tax)) c.push({ k: 't', b: b.tax, a: a.tax }); return c
 }
 export function mutate(fn, msg, undoable = true) {
-  if (!st.ready) return false; if (st.mode === 'cloud' && window.CT?.list?.()?.archived) { toast('This list is archived, so nothing can be changed. Its owner can bring it back from Your lists.'); return false } const before = st.S, S = clone(before); fn(S); if (SJ(S) === SJ(before)) return false
+  if (!st.ready) { toast('Still opening your list…'); return false } if (st.mode === 'cloud' && window.CT?.list?.()?.archived) { toast('This list is archived, so nothing can be changed. Its owner can bring it back from Your lists.'); return false } const before = st.S, S = clone(before); fn(S); if (SJ(S) === SJ(before)) return false
   if (undoable) { UNDO.push(diffOf(before, S)); if (UNDO.length > 30) UNDO.shift() }
   set({ S }); persist(); if (msg) toast(msg, undoable); return true
 }
@@ -87,9 +87,12 @@ export function undoLast() {
       if (x.b === undefined) S.people.splice(i, 1); else if (i < 0) S.people.splice(Math.min(x.at, S.people.length), 0, x.b); else S.people[i] = x.b
     } else if (x.k === 'o') { if (S.people.map(p => p.id).join() === x.a) { const o = x.b.split(','); S.people.sort((m, n) => o.indexOf(m.id) - o.indexOf(n.id)) } }
     else if (x.k === 't') { if (SJ(S.tax) !== SJ(x.a)) { kept++; continue } S.tax = x.b }
+    else if (x.k === 'f') x.run()
   }
   set({ S }); persist(); if (kept) toast(`Undone. ${kept} change${kept === 1 ? '' : 's'} someone else made since then stayed as they are.`); else hideToast()
 }
+/* A step outside the list itself (a stored photo) that Undo puts back too. */
+export const addUndo = run => { UNDO[UNDO.length - 1]?.push({ k: 'f', run }) }
 /* Delete forever can't be undone, so those presents leave Undo too. */
 export function dropUndo(ids) { for (let j = UNDO.length - 1; j >= 0; j--) { UNDO[j] = UNDO[j].filter(x => !(x.k === 'i' && ids.includes(x.id))); if (!UNDO[j].length) UNDO.splice(j, 1) } }
 
@@ -126,9 +129,12 @@ export async function start(seed) {
       /* first open of the new Boys' list: move the old records over once (the profile is written last, so it marks the move done) */
       if (r.make && !d && !s.metadata.fromCache) { if (!r.moving) { r.moving = true; move(r).catch(() => toLocal('nowrite')) } return }
       r.P = { people: (Array.isArray(d?.people) ? d.people : []).map(fixP).filter(Boolean), tax: fnum(d?.tax), ss: r.own ? undefined : fixSS(d?.ss) }; r.base.prof = JSON.stringify({ v: 2, ...r.P }); if (!s.metadata.fromCache) r.liveP = true; push() }, fail))
-    UNSUB.push(r.ref.collection('items').onSnapshot(qs => { if (st.mode !== 'cloud') return; const m = {}, b = {}; for (const d of qs.docs) { const it = fixI(d.id, d.data()); if (it) { m[d.id] = it; b[d.id] = JSON.stringify(it) } } r.I = m; r.base.items = b; if (!qs.metadata.fromCache) r.liveI = true; push() }, fail))
+    UNSUB.push(r.ref.collection('items').onSnapshot(qs => { if (st.mode !== 'cloud') return; const m = {}, b = {}; for (const d of qs.docs) { const it = fixI(d.id, d.data()); if (it) { m[d.id] = it; b[d.id] = JSON.stringify(it) } } if (FAM) carFix(m); r.I = m; r.base.items = b; if (!qs.metadata.fromCache) r.liveI = true; push() }, fail))
   }
 }
+/* Boys' list car (restored Dec 12): the car used to be counted or left out by a switch. The move made it a present that was counted,
+   or put in Removed (gone 1) when the switch was off. Give it its switch back, set the way the totals stood, so Spent doesn't change. */
+function carFix(m) { const c = m.hb3; if (!c || c.car) return; c.car = true; c.cc = !c.gone; if (c.gone === 1) c.gone = 0 }
 /* A list kept in this browser before you were signed in moves into your account the first time you open it signed in here,
    skipping people and presents you already have (Dec 11: a list typed in before sign-in looked lost). Gift List only:
    the Boys' list and the site are shared with other people, so nothing moves there without you choosing it. */

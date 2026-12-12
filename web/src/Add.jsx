@@ -1,7 +1,7 @@
 /* Adding many presents at once: Paste a list, Add photos, and the Check before adding step. Same rules as the live page. */
 import { useState, useSyncExternalStore, useEffect } from 'react'
 import { Check, Camera, ClipboardList, FileText } from 'lucide-react'
-import { Button, Dialog, Input, cn } from './components/ui'
+import { Button, Dialog, Field, Input, cn } from './components/ui'
 import { getS, mutate, toast, shared } from './store'
 import { PM, live, vf, keysOf, fixI, num, nid, https, str, nameOf, rowsFor } from './model'
 import { wizAdded } from './Setup'
@@ -182,13 +182,14 @@ function pool() { const S = getS(), pm = PM(S), myP = shared() && window.CT?.uid
 const peopleTo = () => { const S = getS(), myP = shared() && window.CT?.uid ? S.people.find(p => p.member === window.CT.uid())?.id : ''; return S.people.filter(p => p.id !== myP) }
 const avail = (rows, r, P) => { const tk = new Set(rows.filter(y => y !== r && y.st !== 'skip').flatMap(y => y.ks)); return P.filter(x => !tk.has(x.k) && (r.bt ? x.sid !== '_none' && !(x.got && x.ph) : !x.ph)) }
 let pin = null
-export function pickPhotos(sec) { if (!pin) { pin = document.createElement('input'); pin.type = 'file'; pin.accept = 'image/*'; pin.multiple = true; pin.hidden = true; pin.setAttribute('aria-label', 'Pick photos to match'); document.body.append(pin) }
+export function pickPhotos(sec, cam) { if (!pin) { pin = document.createElement('input'); pin.type = 'file'; pin.accept = 'image/*'; pin.hidden = true; pin.setAttribute('aria-label', 'Pick photos to match'); document.body.append(pin) }
+  pin.multiple = !cam; if (cam) pin.setAttribute('capture', 'environment'); else pin.removeAttribute('capture') // Take a photo opens the camera (restored Dec 12)
   pin.onchange = () => { const fs = [...pin.files].filter(f => /^image\//.test(f.type || 'image/')); pin.value = ''; if (fs.length) pairPhotos(fs, sec) }; pin.click() }
-async function pairPhotos(fs, def) { const over = fs.length > 20; fs = fs.slice(0, 20); const P = pool(), tok = {}
+async function pairPhotos(fs, def, note = '') { const over = fs.length > 20; fs = fs.slice(0, 20); const P = pool(), tok = {}
   let rows = fs.map((f, i) => ({ f, src: f, pi: i, lb: 'Photo ' + (i + 1), t: '', st: 'read', ks: [], sids: [], sc: [], nm: '' }))
-  const put = () => A?.tok === tok && set({ ...A, rows: [...rows] }); set({ k: 'photos', tok, rows, n: fs.length, done: 0, over, def: def && !def.startsWith('_') ? def : '' })
+  const put = () => A?.tok === tok && set({ ...A, rows: [...rows] }); set({ k: 'photos', tok, rows, n: fs.length, done: 0, over, def: def && !def.startsWith('_') ? def : '', fs, d0: def, note })
   for (const r0 of rows.slice()) { let got = null
-    try { got = await readAI({ images: [r0.f], hint: 'Match photos: one row per product shown, each with its box. No box for a line of text with no picture of the product, such as a receipt line or a written list.' }) } catch (e) { got = null }
+    try { got = await readAI({ images: [r0.f], hint: 'Match photos: one row per product shown, each with its box. No box for a line of text with no picture of the product, such as a receipt line or a written list.' + (note ? ' The person adds: ' + note : '') }) } catch (e) { got = null }
     if (A?.tok !== tok) return
     const its = (Array.isArray(got?.items) ? got.items : []).filter(g => g && typeof g === 'object').slice(0, 30), many = its.length > 1, parts = []
     for (const [j, g] of (its.length ? its : [{}]).entries()) { const b = bx(g.box), z = many || g.bought === true ? null : r0.f
@@ -213,12 +214,14 @@ function Photos({ a }) {
     for (const r of todo) { set({ ...A, busy: `Saving ${++n} of ${todo.length}…` }); const ks = r.ks.map(k => { const x = xOf(k); return { id: x.id, key: x.key, ph: x.ph, got: x.got } })
       if (r.sids.length) mutate(s => { for (const sid of r.sids) { if (!s.people.some(p => p.id === sid)) { bad++; continue } const id = nid('i'); s.items[id] = fixI(id, { name: r.nm, price: r.pr, store: r.so, brand: r.br, color: r.co, for: [sid], mode: 'shared', t: Date.now() + add }); ks.push({ id, key: '_' }); add++ } }, null)
       const nb = ks.filter(k => !k.got), c = r.pr != null ? Math.round(r.pr * 100) : null, sh = i => c == null ? null : (Math.floor(c / nb.length) + (i < c % nb.length ? 1 : 0)) / 100
-      for (const k of ks) { if (r.f && !k.ph) { try { await addPhoto(k.id, r.f); ok++ } catch (e) { bad++ } }
+      for (const k of ks) { if (r.f && !k.ph) { try { await addPhoto(k.id, r.f, true); ok++ } catch (e) { bad++ } }
         if (r.bt && !k.got) { let rc = false; try { await saveRc(k.id, k.key, r.src); rc = true } catch (e) { }
           if (mutate(s => { const it = s.items[k.id]; if (it) it.got[k.key] = { price: sh(nb.indexOf(k)) ?? it.price, store: r.so || it.store, what: '', at: Date.now(), rc } }, null) !== false) bt++ } } }
     wizAdded(add + bt); close(); toast(([ok ? `Saved ${ok} photo${ok === 1 ? '' : 's'}` : '', add ? `added ${add} present${add === 1 ? '' : 's'}` : '', bt ? `marked ${bt} bought` : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) || 'Nothing saved') + (bad ? `. ${bad} didn't save; add ${bad === 1 ? 'it' : 'them'} from the card.` : '.')) }
   const chip = (on, l, f) => <button type="button" aria-pressed={on} onClick={f} className={cn('inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm', on ? 'border-pine bg-pine/10 font-semibold' : 'border-line')}>{on && <Check size={14} />}{l}</button>
   return <div className="flex flex-col gap-3"><p role="status" className="text-sm text-mute">{st}</p>
+    {!a.busy && a.fs && <form className="flex flex-wrap items-end gap-2" onSubmit={ev => { ev.preventDefault(); const t = ev.target.elements.hint.value.trim().slice(0, 200); if (t) pairPhotos(a.fs, a.d0, t) }}>
+      <Field label="Anything Claude should know? (optional)" className="min-w-0 flex-1"><Input name="hint" maxLength={200} defaultValue={a.note} placeholder="e.g. this is a receipt; the left one is Sam's" autoComplete="off" /></Field><Button size="sm" variant="ghost" type="submit">Read again</Button></form>}
     <ul className="flex flex-col gap-2">{rows.map((r, i) => { const xs = r.ks.map(xOf).filter(Boolean), n = xs.length + r.sids.length, nb = xs.filter(x => !x.got).length + r.sids.length
       const [b, d] = r.st === 'read' ? ['Reading…', ''] : r.st === 'skip' ? ['Skipped', "This photo won't be saved."] : !n ? ['Which present is this?', r.nm ? 'Looks like: ' + r.nm + (r.pr != null ? ', $' + r.pr.toFixed(2) : '') + (r.bt ? ', bought' : '') + '.' : "I couldn't read this one."]
         : [xs.map(x => x.sec + ': ' + x.name).concat(r.sids.map(s => 'New for ' + pnm(s) + ': ' + r.nm)).join(' and '), [r.f ? '' : 'No photo will be saved.', r.bt && nb ? 'Will be saved as bought' + (r.pr != null ? ' for $' + r.pr.toFixed(2) : '') + (r.so ? ' at ' + r.so : '') + (nb > 1 ? ', split between the ' + nb : '') + '.' : '', r.bt && nb < n ? 'Already bought, so its purchase stays as it is.' : ''].filter(Boolean).join(' ')]
