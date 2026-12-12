@@ -6,6 +6,7 @@ import { getS, mutate, useApp, fam } from './store'
 import { Carry, solo as onHome } from './Share'
 import { nid, bdOk } from './model'
 import { useAI } from './services'
+import logo from './logo'
 import { openPaste, pickPhotos, PHX } from './Add'
 
 /* Birthday (Jake, Dec 11): month and day, year if known. Gives back MM-DD or YYYY-MM-DD, or '' until month and day are both set. */
@@ -61,7 +62,7 @@ export function Wizard({ w, S }) {
     {!(w.step === 3 && w.added) && <Button variant="ghost" onClick={() => w.step === 3 ? end() : go(w.step + 1)}>Skip</Button>}<Button onClick={next}>{w.step < 3 ? 'Next' : w.added ? 'Finish' : "Finish, I'll add presents later"}</Button></div>
   const ps = photoSub(ai)
   return <section ref={top} className="mx-auto my-4 w-[min(560px,calc(100%-24px))] rounded-2xl border border-line bg-bg p-4">
-    {w.step === 1 && !w.redo && <div className="mb-3"><h2 className="font-display text-2xl font-extrabold text-cran">Checked Twice</h2><p className="text-mute">{fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'}</p></div>}
+    {w.step === 1 && !w.redo && <div className="mb-3 flex items-center gap-3"><img src={logo} alt="" data-logo className="size-24 shrink-0 rounded-3xl bg-[#faf4ec]" /><div><h2 className="font-display text-2xl font-extrabold text-cran">Checked Twice</h2><p className="text-mute">{fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'}</p></div></div>}
     <div className="mb-1 flex gap-1.5" aria-hidden="true">{[1, 2, 3].map(i => <i key={i} className={cn('h-1.5 flex-1 rounded-full', i <= w.step ? 'bg-pine' : 'bg-line')} />)}</div><p className="mb-3 text-sm text-mute">Step {w.step} of 3</p>
     {w.step === 1 && <><h2 className="text-xl font-extrabold">Who are you shopping for?</h2><p className="mb-3">Add each person's name. Age is optional and helps Claude read your lists.</p>{onHome ? <div className="mb-3"><Carry onDone={end} /></div> : loc && <p className="mb-3 rounded-lg border border-gold bg-card p-2 text-sm"><b>You're not signed in, so this list stays on this browser only.</b> If you already started a list, open Checked Twice in the browser you used then. Sign in to Claude to keep one list everywhere.</p>}
       {w.rows.map((r, i) => <div key={i} className="mb-2 flex items-end gap-2">

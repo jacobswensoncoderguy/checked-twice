@@ -5,6 +5,7 @@ import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly
 import { BackNote, Later } from './Move'
 import { Button, Dialog, Field, Input, cn } from './components/ui'
 import { Ask } from './ask'
+import logo from './logo'
 import { Section, Tip, Opener } from './List'
 import { AddDlg, openAdd } from './Add'
 import { SearchBar, Tabs, ReviewBox } from './Nav'
@@ -67,7 +68,7 @@ export default function App() {
       <div className={W}>
         {ready && !wz && <ViewBar />}
         <div className="hd flex flex-wrap items-center gap-2">
-          <h1 className="text-[28px] font-extrabold">{fam ? "Boys' gift checklist" : 'Checked Twice'}</h1>
+          <img src={logo} alt="" data-logo className="size-[46px] shrink-0 rounded-xl bg-[#faf4ec]" /><h1 className="text-[28px] font-extrabold">{fam ? "Boys' gift checklist" : 'Checked Twice'}</h1>
           {CT && ready && CT.listName?.() && <button type="button" data-ct="lists" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/15 px-3 text-sm font-semibold"><ListIcon size={16} />{CT.listName()}<ChevronDown size={14} /></button>}
           <span className="ml-auto" /><button type="button" data-share className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold"><Link2 size={17} />Share</button>
           <Tip label="How this page works" className="text-white hover:bg-white/15"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li>{!CT && <li><button type="button" className="font-semibold text-pine underline" onClick={() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.ctTour?.now() }}>Take the tour</button>: a quick walk through the main buttons.</li>}</ul></Tip>

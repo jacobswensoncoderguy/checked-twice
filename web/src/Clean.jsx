@@ -72,14 +72,14 @@ export function Board({ xs, filt, setFilt, mt, vm, setVm, you, onYou }) {
   const P = useView(), c = useC(), fil = xs.some(x => x.sid === c.fil) ? c.fil : ''
   const secs = []; for (const x of xs) { let o = secs.find(s => s.id === x.sid); if (!o) secs.push(o = { id: x.sid, n: x.sec, pp: x.pp, g: 0, t: 0 }); if (x.got) { o.g++; o.t++ } else if (!x.wish && x.buy) o.t++ }
   const sh = xs.filter(x => !fil || x.sid === fil), tb = sh.filter(x => !x.got), got = sh.filter(x => x.got), og = on(P, 'got'), rows = P.lay === 'rows'
-  const per = !fil && secs.length > 1, ps = secs.filter(s => tb.some(x => x.sid === s.id) || (og && got.some(x => x.sid === s.id))), anyOpen = ps.some(s => isOp(P, 'p:' + s.id))
+  const per = !fil && secs.length > 1, ps = secs.filter(s => tb.some(x => x.sid === s.id)), anyOpen = ps.some(s => isOp(P, 'p:' + s.id))
   ALL = tb.concat(og ? got : []); EVERY = every(xs)
   const grid = a => a.length ? <div className={cn('cgrid cmain', rows && 'crs', tb.length > 6 ? 'g8' : 'g6')}>{a.map(x => <Tile key={x.k} x={x} rows={rows} fil={fil} />)}</div> : null
-  const wrp = a => og && a.length ? <div className="cwr"><p className="cwl">Wrapped <span className="cbn">{a.length}</span></p><div className={cn('cgrid', rows && 'crs')}>{a.map(x => <Tile key={x.k} x={x} rows={rows} fil={fil} />)}</div></div> : null
+  const wrp = (a, s) => a.length ? <div key={s?.id} className={cn('cwr', s?.pp)}>{s && <p className="cwl">{s.n} <span className="cbn">{a.length}</span></p>}<div className={cn('cgrid', rows && 'crs')}>{a.map(x => <Tile key={x.k} x={x} rows={rows} fil={fil} />)}</div></div> : null
   const ga = xs.filter(x => x.got), g = ga.length, n = secs.reduce((a, s) => a + s.t, 0), sp = ga.reduce((a, x) => a + (num(x.price) || 0), 0)
   const line = (n ? `${g} of ${n} wrapped` : '') + (mt && on(P, 'price') && g ? `${n ? ' · ' : ''}$${Math.round(sp).toLocaleString('en-US')} spent` : '')
   const fl = filt ? (filt === 'star' ? 'Favorites' : TAGS.find(t => t[0] === filt)?.[1]) : ''
-  const tbo = isOp(P, 'tb')
+  const tbo = isOp(P, 'tb'), wro = isOp(P, 'wr')
   return <div className="cbd mx-auto w-[min(760px,calc(100%-24px))]">
     {(line || mt) && <button type="button" className="cml" disabled={!mt} aria-expanded={mt ? vm : undefined} onClick={() => { setVm(!vm); if (!vm) scrollTo({ top: 0, behavior: 'smooth' }) }}>{line || 'Totals'}{mt && <ChevronRight />}</button>}
     <div className="cppl" role="group" aria-label="Show presents for">
@@ -87,12 +87,16 @@ export function Board({ xs, filt, setFilt, mt, vm, setVm, you, onYou }) {
       {secs.map(s => <button key={s.id} type="button" className={s.pp} aria-pressed={fil === s.id} aria-label={`${s.n}, ${s.g} of ${s.t} wrapped`} onClick={() => set({ fil: s.id })}><span className="cring" style={{ '--pct': ring(s.g, s.t) + '%' }}><b aria-hidden="true">{ini(s.n, 1)}</b></span><span aria-hidden="true">{s.n}</span></button>)}
       {you && <button type="button" className="cyou" onClick={onYou}><span className="cring"><b aria-hidden="true">+</b></span><span>You</span></button>}</div>
     {fl && <p className="cline"><span>Showing only {fl}.</span><button type="button" onClick={() => setFilt('')}>Show all</button></p>}
-    {tb.length || (og && got.length) ? <div className="csec cst"><button type="button" className="cbh" aria-expanded={tbo} onClick={() => setOp('tb', !tbo)}><span>{tb.length ? 'Still to get' : 'Wrapped'} <span className="cbn">{(tb.length ? tb : got).length}</span></span><ChevronRight />{!tbo && <Strip a={tb.length ? tb : got} />}</button>
+    {/* Still to get, then Wrapped as its own section (Jake, Dec 9: bought presents never hidden, every section starts closed with its count and chips;
+        Dec 11: wrapped presents sit with their own person, in that person's paper). Dec 12: Wrapped had moved inside Still to get, so it showed only after opening that. */}
+    {tb.length > 0 && <div className="csec cst"><button type="button" className="cbh" aria-expanded={tbo} onClick={() => setOp('tb', !tbo)}><span>Still to get <span className="cbn">{tb.length}</span></span><ChevronRight />{!tbo && <Strip a={tb} />}</button>
       {tbo && (per ? <><div className="cstc"><button type="button" onClick={() => setView(p => { const op = { ...p.op }; for (const s of ps) if (anyOpen) delete op['p:' + s.id]; else op['p:' + s.id] = 1; return { op } })}>{anyOpen ? 'Collapse all' : 'Expand all'}</button></div>
         {ps.map(s => { const its = tb.filter(x => x.sid === s.id), op = isOp(P, 'p:' + s.id), cg = got.filter(x => x.sid === s.id)
           return <section key={s.id} className={cn('cps', s.pp)}><button type="button" className="cpsh" aria-expanded={op} onClick={() => setOp('p:' + s.id, !op)}><span className="cring" style={{ '--pct': ring(s.g, s.t) + '%' }}><b aria-hidden="true">{ini(s.n, 1)}</b></span><span className="cpn">{s.n}<small>{its.length} to get · {cg.length} wrapped</small></span><ChevronRight /></button>
-            {op ? <>{grid(its)}{wrp(cg)}</> : <Strip a={its.concat(og ? cg : [])} div />}</section> })}</> : <>{grid(tb)}{wrp(got)}</>)}</div>
-      : <p className="cempty">{got.length ? 'Everything here is wrapped.' : xs.length ? 'No presents here yet.' : 'No presents yet. Tap + to add one.'}</p>}
+            {op ? grid(its) : <Strip a={its} div />}</section> })}</> : grid(tb))}</div>}
+    {og && got.length > 0 && <div className="csec cwrs"><button type="button" className="cbh" aria-expanded={wro} onClick={() => setOp('wr', !wro)}><span>Wrapped <span className="cbn">{got.length}</span></span><ChevronRight />{!wro && <Strip a={got} />}</button>
+      {wro && (per ? secs.map(s => wrp(got.filter(x => x.sid === s.id), s)) : wrp(got))}</div>}
+    {!tb.length && !(og && got.length) && <p className="cempty">{got.length ? 'Everything here is wrapped.' : xs.length ? 'No presents here yet.' : 'No presents yet. Tap + to add one.'}</p>}
     {got.length > 0 && !og && <p className="cline">{got.length} wrapped, hidden. Turn on Bought presents in What shows to see them.</p>}
   </div>
 }
@@ -100,7 +104,7 @@ export function Board({ xs, filt, setFilt, mt, vm, setVm, you, onYou }) {
 /* Jump to a present's card (search, Every present): show its person, open its sections, scroll, glow. */
 export function cleanJump(k, glow) {
   const x = EVERY.find(y => y.k === k); if (!x) return false
-  if (C.fil && x.sid !== C.fil) set({ fil: '' }); const P = getView(); for (const i of ['tb', 'p:' + x.sid]) if (!isOp(P, i)) setOp(i, 1)
+  if (C.fil && x.sid !== C.fil) set({ fil: '' }); const P = getView(); for (const i of x.got ? ['wr'] : ['tb', 'p:' + x.sid]) if (!isOp(P, i)) setOp(i, 1)
   setTimeout(() => { const t = document.getElementById('ck-' + k); if (!t) return; t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.querySelector('.cname')?.focus({ preventScroll: true })
     if (glow) { set({ glow: k }); setTimeout(() => C.glow === k && set({ glow: '' }), 1800) } }, 80)
   return true
