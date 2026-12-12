@@ -81,7 +81,7 @@ async function run(){
  const unsure=x.confidence==='low',side=unsure?[]:offers.slice(0,3),rest=unsure?offers:offers.slice(3);
  const lk='ctlow|'+title.toLowerCase();let low=null;try{low=JSON.parse(localStorage.getItem(lk)||'null')}catch(e){}
  if(!low||typeof low.price!=='number'||!https(low.url))low=null;
- const c0=unsure?null:offers.find(o=>o.in_stock!==false&&!o.unchecked);if(c0&&(!low||c0.price<low.price)){low={price:c0.price,store:String(c0.store||'Store').slice(0,60),url:c0.url,seller:String(c0.seller||'').slice(0,60),legit:c0.legit,at:Date.now()};try{localStorage.setItem(lk,JSON.stringify(low))}catch(e){}}
+ const c0=unsure?null:(offers.find(o=>o.in_stock!==false&&!o.unchecked)||offers.find(o=>o.in_stock!==false));if(c0&&(!low||c0.price<low.price)){low={price:c0.price,store:String(c0.store||'Store').slice(0,60),url:c0.url,seller:String(c0.seller||'').slice(0,60),legit:c0.legit,at:Date.now()};try{localStorage.setItem(lk,JSON.stringify(low))}catch(e){}}
  const lowGone=low&&!(offers[0]&&offers[0].price<=low.price),lowDay=low&&low.at?new Date(low.at).toLocaleDateString([],{month:'short',day:'numeric'}):'';
  const when=typeof x.checked_at==='number'?new Date(x.checked_at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
  const label=String(x.label||'').slice(0,140);

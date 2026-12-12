@@ -85,4 +85,12 @@ ok('run 3: a page the check could not open sorts after checked ones, sold out st
   const r = M.onePerStore([o('ebay', 8.99, { unchecked: true }), o('etsy', 13.6), o('als', 5, { in_stock: false })], 6).map((x) => x.store);
   assert.deepEqual(r, ['etsy', 'ebay', 'als']) })
 ok('run 3: a model number only in the name still rules out a sibling', () => { assert.ok(M.otherModel('Carhartt K122 zip-front hooded sweatshirt black', 'Carhartt mid-weight hooded sweatshirt https://www.tractorsupply.com/tsc/product/carhartt-mens-mid-weight-hooded-sweatshirt-k121')); assert.ok(!M.otherModel('Carhartt K122 zip-front hooded sweatshirt black', 'Carhartt K122 Midweight')) })
+ok('reviewer r38: a plain product page counts, known category patterns do not', () => { assert.ok(M.productPage('https://store.example.com/backpack')); assert.ok(M.productPage('https://store.example.com/mens/hoodie-k121'))
+  assert.ok(!M.productPage('https://dungarees.com/carhartt/mens/sweatshirts')); assert.ok(!M.productPage('https://www.target.com/')) })
+ok('reviewer r38: a shopping result with its own store link uses it', () => { const c = M.candidates([{ title: 'Tote', source: 'Shop A', link: 'https://www.google.com/search?ibp=oshop&q=tote', offersLink: 'https://shopa.example.com/products/tote', price: '$20' }], [], [])
+  assert.equal(c[0].link, 'https://shopa.example.com/products/tote') })
+let paid = 0; const F0 = globalThis.fetch; globalThis.fetch = async (u, o) => { if (/serper\.dev\/search/.test(u)) paid++; return F0(u, o) }
+await M.checkOffers(Array.from({ length: 8 }, (_, i) => ({ ...base, store: 'Shop' + i, price: 20, url: 'https://www.google.com/search?ibp=oshop&q=t' + i, legit: 'unknown', title: 'Tote ' + i })), 'k', 'Canvas tote')
+globalThis.fetch = F0
+ok('reviewer r38: at most 6 paid searches to find store pages in one check', () => assert.ok(paid <= 6 && paid > 0, String(paid)))
 console.log(pass + ' passed')

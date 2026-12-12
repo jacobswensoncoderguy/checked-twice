@@ -158,13 +158,15 @@ export async function bestPrice(id, fresh) {
     const r = await AI.price(facts(it), fresh); priceNote(r); const L = str(r?.label, 140).trim()
     const b = fixBp({ q: L || [it.brand, it.name].filter(Boolean).join(' '), label: L, model: str(r?.model, 60).trim(), site: '', conf: r?.confidence, note: str(r?.note, 240).trim().replace(/\$\s?\d[\d,.]*/g, '').trim(), at: typeof r?.checked_at === 'number' && r.checked_at > 0 ? r.checked_at : Date.now(), offers: (Array.isArray(r?.offers) ? r.offers : []).map(o => ({ ...o, stock: o?.in_stock, likely: o?.match === 'likely' })) })
     BPQ.delete(id); bump(); if (!b) return toast("Couldn't find prices for that item. Add a brand or model under Details and try again.")
-    mutate(s => { const x = s.items[id]; if (!x) return; const was = x.bp?.low || null, now = b.conf === 'low' ? null : (b.offers || []).filter(o => o.stock !== false && !o.unchecked).reduce((m, o) => !m || o.price < m.price ? o : m, null)
+    mutate(s => { const x = s.items[id]; if (!x) return; const was = x.bp?.low || null, now = b.conf === 'low' ? null : lowOf(b.offers || [])
       b.low = now && (!was || now.price < was.price) ? { ...now, at: b.at } : was; x.bp = b }, null, false)
   } catch (e) { BPQ.delete(id); toast(aiErr(offIf(e), 1) || "Couldn't find that item just now. Try again."); bump() }
 }
 /* the store prices to show, cheapest first: what the check found, plus a price you added yourself.
    Run 3: sold-out listings and pages the check couldn't open came out cheapest, so they go after the rest. */
 const rank = o => o.stock === false ? 2 : o.unchecked ? 1 : 0
+// Lowest found: the cheapest checked price; when no page could be checked, the cheapest that isn't sold out (reviewer r38).
+const lowOf = l => { const ok = l.filter(o => o.stock !== false), c = ok.filter(o => !o.unchecked); return (c.length ? c : ok).reduce((m, o) => !m || o.price < m.price ? o : m, null) }
 export function offers(it) {
   const b = it.bp, c = clOf(it.id), o = [...(b?.offers || []).map((x, i) => ({ ...x, i: String(i) })), ...(it.found ? [{ ...it.found, i: 'f' }] : []), ...(c && c.price > 0 && https(c.url) ? [{ store: String(c.store || ''), price: c.price, url: c.url, i: 'c' }] : [])].sort((x, y) => rank(x) - rank(y) || x.price - y.price)
   return { o, unsure: !!(b?.offers && b.conf === 'low' && !it.found) }
