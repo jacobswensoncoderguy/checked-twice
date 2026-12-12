@@ -156,9 +156,10 @@ export async function bestPrice(id, fresh) {
   const it = getS().items[id]; if (!it || !AI?.price || OFF || BPQ.has(id)) return; BPQ.add(id); bump()
   try {
     const r = await AI.price(facts(it), fresh); priceNote(r); const L = str(r?.label, 140).trim()
-    const b = fixBp({ q: L || [it.brand, it.name].filter(Boolean).join(' '), label: L, model: str(r?.model, 60).trim(), site: '', conf: r?.confidence, note: str(r?.note, 240).trim().replace(/\$\s?\d[\d,.]*/g, '').trim(), at: typeof r?.checked_at === 'number' && r.checked_at > 0 ? r.checked_at : Date.now(), offers: (Array.isArray(r?.offers) ? r.offers : []).map(o => ({ ...o, stock: o?.in_stock })) })
+    const b = fixBp({ q: L || [it.brand, it.name].filter(Boolean).join(' '), label: L, model: str(r?.model, 60).trim(), site: '', conf: r?.confidence, note: str(r?.note, 240).trim().replace(/\$\s?\d[\d,.]*/g, '').trim(), at: typeof r?.checked_at === 'number' && r.checked_at > 0 ? r.checked_at : Date.now(), offers: (Array.isArray(r?.offers) ? r.offers : []).map(o => ({ ...o, stock: o?.in_stock, likely: o?.match === 'likely' })) })
     BPQ.delete(id); bump(); if (!b) return toast("Couldn't find prices for that item. Add a brand or model under Details and try again.")
-    mutate(s => { if (s.items[id]) s.items[id].bp = b }, null, false)
+    mutate(s => { const x = s.items[id]; if (!x) return; const was = x.bp?.low || null, now = b.conf === 'low' ? null : (b.offers || []).reduce((m, o) => !m || o.price < m.price ? o : m, null)
+      b.low = now && (!was || now.price < was.price) ? { ...now, at: b.at } : was; x.bp = b }, null, false)
   } catch (e) { BPQ.delete(id); toast(aiErr(offIf(e), 1) || "Couldn't find that item just now. Try again."); bump() }
 }
 /* the store prices to show, cheapest first: what the check found, plus a price you added yourself */

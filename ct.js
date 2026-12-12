@@ -671,39 +671,17 @@ const shopBest=(m,p)=>!!m.web&&m.loc.price<m.web.price&&(typeof p!=='number'||!(
 window.shopOffer=id=>{const d=shopLoc(),m=d&&d.items[id];return m?m.loc:null};
 window.shopMark=(id,p)=>{const d=shopLoc(),m=d&&d.items[id];if(!m)return'';const bt=shopBest(m,p);
  return `<div class="shm${bt?' best':''}"><span class="shmt">${bt?'Best: ':''}<b>${usd(m.loc.price)}</b> at ${slk(m.loc,esc(m.loc.store))}, in store near you${bt?`, saves ${usd((p>0?p:m.web.price)-m.loc.price)}`:''}</span><button type="button" class="ibh" data-act="buyat" data-i="loc">I bought it here</button></div>`};
-/* Serper search credits: $50 for 50,000 after the free 2,500 (serper.dev, as read Dec 9 2026). */
-const SERPER=0.001;
-async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shopRows?window.shopRows():[],list=todo.slice(0,25);
- if(!list.length){sheet('<h2 id="cthT">Nothing left to buy</h2><p>Every present on this list is bought or removed.</p>');return}
- SJ={area,done:0,n:list.length,now:'',hid:false};SRES='';shopWheel(true);
- let cost=0,i=0,fail=0,where={loc:'',zip:''};
- try{const j=await callAI({mode:'where',area});where=j||where;cost+=SERPER}catch(e){}
- const one=async r=>{SJ.now=r.name;shopTick();
-  try{const j=await callAI({mode:'shop',area,loc:where.loc,zip:where.zip,facts:{name:r.name,brand:r.brand,color:r.color,size:r.size,store:r.store,link:r.link,notes:r.notes}});r.offers=j.offers||[];cost+=(j.cost||0)+(j.serper||0)*SERPER}
-  catch(e){r.offers=null;fail++;if(e.code==='busy_today'||e.code==='not_granted'||e.code==='session_expired')i=list.length}
-  SJ.done++;shopTick()};
- await Promise.all([0,1,2,3].map(async()=>{while(i<list.length)await one(list[i++])}));
- SJ.now='';shopTick();
- for(const r of list){const o=r.offers||[];r.loc=o.filter(x=>x.in_store).sort((a,b)=>a.price-b.price)[0];r.web=o.filter(x=>!x.in_store).sort((a,b)=>a.price-b.price)[0]}
- const cnt={};for(const r of list)if(r.loc)cnt[r.loc.store]=(cnt[r.loc.store]||0)+1;
- const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,6);let near=[];
- if(top.length)try{const j=await callAI({mode:'stores',area,stores:top});near=j.stores||[];cost+=(j.serper||0)*SERPER}catch(e){}
+/* The search and its results are shared with shop.html (shopview.js), so the site and the two lists show the same thing. */
+const SMSG={busy_today:'Today\'s store searches are used up. Try again tomorrow.',not_granted:'Store searches aren\'t switched on for this list yet.',session_expired:'Sign in again to search stores.'};
+async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shopRows?window.shopRows():[];
+ if(!todo.length){sheet('<h2 id="cthT">Nothing left to buy</h2><p>Every present on this list is bought or removed.</p>');return}
+ SJ={area,done:0,n:Math.min(25,todo.length),now:'',hid:false};SRES='';shopWheel(true);
+ const S=await CTShop.run(area,todo,callAI,x=>{SJ.done=x.done;SJ.now=x.now;shopTick()});
  /* Reviewer (Dec 11): Best only when it beats both the lowest online price and the price saved on the present. */
- const items={};for(const r of list)if(r.loc&&r.id)items[r.id]={loc:r.loc,web:r.web||null};
+ const items={};for(const r of S.list)if(r.loc&&r.id)items[r.id]={loc:r.loc,web:r.web||null};
  ls('ct.shopLoc',JSON.stringify({area,at:Date.now(),items}));dispatchEvent(new Event('ct-shop'));
- const by={};for(const r of list)for(const w of r.who)(by[w]=by[w]||[]).push(r);
- const line=r=>{const l=r.loc,w=r.web,b=[];
-  if(l)b.push('In store: '+slk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
-  if(w)b.push('Online: '+slk(w,`${esc(w.store)} ${usd(w.price)}`));
-  if(l&&w&&Math.abs(l.price-w.price)>=0.01)b.push(l.price<w.price?`Store is ${usd(w.price-l.price)} less than online`:`Online is ${usd(l.price-w.price)} less than the store`);
-  if(!b.length)b.push(r.offers?'No store or online price found'+(r.price!=null&&r.store?`. Your saved price: ${esc(r.store)} ${usd(r.price)}`:''):'Search failed');
-  return `<li style="margin:6px 0">${r.star?'<span aria-label="Favorite">&#9734;</span> ':''}${esc(r.name)}<br><span class="m">${b.join(' · ')}</span></li>`};
- const per=Object.keys(by).map(n=>{const rs=by[n].sort((a,b)=>(a.loc?0:1)-(b.loc?0:1)||a.r-b.r||(a.loc?a.loc.price:1e9)-(b.loc?b.loc.price:1e9));
-  return `<h3>${esc(n)}</h3><ul style="padding-left:18px;margin:0">${rs.map(line).join('')}</ul>`}).join('');
- const st=top.map(c=>{const m=near.find(x=>x.store===c&&x.name);return `<li style="margin:4px 0"><b>${esc(c)}</b>: ${cnt[c]} present${cnt[c]===1?'':'s'}${m?`<br><span class="m">${esc(m.name)}, ${esc(m.address)}</span>`:''}</li>`}).join('');
  const nl=Object.keys(items).length;
- const html=`<h2 id="cthT">Shopping near ${esc(area)}</h2><p>${nl===1?'1 present has a store price near you. It\'s marked on your list.':nl?`${nl} presents have a store price near you. They\'re marked on your list.`:''}</p>${st?`<h3>Stores to hit</h3><ul style="padding-left:18px;margin:0">${st}</ul>`:`<p>No store near ${esc(area)} shows these presents in stock. Online prices are below.</p>`}${per}
-  <p class="m" style="margin-top:14px">${todo.length>list.length?`Searched the first ${list.length} of ${todo.length} presents, favorites first. `:''}${fail?fail+' search'+(fail===1?'':'es')+' failed. ':''}This search cost ${'$'+cost.toFixed(4)}, AI and searches together.</p>
+ const html=`<div class="rs"><h2 id="cthT">Shopping near ${esc(area)}</h2>${nl?`<p>${nl===1?'1 present has a store price near you. It\'s marked on your list.':`${nl} presents have a store price near you. They\'re marked on your list.`}</p>`:''}${CTShop.html(S,SMSG,todo.length)}</div>
   <button type="button" class="btn ghost" data-ct="shop">Search another area</button>`;
  SJ=null;const w=$('#shopW');if(w)w.hidden=true;
  const c=$('#cth');if(c&&!c.hidden){SRES=html;shopLbl('Shopping results are ready')}else{shopLbl();sheet(html)}}

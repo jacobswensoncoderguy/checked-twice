@@ -145,19 +145,28 @@ const PhotoCtl = ({ it }) => !canPhoto(it.id) ? null : <div className="my-1 flex
    On the site Find best price checks stores live; in the Claude apps it opens the site's price page with this present's details. */
 const Ibh = ({ i, onBuy }) => <button type="button" onClick={() => onBuy(i)} className="min-h-8 rounded-full border border-pine px-2.5 text-xs font-bold text-pine">I bought it here</button>
 const OffLink = ({ o }) => https(o.url) ? <a href={o.url} target="_blank" rel="noopener" className="font-semibold text-pine underline">{o.store || 'Store'}</a> : <span>{o.store || 'Store'}</span>
+/* Who sells it (Jake, Dec 5: flag marketplace sellers), whether the color was shown, and stock. */
+const OffTags = ({ o }) => <>{o.legit === 'marketplace' && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">{o.seller && o.seller !== o.store ? 'Sold by ' + o.seller : 'Marketplace seller'}</span>}
+  {o.likely && <span className="rounded-full bg-line px-2 text-xs font-semibold">Color not shown</span>}{o.stock === false && <span className="rounded-full bg-bad/15 px-2 text-xs font-semibold text-bad">Out of stock</span>}</>
+const day = t => t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''
 function PriceLine({ it, onBuy }) {
   const ai = useAI(), site = !!window.CT, busy = busyPrice(it.id), b = it.bp, c = fam ? clOf(it.id) : null
   const loc = site && window.shopMark ? window.shopMark(it.id, it.price) : ''
-  const { o, unsure } = offers(it), top = !unsure && !loc && o[0], beat = top && (it.price == null || top.price < it.price), rest = top ? o.slice(1) : o
+  /* Dec 12 rebuild: the three cheapest prices side by side, each with its store's link; the rest folded away.
+     The cheapest price ever found stays on top with its date, even after Check again finds only dearer ones. */
+  const { o, unsure } = offers(it), side = unsure ? [] : o.slice(0, 3), rest = unsure ? o : o.slice(3), low = b?.low, lowGone = low && !(o[0] && o[0].price <= low.price)
+  const beat = o[0] && (it.price == null || o[0].price < it.price)
   const go = site ? (ai.live && ai.on ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => bestPrice(it.id, !!b?.offers)}>{busy ? 'Checking prices…' : 'Find best price'}</Button> : null)
     : <a href={priceLink(it)} target="_blank" rel="noopener" className="inline-flex min-h-9 items-center rounded-lg border border-line px-3 text-sm font-semibold text-pine">Find best price</a>
   return <div className="mt-1 flex flex-col gap-1 text-sm">
-    {loc ? <div onClick={e => e.target.closest('[data-act=buyat]') && onBuy('loc')} dangerouslySetInnerHTML={{ __html: loc }} />
-      : top ? <div className="flex flex-wrap items-center gap-2"><span>{beat && 'Best: '}<b>{money(top.price)}</b> at <OffLink o={top} /></span><Ibh i={top.i} onBuy={onBuy} /></div>
+    {loc && <div onClick={e => e.target.closest('[data-act=buyat]') && onBuy('loc')} dangerouslySetInnerHTML={{ __html: loc }} />}
+    {lowGone && <div className="flex flex-wrap items-center gap-2"><span>Lowest found{low.at ? ' ' + day(low.at) : ''}: <b>{money(low.price)}</b> at <OffLink o={low} /></span><OffTags o={low} />{lowGone && <span className="text-xs text-mute">not in the latest check</span>}</div>}
+    {side.length > 0 ? <ul className="grid gap-1.5 sm:grid-cols-3">{side.map((x, n) => <li key={x.i} className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-2 py-1.5">
+      <span>{n === 0 && beat && !loc && 'Best: '}<b>{money(x.price)}</b> at <OffLink o={x} /></span><OffTags o={x} /><Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>
       : unsure ? <div className="text-mute">No sure match yet</div> : b && !b.offers ? <div>Exact item: {b.label || b.q}{b.model && <span className="text-mute"> (model {b.model})</span>}</div> : null}
     {b && !b.offers && <Opener k={'bpe|' + it.id} label="Earlier store search">{() => <div className="flex flex-wrap gap-x-3 gap-y-1">{shopLinks(b).map(([t, u]) => <a key={t} href={u} target="_blank" rel="noopener" className="font-semibold text-pine underline">{t}</a>)}{b.note && <p className="w-full text-mute">{b.note}</p>}</div>}</Opener>}
     {rest.length > 0 && <Opener k={'bp|' + it.id} label={`${unsure ? 'Possible matches' : 'Other prices'} (${rest.length})`}>{() => <ul className="flex flex-col gap-1.5">{rest.map(x => <li key={x.i} className="flex flex-wrap items-center gap-2"><b>{money(x.price)}</b><OffLink o={x} />
-      {x.stock === false ? <span className="rounded-full bg-bad/15 px-2 text-xs font-semibold text-bad">Out of stock</span> : x.legit === 'marketplace' ? <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Marketplace</span> : null}<Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>}</Opener>}
+      <OffTags o={x} /><Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>}</Opener>}
     {c && c.note && <p className="text-mute"><span className="mr-1 rounded-full bg-pine/10 px-2 text-xs font-semibold text-pine">Claude checked{c.checked ? ' ' + c.checked : ''}</span>{c.note}</p>}
     <div className="flex flex-wrap items-center gap-3">{go}{fam && <AskBtn it={it} />}<AddPrice it={it} photo={ai.photo} /></div>
   </div>
