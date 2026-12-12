@@ -200,14 +200,16 @@ async function pairPhotos(fs, def) { const over = fs.length > 20; fs = fs.slice(
       if (b && b.c >= .6 && b.s >= 1 && (!c || b.s >= 1.5 * c.s) && (tw.length === 1 || !r.bt)) r.ks = tw.map(o => o.k); r.st = 'ok' }
     put() } }
 function Photos({ a }) {
-  const P = pool(), people = peopleTo(), [pick, setPick] = useState(null), rows = a.rows, n2 = r => r.ks.length + r.sids.length
+  const P = pool(), people = peopleTo(), [pick, setPick] = useState(null), [need, setNeed] = useState(false), rows = a.rows, n2 = r => r.ks.length + r.sids.length
   const rd = rows.filter(r => r.st === 'read').length, go = rows.filter(r => r.st === 'ok' && n2(r)).length, un = rows.filter(r => r.st === 'ok' && !n2(r)).length
   const xOf = k => P.find(x => x.k === k), pnm = s => people.find(p => p.id === s)?.name || '', upd = (i, p) => set({ ...A, rows: rows.map((r, j) => j === i ? Object.assign(r, p) : r) })
   const st = rd ? `Reading photo ${Math.min(a.done + 1, a.n)} of ${a.n}…` : a.busy || `${go} ready to save${un ? `, ${un} need${un === 1 ? 's' : ''} you` : ''}.` + (a.over ? ' I took the first 20 photos.' : '')
   const choose = i => { const o = rows[i], cs = avail(rows, o, P), sib = rows.find(y => y !== o && y.pi === o.pi && y.st === 'ok' && n2(y)), ss = sib && (sib.sids[0] || xOf(sib.ks[0])?.sid)
     const ds = o.sids.length || o.ks.length ? '' : (people.find(p => p.id === a.def) || people.find(p => p.id === ss) || (people.length === 1 ? people[0] : null))?.id || ''
     setPick({ i, ks: new Set(o.ks), sids: new Set(o.sids), nm: o.nm, who: o.sc.some(s => cs.some(x => x.k === s.k)) || o.ks.length ? 'best' : (cs.find(x => x.sid === ds) || cs[0])?.sid || 'best' }) }
-  const save = async () => { const todo = rows.filter(r => r.st === 'ok' && n2(r)); let ok = 0, add = 0, bad = 0, bt = 0, n = 0; setPick(null)
+  /* a photo with no present and no person is never dropped: Save opens its picker instead and saves nothing (Dec 12, reviewer L15) */
+  const save = async () => { const u = rows.findIndex(r => r.st === 'ok' && !n2(r)); if (u >= 0) { setNeed(true); return choose(u) }
+    const todo = rows.filter(r => r.st === 'ok' && n2(r)); let ok = 0, add = 0, bad = 0, bt = 0, n = 0; setPick(null)
     for (const r of todo) { set({ ...A, busy: `Saving ${++n} of ${todo.length}…` }); const ks = r.ks.map(k => { const x = xOf(k); return { id: x.id, key: x.key, ph: x.ph, got: x.got } })
       if (r.sids.length) mutate(s => { for (const sid of r.sids) { if (!s.people.some(p => p.id === sid)) { bad++; continue } const id = nid('i'); s.items[id] = fixI(id, { name: r.nm, price: r.pr, store: r.so, brand: r.br, color: r.co, for: [sid], mode: 'shared', t: Date.now() + add }); ks.push({ id, key: '_' }); add++ } }, null)
       const nb = ks.filter(k => !k.got), c = r.pr != null ? Math.round(r.pr * 100) : null, sh = i => c == null ? null : (Math.floor(c / nb.length) + (i < c % nb.length ? 1 : 0)) / 100
@@ -236,7 +238,8 @@ function Photos({ a }) {
             {p.sids.size > 0 && <label className="flex flex-col gap-1 text-sm font-semibold">What is it?<Input maxLength={120} value={p.nm} onChange={e => setPick({ ...p, nm: e.target.value })} /></label>}
             <div className="flex gap-2"><Button size="sm" onClick={() => { const nm = p.nm.trim(); if (p.sids.size && !nm) return; upd(i, { ks: [...p.ks], sids: [...p.sids], nm: nm ? nm.slice(0, 120) : r.nm }); setPick(null) }}>Done</Button><Button size="sm" variant="ghost" onClick={() => setPick(null)}>Cancel</Button></div></div>}
         </div></li> })}</ul>
-    {!a.busy && <Button disabled={!!rd || !go} onClick={save}>Save</Button>}</div>
+    {need && un > 0 && !a.busy && <p role="alert" className="text-sm">Nothing is saved yet. Each photo marked "Which present is this?" needs a present or a person ({un} left). Tap Choose, or Skip it.</p>}
+    {!a.busy && <Button disabled={!!rd || !(go + un)} onClick={save}>Save</Button>}</div>
 }
 
 export function AddDlg() {

@@ -18,7 +18,7 @@ const native = async () => { try { await navigator.share({ title: C.title, text:
 
 /* Gift List and Boys' list: carry a signed-out list from Safari or Chrome to the Home Screen app, which has its own storage (Jake, Dec 11) */
 export function Carry({ onDone }) {
-  const { mode, why, S } = useApp(), [show, setShow] = useState(''), [txt, setTxt] = useState('')
+  const { mode, why, S } = useApp(), [show, setShow] = useState(''), [txt, setTxt] = useState(''), [no, setNo] = useState(false)
   if (SITE) return null
   if (!solo) {
     if (mode !== 'local' || why === 'chosen' || !S.people.length) return null
@@ -27,11 +27,13 @@ export function Carry({ onDone }) {
       <div className="mt-2"><Button size="sm" onClick={copy}>Copy my list</Button></div>
       {show && <><p className="mt-2">Copying is blocked here. Press and hold the box, tap Select All, then Copy.</p><textarea readOnly value={show} onFocus={e => e.target.select()} className="mt-1 h-20 w-full rounded border border-line p-1 text-xs" /></>}</div>
   }
-  const add = async t => { const r = takeCode(t); if (r == null) return toast("That isn't a copied list. In Safari or Chrome, open this list, tap Share, then Copy my list.", false, true); setTxt(''); onDone?.(); toast(r === 'nothing new' ? 'Everything in that list is already here.' : 'Added ' + r + ' from your browser.') }
-  const paste = async () => { try { const t = await navigator.clipboard.readText(); if (t) return add(t) } catch (e) { } toast('Press and hold the box below, tap Paste, then tap Add my list.') }
+  const add = async t => { const r = takeCode(t); if (r == null) return toast("That isn't a copied list. In Safari or Chrome, open this list, tap Share, then Copy my list.", false, true); setTxt(''); setNo(false); onDone?.(); toast(r === 'nothing new' ? 'Everything in that list is already here.' : 'Added ' + r + ' from your browser.') }
+  /* iPhone may refuse or hand back nothing; then say so right here and point to the box beside the button (Jake, Dec 12) */
+  const paste = async () => { setNo(false); try { const t = await navigator.clipboard.readText(); if (t?.trim()) return add(t) } catch (e) { } setNo(true) }
   return <div className="mt-2 rounded-lg border border-gold p-2 text-sm"><b>Started your list in Safari or Chrome?</b> Open it there, tap <b>Share</b>, then <b>Copy my list</b>. Come back here and tap <b>Paste my list</b>. People, presents and prices come over; photos stay in the browser.
-    <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" onClick={paste}>Paste my list</Button></div>
-    <textarea value={txt} onChange={e => setTxt(e.target.value)} placeholder="Or paste it here" aria-label="Paste your copied list here" className="mt-2 h-14 w-full rounded border border-line p-1 text-xs" />
+    <div className="mt-2 flex items-start gap-2"><Button size="sm" onClick={paste}>Paste my list</Button>
+      <textarea value={txt} onChange={e => { setTxt(e.target.value); setNo(false) }} placeholder="Or paste it here" aria-label="Paste your copied list here" className="h-14 min-w-0 flex-1 rounded border border-line p-1 text-xs" /></div>
+    {no && <p role="alert" className="mt-1">Your phone didn't hand over what you copied. Press and hold the box beside the button, tap Paste, then tap Add my list.</p>}
     {txt && <Button size="sm" className="mt-1" onClick={() => add(txt)}>Add my list</Button>}</div>
 }
 

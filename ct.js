@@ -51,7 +51,12 @@ function signInScreen(msg,mode){
   /* onAuthStateChange carries on from here */})}
 
 function badField(er,el,t){er.textContent=t;el.setAttribute('aria-invalid','true');el.focus();el.oninput=()=>el.removeAttribute('aria-invalid')}
+/* Reset email needs an email sender (SMTP) on the Supabase project. Until one is set up the link only reaches the Supabase team,
+   so the screen says so instead of promising an email (Dec 12). Once a sender is set up, make MAIL true; the real flow below is ready (previews turn it on with ?mail). */
+const MAIL=window.CT_MAIL===true;
 function forgotScreen(v){
+ if(!MAIL){gate(`<h1>Reset your password</h1><p class="m">Password reset by email isn't set up yet, so we can't send you a link. Ask the person who invited you to this list to help you get back in.</p>
+ <p class="m"><button type="button" class="lnk" id="ctBk">Back to sign in</button></p>`).querySelector('#ctBk').onclick=()=>signInScreen('','in');return}
  const g=gate(`<h1>Reset your password</h1><p class="m">Type the email you sign in with. We'll email you a link to set a new password. Open it on this phone, in this browser.</p>
  <form id="ctF" novalidate><label>Email<input id="ctEm" type="email" inputmode="email" autocomplete="email" required maxlength="200"></label>
  <button class="btn" type="submit">Email me a link</button><p class="err" role="alert" id="ctEr"></p></form>
