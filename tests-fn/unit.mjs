@@ -1,8 +1,10 @@
 // Unit checks for the ai function's price search (Dec 12 rebuild): runs the function's own code with search and Claude faked.
 import fs from 'node:fs'; import assert from 'node:assert/strict'
 const src = fs.readFileSync(process.argv[2], 'utf8').replace(/^import .*$/gm, '')
-fs.writeFileSync('/tmp/pr/aimod.mjs', 'const Anthropic={};const createClient=()=>({});globalThis.Deno={serve(){},env:{get(){return ""}}};\n' + src + '\nexport {placeOf,priceInText,splitSource,candidates,onePerStore,findOffers,tally,productPage,sameShop,pagePrices,checkOffers};')
-const M = await import('/tmp/pr/aimod.mjs?' + Date.now())
+/* The function is TypeScript, so it is written out as .mts: Node 22.18+ strips the types itself (reviewer r34: as .mjs it failed). */
+fs.mkdirSync('/tmp/pr', { recursive: true })
+fs.writeFileSync('/tmp/pr/aimod.mts', ('const Anthropic={};const createClient=()=>({});globalThis.Deno={serve(){},env:{get(){return ""}}};\n' + src + '\nexport {placeOf,priceInText,splitSource,candidates,onePerStore,findOffers,tally,productPage,sameShop,pagePrices,checkOffers,otherModel,soldOut};'))
+const M = await import('/tmp/pr/aimod.mts?' + Date.now())
 let pass = 0; const ok = (n, f) => { f(); pass++; console.log('ok', n) }
 ok('typed city and state places the search', () => assert.deepEqual(M.placeOf('Boise, ID'), { loc: 'Boise, Idaho, United States', zip: '' }))
 ok('a street address gives town and ZIP', () => assert.deepEqual(M.placeOf('3600 E Fairview Ave, Meridian, ID 83642'), { loc: 'Meridian, Idaho, United States', zip: '83642' }))
@@ -67,4 +69,14 @@ ok('closed shop, missing page and search pages dropped', () => { assert.ok(!at('
 ok('Google Shopping link swapped for the store page', () => assert.equal(at('SVSports').url, 'https://www.svsports.com/products/towel'))
 ok('a blocked page keeps the search price', () => assert.equal(at('Foot Locker').price, 220))
 ok('far under a known store is flagged, not hidden', () => { assert.equal(at('Cheap').warn, true); assert.ok(!at('Team Express').warn) })
+// Run 2 (Dec 12): resale and theme pages, ended eBay listings, one page under two names, a sibling model
+ok('resale sites and theme pages are not product pages', () => { assert.ok(!M.productPage('https://www.depop.com/products/x-nike-tights/')); assert.ok(!M.productPage('https://www.depop.com/theme/nike-pro-leggings/')); assert.ok(M.productPage('https://www.ebay.com/itm/397535070997')) })
+ok('ended eBay listing and all-sold-out page are sold out', () => { assert.ok(M.soldOut('<p>This listing was ended by the seller</p>', 'https://www.ebay.com/itm/1')); assert.ok(M.soldOut('"availability":"https://schema.org/OutOfStock"', 'https://lebos.com/x'))
+  assert.ok(!M.soldOut('"availability":"https://schema.org/InStock","availability":"https://schema.org/OutOfStock"', 'https://lebos.com/x')); assert.ok(!M.soldOut('This listing was ended', 'https://shop.example.com/x')) })
+Object.assign(PAGES, { 'https://www.ebay.com/itm/9': '<title>Shoe</title><p>This listing has ended.</p>' })
+const ck2 = await M.checkOffers([{ ...base, store: 'eBay', price: 75, url: 'https://www.ebay.com/itm/9', legit: 'marketplace' }])
+ok('an ended listing is kept as Out of stock', () => assert.equal(ck2.offers[0].in_stock, false))
+ok('one page under two store names counts once, sold out goes last', () => { const L = M.onePerStore([{ ...base, store: 'nike.com', price: 31.97, url: 'https://www.nike.com/t/x' }, { ...base, store: 'Nike', price: 31.97, url: 'https://www.nike.com/t/x?a=1' }, { ...base, store: 'eBay', price: 20, url: 'https://www.ebay.com/itm/2', in_stock: false }], 6)
+  assert.equal(L.length, 2); assert.equal(L[1].store, 'eBay') })
+ok('a sibling model is another item', () => { assert.ok(M.otherModel('K122', 'Carhartt hooded sweatshirt https://x.com/carhartt-k121')); assert.ok(!M.otherModel('K122', 'Carhartt K122 Black')); assert.ok(!M.otherModel('K122', 'Carhartt zip hoodie')); assert.ok(!M.otherModel('', 'K121')) })
 console.log(pass + ' passed')

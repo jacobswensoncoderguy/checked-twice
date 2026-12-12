@@ -657,9 +657,9 @@ function shopWheel(show){let w=$('#shopW');
 function shopTick(){if(!SJ)return;const w=$('#shopW'),k=`${SJ.done} of ${SJ.n}`;shopLbl('Searching '+k+'…');if(!w)return;
  w.querySelector('#shopWN').textContent=k;w.querySelector('#shopWA').textContent='Shopping near '+SJ.area;
  w.querySelector('#shopWT').textContent=SJ.now?'Checking '+SJ.now:'Finding stores';w.querySelector('#shopArc').setAttribute('stroke-dashoffset',String(276.5*(1-SJ.done/Math.max(1,SJ.n))))}
-function shopping(){if(SJ)return shopWheel(true);if(SRES){const h=SRES;SRES='';shopLbl();return sheet(h)}const a=ls('ct.shopArea')||'';
- const s=sheet(`<h2 id="cthT">Where are you shopping?</h2><p class="m">A ZIP code or a place in town.</p><form class="shu" id="shopF"><input id="shopA" maxlength="80" autocomplete="postal-code" placeholder="ZIP code, or a place like The Village Meridian" value="${esc(a)}" required><button class="shc">Go</button></form>${shopLoc()?'<p class="m">Store prices from your last search are marked on your list. <button type="button" class="lnk" id="shopClr">Clear them</button></p>':''}`);
- s.querySelector('#shopF').addEventListener('submit',e=>{e.preventDefault();const v=s.querySelector('#shopA').value.trim();if(v){ls('ct.shopArea',v);$('#cth').hidden=true;shopRun(v)}});
+function shopping(){if(SJ)return shopWheel(true);if(SRES){const h=SRES;SRES='';shopLbl();return shopSheet(h)}const a=ls('ct.shopArea')||'';
+ const s=sheet(`<h2 id="cthT">Where are you shopping?</h2><p class="m">A ZIP code or a place in town.</p><form class="shu" id="shopF"><input id="shopA" maxlength="80" autocomplete="postal-code" placeholder="ZIP code, or a place like The Village Meridian" value="${esc(a)}" required><button class="shc">Go</button></form>${shopPicker()}${shopLoc()?'<p class="m">Store prices from your last search are marked on your list. <button type="button" class="lnk" id="shopClr">Clear them</button></p>':''}`);
+ shopPickWire(s);s.querySelector('#shopF').addEventListener('submit',e=>{e.preventDefault();const v=s.querySelector('#shopA').value.trim();if(!v)return;if(!shopTodo().length){s.querySelector('#spkE').hidden=false;return}ls('ct.shopArea',v);$('#cth').hidden=true;shopRun(v)});
  const c=s.querySelector('#shopClr');if(c)c.onclick=()=>{ls('ct.shopLoc',null);dispatchEvent(new Event('ct-shop'));$('#cth').hidden=true};
  setTimeout(()=>s.querySelector('#shopA').focus(),50)}
 /* Jake (Dec 11): presents with a store price near him are marked on the list (Best when the store beats online and the
@@ -672,9 +672,17 @@ window.shopOffer=id=>{const d=shopLoc(),m=d&&d.items[id];return m?m.loc:null};
 window.shopMark=(id,p)=>{const d=shopLoc(),m=d&&d.items[id];if(!m)return'';const bt=shopBest(m,p);
  return `<div class="shm${bt?' best':''}"><span class="shmt">${bt?'Best: ':''}<b>${usd(m.loc.price)}</b> at ${slk(m.loc,esc(m.loc.store))}, in store near you${bt?`, saves ${usd((p>0?p:m.web.price)-m.loc.price)}`:''}</span><button type="button" class="ibh" data-act="buyat" data-i="loc">I bought it here</button></div>`};
 /* The search and its results are shared with shop.html (shopview.js), so the site and the two lists show the same thing. */
-const SMSG={busy_today:'Today\'s store searches are used up. Try again tomorrow.',not_granted:'Store searches aren\'t switched on for this list yet.',session_expired:'Sign in again to search stores.'};
-async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shopRows?window.shopRows():[];
- if(!todo.length){sheet('<h2 id="cthT">Nothing left to buy</h2><p>Every present on this list is bought or removed.</p>');return}
+const SMSG={busy_today:'Today\'s store searches are used up. Try again tomorrow.',not_granted:'Store searches aren\'t switched on for this list yet. Ask the list\'s owner to turn them on.',session_expired:'You were signed out. Sign in again, then search again.'};
+/* Jake (Dec 12): "I'm going out shopping should give the option to select specific presents (or, not)". Every present still to
+   get starts ticked, so Go without opening Pick presents searches them all, as before. Unticked ones stay unticked until the page reloads. */
+const SKIP=window.shopSkip=window.shopSkip||new Set(),shopAll=()=>window.shopRows?window.shopRows():[],shopTodo=()=>shopAll().filter(r=>!SKIP.has(r.id));
+const spkN=()=>{const n=shopAll().length,k=shopTodo().length;return k===n?`all ${n}`:`${k} of ${n}`};
+function shopPicker(){const R=shopAll();if(R.length<2)return'';return `<details class="spk"><summary>Pick presents <span id="spkN">(${spkN()})</span></summary><p class="m"><button type="button" class="lnk" data-sa="1">Select all</button> · <button type="button" class="lnk" data-sa="0">Select none</button></p><div class="spl">${R.map(r=>`<label><input type="checkbox" value="${esc(r.id)}"${SKIP.has(r.id)?'':' checked'}><span>${esc(r.name)} <small>for ${esc(r.who.join(', '))}</small></span></label>`).join('')}</div></details><p class="err" id="spkE" hidden>Tick at least one present, or tap Select all.</p>`}
+function shopPickWire(s){const d=s.querySelector('.spk');if(!d)return;const upd=()=>{s.querySelector('#spkN').textContent=`(${spkN()})`;s.querySelector('#spkE').hidden=true};
+ d.addEventListener('change',e=>{const c=e.target;if(c.type!=='checkbox')return;c.checked?SKIP.delete(c.value):SKIP.add(c.value);upd()});
+ d.addEventListener('click',e=>{const b=e.target.closest('[data-sa]');if(!b)return;const on=b.dataset.sa==='1';d.querySelectorAll('input[type=checkbox]').forEach(c=>{c.checked=on;on?SKIP.delete(c.value):SKIP.add(c.value)});upd()})}
+async function shopRun(area){if(SJ)return shopWheel(true);const todo=shopTodo();
+ if(!todo.length){sheet(shopAll().length?'<h2 id="cthT">No presents picked</h2><p>Tap I\'m going out shopping, open Pick presents and tick at least one.</p>':'<h2 id="cthT">Nothing left to buy</h2><p>Every present on this list is bought or removed.</p>');return}
  SJ={area,done:0,n:Math.min(25,todo.length),now:'',hid:false};SRES='';shopWheel(true);
  const S=await CTShop.run(area,todo,callAI,x=>{SJ.done=x.done;SJ.now=x.now;shopTick()});
  /* Reviewer (Dec 11): Best only when it beats both the lowest online price and the price saved on the present. */
@@ -682,9 +690,10 @@ async function shopRun(area){if(SJ)return shopWheel(true);const todo=window.shop
  ls('ct.shopLoc',JSON.stringify({area,at:Date.now(),items}));dispatchEvent(new Event('ct-shop'));
  const nl=Object.keys(items).length;
  const html=`<div class="rs"><h2 id="cthT">Shopping near ${esc(area)}</h2>${nl?`<p>${nl===1?'1 present has a store price near you. It\'s marked on your list.':`${nl} presents have a store price near you. They\'re marked on your list.`}</p>`:''}${CTShop.html(S,SMSG,todo.length)}</div>
-  <button type="button" class="btn ghost" data-ct="shop">Search another area</button>`;
+  <form class="shu" id="shopF2"><input id="shopA2" maxlength="80" autocomplete="postal-code" aria-label="ZIP code or a place in town" placeholder="ZIP code, or a place in town"><button class="shc">Search another area</button></form>`;
  SJ=null;const w=$('#shopW');if(w)w.hidden=true;
- const c=$('#cth');if(c&&!c.hidden){SRES=html;shopLbl('Shopping results are ready')}else{shopLbl();sheet(html)}}
+ const c=$('#cth');if(c&&!c.hidden){SRES=html;shopLbl('Shopping results are ready')}else{shopLbl();shopSheet(html)}}
+function shopSheet(h){const s=sheet(h),f=s.querySelector('#shopF2');if(f)f.addEventListener('submit',e=>{e.preventDefault();const v=f.querySelector('input').value.trim();if(v){ls('ct.shopArea',v);$('#cth').hidden=true;shopRun(v)}})}
 async function activity(){const s=sheet('<h2 id="cthT">Activity</h2><p class="m">Loading…</p>').querySelector('.shp');
  const {data:d,error}=await sb.rpc('activity_report');
  if(error||!d){s.innerHTML=X+'<h2 id="cthT">Activity</h2><p class="err">Couldn\'t load activity. Try again.</p>';return}

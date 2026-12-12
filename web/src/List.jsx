@@ -54,6 +54,9 @@ const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2'
 
 /* Completed purchase (Jake, Dec 11): confirm saves it, with what you paid including shipping and tax, and a receipt photo if you like.
    From I bought it here it starts filled in with that store's price and link. */
+/* I bought it here on the price page (Gift List, Boys' list) copies "Store · $12.34 · link"; pasting that into Store fills Store and Price. */
+const pasteBuy = e => { const m = (e.clipboardData?.getData('text') || '').match(/^(.{1,80}?) · \$(\d+(?:\.\d\d)?)(?: · |$)/); if (!m) return
+  e.preventDefault(); const f = e.target.form; f.elements.store.value = m[1]; f.elements.price.value = m[2] }
 function BuyForm({ it, k, g, done }) {
   const [e, setE] = useState(''), [busy, setBusy] = useState(false)
   const sub = async ev => { ev.preventDefault(); const f = ev.target, v = vals(f), price = num(v.price)
@@ -63,7 +66,7 @@ function BuyForm({ it, k, g, done }) {
     done(); mutate(s => { const x = s.items[it.id]; if (!x) return; x.got[k] = { price, store: v.store.slice(0, 80), what: v.what === x.name ? '' : v.what.slice(0, 140), at: Date.now(), rc } }, 'Saved') }
   return <form onSubmit={sub} noValidate className={grid}>
     <Field label="What you bought" className="col-span-full"><Input name="what" maxLength={140} defaultValue={g.what || it.name} /></Field>
-    <Field label="Store"><Input name="store" maxLength={80} defaultValue={g.store} autoComplete="off" /></Field>
+    <Field label="Store"><Input name="store" maxLength={80} defaultValue={g.store} autoComplete="off" onPaste={pasteBuy} /></Field>
     <Field label="Price paid ($)" hint="Include shipping and tax"><Input name="price" inputMode="decimal" defaultValue={g.price ?? it.price ?? ''} placeholder="0.00" autoComplete="off" autoFocus /></Field>
     <Field label="Receipt photo (optional)" className="col-span-full"><input name="rc" type="file" accept="image/*" className="text-sm font-normal" /></Field>
     <div className="col-span-full flex flex-wrap items-center gap-2"><Button type="submit" disabled={busy}>Save</Button><Err e={e} /></div>
@@ -161,7 +164,7 @@ function PriceLine({ it, onBuy }) {
   return <div className="mt-1 flex flex-col gap-1 text-sm">
     {loc && <div onClick={e => e.target.closest('[data-act=buyat]') && onBuy('loc')} dangerouslySetInnerHTML={{ __html: loc }} />}
     {lowGone && <div className="flex flex-wrap items-center gap-2"><span>Lowest found{low.at ? ' ' + day(low.at) : ''}: <b>{money(low.price)}</b> at <OffLink o={low} /></span><OffTags o={low} />{lowGone && <span className="text-xs text-mute">not in the latest check</span>}</div>}
-    {side.length > 0 ? <ul className="grid gap-1.5 sm:grid-cols-3">{side.map((x, n) => <li key={x.i} className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-2 py-1.5">
+    {side.length > 0 ? <ul className="grid grid-cols-3 gap-1.5">{side.map((x, n) => <li key={x.i} className="flex flex-col items-start gap-1 rounded-lg border border-line px-2 py-1.5">
       <span>{n === 0 && beat && !loc && 'Best: '}<b>{money(x.price)}</b> at <OffLink o={x} /></span><OffTags o={x} /><Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>
       : unsure ? <div className="text-mute">No sure match yet</div> : b && !b.offers ? <div>Exact item: {b.label || b.q}{b.model && <span className="text-mute"> (model {b.model})</span>}</div> : null}
     {b && !b.offers && <Opener k={'bpe|' + it.id} label="Earlier store search">{() => <div className="flex flex-wrap gap-x-3 gap-y-1">{shopLinks(b).map(([t, u]) => <a key={t} href={u} target="_blank" rel="noopener" className="font-semibold text-pine underline">{t}</a>)}{b.note && <p className="w-full text-mute">{b.note}</p>}</div>}</Opener>}

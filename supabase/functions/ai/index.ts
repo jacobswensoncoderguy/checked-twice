@@ -320,11 +320,15 @@ type Offer = { store: string; price: number; url: string; seller: string; legit:
 // - only a store's product page counts (no Google, search or category pages); a Google Shopping link is swapped for the store's own page;
 // - the price is read from that page when the page shows one, and a page that is gone drops the offer;
 // - a shop nobody vouches for that sells far under the brand or a known store is flagged.
-const NOT_PRODUCT = /\/(b|shop|sch|search|s|browse|category|categories|c)(\/|$)|[?&](q|k|_nkw|query|keyword|searchterm|text)=/i;
+/* A price taken from a store page's search snippet, not its product data (kept from before the Dec 12 rebuild). */
+const LISTED = "price read from the store's search listing; confirm on the page";
+/* Resale sites sell mostly used items (run 2: a Depop page at $15 beat every new price). */
+const RESALE = /(^|\.)(depop|poshmark|mercari|thredup|grailed|therealreal)\.com$/;
+const NOT_PRODUCT = /\/(b|shop|sch|search|s|browse|category|categories|c|theme|themes)(\/|$)|[?&](q|k|_nkw|query|keyword|searchterm|text)=/i;
 function productPage(u: string) {
   let x: URL; try { x = new URL(u); } catch { return false; }
   const h = x.hostname.replace(/^www\./, "").toLowerCase();
-  if (x.protocol !== "https:" || /(^|\.)google\./.test(h)) return false;
+  if (x.protocol !== "https:" || /(^|\.)google\./.test(h) || RESALE.test(h)) return false;
   if (/(^|\.)ebay\.com$/.test(h)) return /\/itm\//.test(x.pathname);
   if (/(^|\.)amazon\.com$/.test(h)) return /\/(dp|gp\/product)\//.test(x.pathname);
   return x.pathname.length > 1 && !NOT_PRODUCT.test(x.pathname + x.search);
@@ -352,7 +356,14 @@ function pagePrices(html: string) {
   if (!out.length) for (const m of html.matchAll(/itemprop=["']price["'][^>]*content=["']([^"']+)/gi)) add(m[1]);
   return out;
 }
-async function readPage(u: string): Promise<{ gone: boolean; price: number | null }> {
+/* Run 2: eBay listings that had ended and a store with every size sold out came back as the cheapest. Sold out when every
+   offer in the page's product data says so, or an eBay page says the listing ended. */
+function soldOut(html: string, u: string) {
+  const av = [...html.matchAll(/"availability"\s*:\s*"([^"]+)"/gi)].map((m) => m[1]);
+  if (av.length && av.every((a) => /OutOfStock|SoldOut|Discontinued/i.test(a))) return true;
+  return /(^|\.)ebay\.com$/.test(host(u)) && /This listing (was ended|has ended|sold)|listing (has )?ended|is out of stock/i.test(html);
+}
+async function readPage(u: string): Promise<{ gone: boolean; price: number | null; out?: boolean }> {
   try {
     const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(7000), headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", Accept: "text/html", "Accept-Language": "en-US" } });
     if (r.status === 404 || r.status === 410) return { gone: true, price: null };
@@ -360,7 +371,7 @@ async function readPage(u: string): Promise<{ gone: boolean; price: number | nul
     const title = (html.match(/<title[^>]*>([^<]*)/i) || [])[1] || "";
     if (/store is unavailable|page not found|\b404\b|no longer available/i.test(title) || r.ok && !productPage(r.url || u)) return { gone: true, price: null };
     const ps = pagePrices(html);
-    return { gone: false, price: ps.length ? Math.min(...ps) : null };
+    return { gone: false, price: ps.length ? Math.min(...ps) : null, out: soldOut(html, r.url || u) };
   } catch { return { gone: false, price: null }; } // blocked or slow: keep what the search said
 }
 async function checkOffers(list: Offer[], skey?: string | null) {
@@ -376,7 +387,8 @@ async function checkOffers(list: Offer[], skey?: string | null) {
     }
     const p = await readPage(o.url);
     if (p.gone) return null;
-    if (p.price != null) o = { ...o, price: p.price };
+    if (p.out) o = { ...o, in_stock: false };
+    if (p.price != null) o = { ...o, price: p.price, note: o.note.replace(LISTED, "").replace(/^;\s*|;\s*$/g, "") };
     return o.price > 0 ? o : null;
   }))).filter(Boolean) as Offer[];
   // Far under what the brand or a known store asks, from a shop nobody vouches for: flagged, not hidden.
@@ -385,6 +397,13 @@ async function checkOffers(list: Offer[], skey?: string | null) {
   for (const o of out) { delete o.title; if (ref && o.legit === "unknown" && o.price < ref * 0.6) o.warn = true; }
   return { offers: out, credits };
 }
+/* Run 2: a Carhartt K121 page was kept for a K122 search. A result naming a sibling model (same letters, other number) is another item. */
+function otherModel(model: string, text: string) {
+  const want = (model.toUpperCase().match(/\b([A-Z]{1,3})-?(\d{3,})\b/) || []);
+  if (!want[1]) return false;
+  const got = [...text.toUpperCase().matchAll(new RegExp("(?:^|[^A-Z0-9])" + want[1] + "-?(\\d{3,})(?![0-9])", "g"))].map((m) => m[1]);
+  return got.length > 0 && !got.includes(want[2]);
+}
 const legit = (v: unknown) => (["authorized", "marketplace", "unknown"].includes(String(v)) ? String(v) : "unknown");
 const conf = (v: unknown) => (["high", "medium", "low"].includes(String(v)) ? String(v) : "");
 const money = (v: unknown) => (typeof v === "number" && v > 0 && v < 100000 ? Math.round(v * 100) / 100 : null);
@@ -392,7 +411,10 @@ const arr = (v: unknown) => (Array.isArray(v) ? v : []) as Record<string, unknow
 // Cheapest first, one per store (and one in store, one online for a store that has both).
 function onePerStore(list: Offer[], max: number) {
   const seen = new Set<string>();
-  return list.sort((a, b) => a.price - b.price || (a.match === "exact" ? -1 : 1)).filter((o) => { const k = o.store.toLowerCase() + o.in_store; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, max);
+  /* Run 2: the same page came back under two store names ("Nike" and "nike.com"), so a page counts once too. Sold-out prices go last. */
+  const page = (u: string) => u.replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+  return list.sort((a, b) => (a.in_stock === false ? 1 : 0) - (b.in_stock === false ? 1 : 0) || a.price - b.price || (a.match === "exact" ? -1 : 1))
+    .filter((o) => { const k = o.store.toLowerCase().replace(/\.com$/, "") + o.in_store, u = page(o.url); if (seen.has(k) || seen.has(u)) return false; seen.add(k); seen.add(u); return true; }).slice(0, max);
 }
 type Near = { loc: string; zip: string; area: string };
 type Tally = ReturnType<typeof tally>;
@@ -437,6 +459,7 @@ async function findOffers(client: Anthropic, skey: string, f: Record<string, unk
         const c = cands.find((x) => x.n === o.n), price = money(o.price);
         const unpriced = !!c && c.src === "web" && o.price === 0;
         if (!c || !unpriced && (price == null || !priceInText(price, c.price + " " + c.info))) continue;
+        if (otherModel(model, c.title + " " + c.link)) continue;
         // Reviewer (Dec 11): in store only from a Google Shopping listing that says in store or pick up today ("in-store pickup" alone does
         // not count), or a store's own page that names the shopper's town or ZIP. Never Amazon or eBay, which have no stores to walk into.
         const txt = (c.info + " " + c.title).toLowerCase();
@@ -444,7 +467,8 @@ async function findOffers(client: Anthropic, skey: string, f: Record<string, unk
         const market = MARKETS.test(c.store) || !!c.seller && !/^(amazon|walmart|target)(\.com)?$/i.test(c.seller);
         offers.push({ store: c.store, price: unpriced ? 0 : price as number, url: c.link, seller: c.seller || c.store, legit: market ? "marketplace" : own.includes(host(c.link)) ? "authorized" : legit(o.legit),
           match: o.match === "likely" ? "likely" : "exact", in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null,
-          in_store: o.in_store === true && local && !/amazon|ebay/i.test(c.store + " " + host(c.link)), note: str(o.note, 120), title: c.title });
+          in_store: o.in_store === true && local && !/amazon|ebay/i.test(c.store + " " + host(c.link)),
+          note: [str(o.note, 120), c.src === "web" && !c.price && !unpriced ? LISTED : ""].filter(Boolean).join("; "), title: c.title });
       }
     } else console.log("find: picker gave no answer");
   }

@@ -21,8 +21,8 @@ async function run(area,rows,call,tick){const list=rows.slice(0,25).map(r=>({...
  S.top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,6);
  if(S.top.length)try{const j=await call({mode:'stores',area,stores:S.top});S.near=j.stores||[];S.cost+=(j.serper||0)*SERPER}catch(e){}
  return S}
-const seller=o=>(o.legit==='marketplace'?` <span class="tag warn">${esc(o.seller&&o.seller!==o.store?'sold by '+o.seller:'marketplace seller')}</span>`:'')+(o.warn?' <span class="tag warn">unusually low, check the shop</span>':'');
-const chip=o=>`<span class="ofr">${slk(o,`<b>${usd(o.price)}</b> ${esc(o.store)}`)}${seller(o)}${o.match==='likely'?' <span class="tag">color not shown</span>':''}${o.in_stock===false?' <span class="tag warn">out of stock</span>':''}</span>`;
+const seller=o=>(o.legit==='marketplace'?` <span class="tag warn">${esc(o.seller&&o.seller!==o.store?'Sold by '+o.seller:'Marketplace seller')}</span>`:'')+(o.warn?' <span class="tag warn">Unusually low, check the shop</span>':'');
+const chip=o=>`<span class="ofr">${slk(o,`<b>${usd(o.price)}</b> ${esc(o.store)}`)}${seller(o)}${o.match==='likely'?' <span class="tag">Color not shown</span>':''}${o.in_stock===false?' <span class="tag warn">Out of stock</span>':''}</span>`;
 function line(r){const l=r.loc,w=r.web,b=[];
  if(l)b.push('<span class="ofl">In store:</span> '+slk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
  if(w)b.push('<span class="ofl">Online:</span> '+r.webs.map(chip).join(' '));

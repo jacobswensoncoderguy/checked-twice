@@ -42,11 +42,15 @@ const HOW = ['Your household shares this list. Use Household and sharing to invi
 /* Jake (Dec 10-12): "I'm going out shopping" for every member here too. These pages can't search the web, so Go opens the site's
    shopping page with what's left to buy after the # (shop.html runs the same searches as the site's button and shows the same results). */
 const SHOP = 'https://jacobswensoncoderguy.github.io/checked-twice/shop.html'
-function shopUrl(area) { const rows = window.shopRows(), cut = (v, n) => typeof v === 'string' ? v.slice(0, n) : ''
+/* Jake (Dec 12): pick which presents to search, or not. All start ticked, so Go without opening Pick presents searches them all. */
+const SKIP = window.shopSkip = window.shopSkip || new Set()
+function shopUrl(area) { const rows = window.shopRows().filter(r => !SKIP.has(r.id)), cut = (v, n) => typeof v === 'string' ? v.slice(0, n) : ''
   const r = rows.slice(0, 25).map(x => ({ name: cut(x.name, 140), brand: cut(x.brand, 60), color: cut(x.color, 40), size: cut(x.size, 40), store: cut(x.store, 80), link: cut(x.link, 300), notes: cut(x.notes, 140), price: x.price, star: !!x.star, r: x.r, who: x.who }))
   return SHOP + '#d=' + encodeURIComponent(JSON.stringify({ a: area, n: rows.length, r })) }
 function ShopGo() {
-  const [o, setO] = useState(false), [a, setA] = useState(() => { try { return localStorage.getItem('ct.shopArea') || '' } catch (e) { return '' } }), v = a.trim()
+  const [o, setO] = useState(false), [a, setA] = useState(() => { try { return localStorage.getItem('ct.shopArea') || '' } catch (e) { return '' } }), [, tick] = useState(0)
+  const R = o ? window.shopRows() : [], k = R.filter(r => !SKIP.has(r.id)).length, v = a.trim() && k ? a.trim() : ''
+  const set = (ids, on) => { ids.forEach(id => on ? SKIP.delete(id) : SKIP.add(id)); tick(x => x + 1) }
   return <>
     <button type="button" onClick={() => setO(true)} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/50 px-3 text-sm font-semibold"><ShoppingBag size={15} />I'm going out shopping</button>
     <Dialog open={o} onOpenChange={setO} title="Where are you shopping?" desc="A ZIP code or a place in town.">
@@ -54,6 +58,11 @@ function ShopGo() {
         <Input value={a} onChange={e => setA(e.target.value)} maxLength={80} autoComplete="postal-code" placeholder="ZIP code, or a place in town" aria-label="ZIP code or a place in town" />
         <a href={v ? shopUrl(v) : undefined} aria-disabled={!v} target="_blank" rel="noopener" onClick={e => { if (!v) return e.preventDefault(); try { localStorage.setItem('ct.shopArea', v) } catch (x) {} setO(false) }} className={cn('inline-flex min-h-11 shrink-0 items-center rounded-lg bg-cran px-4 font-semibold text-white', !v && 'opacity-50')}>Go</a>
       </form>
+      {R.length > 1 && <details className="mt-2 text-sm"><summary className="flex min-h-9 cursor-pointer items-center font-semibold text-pine">Pick presents ({k === R.length ? 'all ' + k : k + ' of ' + R.length})</summary>
+        <p className="my-1 text-xs"><button type="button" className="font-semibold text-pine underline" onClick={() => set(R.map(r => r.id), true)}>Select all</button> · <button type="button" className="font-semibold text-pine underline" onClick={() => set(R.map(r => r.id), false)}>Select none</button></p>
+        <div className="flex max-h-[40vh] flex-col overflow-y-auto rounded-lg border border-line px-2 py-1">{R.map(r => <label key={r.id} className="flex min-h-10 items-center gap-2">
+          <input type="checkbox" className="size-5 shrink-0 accent-pine" checked={!SKIP.has(r.id)} onChange={e => set([r.id], e.target.checked)} /><span>{r.name} <small className="text-mute">for {r.who.join(', ')}</small></span></label>)}</div></details>}
+      {R.length > 0 && !k && <p className="mt-1 text-sm text-bad">Tick at least one present, or tap Select all.</p>}
       <p className="mt-2 text-xs text-mute">Opens the results in a new page: stores near you that have the presents still to buy, and the lowest price online.</p>
     </Dialog></>
 }
