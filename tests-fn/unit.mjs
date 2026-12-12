@@ -79,4 +79,10 @@ ok('an ended listing is kept as Out of stock', () => assert.equal(ck2.offers[0].
 ok('one page under two store names counts once, sold out goes last', () => { const L = M.onePerStore([{ ...base, store: 'nike.com', price: 31.97, url: 'https://www.nike.com/t/x' }, { ...base, store: 'Nike', price: 31.97, url: 'https://www.nike.com/t/x?a=1' }, { ...base, store: 'eBay', price: 20, url: 'https://www.ebay.com/itm/2', in_stock: false }], 6)
   assert.equal(L.length, 2); assert.equal(L[1].store, 'eBay') })
 ok('a sibling model is another item', () => { assert.ok(M.otherModel('K122', 'Carhartt hooded sweatshirt https://x.com/carhartt-k121')); assert.ok(!M.otherModel('K122', 'Carhartt K122 Black')); assert.ok(!M.otherModel('K122', 'Carhartt zip hoodie')); assert.ok(!M.otherModel('', 'K121')) })
+ok('run 3: category and collection pages are not product pages', () => { assert.ok(!M.productPage('https://dungarees.com/carhartt/mens/sweatshirts')); assert.ok(!M.productPage('https://battlesports.com/collections/accessories-towel')); assert.ok(M.productPage('https://www.shopwss.com/products/bb480lec')); assert.ok(M.productPage('https://battlesports.com/battle-turf-tape/')) })
+ok('run 3: a page the check could not open sorts after checked ones, sold out still last', () => {
+  const o = (store, price, x = {}) => ({ store, price, url: 'https://' + store + '.com/p/1', seller: store, legit: 'unknown', match: 'exact', in_stock: null, in_store: false, note: '', ...x });
+  const r = M.onePerStore([o('ebay', 8.99, { unchecked: true }), o('etsy', 13.6), o('als', 5, { in_stock: false })], 6).map((x) => x.store);
+  assert.deepEqual(r, ['etsy', 'ebay', 'als']) })
+ok('run 3: a model number only in the name still rules out a sibling', () => { assert.ok(M.otherModel('Carhartt K122 zip-front hooded sweatshirt black', 'Carhartt mid-weight hooded sweatshirt https://www.tractorsupply.com/tsc/product/carhartt-mens-mid-weight-hooded-sweatshirt-k121')); assert.ok(!M.otherModel('Carhartt K122 zip-front hooded sweatshirt black', 'Carhartt K122 Midweight')) })
 console.log(pass + ' passed')

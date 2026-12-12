@@ -253,10 +253,12 @@ const FIND_RULES = `You compare prices for a Christmas gift-tracking app. You ge
 from Google Shopping and from stores' own pages (Amazon, Walmart, Target, eBay, the brand's own site and others). Pick every result that sells that product new.
 The product's name can be short, like "Quarter-zip"; its label, brand, store, link and notes say which item it is.
 Rules:
-- Same item: the same brand and the same product line. When a result shows a model or style number, it must be the same one; a result that
-  shows none still counts when its brand, product name and type match (stores often leave the number out). Leave out other products,
+- Same item: the same brand and the same product line. When a result shows a model or style number, it must be the same one (a number
+  that holds the other counts as the same, like 10061 and TB010061713); a result that shows none still counts when its brand, product name and type match (stores often leave the number out). Leave out other products,
   lookalikes, kids' or women's versions of a men's item (and the other way round), multipacks, bundles, accessories, and used, renewed,
   refurbished, open-box or pre-owned items.
+- When the shopper named only a brand and a kind of item, with no product line or model (like "Burton snowboard boots men's"), every new
+  item of that brand and kind counts: give it "match": "likely" and its model name in its note.
 - Color: leave a result out only when it names a different color. A result that names no color, or sells several colors, still counts:
   give it "match": "likely" and "color not shown" in its note. When the result names the shopper's color, or the shopper gave no color: "match": "exact".
 - Sizes don't matter: most listings sell every size.
@@ -314,7 +316,7 @@ function lastJson(text: string) {
   const cand = fence ? fence[1] : text.slice(text.indexOf("{\"label\""), text.lastIndexOf("}") + 1);
   try { return JSON.parse(cand); } catch { return null; }
 }
-type Offer = { store: string; price: number; url: string; seller: string; legit: string; match: string; in_stock: boolean | null; in_store: boolean; note: string; title?: string; warn?: boolean };
+type Offer = { store: string; price: number; url: string; seller: string; legit: string; match: string; in_stock: boolean | null; in_store: boolean; note: string; title?: string; warn?: boolean; unchecked?: boolean };
 // Dec 12 test run (4 of 13 right): Google Shopping hands back google.com links, eBay offered category pages, one cheap shop had closed,
 // and two prices had changed since Google read them. So every offer is checked before it is shown:
 // - only a store's product page counts (no Google, search or category pages); a Google Shopping link is swapped for the store's own page;
@@ -324,14 +326,16 @@ type Offer = { store: string; price: number; url: string; seller: string; legit:
 const LISTED = "price read from the store's search listing; confirm on the page";
 /* Resale sites sell mostly used items (run 2: a Depop page at $15 beat every new price). */
 const RESALE = /(^|\.)(depop|poshmark|mercari|thredup|grailed|therealreal)\.com$/;
-const NOT_PRODUCT = /\/(b|shop|sch|search|s|browse|category|categories|c|theme|themes)(\/|$)|[?&](q|k|_nkw|query|keyword|searchterm|text)=/i;
+const NOT_PRODUCT = /\/(b|shop|sch|search|s|browse|category|categories|c|collections|theme|themes)(\/|$)|[?&](q|k|_nkw|query|keyword|searchterm|text)=/i;
 function productPage(u: string) {
   let x: URL; try { x = new URL(u); } catch { return false; }
   const h = x.hostname.replace(/^www\./, "").toLowerCase();
   if (x.protocol !== "https:" || /(^|\.)google\./.test(h) || RESALE.test(h)) return false;
   if (/(^|\.)ebay\.com$/.test(h)) return /\/itm\//.test(x.pathname);
   if (/(^|\.)amazon\.com$/.test(h)) return /\/(dp|gp\/product)\//.test(x.pathname);
-  return x.pathname.length > 1 && !NOT_PRODUCT.test(x.pathname + x.search);
+  const last = x.pathname.split("/").filter(Boolean).pop() || "";
+  // Run 3: a category page ("/carhartt/mens/sweatshirts") came back as an offer. A product page has a product path or an id-like last part.
+  return (/\/(products?|p|pdp|dp|itm|ip|t)\//i.test(x.pathname) || /[0-9-]/.test(last)) && !NOT_PRODUCT.test(x.pathname + x.search);
 }
 const letters = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 // "DICK'S Sporting Goods" and dickssportinggoods.com, "Academy Sports + Outdoors" and academy.com.
@@ -363,34 +367,48 @@ function soldOut(html: string, u: string) {
   if (av.length && av.every((a) => /OutOfStock|SoldOut|Discontinued/i.test(a))) return true;
   return /(^|\.)ebay\.com$/.test(host(u)) && /This listing (was ended|has ended|sold)|listing (has )?ended|is out of stock/i.test(html);
 }
-async function readPage(u: string): Promise<{ gone: boolean; price: number | null; out?: boolean }> {
+const BLOCKED = /captcha|pardon our interruption|access denied|are you a (human|robot)|verify you are human|just a moment|security check/i;
+async function readPage(u: string): Promise<{ gone: boolean; price: number | null; out?: boolean; seen?: boolean }> {
   try {
     const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(7000), headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", Accept: "text/html", "Accept-Language": "en-US" } });
     if (r.status === 404 || r.status === 410) return { gone: true, price: null };
     const html = r.ok ? (await r.text()).slice(0, 2_000_000) : "";
     const title = (html.match(/<title[^>]*>([^<]*)/i) || [])[1] || "";
     if (/store is unavailable|page not found|\b404\b|no longer available/i.test(title) || r.ok && !productPage(r.url || u)) return { gone: true, price: null };
+    if (!html || BLOCKED.test(title) || BLOCKED.test(html.slice(0, 20000)) && !/application\/ld\+json/i.test(html)) return { gone: false, price: null };
     const ps = pagePrices(html);
-    return { gone: false, price: ps.length ? Math.min(...ps) : null, out: soldOut(html, r.url || u) };
+    return { gone: false, price: ps.length ? Math.min(...ps) : null, out: soldOut(html, r.url || u), seen: true };
   } catch { return { gone: false, price: null }; } // blocked or slow: keep what the search said
 }
-async function checkOffers(list: Offer[], skey?: string | null) {
+const UNCHECKED = "couldn't open this page to check it's still for sale";
+async function checkOffers(list: Offer[], skey?: string | null, label = "") {
   let credits = 0, swapped = 0;
+  const drop: Record<string, number> = {};
+  const no = (why: string) => { drop[why] = (drop[why] || 0) + 1; return null; };
   const out = (await Promise.all(list.map(async (o) => {
     if (!productPage(o.url)) {
-      // A Google Shopping link: find the store's own page for that listing (at most 6 searches a check).
-      if (!skey || !/(^|\.)google\./.test(host(o.url)) || swapped++ >= 6) return null;
-      const r = await serper("search", (o.title || "") + " " + o.store, skey); credits += r.credits;
-      const hit = r.list.map((w) => str(w.link, 600)).find((l) => productPage(l) && sameShop(o.store, l));
-      if (!hit) return null;
+      /* Run 3: most Google Shopping picks were lost here. Find the store's own page for that listing: by its title, then by the
+         product's name (at most 10 listings a check). */
+      if (!skey || !/(^|\.)google\./.test(host(o.url))) return no("link");
+      if (swapped++ >= 10) return no("swapcap");
+      let hit = "";
+      for (const q of [(o.title || "") + " " + o.store, label && label !== o.title ? label + " " + o.store : ""].filter(Boolean)) {
+        const r = await serper("search", q, skey); credits += r.credits;
+        hit = r.list.map((w) => str(w.link, 600)).find((l) => productPage(l) && sameShop(o.store, l)) || "";
+        if (hit) break;
+      }
+      if (!hit) return no("noshop");
       o = { ...o, url: hit };
     }
     const p = await readPage(o.url);
-    if (p.gone) return null;
+    if (p.gone) return no("gone");
     if (p.out) o = { ...o, in_stock: false };
     if (p.price != null) o = { ...o, price: p.price, note: o.note.replace(LISTED, "").replace(/^;\s*|;\s*$/g, "") };
-    return o.price > 0 ? o : null;
+    /* Run 3: eBay and some small stores turn the check away, and ended listings came out on top. Unchecked pages sort after checked ones. */
+    if (!p.seen) o = { ...o, unchecked: true, note: [o.note, UNCHECKED].filter(Boolean).join("; ") };
+    return o.price > 0 ? o : no("noprice");
   }))).filter(Boolean) as Offer[];
+  if (Object.keys(drop).length) console.log("check dropped", JSON.stringify(drop));
   // Far under what the brand or a known store asks, from a shop nobody vouches for: flagged, not hidden.
   const known = out.filter((o) => o.legit === "authorized").map((o) => o.price).sort((a, b) => a - b);
   const ref = known.length ? known[Math.floor(known.length / 2)] : 0;
@@ -413,7 +431,8 @@ function onePerStore(list: Offer[], max: number) {
   const seen = new Set<string>();
   /* Run 2: the same page came back under two store names ("Nike" and "nike.com"), so a page counts once too. Sold-out prices go last. */
   const page = (u: string) => u.replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
-  return list.sort((a, b) => (a.in_stock === false ? 1 : 0) - (b.in_stock === false ? 1 : 0) || a.price - b.price || (a.match === "exact" ? -1 : 1))
+  const rank = (o: Offer) => (o.in_stock === false ? 2 : o.unchecked ? 1 : 0);
+  return list.sort((a, b) => rank(a) - rank(b) || a.price - b.price || (a.match === "exact" ? -1 : 1))
     .filter((o) => { const k = o.store.toLowerCase().replace(/\.com$/, "") + o.in_store, u = page(o.url); if (seen.has(k) || seen.has(u)) return false; seen.add(k); seen.add(u); return true; }).slice(0, max);
 }
 type Near = { loc: string; zip: string; area: string };
@@ -459,7 +478,7 @@ async function findOffers(client: Anthropic, skey: string, f: Record<string, unk
         const c = cands.find((x) => x.n === o.n), price = money(o.price);
         const unpriced = !!c && c.src === "web" && o.price === 0;
         if (!c || !unpriced && (price == null || !priceInText(price, c.price + " " + c.info))) continue;
-        if (otherModel(model, c.title + " " + c.link)) continue;
+        if (otherModel(model || q, c.title + " " + c.link)) continue;
         // Reviewer (Dec 11): in store only from a Google Shopping listing that says in store or pick up today ("in-store pickup" alone does
         // not count), or a store's own page that names the shopper's town or ZIP. Never Amazon or eBay, which have no stores to walk into.
         const txt = (c.info + " " + c.title).toLowerCase();
@@ -472,7 +491,7 @@ async function findOffers(client: Anthropic, skey: string, f: Record<string, unk
       }
     } else console.log("find: picker gave no answer");
   }
-  const kept = offers.length, checked = await checkOffers(offers, skey);
+  const kept = offers.length, checked = await checkOffers(offers, skey, label);
   credits += checked.credits;
   offers.splice(0, offers.length, ...checked.offers);
   console.log("find", near ? "shop" : "price", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.list.length, w2.list.length, "cands", cands.length, "picked", picked, "kept", kept, "checked", offers.length, "loc", !!near?.loc);
@@ -500,7 +519,7 @@ async function claudeOffers(client: Anthropic, t: Tally, f: Record<string, unkno
   const offers: Offer[] = arr(r.offers).slice(0, 8)
     .map((o) => ({ store: str(o.store, 60), price: money(o.price) as number, url: str(o.url, 500), seller: str(o.seller, 60), legit: MARKETS.test(str(o.store, 60)) ? "marketplace" : legit(o.legit),
       match: "exact", in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null, in_store: false, note: str(o.note, 120) }))
-    .filter((o) => o.price != null && /^https:\/\//i.test(o.url) && seen.has(normUrl(o.url)));
+    .filter((o) => o.price != null && /^https:\/\//i.test(o.url) && seen.has(normUrl(o.url)) && !otherModel(str(r.model, 60) || priceFacts(f).name, o.url));
   const checked = (await checkOffers(offers)).offers;
   console.log("claude offers", offers.length, "checked", checked.length);
   return { label: str(r.label, 140), model: str(r.model, 60), confidence: conf(r.confidence), note: str(r.note, 240), offers: checked };

@@ -148,7 +148,7 @@ const Ibh = ({ i, onBuy }) => <button type="button" onClick={() => onBuy(i)} cla
 const OffLink = ({ o }) => https(o.url) ? <a href={o.url} target="_blank" rel="noopener" className="font-semibold text-pine underline">{o.store || 'Store'}</a> : <span>{o.store || 'Store'}</span>
 /* Who sells it (Jake, Dec 5: flag marketplace sellers), whether the color was shown, and stock. */
 const OffTags = ({ o }) => <>{o.legit === 'marketplace' && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">{o.seller && o.seller !== o.store ? 'Sold by ' + o.seller : 'Marketplace seller'}</span>}
-  {o.warn && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Unusually low, check the shop</span>}{o.likely && <span className="rounded-full bg-line px-2 text-xs font-semibold">Color not shown</span>}{o.stock === false && <span className="rounded-full bg-bad/15 px-2 text-xs font-semibold text-bad">Out of stock</span>}</>
+  {o.warn && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Unusually low, check the shop</span>}{o.likely && <span className="rounded-full bg-line px-2 text-xs font-semibold">Color not shown</span>}{o.stock === false && <span className="rounded-full bg-bad/15 px-2 text-xs font-semibold text-bad">Out of stock</span>}{o.unchecked && o.stock !== false && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Couldn't check stock</span>}</>
 const day = t => t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''
 function PriceLine({ it, onBuy }) {
   const ai = useAI(), site = !!window.CT, busy = busyPrice(it.id), b = it.bp, c = fam ? clOf(it.id) : null
