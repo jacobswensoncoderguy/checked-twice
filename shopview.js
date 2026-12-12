@@ -16,13 +16,13 @@ async function run(area,rows,call,tick){const list=rows.slice(0,25).map(r=>({...
   catch(e){r.offers=null;S.fail++;if(STOP.includes(e.code)){S.stop=e.code;i=list.length}}
   S.done++;up()};
  await Promise.all([0,1,2,3].map(async()=>{while(i<list.length)await one(list[i++])}));S.now='';up();
- for(const r of list){const rk=x=>x.in_stock===false?2:x.unchecked?1:0,o=(r.offers||[]).slice().sort((a,b)=>rk(a)-rk(b)||a.price-b.price);r.loc=o.find(x=>x.in_store);r.webs=o.filter(x=>!x.in_store).slice(0,3);r.web=r.webs[0]}
+ for(const r of list){const o=(r.offers||[]).slice().sort((a,b)=>a.price-b.price);r.loc=o.find(x=>x.in_store);r.webs=o.filter(x=>!x.in_store).slice(0,3);r.web=r.webs[0]}
  const cnt={};for(const r of list)if(r.loc)cnt[r.loc.store]=(cnt[r.loc.store]||0)+1;S.cnt=cnt;
  S.top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,6);
  if(S.top.length)try{const j=await call({mode:'stores',area,stores:S.top});S.near=j.stores||[];S.cost+=(j.serper||0)*SERPER}catch(e){}
  return S}
 const seller=o=>(o.legit==='marketplace'?` <span class="tag warn">${esc(o.seller&&o.seller!==o.store?'Sold by '+o.seller:'Marketplace seller')}</span>`:'')+(o.warn?' <span class="tag warn">Unusually low, check the shop</span>':'');
-const chip=o=>`<span class="ofr">${slk(o,`<b>${usd(o.price)}</b> ${esc(o.store)}`)}${seller(o)}${o.match==='likely'?' <span class="tag">Color not shown</span>':''}${o.in_stock===false?' <span class="tag warn">Out of stock</span>':o.unchecked?' <span class="tag warn">Couldn\'t check stock</span>':''}</span>`;
+const chip=o=>`<span class="ofr">${slk(o,`<b>${usd(o.price)}</b> ${esc(o.store)}`)}${seller(o)}${o.match==='likely'?' <span class="tag">Color not shown</span>':''}${o.in_stock===false?' <span class="tag warn">Out of stock</span>':''}</span>`;
 function line(r){const l=r.loc,w=r.web,b=[];
  if(l)b.push('<span class="ofl">In store:</span> '+slk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
  if(w)b.push('<span class="ofl">Online:</span> '+r.webs.map(chip).join(' '));
