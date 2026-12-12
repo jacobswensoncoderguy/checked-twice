@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <script>/* Preview only: stand-in for the shopping search. */(()=>{const f0=window.fetch&&window.fetch.bind(window),R=x=>Promise.resolve(new Response(JSON.stringify({result:x}),{status:200,headers:{'Content-Type':'application/json'}}));window.fetch=async(u,o)=>{if(!/\/functions\/v1\/ai$/.test(String(u)))return f0(u,o);let b={};try{b=JSON.parse(o&&o.body||'{}')}catch(e){}
-  if(b.mode==='shop'){const h=[...b.facts.name].reduce((a,c)=>a+c.charCodeAt(0),0),p=20+h%60;return new Promise(r=>setTimeout(r,3500)).then(()=>R({label:b.facts.name,cost:0.0004,serper:2,offers:h%5===0?[]:[{store:h%2?'Target':"Kohl's",price:p+0.99,url:'https://example.com/store',in_stock:h%3?true:null,in_store:h%4!==0},{store:'Amazon',price:h%3?p-2.5:p+6.5,url:'https://example.com/online',in_stock:null,in_store:false},{store:'eBay',seller:'capdeals',legit:'marketplace',match:'likely',price:p+1.25,url:'https://example.com/ebay',in_stock:null,in_store:false}]}))}
+if(b.mode==='shop'&&/^Ordering test/.test(b.facts&&b.facts.name||''))return R({label:b.facts.name,cost:0.0004,serper:2,offers:[{store:'Walmart',price:10,url:'https://example.com/w',in_stock:false,in_store:false},{store:'Bargain Hub',price:12,url:'https://example.com/b',in_stock:null,unchecked:true,in_store:false},{store:'Target',price:18,url:'https://example.com/t',in_stock:true,in_store:false}]});  if(b.mode==='shop'){const h=[...b.facts.name].reduce((a,c)=>a+c.charCodeAt(0),0),p=20+h%60;return new Promise(r=>setTimeout(r,3500)).then(()=>R({label:b.facts.name,cost:0.0004,serper:2,offers:h%5===0?[]:[{store:h%2?'Target':"Kohl's",price:p+0.99,url:'https://example.com/store',in_stock:h%3?true:null,in_store:h%4!==0},{store:'Amazon',price:h%3?p-2.5:p+6.5,url:'https://example.com/online',in_stock:null,in_store:false},{store:'eBay',seller:'capdeals',legit:'marketplace',match:'likely',price:p+1.25,url:'https://example.com/ebay',in_stock:null,in_store:false}]}))}
   if(b.mode==='where')return R({loc:'',zip:''});
   if(b.mode==='stores')return R({stores:(b.stores||[]).map(s=>({store:s,name:s+' Sample Plaza',address:'100 Sample St, '+b.area}))});
 return Promise.resolve(new Response('{"error":"failed"}',{status:400}))}})();</script>
@@ -77,13 +77,13 @@ async function run(area,rows,call,tick){const list=rows.slice(0,25).map(r=>({...
   catch(e){r.offers=null;S.fail++;if(STOP.includes(e.code)){S.stop=e.code;i=list.length}}
   S.done++;up()};
  await Promise.all([0,1,2,3].map(async()=>{while(i<list.length)await one(list[i++])}));S.now='';up();
- for(const r of list){const o=(r.offers||[]).slice().sort((a,b)=>a.price-b.price);r.loc=o.find(x=>x.in_store);r.webs=o.filter(x=>!x.in_store).slice(0,3);r.web=r.webs[0]}
+ for(const r of list){const rk=x=>x.in_stock===false?2:x.unchecked?1:0,o=(r.offers||[]).slice().sort((a,b)=>rk(a)-rk(b)||a.price-b.price);r.loc=o.find(x=>x.in_store);r.webs=o.filter(x=>!x.in_store).slice(0,3);r.web=r.webs[0]}
  const cnt={};for(const r of list)if(r.loc)cnt[r.loc.store]=(cnt[r.loc.store]||0)+1;S.cnt=cnt;
  S.top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,6);
  if(S.top.length)try{const j=await call({mode:'stores',area,stores:S.top});S.near=j.stores||[];S.cost+=(j.serper||0)*SERPER}catch(e){}
  return S}
 const seller=o=>(o.legit==='marketplace'?` <span class="tag warn">${esc(o.seller&&o.seller!==o.store?'Sold by '+o.seller:'Marketplace seller')}</span>`:'')+(o.warn?' <span class="tag warn">Unusually low, check the shop</span>':'');
-const chip=o=>`<span class="ofr">${slk(o,`<b>${usd(o.price)}</b> ${esc(o.store)}`)}${seller(o)}${o.match==='likely'?' <span class="tag">Color not shown</span>':''}${o.in_stock===false?' <span class="tag warn">Out of stock</span>':''}</span>`;
+const chip=o=>`<span class="ofr">${slk(o,`<b>${usd(o.price)}</b> ${esc(o.store)}`)}${seller(o)}${o.match==='likely'?' <span class="tag">Color not shown</span>':''}${o.in_stock===false?' <span class="tag warn">Out of stock</span>':o.unchecked?' <span class="tag warn">Couldn\'t check stock</span>':''}</span>`;
 function line(r){const l=r.loc,w=r.web,b=[];
  if(l)b.push('<span class="ofl">In store:</span> '+slk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
  if(w)b.push('<span class="ofl">Online:</span> '+r.webs.map(chip).join(' '));
