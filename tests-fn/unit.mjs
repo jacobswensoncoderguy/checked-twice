@@ -3,7 +3,7 @@ import fs from 'node:fs'; import assert from 'node:assert/strict'
 const src = fs.readFileSync(process.argv[2], 'utf8').replace(/^import .*$/gm, '')
 /* The function is TypeScript, so it is written out as .mts: Node 22.18+ strips the types itself (reviewer r34: as .mjs it failed). */
 fs.mkdirSync('/tmp/pr', { recursive: true })
-fs.writeFileSync('/tmp/pr/aimod.mts', ('const Anthropic={};const createClient=()=>({});globalThis.Deno={serve(){},env:{get(){return ""}}};\n' + src + '\nexport {placeOf,priceInText,splitSource,candidates,onePerStore,findOffers,tally,productPage,sameShop,pagePrices,checkOffers,otherModel,soldOut};'))
+fs.writeFileSync('/tmp/pr/aimod.mts', ('const Anthropic={};const createClient=()=>({});globalThis.Deno={serve(){},env:{get(){return ""}}};\n' + src + '\nexport {placeOf,priceInText,splitSource,candidates,onePerStore,findOffers,tally,productPage,sameShop,pagePrices,checkOffers,otherModel,soldOut,FIND_RULES};'))
 const M = await import('/tmp/pr/aimod.mts?' + Date.now())
 let pass = 0; const ok = (n, f) => { f(); pass++; console.log('ok', n) }
 ok('typed city and state places the search', () => assert.deepEqual(M.placeOf('Boise, ID'), { loc: 'Boise, Idaho, United States', zip: '' }))
@@ -93,4 +93,5 @@ let paid = 0; const F0 = globalThis.fetch; globalThis.fetch = async (u, o) => { 
 await M.checkOffers(Array.from({ length: 8 }, (_, i) => ({ ...base, store: 'Shop' + i, price: 20, url: 'https://www.google.com/search?ibp=oshop&q=t' + i, legit: 'unknown', title: 'Tote ' + i })), 'k', 'Canvas tote')
 globalThis.fetch = F0
 ok('reviewer r38: at most 6 paid searches to find store pages in one check', () => assert.ok(paid <= 6 && paid > 0, String(paid)))
+ok('reviewer r38: no rule lets a brand and a kind of item count as the same item', () => { assert.ok(!/named only a brand|brand and (a )?kind[^.]*counts/i.test(M.FIND_RULES), 'brand-only rule is back'); assert.match(M.FIND_RULES, /Same item: the same brand and the same product line/) })
 console.log(pass + ' passed')
