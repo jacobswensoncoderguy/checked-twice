@@ -25,8 +25,8 @@ body:is(:has(#cth:not([hidden])),:has([role="dialog"]:not(.ctt-card):not([hidden
 .ctt-b{border:1px solid #ead9d6;background:#fff;color:#1d1416}.ctt-b:disabled{opacity:.45;cursor:default}.ctt-n{border:0;background:#1E4A38;color:#fff}.ctt-x{min-height:44px!important;border:0;background:transparent;color:#6b5c5f;font-weight:500!important;padding:0 6px;text-decoration:underline}
 @media (prefers-reduced-motion:reduce){.ctt-ring{transition:none}}`
 let ring, card, list = [], i = 0, pz, off = false
-/* A dialog opened while the tour shows (Add a person, Dec 12 review) hides the tour until it closes. Wait while the list loads, setup runs, or any panel, sheet or dialog is open. #ctg and #cth are ct.js's phone setup sheets. */
-function blocked() { const g = $('#ctg'), h = $('#cth'), ov = $('#ov'); return !!(g && !g.hidden) || !!(h && !h.hidden) || !!(ov && !ov.hidden) || !!$('[role="dialog"]:not(.ctt-card),dialog[open]') || !!$('#main[data-busy]') || !vis($('#main')) }
+/* A dialog opened while the tour shows (Add a person, Dec 12 review) hides the tour until it closes. Wait while the list loads, setup runs, or any panel, sheet or dialog shows (a closed sheet can stay in the page, so only one that shows counts). #ctg and #cth are ct.js's phone setup sheets. */
+function blocked() { const g = $('#ctg'), h = $('#cth'), ov = $('#ov'); return !!(g && !g.hidden) || !!(h && !h.hidden) || !!(ov && !ov.hidden) || [...document.querySelectorAll('[role="dialog"]:not(.ctt-card),dialog[open]')].some(vis) || !!$('#main[data-busy]') || !vis($('#main')) }
 function close() { mark(); clearInterval(pz); ring?.remove(); card?.remove(); ring = card = null; off = false; removeEventListener('resize', place); removeEventListener('scroll', place, true); document.removeEventListener('keydown', key, true) }
 function key(e) { if (!card || off) return; const k = { Escape: () => close(), ArrowRight: () => go(i + 1), ArrowLeft: () => go(i - 1) }[e.key]; if (k) { e.preventDefault(); k() } }
 const target = () => list[i]?.s ? pick(list[i].s) : null
