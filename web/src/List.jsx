@@ -7,7 +7,7 @@ import { ask, showPic, closeAsk, Pic } from './ask'
 import { moveIt } from './Move'
 import { pickPhotos, openPaste, openAdd } from './Add'
 import { buyIt, Prog, willIt } from './Clean'
-import { useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked } from './services'
+import { useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked, watchIt, watching, useDrop, linkPage } from './services'
 import { mutate, toast, me, shared, fam, clOf, getS } from './store'
 import { askText, FX } from './fam.js'
 import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, grpOf, az, ab, rowsFor, PM, TYPES, typeOf, tally, pasteBuy } from './model'
@@ -179,8 +179,22 @@ function PriceLine({ it, onBuy }) {
     {rest.length > 0 && <Opener k={'bp|' + it.id} label={`${unsure ? 'Possible matches' : 'Other prices'} (${rest.length})`}>{() => <ul className="flex flex-col gap-1.5">{rest.map(x => <li key={x.i} className="flex flex-wrap items-center gap-2"><b>{money(x.price)}</b><OffLink o={x} />
       <OffTags o={x} /><Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>}</Opener>}
     {c && c.note && <p className="text-mute"><span className="mr-1 rounded-full bg-pine/10 px-2 text-xs font-semibold text-pine">Claude checked{c.checked ? ' ' + c.checked : ''}</span>{c.note}</p>}
+    <DropWatch it={it} site={site && ai.link} />
     <div className="flex flex-wrap items-center gap-3">{go}{fam && <AskBtn it={it} />}<AddPrice it={it} photo={ai.photo} /></div>
   </div>
+}
+/* Price-drop watch (Jake, Dec 13). The site re-reads the store page about once a day while the list is open;
+   the Claude apps can't open store pages, so Check now opens today's price on the site. */
+function DropWatch({ it, site }) {
+  const w = it.wt, d = w?.d
+  if (!https(it.url)) return null
+  if (!w) return <div><Button size="sm" variant="ghost" onClick={() => watchIt(it.id, true)}>Watch for a price drop</Button></div>
+  return <div className="flex flex-wrap items-center gap-2">
+    {d ? <span className="rounded-full bg-pine/10 px-2 py-0.5 text-xs font-bold text-pine">Price drop: {money(d.price)}{w.p != null && <span className="font-normal"> (was {money(w.p)})</span>}{d.store ? ' at ' + d.store : ''}</span>
+      : <span className="text-xs text-mute">{watching(it.id) ? 'Checking the store page…' : w.miss ? "Watching the price. The store page didn't show one last time." : 'Watching the price' + (w.p != null ? ' (' + money(w.p) + ')' : '') + (w.at ? ', checked ' + day(w.at) : '') + '.'}</span>}
+    {d && <Button size="sm" onClick={() => useDrop(it.id)}>Use this price</Button>}
+    {!site && <a href={linkPage(it.url)} target="_blank" rel="noopener" className="text-xs font-semibold text-pine underline">Check now</a>}
+    <Button size="sm" variant="link" onClick={() => watchIt(it.id, false)}>Stop watching</Button></div>
 }
 /* Boys' list: Ask Claude checks one present's price; the answer shows above as Claude checked */
 function AskBtn({ it }) {

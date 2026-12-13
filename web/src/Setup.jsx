@@ -1,13 +1,13 @@
 /* The three-step setup: who you shop for, their sizes, then any lists you already have. Also the "Add to your list" tiles. */
 import { useState, useSyncExternalStore, useEffect, useRef } from 'react'
-import { Plus, X, Camera, ClipboardList, Users, BarChart3 } from 'lucide-react'
+import { Plus, X, Camera, ClipboardList, Users, BarChart3, Link2, Lightbulb } from 'lucide-react'
 import { Button, Input, cn } from './components/ui'
 import { getS, mutate, useApp, fam } from './store'
 import { Carry, solo as onHome } from './Share'
 import { nid, bdOk } from './model'
 import { useAI } from './services'
 import logo from './logo'
-import { openPaste, pickPhotos, PHX } from './Add'
+import { openPaste, openK, pickPhotos, PHX } from './Add'
 
 /* Birthday (Jake, Dec 11): month and day, year if known. Gives back MM-DD or YYYY-MM-DD, or '' until month and day are both set. */
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -39,7 +39,9 @@ export function StartTiles({ onReview }) {
       <Tile I={BarChart3} b="Review my list" s="Everyone's totals, what's left, copy as text" f={onReview} />
       <Tile I={Users} b="Edit recipients and sizes" s="Names, ages, sizes and notes" f={() => startWiz(1)} />
       <Tile I={ClipboardList} b="Import from Notes" s="Paste a list from Notes or any text" f={() => openPaste('')} />
-      <Tile I={Camera} b="Add photos" s={ps || PHX} dis={!!ps} f={() => ps ? null : pickPhotos('')} /></div></details>
+      <Tile I={Camera} b="Add photos" s={ps || PHX} dis={!!ps} f={() => ps ? null : pickPhotos('')} />
+      <Tile I={Link2} b="Add from a link" s="Paste a store link; the name, price and picture fill in" f={() => openK('link')} />
+      <Tile I={Lightbulb} b="Gift ideas" s={ai.on ? 'Describe them and set a budget; Claude suggests presents' : "Needs Claude, which isn't available here"} dis={!ai.on} f={() => ai.on ? openK('ideas') : null} /></div></details>
 }
 
 export function Wizard({ w, S }) {

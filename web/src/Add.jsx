@@ -1,12 +1,12 @@
 /* Adding many presents at once: Paste a list, Add photos, and the Check before adding step. Same rules as the live page. */
 import { useState, useSyncExternalStore, useEffect } from 'react'
-import { Check, Camera, ClipboardList, FileText } from 'lucide-react'
+import { Check, Camera, ClipboardList, FileText, Link2, Lightbulb } from 'lucide-react'
 import { Button, Dialog, Field, Input, cn } from './components/ui'
 import { getS, mutate, toast, shared } from './store'
 import { say, Stuck } from './oops'
 import { PM, live, vf, keysOf, fixI, num, nid, https, str, nameOf, rowsFor } from './model'
 import { wizAdded } from './Setup'
-import { readAI, aiErr, useAI, canPhoto, phOf, addPhoto, saveRc } from './services'
+import { readAI, aiErr, useAI, canPhoto, phOf, addPhoto, saveRc, readLink, takeLink, bareLink, linkPage, giftIdeas } from './services'
 
 const MAXT = 12000
 export const norm = t => String(t || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -14,6 +14,7 @@ let A = null; const subs = new Set(), set = v => { A = v; subs.forEach(f => f())
 const useA = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => A)
 export const PHX = 'Products, screenshots, store pages or receipts. Each item is matched to a present or added as new'
 export const openPaste = sec => set({ k: 'paste', sec: sec || '' })
+export const openK = (k, sec) => set({ k, sec: sec || '' })
 export const openAdd = sec => set({ k: 'menu', sec: sec || '' })
 const close = () => { A?.ctl?.abort(); set(null) }
 
@@ -95,6 +96,51 @@ function Paste({ a }) {
     <Busy a={a} /><div className="flex flex-wrap items-center gap-2"><Button disabled={a.busy} onClick={go}>Read list</Button></div>
   </div>
 }
+/* Add from a link (Jake, Dec 13). The site reads the store page itself; the Claude apps open the site's reader, whose Copy for your list comes back here. */
+/* the site saves a new present to the list first; its photo can go on once the list has it (up to 6 seconds) */
+const photoWhenSaved = (id, f, n = 30) => canPhoto(id) ? addPhoto(id, f, true) : n > 0 && setTimeout(() => photoWhenSaved(id, f, n - 1), 200)
+function FromLink({ a }) {
+  const ai = useAI(), [t, setT] = useState(''), [def, setDef] = useState(a.sec.startsWith('_') && a.sec !== '_shared' ? '' : a.sec)
+  const u = (t.match(/https:\/\/\S+/) || [''])[0], back = takeLink(t)
+  const review = row => { const e = toReview({ people: [], items: [row] }, def, 'link', { def }); if (e) set({ ...A, busy: false, err: e }) }
+  const go = async () => { if (back) return review(back); if (!u) return set({ ...A, err: "Paste the store page's link. It starts with https://" })
+    const ctl = new AbortController(); set({ ...A, busy: true, err: '', ctl })
+    try { review(await readLink(u, ctl.signal)) } catch (x) { set({ ...A, busy: false, err: aiErr(x?.code) || say(x, 'read that page') }) } }
+  return <div className="flex flex-col gap-3">
+    <p>Paste a link to the present on any store's site. {ai.link ? 'The name, price, store and picture fill in for you to check.' : "This view can't open store pages, so Read the store page opens it on our site. Tap Copy for your list there, then paste it here."}</p>
+    <textarea value={t} onChange={e => setT(e.target.value)} rows={3} aria-label="Store link" className="rounded-lg border border-line bg-bg p-3" placeholder="https://" />
+    {back && <p className="text-sm text-pine">Got {back.name}{back.price != null ? ' at $' + back.price.toFixed(2) : ''}. Tap Next to check it.</p>}
+    <RecipSel value={def} onChange={setDef} />
+    {a.busy ? <p className="text-mute" role="status">Reading the store page… <Button variant="link" onClick={() => a.ctl?.abort()}>Stop</Button></p> : a.err && <Stuck msg={a.err} />}
+    <div className="flex flex-wrap items-center gap-2">{ai.link || back ? <Button disabled={a.busy} onClick={go}>{back ? 'Next' : 'Read the store page'}</Button>
+      : <><a href={u ? linkPage(u) : undefined} aria-disabled={!u} target="_blank" rel="noopener" onClick={e => { if (!u) { e.preventDefault(); set({ ...A, err: "Paste the store page's link first. It starts with https://" }) } }} className={cn('inline-flex min-h-11 items-center rounded-lg bg-pine px-4 font-semibold text-white', !u && 'opacity-60')}>Read the store page</a>
+        <Button variant="ghost" disabled={!u} onClick={() => review(bareLink(u))}>Add with just the link</Button></>}</div>
+  </div>
+}
+/* Gift ideas from a description and a budget (Jake, Dec 13): six ideas with why each fits; Add puts one on the list for that person. */
+function Ideas({ a }) {
+  const S = getS(), [who, setWho] = useState(S.people.some(p => p.id === a.sec) ? a.sec : ''), [d, setD] = useState(''), [b, setB] = useState(''), [got, setGot] = useState(null), [done, setDone] = useState({})
+  const p = S.people.find(x => x.id === who)
+  const go = async () => { if (!d.trim()) return set({ ...A, err: 'Tell me a little about them first: what they like, what they do, what they already have.' })
+    const bn = num(b); if (Number.isNaN(bn)) return set({ ...A, err: 'Type the budget as a number, like 50.' })
+    const ctl = new AbortController(); set({ ...A, busy: true, err: '', ctl })
+    try { const r = await giftIdeas({ desc: d.trim().slice(0, 1000), budget: bn || null, age: p?.age || '', have: p ? live(S).filter(it => it.for.includes(p.id)).map(it => it.name).slice(0, 40) : [], signal: ctl.signal })
+      setGot(r); setDone({}); set({ ...A, busy: false, err: r.length ? '' : 'No ideas came back. Add a few more details and try again.' }) }
+    catch (x) { set({ ...A, busy: false, err: aiErr(x?.code) || say(x, 'get ideas') }) } }
+  const add = (x, i) => { const sec = who; mutate(s => { const id = nid('i'), it = fixI(id, { name: x.name, brand: x.brand, note: x.why, for: s.people.some(q => q.id === sec) ? [sec] : [], mode: 'shared', t: Date.now() }); if (it) s.items[id] = it }, 'Added ' + x.name); setDone(o => ({ ...o, [i]: 1 })) }
+  return <div className="flex flex-col gap-3">
+    <label className="flex flex-col gap-1 text-sm font-semibold">Who is it for?
+      <select value={who} onChange={e => setWho(e.target.value)} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal"><option value="">Pick a person</option>{S.people.map(q => <option key={q.id} value={q.id}>{q.name}</option>)}</select></label>
+    <Field label="About them"><textarea value={d} onChange={e => setD(e.target.value)} rows={4} maxLength={1000} className="rounded-lg border border-line bg-bg p-3 font-normal" placeholder="Loves fishing and camping, plays guitar, just started high school, already has AirPods." /></Field>
+    <Field label="Budget per present ($, optional)" className="max-w-56"><Input value={b} onChange={e => setB(e.target.value)} inputMode="decimal" placeholder="50" /></Field>
+    {a.busy ? <p className="text-mute" role="status">Claude is thinking of ideas… <Button variant="link" onClick={() => a.ctl?.abort()}>Stop</Button></p> : a.err && <Stuck msg={a.err} />}
+    <div><Button disabled={a.busy || !who} onClick={go}>{got ? 'More ideas' : 'Get ideas'}</Button>{!who && <span className="ml-2 text-sm text-mute">Pick who it's for first.</span>}</div>
+    {got?.length > 0 && <ul className="flex flex-col gap-2">{got.map((x, i) => <li key={i} className="flex items-start gap-2 rounded-xl border border-line bg-card p-3">
+      <div className="min-w-0 flex-1"><b>{x.name}</b>{x.brand && <span className="text-mute"> · {x.brand}</span>}<p className="text-sm text-mute">{x.why}</p></div>
+      <Button size="sm" variant={done[i] ? 'ghost' : 'default'} disabled={!!done[i]} onClick={() => add(x, i)}>{done[i] ? 'Added' : 'Add'}</Button></li>)}</ul>}
+    {got?.length > 0 && <p className="text-xs text-mute">Ideas from Claude, without prices. Tap Find best price on a present once it's added.</p>}
+  </div>
+}
 const Busy = ({ a }) => <>{a.busy && <p className="text-mute" role="status">Claude is reading it. This can take up to a minute. <Button variant="link" onClick={() => a.ctl?.abort()}>Stop</Button></p>}{a.err !== 'Stopped.' ? <Stuck msg={a.err} /> : <p className="text-sm text-mute">{a.err}</p>}</>
 
 function Review({ a }) {
@@ -126,11 +172,12 @@ function Review({ a }) {
         if (!it.for.some(x => s.people.some(p => p.id === x)) && r.for.length) { const f = [...new Set(r.for.map(pid).filter(Boolean))]; it.for = s.people.map(p => p.id).filter(x => f.includes(x)); it.mode = 'shared'; if (dk !== '_') { it.got._ = it.got[dk]; delete it.got[dk] } } }
       for (const z of sz.filter(z => z.on)) { const p = s.people.find(x => x.id === pid(z.who || 'new:' + z.name)); if (p) for (const k of ['shirt', 'pants', 'shoe']) if (z.sizes[k]) p.sizes[k] = z.sizes[k] } },
       (wizAdded(adds.length + marks.length), [adds.length ? `Added ${adds.length} present${adds.length === 1 ? '' : 's'}` : '', marks.length ? `marked ${marks.length} bought` : ''].filter(Boolean).join(', ').replace(/^m/, 'M')))
+    for (const [id, r] of made) if (r.pf) photoWhenSaved(id, r.pf) // the store's picture from Add from a link
     close() }
   const sel = 'min-h-9 rounded-lg border border-line bg-bg px-2 text-sm'
   return <div className="flex flex-col gap-3">
     {a.src === 'fallback' && <p className="text-sm"><b>Claude didn't read this list.</b> {a.why} The basic reader went through it line by line instead, so check each present before you add them.</p>}
-    <p>{a.src === 'text' || a.src === 'fallback' ? 'Found' : 'Claude found'} {rows.length} present{rows.length === 1 ? '' : 's'}. Fix anything that's wrong, and pick who each present is for. A present can't be saved until it has someone.{unsure ? <> <b>{unsure} marked "check"</b> had words or numbers that were hard to read.</> : ''}{dups ? ` ${dups} match${dups === 1 ? 'es' : ''} something already on your list.` : ''}</p>
+    <p>{a.src === 'link' ? 'From the store page:' : a.src === 'text' || a.src === 'fallback' ? 'Found' : 'Claude found'} {rows.length} present{rows.length === 1 ? '' : 's'}. Fix anything that's wrong, and pick who each present is for. A present can't be saved until it has someone.{unsure ? <> <b>{unsure} marked "check"</b> had words or numbers that were hard to read.</> : ''}{dups ? ` ${dups} match${dups === 1 ? 'es' : ''} something already on your list.` : ''}</p>
     {news.length > 0 && <p className="text-sm text-mute">New people that will be added if you keep them: {news.join(', ')}.</p>}
     {rows.map((r, i) => { const dup = r.dupId || r.batch, nf = need(r); return <div key={i} className={cn('flex flex-col gap-2 rounded-xl border border-line bg-card p-3', r.act === 'skip' && 'opacity-55')}>
       <div className="flex items-center gap-2">{!dup && <input type="checkbox" className="size-5" checked={r.act !== 'skip'} onChange={e => upd(i, { act: e.target.checked ? 'add' : 'skip' })} aria-label={'Include present ' + (i + 1)} />}
@@ -146,6 +193,7 @@ function Review({ a }) {
           : <Button variant="link" size="sm" onClick={() => setNp({ i, v: '' })}>+ Add someone</Button>}
         {r.for.length > 1 && <span className="inline-flex gap-2">{[['shared', 'Shared'], ['each', 'Each gets one']].map(([v, l]) => <label key={v} className="inline-flex items-center gap-1"><input type="radio" checked={(r.mode === 'each') === (v === 'each')} onChange={() => upd(i, { mode: v })} />{l}</label>)}</span>}
         <label className="ml-auto inline-flex items-center gap-1"><input type="checkbox" checked={r.bought} onChange={e => upd(i, { bought: e.target.checked })} />Bought</label></div>
+      {r.pu && <div className="flex items-center gap-2 text-sm text-mute"><img src={r.pu} alt="" className="size-14 rounded-lg object-cover" />This picture is saved as its photo.</div>}
       {r.note && <p className="text-sm text-mute">{r.note}</p>}</div> })}
     {sz.length > 0 && <div className="text-sm"><p className="text-mute">Sizes found:</p>{sz.map((p, i) => <label key={i} className="flex items-center gap-2"><input type="checkbox" checked={p.on} onChange={e => setSz(z => z.map((x, j) => j === i ? { ...x, on: e.target.checked } : x))} />Save for {p.name}: {[p.sizes.shirt && 'shirt ' + p.sizes.shirt, p.sizes.pants && 'pants ' + p.sizes.pants, p.sizes.shoe && 'shoe ' + p.sizes.shoe].filter(Boolean).join(', ')}</label>)}</div>}
     <div className="flex flex-wrap items-center gap-2"><Button disabled={!!nd} onClick={save}>{label}</Button>
@@ -252,13 +300,14 @@ function Photos({ a }) {
 }
 
 export function AddDlg() {
-  const a = useA(), ai = useAI(), T = { menu: 'Add presents', paste: 'Paste a list', review: 'Check before adding', reread: 'Check before adding', photos: 'Add photos' }
-  useEffect(() => { if (a?.k === 'menu' && !ai.photo) set({ k: 'paste', sec: a.sec }) }, [a?.k])
+  const a = useA(), ai = useAI(), T = { menu: 'Add presents', paste: 'Paste a list', link: 'Add from a link', ideas: 'Gift ideas', review: 'Check before adding', reread: 'Check before adding', photos: 'Add photos' }
   const sub = ai.photo ? '' : ai.on ? "This view can't send pictures to Claude" : "Needs Claude, which isn't available here"
   return <Dialog open={!!a} onOpenChange={o => !o && !a?.busy && close()} title={a ? T[a.k] : ''} wide={a?.k === 'review' || a?.k === 'photos'}>
-    {a?.k === 'menu' && <div className="grid gap-2">{[[Camera, 'Add photos', sub || PHX, () => { close(); pickPhotos(a.sec) }, !!sub], [ClipboardList, 'Paste a list', 'One present per line, from Notes or any text', () => set({ k: 'paste', sec: a.sec })]].map(([I, b, s, f, dis]) =>
+    {a?.k === 'menu' && <div className="grid gap-2">{[[Camera, 'Add photos', sub || PHX, () => { close(); pickPhotos(a.sec) }, !!sub], [ClipboardList, 'Paste a list', 'One present per line, from Notes or any text', () => set({ k: 'paste', sec: a.sec })], [Link2, 'Add from a link', 'Paste a store link; the name, price and picture fill in', () => set({ k: 'link', sec: a.sec })], [Lightbulb, 'Gift ideas', ai.on ? 'Describe them and set a budget; Claude suggests presents' : "Needs Claude, which isn't available here", () => set({ k: 'ideas', sec: a.sec }), !ai.on]].map(([I, b, s, f, dis]) =>
       <button key={b} type="button" aria-disabled={dis} onClick={() => dis ? toast(s) : f()} className={cn('flex items-start gap-3 rounded-xl border border-line bg-card p-3 text-left', dis && 'opacity-60')}><I size={22} className="mt-0.5 shrink-0 text-pine" /><span><b className="block">{b}</b><span className="text-sm text-mute">{s}</span></span></button>)}</div>}
     {a?.k === 'paste' && <Paste a={a} />}
+    {a?.k === 'link' && <FromLink a={a} />}
+    {a?.k === 'ideas' && <Ideas a={a} />}
     {a?.k === 'reread' && <><p className="text-mute">Reading it again with a stronger Claude.</p><Busy a={a} /></>}
     {a?.k === 'review' && <Review key={a.rows.length + a.src} a={a} />}
     {a?.k === 'photos' && <Photos a={a} />}

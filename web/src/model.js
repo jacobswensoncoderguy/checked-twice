@@ -36,6 +36,7 @@ function fixBp(b) { if (!b || typeof b !== 'object' || typeof b.q !== 'string' |
     low: b.low && typeof b.low.price === 'number' && b.low.price > 0 && https(b.low.url) ? { price: b.low.price, store: str(b.low.store, 60), url: String(b.low.url).slice(0, 500), seller: str(b.low.seller, 60), legit: ['authorized', 'marketplace', 'unknown'].includes(b.low.legit) ? b.low.legit : 'unknown', unchecked: b.low.unchecked === true, at: typeof b.low.at === 'number' ? b.low.at : 0 } : null } }
 export { fixBp }
 const fixFound = f => f && typeof f === 'object' && typeof f.price === 'number' && f.price >= 0 ? { price: f.price, store: str(f.store, 80), url: https(f.url) ? str(f.url, 500) : '', at: typeof f.at === 'number' ? f.at : 0 } : null
+const fixWt = w => w && typeof w === 'object' ? { p: fnum(w.p), at: typeof w.at === 'number' ? w.at : 0, miss: w.miss === true, d: w.d && typeof w.d === 'object' && fnum(w.d.price) != null ? { price: w.d.price, at: typeof w.d.at === 'number' ? w.d.at : 0, store: str(w.d.store, 80) } : null } : null
 export const fixI = (id, o) => {
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null; const got = {}
   if (o.got && typeof o.got === 'object') for (const k of Object.keys(o.got)) { const g = o.got[k]; if (g && typeof g === 'object') got[k] = { price: fnum(g.price), store: str(g.store, 80), what: str(g.what, 140), at: typeof g.at === 'number' ? g.at : 0, rc: !!g.rc } }
@@ -45,7 +46,7 @@ export const fixI = (id, o) => {
     gone: typeof o.gone === 'number' && o.gone ? o.gone : 0, car: o.car === true, cc: o.cc === true,
     gb: typeof o.gb === 'string' ? o.gb.slice(0, 40) : '', bp: fixBp(o.bp), pv: o.pv === true, hx: Array.isArray(o.hx) ? o.hx.filter(uu).slice(0, 20) : [], mine: o.mine !== false, star: o.star === true,
     ph: typeof o.ph === 'number' && o.ph > 0 ? o.ph : 0, gph: typeof o.gph === 'number' && o.gph > 0 ? o.gph : 0, tags: Array.isArray(o.tags) ? TAGS.filter(t => o.tags.includes(t[0])).map(t => t[0]) : [], found: fixFound(o.found),
-    lt: typeof o.lt === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.lt) ? o.lt : '', lb: uu(o.lb) ? o.lb : ''
+    wt: fixWt(o.wt), lt: typeof o.lt === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.lt) ? o.lt : '', lb: uu(o.lb) ? o.lb : ''
   }
 }
 export const fixS = o => { const s = { people: [], tax: null, items: {} }; if (!o || typeof o !== 'object') return s; if (Array.isArray(o.people)) s.people = o.people.map(fixP).filter(Boolean); s.tax = fnum(o.tax); const ss = fixSS(o.ss); if (ss) s.ss = ss; if (o.items && typeof o.items === 'object') for (const id of Object.keys(o.items)) { const it = fixI(id, o.items[id]); if (it) s.items[id] = it } return s }

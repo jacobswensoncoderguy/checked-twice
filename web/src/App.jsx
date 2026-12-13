@@ -16,7 +16,7 @@ import { jump } from './Nav'
 import { Board, Deck, Every, BuyFlow, AddSheet, BottomBar, ViewBar, presents, openSheet } from './Clean'
 import { useView, on } from './view'
 import { SantaBtn, SantaBar, SantaDlg, useMySanta } from './Santa'
-import { purgeFiles } from './services'
+import { purgeFiles, useAI, checkWatch } from './services'
 import { Feedback } from './Feedback'
 import { canTell, tell, say, Stuck, badField } from './oops'
 import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank, bdOk, soonBdays, nextBd } from './model'
@@ -69,12 +69,13 @@ function ShopGo() {
 }
 
 export default function App() {
-  const { S, ready, mode, why, save, toast, canUndo, help } = useApp(), pm = PM(S), [, tick] = useState(0)
+  const { S, ready, mode, why, save, toast, canUndo, help } = useApp(), pm = PM(S), [, tick] = useState(0), ai = useAI()
   const [filt, setFilt] = useState(''), [openSecs, setOpenSecs] = useState({}), [person, setPerson] = useState(null)
   const wz = useWiz(), myP = myId(S), CT = mode === 'cloud' ? window.CT : null, V = useView(), clean = V.v === 'clean'
   const ssTo = useMySanta(S, myP)
   const [vm, setVm] = useState(false), [vq, setVq] = useState(false), [vw, setVw] = useState(false)
   useEffect(() => { document.documentElement.classList.toggle('vm', clean && vm) }, [clean, vm])
+  useEffect(() => { if (ready && ai.link) { const t = setTimeout(checkWatch, 3000); return () => clearTimeout(t) } }, [ready, ai.link]) // price-drop watch, about once a day
   useEffect(() => { if (ready) maybeWiz(!S.people.length && !live(S).length) }, [ready])
   /* "Start a birthday list" from one of the shared pages lands here with #bl=Name&bd=MM-DD: open the new list, filled in. */
   useEffect(() => { if (!ready || !CT?.newList || !/^#bl=/.test(location.hash)) return; const q = new URLSearchParams(location.hash.slice(1))
@@ -102,13 +103,12 @@ export default function App() {
       <div className={W}>
         {ready && !wz && <ViewBar />}
         <div className="hd flex flex-wrap items-center gap-2">
-          <img src={logo} alt="" data-logo className="size-[46px] shrink-0 rounded-xl bg-[#faf4ec]" /><h1 className="text-[28px] font-extrabold">{fam ? "Boys' gift checklist" : 'Checked Twice'}</h1>
+          <img src={logo} alt="" data-logo className="size-[46px] shrink-0 rounded-xl bg-[#faf4ec]" /><div className="min-w-0"><h1 className="text-[28px] font-extrabold leading-tight">{fam ? "Boys' gift checklist" : 'Checked Twice'}</h1><p className="csub text-sm text-white/85">{fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'}</p></div>
           {CT && ready && CT.listName?.() && <button type="button" data-ct="lists" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/15 px-3 text-sm font-semibold"><ListIcon size={16} />{CT.listName()}<ChevronDown size={14} /></button>}
           <span className="ml-auto" /><button type="button" data-share className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold"><Link2 size={17} />Share</button>
           <Tip label="How this page works" className="text-white hover:bg-white/15"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.concat(fam ? FX.help : []).map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li><li><button type="button" className="font-semibold text-pine underline" onClick={() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.ctTour?.now() }}>Take the tour</button>: a quick walk through the main buttons.</li></ul></Tip>
         </div>
         {!window.CT && ready && !wz && <ShopGo />}
-        <p className="csub mt-1 text-sm text-white/85">{fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'}</p>
         <div className="ctop"><div className="vtotal"><div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {[['Total potential spend', money(total)], ['Spent', money(t.spent), TT.spent], ['To buy', money(t.plan), TT.plan]].map(([l, v, h]) => <div key={l} className="rounded-xl bg-white/12 px-2 py-2"><div className="flex items-center justify-center text-xs font-semibold uppercase tracking-wide text-white/80">{l}{h && <Tip label={'About ' + l} className={TI}>{h}</Tip>}</div><div className="font-display text-lg font-extrabold tabular-nums">{v}</div></div>)}
         </div>
