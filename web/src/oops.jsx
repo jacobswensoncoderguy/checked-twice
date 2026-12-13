@@ -26,7 +26,7 @@ const fixFor = m => (SRV.find(([r]) => r.test(m)) || [])[1]
 
 /* say(error or code, 'what you tried') -> "Couldn't save that photo. You're offline… Check your Wi-Fi…" */
 export function say(e, what) {
-  const c = typeof e === 'string' ? e : e?.code, w = what ? `Couldn't ${what}. ` : ''
+  const c = typeof e === 'string' ? e : e?.name === 'QuotaExceededError' ? 'quota_exceeded' : e?.code, w = what ? `Couldn't ${what}. ` : ''
   if (e?.why) { const f = fixFor(e.why); return w + e.why.replace(/\.?$/, '.') + (f ? ' ' + f : '') }
   if (c === 'cancelled') return 'Stopped.'
   return w + (WHY[c] || (typeof navigator !== 'undefined' && navigator.onLine === false ? WHY.unavailable : WHY.failed))

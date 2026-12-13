@@ -16,7 +16,7 @@ export function Ask() {
   </Dialog>
 }
 /* A photo or receipt, full size. src may still be loading (a Promise). */
-function Pic({ src, alt, miss }) { const [d, setD] = useState(typeof src === 'string' ? src : null)
+export function Pic({ src, alt, miss }) { const [d, setD] = useState(typeof src === 'string' ? src : null)
   useEffect(() => { if (typeof src !== 'string') src.then(x => setD(x || '')) }, [src])
   return d === null ? <p className="text-mute">Loading…</p> : d ? <img alt={alt} src={d} className="max-w-full rounded-lg" /> : <p>{miss}</p> }
 export const showPic = (title, src, alt, miss) => ask({ title, node: <Pic src={src} alt={alt} miss={miss} /> })

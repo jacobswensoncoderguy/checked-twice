@@ -8,11 +8,11 @@ export const PHRE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/
 export async function shrink(file) {
   const u = URL.createObjectURL(file)
   try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u })
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(Object.assign(new Error('unreadable picture'), { code: 'image_rejected' })); i.src = u })
     const s = Math.min(1, 1100 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas')
     c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s))
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-    let d = c.toDataURL('image/jpeg', .65); if (d.length > 200000) d = c.toDataURL('image/jpeg', .45); if (d.length > 240000) throw new Error('big'); return d
+    let d = c.toDataURL('image/jpeg', .65); if (d.length > 200000) d = c.toDataURL('image/jpeg', .45); if (d.length > 240000) throw Object.assign(new Error('big'), { code: 'image_rejected' }); return d
   } finally { URL.revokeObjectURL(u) }
 }
 const MEM = new Map() /* the sample list keeps pictures in memory only */

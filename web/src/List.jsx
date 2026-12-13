@@ -3,7 +3,7 @@ import { say, Stuck, badField } from './oops'
 import { motion, AnimatePresence } from 'motion/react'
 import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, Link2, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag, Gift } from 'lucide-react'
 import { Button, Switch, Popover, PopoverTrigger, PopoverContent, Field, Input, cn } from './components/ui'
-import { ask, showPic } from './ask'
+import { ask, showPic, closeAsk, Pic } from './ask'
 import { moveIt } from './Move'
 import { pickPhotos, openPaste, openAdd } from './Add'
 import { buyIt, Prog, willIt } from './Clean'
@@ -138,10 +138,15 @@ function CatChip({ it, k, sec, S }) {
     </PopoverContent></Popover>
 }
 
-/* One photo per present: a small picture on the card (tap for full size), and + Photo, Change photo, Remove photo under Details. */
+/* One photo per present: a small picture on the card. Tap it for full size, with Change photo and Remove photo there (Dec 13: off the Details row,
+   so that row fits one line on a phone); Details keeps a Photo link only while there is no photo. */
+const PhotoView = ({ it, src }) => <div className="flex flex-col gap-3"><Pic src={src} alt={'Photo of ' + it.name} />
+  {canPhoto(it.id) && <div className="flex flex-wrap items-center gap-4 text-sm font-semibold">
+    <label className="inline-flex cursor-pointer items-center gap-1 text-pine underline"><ImagePlus size={15} />Change photo<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { closeAsk(); addPhoto(it.id, f) } }} /></label>
+    <button type="button" className="text-bad underline" onClick={() => { closeAsk(); dropPhoto(it.id) }}>Remove photo</button></div>}</div>
 export const Thumb = ({ it, className }) => { const q = phOf(it), src = usePhoto(q)
-  return q && src ? <button type="button" onClick={() => showPic('Photo', src, 'Photo of ' + it.name)} aria-label={'Photo of ' + it.name} className={cn('vphoto float-right mb-1.5 ml-2', className)}><img alt="" src={src} className="size-16 rounded-lg bg-white object-contain" /></button> : null }
-const PhotoCtl = ({ it }) => !canPhoto(it.id) ? null : <div className="flex items-center gap-3 text-[13px]">
+  return q && src ? <button type="button" onClick={() => ask({ title: 'Photo', node: <PhotoView it={it} src={src} /> })} aria-label={'Photo of ' + it.name + (canPhoto(it.id) ? '. Tap to see it, change it or remove it' : '')} className={cn('vphoto float-right mb-1.5 ml-2', className)}><img alt="" src={src} className="size-16 rounded-lg bg-white object-contain" /></button> : null }
+const PhotoCtl = ({ it, add }) => !canPhoto(it.id) || (add && phOf(it)) ? null : <div className="flex items-center gap-3 text-[13px]">
   <label className="inline-flex cursor-pointer items-center gap-1 font-semibold text-pine underline"><ImagePlus size={15} />{phOf(it) ? 'Change photo' : 'Photo'}<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(it.id, f) }} /></label>
   {phOf(it) && <button type="button" className="font-semibold text-bad underline" onClick={() => dropPhoto(it.id)}>Remove photo</button>}</div>
 
@@ -200,7 +205,7 @@ function AddPrice({ it, photo }) {
 }
 
 /* short labels so Details' actions fit one line on a 360px phone; the dialog it opens is titled Move or save for later / Save for later */
-const MoveB = ({ it }) => <button type="button" className="font-semibold text-pine underline" onClick={() => moveIt(it)}>{shared() ? 'Move' : 'Later'}</button>
+const MoveB = ({ it }) => !shared() && Object.keys(it.got).length ? null : /* nothing to do: Save for later is for presents nobody has bought yet, and the Claude apps have no Move */ <button type="button" className="font-semibold text-pine underline" onClick={() => moveIt(it)}>{shared() ? 'Move' : 'Later'}</button>
 /* A present still to buy (Jake, Dec 11): name and price, the Bought switch, then who it's for and the details tucked away. */
 export function Card({ it, k, S, pm, sec }) {
   const ai = useAI(), f = vf(it, pm), own = k !== '_' ? pm[k] : f.length === 1 ? pm[f[0]] : null, wont = it.d === 'wont'
@@ -216,7 +221,7 @@ export function Card({ it, k, S, pm, sec }) {
       <ForPick it={it} k={k} S={S} pm={pm} /></div>}</Opener>
     {/* Details is the edit form plus one row of actions; brand, store and notes show once, in their fields (Jake, Dec 11) */}
     <Opener k={'more|' + it.id + '|' + k} label="Details" className="-mr-[34px]">{done => <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold"><PhotoCtl it={it} />{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink text-pine underline">Open link</a>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold"><PhotoCtl it={it} add />{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink text-pine underline">Open link</a>}
         {!ai.on && <a className="vlink text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}<MoveB it={it} />
         {!wont && <button type="button" className="font-semibold text-ink underline" onClick={() => willIt(it, false)}>Won't buy</button>}</div>
       <EditForm it={it} done={done} /></div>}</Opener>
