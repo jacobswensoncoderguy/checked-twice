@@ -413,9 +413,9 @@ async function readLink(raw: string) {
     const im = first(p.image); out.image = typeof im === "string" ? im : str((im as Record<string, unknown>)?.url, 600) || metaOf(html, "og:image") || metaOf(html, "twitter:image");
     const sn = metaOf(html, "og:site_name"); if (sn && !storeName(h0)) out.store = sn.slice(0, 60);
     // A page with no product data, price or product tag (a home page after a redirect, a bot check) isn't this product:
-    // its title would be the store's, so the link's own words name the present instead (live check, Dec 13).
+    // its title and picture would be the store's, so the link's own words name the present and no photo is taken (live check, Dec 13).
     const product = !!ld || out.price != null || /product/i.test(metaOf(html, "og:type"));
-    if (!product && slugName(u)) out.name = "";
+    if (!product) { out.image = ""; if (slugName(u)) out.name = ""; }
     out.read = product && !!out.name;
   }
   // A store's title often ends with " | Store" or " - Store": keep just the product.
