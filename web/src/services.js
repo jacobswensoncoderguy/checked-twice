@@ -39,7 +39,9 @@ export function usePhoto(q) {
   const k = q ? q[0] + ':' + q[1] : '', [src, setSrc] = useState(() => PHC.get(k) || '')
   useEffect(() => {
     if (!q) return setSrc(''); if (PHC.has(k)) return setSrc(PHC.get(k)); let live = true
-    PHC.set(k, ''); getPh(q[0]).then(d => { PHC.set(k, d); if (live) setSrc(d) }).catch(() => PHC.delete(k))
+    // false = saved but won't load (missing or not a picture), so Details can still offer Change photo and Remove photo
+    PHC.set(k, ''); getPh(q[0]).then(d => d && new Promise(r => { const i = new Image(); i.onload = () => r(d); i.onerror = () => r(false); i.src = d }))
+      .then(d => { d = d || false; PHC.set(k, d); if (live) setSrc(d) }).catch(() => { PHC.delete(k); if (live) setSrc(false) })
     return () => { live = false }
   }, [k])
   return src

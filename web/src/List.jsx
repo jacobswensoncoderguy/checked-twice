@@ -146,9 +146,10 @@ const PhotoView = ({ it, src }) => <div className="flex flex-col gap-3"><Pic src
     <button type="button" className="text-bad underline" onClick={() => { closeAsk(); dropPhoto(it.id) }}>Remove photo</button></div>}</div>
 export const Thumb = ({ it, className }) => { const q = phOf(it), src = usePhoto(q)
   return q && src ? <button type="button" onClick={() => ask({ title: 'Photo', node: <PhotoView it={it} src={src} /> })} aria-label={'Photo of ' + it.name + (canPhoto(it.id) ? '. Tap to see it, change it or remove it' : '')} className={cn('vphoto float-right mb-1.5 ml-2', className)}><img alt="" src={src} className="size-16 rounded-lg bg-white object-contain" /></button> : null }
-const PhotoCtl = ({ it, add }) => !canPhoto(it.id) || (add && phOf(it)) ? null : <div className="flex items-center gap-3 text-[13px]">
+const PhotoCtl = ({ it, add }) => { const bad = usePhoto(phOf(it)) === false // a saved photo that won't load has no thumb to tap, so Details offers both
+  return !canPhoto(it.id) || (add && phOf(it) && !bad) ? null : <div className="flex items-center gap-3 text-[13px]">
   <label className="inline-flex cursor-pointer items-center gap-1 font-semibold text-pine underline"><ImagePlus size={15} />{phOf(it) ? 'Change photo' : 'Photo'}<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(it.id, f) }} /></label>
-  {phOf(it) && <button type="button" className="font-semibold text-bad underline" onClick={() => dropPhoto(it.id)}>Remove photo</button>}</div>
+  {phOf(it) && <button type="button" className="font-semibold text-bad underline" onClick={() => dropPhoto(it.id)}>Remove photo</button>}</div> }
 
 /* The price line (Jake, Dec 11): Best: $X at Store with I bought it here (a store near you when the shopping search found one),
    the other prices folded away, and Add a price for one you found yourself. Best only when it beats the price saved on the present.
