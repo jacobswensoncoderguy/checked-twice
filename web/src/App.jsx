@@ -75,7 +75,9 @@ export default function App() {
   const ssTo = useMySanta(S, myP)
   const [vm, setVm] = useState(false), [vq, setVq] = useState(false), [vw, setVw] = useState(false)
   useEffect(() => { document.documentElement.classList.toggle('vm', clean && vm) }, [clean, vm])
-  useEffect(() => { if (ready && ai.link) { const t = setTimeout(checkWatch, 3000); return () => clearTimeout(t) } }, [ready, ai.link]) // price-drop watch, about once a day
+  useEffect(() => { if (!(ready && ai.link)) return // price-drop watch: soon after opening, then hourly and on return; each present is read at most once a day
+    const go = () => document.visibilityState === 'visible' && checkWatch(), t = setTimeout(go, 3000), h = setInterval(go, 3600e3)
+    document.addEventListener('visibilitychange', go); return () => { clearTimeout(t); clearInterval(h); document.removeEventListener('visibilitychange', go) } }, [ready, ai.link]) // price-drop watch, about once a day
   useEffect(() => { if (ready) maybeWiz(!S.people.length && !live(S).length) }, [ready])
   /* "Start a birthday list" from one of the shared pages lands here with #bl=Name&bd=MM-DD: open the new list, filled in. */
   useEffect(() => { if (!ready || !CT?.newList || !/^#bl=/.test(location.hash)) return; const q = new URLSearchParams(location.hash.slice(1))

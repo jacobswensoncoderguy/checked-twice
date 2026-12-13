@@ -197,7 +197,7 @@ export const okUrl = u => https(u) ? u : ''
    The Claude apps can't open other sites, so they open the site's reader page (link.html), whose Copy for your list makes one line
    that this app's link box takes back in. */
 export const LINKP = 'https://jacobswensoncoderguy.github.io/checked-twice/link.html'
-export const linkPage = u => LINKP + '?u=' + encodeURIComponent(u)
+export const linkPage = (u, w) => LINKP + '?u=' + encodeURIComponent(u) + (w ? '&w=1' : '')
 const MARK = 'Checked Twice present: '
 const dataBlob = d => { const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(d || ''); return m ? new Blob([Uint8Array.from(atob(m[2]), c => c.charCodeAt(0))], { type: m[1] }) : null }
 const slug = u => { try { const seg = new URL(u).pathname.split('/').filter(x => /[a-z]{3,}-[a-z]/i.test(x)).sort((a, b) => b.length - a.length)[0] || ''; return decodeURIComponent(seg).replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).slice(0, 140) } catch (e) { return '' } }
@@ -205,7 +205,7 @@ const hostStore = u => { try { const h = new URL(u).hostname.replace(/^www\./, '
 /* one row for Check before adding; pf is the picture to save on the new present */
 export const linkRow = r => { const p = num(r?.price), url = https(r?.url) ? str(r.url, 500) : ''
   return { person: '', name: str(r?.name, 140).trim() || slug(url) || 'Present from a link', brand: str(r?.brand, 60).trim(), color: str(r?.color, 40).trim(), size: '', price: Number.isFinite(p) ? p : null, store: str(r?.store, 80).trim() || hostStore(url), url,
-    note: [r?.read === false ? "The store didn't share its page, so the name comes from the link's words. Check it." : '', Number.isFinite(p) ? '' : 'No price on the page. Tap Find best price once it\'s added.'].filter(Boolean).join(' '), bought: false, unsure: r?.read === false, ...(pu => ({ pu: dataBlob(pu) ? pu : '', pf: dataBlob(pu) }))(r?.photo?.data ? 'data:' + r.photo.media_type + ';base64,' + r.photo.data : typeof r?.photo === 'string' ? r.photo : '') } }
+    note: [r?.read === false ? "The store didn't share its page, so the name comes from the link's words. Check it." : '', Number.isFinite(p) ? '' : 'No price on the page. Tap Find best price once it\'s added.'].filter(Boolean).join(' '), bought: false, unsure: r?.read === false, ...(pu => ({ pu: dataBlob(pu) ? pu : '', pf: dataBlob(pu) }))(r?.photo?.data ? 'data:' + r.photo.media_type + ';base64,' + r.photo.data : '') } } // a pasted line carries no picture (kept short)
 /* the line link.html copies; null when the text isn't one */
 export const takeLink = t => { const i = String(t || '').indexOf(MARK); if (i < 0) return null; try { const o = JSON.parse(String(t).slice(i + MARK.length).trim()); return o && typeof o === 'object' ? linkRow(o) : null } catch (e) { return null } }
 export const bareLink = u => linkRow({ url: u, read: false })
@@ -220,14 +220,21 @@ export function watchIt(id, on) {
   if (on) checkWatch(id)
 }
 export function useDrop(id) { mutate(s => { const x = s.items[id]; if (x?.wt?.d) { x.price = x.wt.d.price; x.wt = { ...x.wt, p: x.wt.d.price, d: null } } }, 'Price updated') }
+/* One price read for a watched present: from the site's daily check, or pasted from the reader page in the Claude apps. Returns true for a new drop. */
+export function notePrice(id, p, store) {
+  let drop = false
+  mutate(s => { const x = s.items[id]; if (!x?.wt) return; const w = { ...x.wt, at: Date.now(), miss: p == null }
+    if (p != null) { if (w.p == null) w.p = p; else if (p < w.p - 0.004) { drop = !w.d || p < w.d.price; w.d = { price: p, at: Date.now(), store: str(store, 80) } } else w.d = null }
+    x.wt = w }, null, false)
+  return drop
+}
+/* The site checks each watched present about once a day while the list is open (App.jsx runs this hourly and when the page comes back into view). */
 export async function checkWatch(only) {
   if (!AI?.link || OFF) return; const now = Date.now(), drops = []
   const due = live(getS()).filter(it => it.wt && https(it.url) && !WQ.has(it.id) && (only ? it.id === only : now - it.wt.at > 20 * 3600e3)).slice(0, 8)
   for (const it of due) { WQ.add(it.id); bump()
     try { const r = await AI.link(it.url), p = typeof r?.price === 'number' ? r.price : null
-      mutate(s => { const x = s.items[it.id]; if (!x?.wt) return; const w = { ...x.wt, at: Date.now(), miss: p == null }
-        if (p != null) { if (w.p == null) w.p = p; else if (p < w.p - 0.004) { if (!w.d || p < w.d.price) drops.push(x.name + ' is now ' + '$' + p.toFixed(2)); w.d = { price: p, at: Date.now(), store: str(r.store, 80) } } else w.d = null }
-        x.wt = w }, null, false) }
+      if (notePrice(it.id, p, r?.store)) drops.push(it.name + ' is now $' + p.toFixed(2)) }
     catch (e) { if (offIf(e)) break } finally { WQ.delete(it.id); bump() } }
   if (drops.length) toast('Price drop: ' + drops.join(', ') + '.')
 }

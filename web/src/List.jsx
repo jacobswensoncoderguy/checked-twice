@@ -7,7 +7,7 @@ import { ask, showPic, closeAsk, Pic } from './ask'
 import { moveIt } from './Move'
 import { pickPhotos, openPaste, openAdd } from './Add'
 import { buyIt, Prog, willIt } from './Clean'
-import { useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked, watchIt, watching, useDrop, linkPage } from './services'
+import { useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked, watchIt, watching, useDrop, linkPage, notePrice, takeLink } from './services'
 import { mutate, toast, me, shared, fam, clOf, getS } from './store'
 import { askText, FX } from './fam.js'
 import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, grpOf, az, ab, rowsFor, PM, TYPES, typeOf, tally, pasteBuy } from './model'
@@ -193,8 +193,18 @@ function DropWatch({ it, site }) {
     {d ? <span className="rounded-full bg-pine/10 px-2 py-0.5 text-xs font-bold text-pine">Price drop: {money(d.price)}{w.p != null && <span className="font-normal"> (was {money(w.p)})</span>}{d.store ? ' at ' + d.store : ''}</span>
       : <span className="text-xs text-mute">{watching(it.id) ? 'Checking the store page…' : w.miss ? "Watching the price. The store page didn't show one last time." : 'Watching the price' + (w.p != null ? ' (' + money(w.p) + ')' : '') + (w.at ? ', checked ' + day(w.at) : '') + '.'}</span>}
     {d && <Button size="sm" onClick={() => useDrop(it.id)}>Use this price</Button>}
-    {!site && <a href={linkPage(it.url)} target="_blank" rel="noopener" className="text-xs font-semibold text-pine underline">Check now</a>}
-    <Button size="sm" variant="link" onClick={() => watchIt(it.id, false)}>Stop watching</Button></div>
+    {!site && <a href={linkPage(it.url, 1)} target="_blank" rel="noopener" className="text-xs font-semibold text-pine underline">Check now</a>}
+    <Button size="sm" variant="link" onClick={() => watchIt(it.id, false)}>Stop watching</Button>
+    {!site && <TodayPrice id={it.id} />}</div>
+}
+/* The Claude apps: Check now's page copies today's price; pasting it here (or typing it) updates the watch. */
+function TodayPrice({ id }) {
+  const [v, setV] = useState(''), [e, setE] = useState('')
+  const save = () => { const r = takeLink(v), p = r ? r.price : num(v)
+    if (p == null || !Number.isFinite(p) || p <= 0) return setE(r ? "That page didn't show a price." : "Paste the line from Check now's page, or type today's price, like 34.99.")
+    setE(''); setV(''); toast(notePrice(id, p, r?.store) ? 'Price drop: ' + money(p) + '.' : 'Price noted: ' + money(p) + '.') }
+  return <div className="flex w-full flex-wrap items-center gap-2"><Input value={v} onChange={x => setV(x.target.value)} aria-label="Today's price" placeholder="Paste from Check now, or type a price" className="h-9 min-w-0 flex-1 text-sm" />
+    <Button size="sm" variant="ghost" onClick={save}>Update</Button>{e && <p role="alert" className="w-full text-xs text-bad">{e}</p>}</div>
 }
 /* Boys' list: Ask Claude checks one present's price; the answer shows above as Claude checked */
 function AskBtn({ it }) {

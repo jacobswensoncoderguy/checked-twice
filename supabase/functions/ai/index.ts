@@ -13,7 +13,7 @@ const READS_ALL_PER_DAY = 300; // reads the whole app can make in a day
 const PRICE_PER_DAY = 25; // price checks per person per day; people who aren't signed in share one count (Jake, Dec 9)
 const PRICE_ALL_PER_DAY = 300; // price checks the whole app can make in a day
 const SHOP_ANON_PER_DAY = 100; // shopping searches from the shared pages (not signed in), all of them together, per day (Dec 12)
-const LINK_ANON_PER_DAY = 100; // store-page reads from the shared pages, all together, per day (Dec 13)
+const LINK_ANON_PER_DAY = 100, LINK_PER_DAY = 300; // store-page reads a day: everyone without an account together, and everyone in all (Dec 13)
 const CACHE_HOURS = 24 * 7; // a price check is shared with everyone who checks the same item for 7 days (Jake, Dec 9)
 const CLAUDE_SEARCHES = 2; // Claude's own web search, only when Serper can't answer (Jake, Dec 9: 2 searches a check)
 // Per million tokens [input, output, cache read]; a cache write is 1.25x input. Haiku 5.5 $0.10 / $0.50 / $0.01, Sonnet 5.5 $2 / $10 / $0.10.
@@ -352,14 +352,45 @@ function ldProduct(h: string): Record<string, unknown> | null {
 const first = (v: unknown): unknown => (Array.isArray(v) ? v[0] : v);
 const slugName = (u: URL) => { const seg = u.pathname.split("/").filter((s) => /[a-z]{3,}-[a-z]/i.test(s)).sort((a, b) => b.length - a.length)[0] || "";
   return seg ? decodeURIComponent(seg).replace(/\.\w+$/, "").replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 140) : ""; };
+/* Store pages come from anyone's link, so every address and every redirect is checked before it is fetched (reviewer, Dec 13):
+   https on port 443, a real host name, and every address it resolves to public. Bodies stop at a size cap. */
+const v4priv = (ip: string) => { const [a, b] = ip.split(".").map(Number);
+  return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && (b === 168 || b === 0)) || (a === 198 && (b === 18 || b === 19)); };
+const ipPriv = (ip: string) => { const x = ip.toLowerCase();
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(x)) return v4priv(x);
+  const m = x.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/); if (m) return v4priv(m[1]);
+  return x === "::" || x === "::1" || /^(f[cd]|fe[89ab]|ff|64:ff9b|2001:db8|::ffff:)/.test(x) || x.startsWith("::"); };
+async function publicHost(u: URL) {
+  if (u.protocol !== "https:" || (u.port && u.port !== "443") || u.username || u.password || !okLink(u.href)) return false;
+  const ips: string[] = [];
+  for (const t of ["A", "AAAA"] as const) { try { ips.push(...(await Deno.resolveDns(u.hostname, t)) as string[]); } catch { /* no records of this kind */ } }
+  return ips.length > 0 && ips.every((ip) => !ipPriv(ip));
+}
+async function safeFetch(url: string, headers: Record<string, string>, ms: number) {
+  let u: URL | null = okLink(url); const end = Date.now() + ms;
+  for (let hop = 0; hop < 5 && u; hop++) {
+    if (!(await publicHost(u))) return null;
+    const r = await fetch(u.href, { headers, redirect: "manual", signal: AbortSignal.timeout(Math.max(1000, end - Date.now())) });
+    if (r.status < 300 || r.status > 399) return r;
+    const loc = r.headers.get("location"); await r.body?.cancel(); if (!loc) return null;
+    try { u = okLink(new URL(loc, u.href).href); } catch { return null; }
+  }
+  return null;
+}
+async function capped(r: Response, max: number) {
+  if (+(r.headers.get("content-length") || 0) > max || !r.body) { await r.body?.cancel(); return null; }
+  const rd = r.body.getReader(), parts: Uint8Array[] = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > max) { await rd.cancel(); return null; } parts.push(value); }
+  const b = new Uint8Array(n); let o = 0; for (const p of parts) { b.set(p, o); o += p.length; } return b;
+}
 async function readLink(raw: string) {
   const u = okLink(raw); if (!u) return null;
   const h0 = host(u.href), store0 = storeName(h0) || h0.split(".").slice(-2, -1)[0]?.replace(/^\w/, (c) => c.toUpperCase()) || "";
   const out = { url: u.href, name: "", brand: "", color: "", price: null as number | null, store: store0, image: "", read: false };
   let html = "";
   try {
-    const r = await fetch(u.href, { headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9" }, redirect: "follow", signal: AbortSignal.timeout(10000) });
-    if (r.ok && okLink(r.url) && /html/i.test(r.headers.get("content-type") || "")) html = (await r.text()).slice(0, 3_000_000);
+    const r = await safeFetch(u.href, { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9" }, 10000);
+    if (r?.ok && /html/i.test(r.headers.get("content-type") || "")) { const b = await capped(r, 3_000_000); if (b) html = new TextDecoder().decode(b); } else await r?.body?.cancel();
   } catch { /* blocked or slow: the link's own words below */ }
   if (html) {
     const p = ldProduct(html) || {}, off = first(p.offers) as Record<string, unknown> | undefined, br = first(p.brand);
@@ -379,9 +410,10 @@ async function readLink(raw: string) {
   const iu = out.image ? okLink(new URL(out.image, u.href).href) : null;
   if (iu) {
     try {
-      const r = await fetch(iu.href, { headers: { "User-Agent": UA, Accept: "image/*" }, signal: AbortSignal.timeout(8000) });
-      const ct = (r.headers.get("content-type") || "").split(";")[0];
-      if (r.ok && /^image\/(jpeg|png|webp|gif|avif)$/.test(ct)) { const b = new Uint8Array(await r.arrayBuffer()); if (b.length < 4_000_000) { let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); photo = { media_type: ct, data: btoa(s) }; } }
+      const r = await safeFetch(iu.href, { "User-Agent": UA, Accept: "image/jpeg,image/png,image/webp,image/gif" }, 8000);
+      const ct = (r?.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      const b = r?.ok && /^image\/(jpeg|png|webp|gif)$/.test(ct) ? await capped(r, 2_000_000) : (await r?.body?.cancel(), null);
+      if (b) { let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); photo = { media_type: ct, data: btoa(s) }; }
     } catch { /* no picture */ }
   }
   return { url: out.url, name: out.name, brand: out.brand.slice(0, 60), color: out.color, price: out.price, store: out.store.slice(0, 60), read: out.read, photo, checked_at: Date.now() };
@@ -420,7 +452,8 @@ Deno.serve(async (req) => {
   if (!uid && mode !== "price" && !shopMode) return json({ error: "session_expired" }, 401);
   // Add from a link and the price-drop watch: one page read, no Claude. Works without signing in for the shared pages (link.html), held to a daily count.
   if (mode === "link") {
-    const { data: used, error: ce } = await admin.rpc("price_take", { p_who: "link:" + (uid || "anon"), p_cap: uid ? 60 : LINK_ANON_PER_DAY, p_global: 1000 });
+    // Link reads keep their own count: price_take sums link: rows apart from price checks and shopping (migration 20261213), so they can't use up Find best price.
+    const { data: used, error: ce } = await admin.rpc("price_take", { p_who: "link:" + (uid || "anon"), p_cap: uid ? 60 : LINK_ANON_PER_DAY, p_global: LINK_PER_DAY });
     if (ce) { console.error("price_take failed", ce.message); return json({ error: "unavailable" }, 500); }
     if (used === -1 || used === -2) return json({ error: "busy_today" }, 429);
     const r = await readLink(str(body.url, 1000).trim());

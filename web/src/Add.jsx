@@ -301,6 +301,7 @@ function Photos({ a }) {
 
 export function AddDlg() {
   const a = useA(), ai = useAI(), T = { menu: 'Add presents', paste: 'Paste a list', link: 'Add from a link', ideas: 'Gift ideas', review: 'Check before adding', reread: 'Check before adding', photos: 'Add photos' }
+  useEffect(() => { if (a?.k === 'menu' && !ai.photo) set({ k: 'paste', sec: a.sec }) }, [a?.k])
   const sub = ai.photo ? '' : ai.on ? "This view can't send pictures to Claude" : "Needs Claude, which isn't available here"
   return <Dialog open={!!a} onOpenChange={o => !o && !a?.busy && close()} title={a ? T[a.k] : ''} wide={a?.k === 'review' || a?.k === 'photos'}>
     {a?.k === 'menu' && <div className="grid gap-2">{[[Camera, 'Add photos', sub || PHX, () => { close(); pickPhotos(a.sec) }, !!sub], [ClipboardList, 'Paste a list', 'One present per line, from Notes or any text', () => set({ k: 'paste', sec: a.sec })], [Link2, 'Add from a link', 'Paste a store link; the name, price and picture fill in', () => set({ k: 'link', sec: a.sec })], [Lightbulb, 'Gift ideas', ai.on ? 'Describe them and set a budget; Claude suggests presents' : "Needs Claude, which isn't available here", () => set({ k: 'ideas', sec: a.sec }), !ai.on]].map(([I, b, s, f, dis]) =>

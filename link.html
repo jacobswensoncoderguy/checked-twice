@@ -62,24 +62,22 @@ const SB_URL='https://jqnjkipqkijndesrhnxe.supabase.co',SB_KEY='sb_publishable_o
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const https=u=>{try{return new URL(u).protocol==='https:'}catch(e){return false}};
 const money=n=>'$'+Number(n).toFixed(2);
-const u=(new URLSearchParams(location.search).get('u')||'').slice(0,1000).trim(),out=document.getElementById('out');
+const Q=new URLSearchParams(location.search),u=(Q.get('u')||'').slice(0,1000).trim(),W=Q.has('w'),WHERE=W?"the present's Today's price box":'Add from a link',out=document.getElementById('out');
 const MSG={busy_today:'Today\'s store-page reads are used up. Try again tomorrow.',bad_link:'That page couldn\'t be read. Check the link, or add the present by hand.'};
-/* a smaller picture keeps the copied line short */
-const shrink=p=>new Promise(ok=>{if(!p?.data)return ok('');const i=new Image();i.onload=()=>{const k=Math.min(1,480/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);try{ok(c.toDataURL('image/jpeg',0.8))}catch(e){ok('')}};i.onerror=()=>ok('');i.src='data:'+p.media_type+';base64,'+p.data});
 async function run(){
- if(!https(u)){out.innerHTML='<p class="err">No store link was given. Open this from Add from a link in Checked Twice.</p>';return}
+ if(!https(u)){out.innerHTML='<p class="err">No store link was given. Open this from Add from a link or Check now in Checked Twice.</p>';return}
  let j=null;try{const r=await fetch(SB_URL+'/functions/v1/ai',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({mode:'link',url:u})});j=await r.json()}catch(e){}
  const x=j?.result;
  if(!x){out.innerHTML='<p class="err">'+esc(MSG[j?.error]||'The store page couldn\'t be read just now.')+'</p><button id="again">Try again</button>';document.getElementById('again').onclick=run;return}
- const photo=await shrink(x.photo),o={url:x.url||u,name:x.name,brand:x.brand,color:x.color,price:x.price,store:x.store,read:x.read,photo};
+ const photo=x.photo?.data?'data:'+x.photo.media_type+';base64,'+x.photo.data:'',o={url:x.url||u,name:x.name,brand:x.brand,color:x.color,price:x.price,store:x.store,read:x.read}; // the copied line stays short: no picture
  if(x.name){document.getElementById('t').textContent=x.name;document.title=x.name+' · Checked Twice'}
  out.innerHTML=(photo?'<img src="'+esc(photo)+'" alt="" style="width:120px;height:120px;object-fit:cover;border-radius:10px;float:right;margin-left:12px">':'')
   +'<p style="margin:0"><b style="font:800 24px Archivo,system-ui,sans-serif;color:var(--pine)">'+(typeof x.price==='number'?money(x.price):'No price shown')+'</b></p>'
   +'<p class="m">'+esc([x.brand,x.color,x.store].filter(Boolean).join(' · '))+'</p>'
   +(x.read===false?'<p class="m">The page didn\'t show its details, so only the name from the link came through. Check it in the app.</p>':'')
   +'<p class="m" style="clear:both">Checked '+new Date().toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'. <a href="'+esc(u)+'" target="_blank" rel="noopener">Open the store page</a></p>'
-  +'<button id="copy">Copy for your list</button><p class="m" id="cm">Then go back to Checked Twice and paste it in Add from a link.</p>';
- document.getElementById('copy').onclick=async()=>{const t=MARK+JSON.stringify(o),cm=document.getElementById('cm');try{await navigator.clipboard.writeText(t);cm.textContent='Copied. Go back to Checked Twice and paste it in Add from a link.'}catch(e){cm.textContent='Copying didn\'t work here. Long-press this line and copy it: ';cm.insertAdjacentHTML('beforeend','<br><textarea readonly rows="3" style="width:100%">'+esc(t)+'</textarea>')}};
+  +'<button id="copy">Copy for your list</button><p class="m" id="cm">Then go back to Checked Twice and paste it in '+WHERE+'.'+(W?'':' The picture stays here; add it as a photo there if you want it.')+'</p>';
+ document.getElementById('copy').onclick=async()=>{const t=MARK+JSON.stringify(o),cm=document.getElementById('cm');try{await navigator.clipboard.writeText(t);cm.textContent='Copied. Go back to Checked Twice and paste it in '+WHERE+'.'}catch(e){cm.textContent='Copying didn\'t work here. Long-press this line and copy it: ';cm.insertAdjacentHTML('beforeend','<br><textarea readonly rows="3" style="width:100%">'+esc(t)+'</textarea>')}};
 }
 run();
 }
