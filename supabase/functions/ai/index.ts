@@ -405,14 +405,18 @@ async function readLink(raw: string) {
     if (r?.ok && /html/i.test(r.headers.get("content-type") || "")) { const b = await capped(r, 3_000_000); if (b) html = new TextDecoder().decode(b); } else await r?.body?.cancel();
   } catch { /* blocked or slow: the link's own words below */ }
   if (html) {
-    const p = ldProduct(html) || {}, off = first(p.offers) as Record<string, unknown> | undefined, br = first(p.brand);
+    const ld = ldProduct(html), p = ld || {}, off = first(p.offers) as Record<string, unknown> | undefined, br = first(p.brand);
     out.name = unent(str(p.name, 200)) || metaOf(html, "og:title") || metaOf(html, "twitter:title") || unent((html.match(/<title[^>]*>([^<]*)/i) || [])[1] || "");
     out.brand = unent(typeof br === "string" ? br : str((br as Record<string, unknown>)?.name, 80));
     out.color = unent(str(p.color, 40));
     out.price = pnum(off?.price ?? off?.lowPrice ?? (first(off?.priceSpecification) as Record<string, unknown>)?.price) ?? pnum(metaOf(html, "product:price:amount") || metaOf(html, "og:price:amount") || metaOf(html, "price"));
     const im = first(p.image); out.image = typeof im === "string" ? im : str((im as Record<string, unknown>)?.url, 600) || metaOf(html, "og:image") || metaOf(html, "twitter:image");
     const sn = metaOf(html, "og:site_name"); if (sn && !storeName(h0)) out.store = sn.slice(0, 60);
-    out.read = !!out.name;
+    // A page with no product data, price or product tag (a home page after a redirect, a bot check) isn't this product:
+    // its title would be the store's, so the link's own words name the present instead (live check, Dec 13).
+    const product = !!ld || out.price != null || /product/i.test(metaOf(html, "og:type"));
+    if (!product && slugName(u)) out.name = "";
+    out.read = product && !!out.name;
   }
   // A store's title often ends with " | Store" or " - Store": keep just the product.
   out.name = out.name.replace(/\s*[|–-]\s*(?:[^|–-]{2,40})$/, (m) => (out.store && m.toLowerCase().includes(out.store.toLowerCase().split(" ")[0]) ? "" : m)).slice(0, 140).trim();
