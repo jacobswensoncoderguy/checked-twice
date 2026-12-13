@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Round 8 live checks</title></head><body>
+<h1>Round 8 live checks against ai-next</h1><pre id="out">running…</pre>
+<script>
+const FN='https://jqnjkipqkijndesrhnxe.supabase.co/functions/v1/ai-next',KEY='sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H';
+const F='https://raw.githack.com/jacobswensoncoderguy/checked-twice/previews/r8live/';
+const C=[
+ ['store page 1 (Patagonia)',{mode:'link',url:'https://www.patagonia.com/product/mens-better-sweater-fleece-jacket/25528.html'}],
+ ['store page 2 (YETI)',{mode:'link',url:'https://www.yeti.com/drinkware/tumblers/rambler-20oz.html'}],
+ ['store page 3 (L.L.Bean)',{mode:'link',url:'https://www.llbean.com/llb/shop/129628'}],
+ ['private IP literal',{mode:'link',url:'https://10.0.0.1/item'}],
+ ['IPv6 loopback literal',{mode:'link',url:'https://[::1]/item'}],
+ ['hostname that resolves to 127.0.0.1 (localtest.me)',{mode:'link',url:'https://localtest.me/item-page'}],
+ ['hostname that resolves to 10.0.0.1 (10.0.0.1.nip.io)',{mode:'link',url:'https://10.0.0.1.nip.io/item-page'}],
+ ['redirect to a public page (control)',{mode:'link',url:'https://httpbin.org/redirect-to?url=https%3A%2F%2Fexample.com%2F'}],
+ ['redirect to a private address',{mode:'link',url:'https://httpbin.org/redirect-to?url=https%3A%2F%2F127.0.0.1.nip.io%2Fsecret-page'}],
+ ['photo under 2 MB (control)',{mode:'link',url:F+'small.html'}],
+ ['photo over 2 MB',{mode:'link',url:F+'big.html'}],
+ ['photo at a private address',{mode:'link',url:F+'privimg.html'}],
+ ['http (not https) link',{mode:'link',url:'http://example.com/'}],
+ ['gift ideas without a signed-in session',{mode:'ideas',desc:'Loves camping and coffee',budget:50}],
+];
+const out=document.getElementById('out'),log=[];
+(async()=>{for(const[name,body]of C){const t0=Date.now();let status=0,text='';
+ try{const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(body)});status=r.status;text=await r.text()}catch(e){text='fetch error: '+e}
+ let shown=text;try{const j=JSON.parse(text);const p=j&&j.result&&j.result.photo;if(p&&p.data)p.data='<'+p.data.length+' base64 chars, starts '+p.data.slice(0,24)+'>';shown=JSON.stringify(j)}catch(e){}
+ log.push('### '+name+'\nREQUEST  POST '+FN+'\n'+JSON.stringify(body)+'\nRESPONSE '+status+' ('+(Date.now()-t0)+' ms)\n'+shown+'\n');out.textContent=log.join('\n')+'\n…'}
+ out.textContent=log.join('\n')+'\nALL DONE '+new Date().toISOString()})();
+</script></body></html>
