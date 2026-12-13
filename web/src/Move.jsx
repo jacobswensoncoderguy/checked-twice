@@ -13,7 +13,7 @@ const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Au
 export const monthName = v => MON[+v.slice(5) - 1] + ' ' + v.slice(0, 4)
 const months = () => { const d = new Date(); return Array.from({ length: 12 }, (_, i) => ym(new Date(d.getFullYear(), d.getMonth() + 1 + i, 1))) }
 
-export const moveIt = it => ask({ title: 'Move or save for later', body: it.name, node: <MoveBody id={it.id} /> })
+export const moveIt = it => ask({ title: shared() ? 'Move or save for later' : 'Save for later', body: it.name, node: <MoveBody id={it.id} /> })
 
 function MoveBody({ id }) {
   const it = getS().items[id], CT = shared() ? window.CT : null, lists = CT?.otherLists?.() || []

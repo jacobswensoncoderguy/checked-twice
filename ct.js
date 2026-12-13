@@ -485,7 +485,7 @@ async function whoSees(){const s=sheet('<h2 id="cthT">Who sees what</h2><p class
  s.querySelector('.shp').innerHTML=`<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button><h2 id="cthT">Who sees what</h2>
  <p class="m">Your wishes (the presents you add for yourself) show to everyone on this list under your name, and you never see what anyone buys or adds for you. Everyone on this list sees each person and present unless it says otherwise here. A person you link to someone's account is always hidden from that account. Only the member who hid something, or the list owner, can unhide it, and the people it's hidden from never see it, its presents, its receipts or its cost in any total.</p>
  <h3>People</h3>${ppl?`<ul class="ctul">${ppl}</ul>`:'<p class="m">No people yet.</p>'}
- <h3>Presents you hid</h3>${itl?`<ul class="ctul">${itl}</ul>`:'<p class="m">None. To hide one present, open Edit details on it and use Who can see this present.</p>'}`;
+ <h3>Presents you hid</h3>${itl?`<ul class="ctul">${itl}</ul>`:'<p class="m">None. To hide one present, open Details on it and use Who can see this present.</p>'}`;
  s.querySelectorAll('[data-vis]').forEach(c=>c.onchange=()=>setVis(c.dataset.vis,pick(c.value)).then(()=>whoSees()))}
 /* The one hide picker, used here and in the person form: Everyone / Hidden from [member] / Only me.
    "Only me" is for the member who added the row. Hides other members set stay (see locked). */

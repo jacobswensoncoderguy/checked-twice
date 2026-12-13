@@ -78,7 +78,7 @@ function EditForm({ it, done }) {
   const [e, setE] = useState('')
   const sub = ev => { ev.preventDefault(); const f = ev.target, v = vals(f), price = num(v.price)
     if (!v.name) return badField(f, 'name', setE, 'Type a name for the present.'); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.'); if (v.url && !https(v.url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
-    done(); mutate(s => { const x = s.items[it.id]; Object.assign(x, { name: v.name.slice(0, 140), brand: v.brand.slice(0, 60), color: v.color.slice(0, 40), price, store: v.store.slice(0, 80), url: v.url, note: v.note.slice(0, 400), ...tagVals(v) })
+    /* a link just added keeps Details open, so its Open link shows right away */ if (!(https(v.url) && !https(it.url))) done(); mutate(s => { const x = s.items[it.id]; Object.assign(x, { name: v.name.slice(0, 140), brand: v.brand.slice(0, 60), color: v.color.slice(0, 40), price, store: v.store.slice(0, 80), url: v.url, note: v.note.slice(0, 400), ...tagVals(v) })
       if (fam) x.pv = v.mine === 'on'; if (v.who) { x.pv = v.who === 'me'; x.hx = v.who.startsWith('x:') ? [v.who.slice(2)] : [] } }, 'Saved') }
   const CT = window.CT, kid = CT?.kid?.(), who = shared() && it.mine && CT
   return <form onSubmit={sub} noValidate className={grid}>
@@ -141,8 +141,8 @@ function CatChip({ it, k, sec, S }) {
 /* One photo per present: a small picture on the card (tap for full size), and + Photo, Change photo, Remove photo under Details. */
 export const Thumb = ({ it, className }) => { const q = phOf(it), src = usePhoto(q)
   return q && src ? <button type="button" onClick={() => showPic('Photo', src, 'Photo of ' + it.name)} aria-label={'Photo of ' + it.name} className={cn('vphoto float-right mb-1.5 ml-2', className)}><img alt="" src={src} className="size-16 rounded-lg bg-white object-contain" /></button> : null }
-const PhotoCtl = ({ it }) => !canPhoto(it.id) ? null : <div className="my-1 flex items-center gap-4 text-[13px]">
-  <label className="inline-flex cursor-pointer items-center gap-1 font-semibold text-pine underline"><ImagePlus size={15} />{phOf(it) ? 'Change photo' : '+ Photo'}<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(it.id, f) }} /></label>
+const PhotoCtl = ({ it }) => !canPhoto(it.id) ? null : <div className="flex items-center gap-3 text-[13px]">
+  <label className="inline-flex cursor-pointer items-center gap-1 font-semibold text-pine underline"><ImagePlus size={15} />{phOf(it) ? 'Change photo' : 'Photo'}<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(it.id, f) }} /></label>
   {phOf(it) && <button type="button" className="font-semibold text-bad underline" onClick={() => dropPhoto(it.id)}>Remove photo</button>}</div>
 
 /* The price line (Jake, Dec 11): Best: $X at Store with I bought it here (a store near you when the shopping search found one),
@@ -199,7 +199,8 @@ function AddPrice({ it, photo }) {
   </form>}</Opener>
 }
 
-const MoveB = ({ it }) => <button type="button" className="self-start text-sm font-semibold text-pine underline" onClick={() => moveIt(it)}>{shared() ? 'Move or save for later' : 'Save for later'}</button>
+/* short labels so Details' actions fit one line on a 360px phone; the dialog it opens is titled Move or save for later / Save for later */
+const MoveB = ({ it }) => <button type="button" className="font-semibold text-pine underline" onClick={() => moveIt(it)}>{shared() ? 'Move' : 'Later'}</button>
 /* A present still to buy (Jake, Dec 11): name and price, the Bought switch, then who it's for and the details tucked away. */
 export function Card({ it, k, S, pm, sec }) {
   const ai = useAI(), f = vf(it, pm), own = k !== '_' ? pm[k] : f.length === 1 ? pm[f[0]] : null, wont = it.d === 'wont'
@@ -215,9 +216,9 @@ export function Card({ it, k, S, pm, sec }) {
       <ForPick it={it} k={k} S={S} pm={pm} /></div>}</Opener>
     {/* Details is the edit form plus one row of actions; brand, store and notes show once, in their fields (Jake, Dec 11) */}
     <Opener k={'more|' + it.id + '|' + k} label="Details" className="-mr-[34px]">{done => <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold"><PhotoCtl it={it} />{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink text-pine underline">Open link</a>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold"><PhotoCtl it={it} />{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink text-pine underline">Open link</a>}
         {!ai.on && <a className="vlink text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}<MoveB it={it} />
-        {!wont && <Button size="sm" variant="ghost" onClick={() => willIt(it, false)}>Won't buy</Button>}</div>
+        {!wont && <button type="button" className="font-semibold text-ink underline" onClick={() => willIt(it, false)}>Won't buy</button>}</div>
       <EditForm it={it} done={done} /></div>}</Opener>
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
   </motion.div>
