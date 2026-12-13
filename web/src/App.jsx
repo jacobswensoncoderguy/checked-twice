@@ -18,6 +18,7 @@ import { useView, on } from './view'
 import { SantaBtn, SantaBar, SantaDlg, useMySanta } from './Santa'
 import { purgeFiles } from './services'
 import { Feedback } from './Feedback'
+import { canTell, tell, say, Stuck, badField } from './oops'
 import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank, bdOk, soonBdays, nextBd } from './model'
 
 const FILTERS = [['', 'All'], ['star', 'Favorites'], ...TAGS]
@@ -68,7 +69,7 @@ function ShopGo() {
 }
 
 export default function App() {
-  const { S, ready, mode, why, save, toast, canUndo } = useApp(), pm = PM(S), [, tick] = useState(0)
+  const { S, ready, mode, why, save, toast, canUndo, help } = useApp(), pm = PM(S), [, tick] = useState(0)
   const [filt, setFilt] = useState(''), [openSecs, setOpenSecs] = useState({}), [person, setPerson] = useState(null)
   const wz = useWiz(), myP = myId(S), CT = mode === 'cloud' ? window.CT : null, V = useView(), clean = V.v === 'clean'
   const ssTo = useMySanta(S, myP)
@@ -88,7 +89,7 @@ export default function App() {
   const gone = Object.values(S.items).filter(it => it.gone).sort((a, b) => b.gone - a.gone)
   const anyT = live(S).some(it => it.star || it.tags.length), ro = !!CT?.list?.()?.archived
   const setOpen = s => setOpenSecs(o => ({ ...o, [s]: !o[s] })), openSec = s => setOpenSecs(o => ({ ...o, [s]: 1 }))
-  const saveMsg = { busy: 'Saving…', err: "Last change didn't save. Check your connection and try again.", quota: 'Storage is full: delete some presents or receipt photos.', full: "This browser's storage is full." }[save]
+  const saveMsg = { busy: 'Saving…', err: "Last change didn't save yet: you're offline or the connection dropped. It keeps trying; check your Wi-Fi or signal.", quota: 'This list is out of room: delete a few old presents or receipt photos.', full: "This browser's storage is full: delete a few old presents or receipt photos, or free up space on this phone." }[save]
   const w = CT ? CT.where() : { h: mode === 'demo' ? 'Sample list' : mode === 'local' ? (why === 'nowrite' ? 'Not saving to your account: only on this browser' : why === 'chosen' ? 'Saved in this browser only' : (onHome ? 'Not signed in: this list is only in this app' : 'Not signed in: this list is only on this browser')) : !ready ? 'Opening your list…' : fam ? 'Shared with everyone who opens this link' : 'Saved to your Claude account', m: mode === 'local' ? (onHome ? (why === 'nowrite' ? "Your account can't save to this list, so your" : 'Your') + " list stays in this Home Screen app on this device. Safari, Chrome and other devices keep their own lists. To bring over a list you began in Safari or Chrome, open it there, tap Share, then Copy my list, and come back here to tap Paste my list. Signing" : (why === 'nowrite' ? "Your account can't save to this list, so your" : 'Your') + " list stays in this browser on this device. A Home Screen icon or another browser starts with an empty list, so to bring it along tap Share, then Copy my list. Signing") + (fam ? " in to Claude opens the shared list on every device; what you typed here while signed out stays here." : " in to Claude also keeps one list on every device, and anything here moves into your account the first time you open it signed in.") + " Other people who open the link start their own empty list." : !ready ? '' : fam ? 'Everyone with the link sees the same list. People and presents marked Only for my eyes stay yours.' : "It's there on any device you sign in on. Other people who open this link start their own empty list and can't see yours." }
   const x = CT?.exchange?.(), xk = [x?.ss && 'Secret Santa', x?.we && 'White Elephant'].filter(Boolean)
   const xs = clean && ready ? presents(S, pm, secs, myP, filt, ro) : []
@@ -155,20 +156,20 @@ export default function App() {
     {clean && <><Deck /><Every /><AddSheet adders={adders} S={S} /><BottomBar onFind={onFind} onAdd={() => adders.length ? openSheet() : openAdd('')} /></>}</>}
     <PersonDlg pid={person} S={S} close={() => setPerson(null)} />
     <BuyFlow S={S} /><SantaDlg S={S} myP={myP} /><Ask /><AddDlg /><ShareSheet /><div id="ov" hidden />
-    {ready && !wz && <Feedback name={pm[myP]?.name || CT?.memberName?.(CT.uid()) || ''} lift={clean} />}
+    {ready && <Feedback name={pm[myP]?.name || CT?.memberName?.(CT.uid()) || ''} lift={clean} show={!wz} />}
     <AnimatePresence>{toast && <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} role="status"
       className="ctoast fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-xl bg-ink px-4 py-3 text-bg shadow-xl">
-      <span className="flex-1">{toast}</span>{canUndo && <Button size="sm" variant="ghost" className="shrink-0 whitespace-nowrap border-bg/40 text-bg" onClick={() => { undoLast() }}><Undo2 size={16} />Undo</Button>}</motion.div>}</AnimatePresence>
+      <span className="flex-1">{toast}{help && canTell() && <> <button type="button" className="font-semibold text-gold underline" onClick={() => { hideToast(); tell(toast) }}>Still stuck? Tell us</button></>}</span>{canUndo && <Button size="sm" variant="ghost" className="shrink-0 whitespace-nowrap border-bg/40 text-bg" onClick={() => { undoLast() }}><Undo2 size={16} />Undo</Button>}</motion.div>}</AnimatePresence>
   </>
 }
 /* One-line bar (Dec 10): add yourself to this list to keep your own wishes on it. */
 function AddMe() {
   const [e, setE] = useState(''), [busy, setBusy] = useState(false)
   return <div id="addme" className={cn(W, 'mb-3 rounded-xl border border-line bg-card px-3 py-1')}><Opener k="mywish" label={<span className="inline-flex items-center gap-1"><Plus size={18} />Add your own wish list</span>}>{() =>
-    <form noValidate className="flex flex-wrap items-center gap-2" onSubmit={async ev => { ev.preventDefault(); const nm = ev.target.elements.name.value.trim(); if (!nm) return setE('Type your name first.'); setBusy(true)
-      try { await window.CT.addMe(nm); hint('Added you. Now add your first wish under My wishes.') } catch (x) { setBusy(false); setE("Couldn't add you. Try again.") } }}>
+    <form noValidate className="flex flex-wrap items-center gap-2" onSubmit={async ev => { ev.preventDefault(); const nm = ev.target.elements.name.value.trim(); if (!nm) return badField(ev.target, 'name', setE, 'Type your name in the box first.'); setBusy(true)
+      try { await window.CT.addMe(nm); hint('Added you. Now add your first wish under My wishes.') } catch (x) { setBusy(false); setE(say(x, 'add you')) } }}>
       <p className="w-full text-sm"><b>Make your own wish list.</b> Add yourself to this list, then add what you'd like. Everyone else on the list sees your wishes under your name, and you never see what they buy for you.</p>
-      <Input name="name" maxLength={40} placeholder="Your name" aria-label="Your name" autoComplete="given-name" className="w-48" /><Button size="sm" type="submit" disabled={busy}>Add me</Button><span role="alert" className="w-full text-sm font-semibold text-bad">{e}</span></form>}</Opener></div>
+      <Input name="name" maxLength={40} placeholder="Your name" aria-label="Your name" autoComplete="given-name" className="w-48" /><Button size="sm" type="submit" disabled={busy}>Add me</Button><Stuck msg={e} className="w-full" /></form>}</Opener></div>
 }
 /* Removed (Jake, Dec 11): at the bottom, each with Put back and Delete forever. */
 function Removed({ gone, pm }) {
@@ -249,11 +250,11 @@ function PersonDlg({ pid, S, close }) {
   const p = pid ? S.people.find(x => x.id === pid) : null, z = p?.sizes || {}, [e, setE] = useState(''), [nm, setNm] = useState('')
   useEffect(() => setNm(p?.name || ''), [pid])
   const sub = ev => { ev.preventDefault(); const v = Object.fromEntries([...new FormData(ev.target)].map(([k, x]) => [k, String(x).trim()])), lim = num(v.lim)
-    if (!v.name) return setE('Add a name.'); if (Number.isNaN(lim)) return setE('Spending limit must be a number, like 200.')
+    const f = ev.target; if (!v.name) return badField(f, 'name', setE, 'Type a name for this person.'); if (Number.isNaN(lim)) return badField(f, 'lim', setE, 'Type the spending limit as a number, like 200.')
     /* Site only (restored Dec 12): link to a member's account and who can see this person. A linked person is always hidden from that account. */
     const cl = !!(window.CT && !fam), mem = cl ? v.member || '' : '', vis = !cl ? 'all' : mem && v.vis !== 'eyes' ? 'hide' : v.vis || 'all', hf = vis === 'hide' ? [mem || v.hfm].filter(Boolean) : []
     if (vis === 'hide' && !hf.length) return setE('Pick who to hide them from.')
-    if (vis === 'all' && S.people.some(x => x.id !== pid && !x.pv && !(x.hf && x.hf.length) && x.name.toLowerCase() === v.name.toLowerCase())) return setE('That name is already on your list.')
+    if (vis === 'all' && S.people.some(x => x.id !== pid && !x.pv && !(x.hf && x.hf.length) && x.name.toLowerCase() === v.name.toLowerCase())) return badField(f, 'name', setE, 'That name is already on your list. Add a last initial, like Sam R.')
     const twin = mem && mem !== p?.member && S.people.find(x => x.id !== pid && x.member === mem); if (twin) return setE('That account is already ' + twin.name + ' on this list.')
     const setV = x => { x.pv = vis === 'eyes'; if (hf.length) x.hf = hf; else delete x.hf; if (mem && mem === p?.member) x.member = mem; else delete x.member }
     const grp = GRPS.includes(v.grp) ? v.grp : 'family', sizes = { shirt: v.shirt, pants: v.pants, shoe: v.shoe, other: v.other }
@@ -275,6 +276,6 @@ function PersonDlg({ pid, S, close }) {
       <Field label="Spending limit ($)"><Input name="lim" inputMode="decimal" defaultValue={p?.lim ?? ''} placeholder="200" /></Field>
       {window.CT && !fam && pid !== null && <Who key={pid} p={p} nm={nm} S={S} />}
       {fam && <label className="col-span-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="pv" defaultChecked={p?.pv} className="size-5 accent-pine" />Only for my eyes: this person and their presents stay in your own part of the list</label>}
-      <div className="col-span-2 flex flex-wrap items-center gap-2"><Button type="submit">{p ? 'Save' : 'Add person'}</Button>{p && <Button variant="ghost" onClick={del}>Remove person</Button>}{e && <span role="alert" className="text-sm font-semibold text-bad">{e}</span>}</div>
+      <div className="col-span-2 flex flex-wrap items-center gap-2"><Button type="submit">{p ? 'Save' : 'Add person'}</Button>{p && <Button variant="ghost" onClick={del}>Remove person</Button>}<Stuck msg={e} /></div>
     </form></Dialog>
 }
