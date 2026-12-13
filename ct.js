@@ -36,7 +36,7 @@ function signInScreen(msg,mode){
  const f=g.querySelector('#ctE'),em=g.querySelector('#ctEm'),pw=g.querySelector('#ctPw');let last='';try{last=localStorage.getItem('ct-email')||''}catch(e){}em.value=last;
  g.querySelector('#ctSw').onclick=()=>signInScreen('',up?'in':'up');if(!up)g.querySelector('#ctFg').onclick=()=>forgotScreen(em.value.trim());
  f.addEventListener('submit',async e=>{e.preventDefault();const v=em.value.trim().toLowerCase(),p=pw.value,er=g.querySelector('#ctEr');
-  const no=(el,t)=>{er.textContent=t;el.setAttribute('aria-invalid','true');el.focus();el.oninput=()=>el.removeAttribute('aria-invalid')};
+  const no=(el,t)=>{er.textContent=t;el.setAttribute('aria-invalid','true');el.focus();el.oninput=()=>{el.removeAttribute('aria-invalid');er.textContent=''}};
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return no(em,'Type your whole email address, like name@gmail.com.');
   if(p.length<8)return no(pw,'Your password needs at least 8 characters. Add a few more.');
   const b=f.querySelector('button[type=submit]');b.disabled=true;er.textContent='';
@@ -51,7 +51,7 @@ function signInScreen(msg,mode){
   }
   /* onAuthStateChange carries on from here */})}
 
-function badField(er,el,t){er.textContent=t;el.setAttribute('aria-invalid','true');el.focus();el.oninput=()=>el.removeAttribute('aria-invalid')}
+function badField(er,el,t){er.textContent=t;el.setAttribute('aria-invalid','true');el.focus();el.oninput=()=>{el.removeAttribute('aria-invalid');er.textContent=''}}
 /* Reset email needs an email sender (SMTP) on the Supabase project. Until one is set up the link only reaches the Supabase team,
    so the screen says so instead of promising an email (Dec 12). Once a sender is set up, make MAIL true; the real flow below is ready (previews turn it on with ?mail). */
 const MAIL=window.CT_MAIL===true;

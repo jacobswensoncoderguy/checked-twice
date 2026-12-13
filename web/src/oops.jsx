@@ -53,7 +53,7 @@ export function badField(form, name, setE, msg) {
   const el = form?.elements?.[name]
   if (el && el.setAttribute) { const w = el.closest('label') || el.parentElement
     el.setAttribute('aria-invalid', 'true'); w.dataset.err = msg
-    el.addEventListener('input', () => { el.removeAttribute('aria-invalid'); delete w.dataset.err }, { once: true })
+    el.addEventListener('input', () => { el.removeAttribute('aria-invalid'); delete w.dataset.err; setE('') }, { once: true })
     el.focus({ preventScroll: true }); el.scrollIntoView?.({ block: 'center' }) }
   setE(msg)
 }
