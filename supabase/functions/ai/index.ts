@@ -333,7 +333,7 @@ function onePerStore(list: Offer[]) {
 // ---- Add from a link (Jake, Dec 13: "link-adding" like Giftful) ---------------------------------------------------
 // Reads one store page the way a store shares it: the page's product data (JSON-LD Product) and its share tags (og:, product:price).
 // No Claude. Only public https pages; the picture comes back as data so the app can save it as the present's photo.
-const PRIV = /^(localhost|.*\.local|.*\.internal|\d+\.\d+\.\d+\.\d+|\[.*\])$/i;
+const PRIV = /^(localhost|.*\.localhost|.*\.local|.*\.internal|\d+\.\d+\.\d+\.\d+|\[.*\])$/i;
 const okLink = (u: string) => { try { const x = new URL(u); return x.protocol === "https:" && !PRIV.test(x.hostname) && x.hostname.includes(".") ? x : null; } catch { return null; } };
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 const unent = (t: string) => t.replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/\s+/g, " ").trim();
@@ -353,13 +353,25 @@ const first = (v: unknown): unknown => (Array.isArray(v) ? v[0] : v);
 const slugName = (u: URL) => { const seg = u.pathname.split("/").filter((s) => /[a-z]{3,}-[a-z]/i.test(s)).sort((a, b) => b.length - a.length)[0] || "";
   return seg ? decodeURIComponent(seg).replace(/\.\w+$/, "").replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 140) : ""; };
 /* Store pages come from anyone's link, so every address and every redirect is checked before it is fetched (reviewer, Dec 13):
-   https on port 443, a real host name, and every address it resolves to public. Bodies stop at a size cap. */
+   https on port 443, a real host name, and every address it resolves to public. Bodies stop at a size cap.
+   Known limit: the address is looked up again by fetch, so a host that changes its answer in between (DNS rebinding) isn't caught;
+   Deno's fetch can't be pinned to one address for https. */
 const v4priv = (ip: string) => { const [a, b] = ip.split(".").map(Number);
   return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && (b === 168 || b === 0)) || (a === 198 && (b === 18 || b === 19)); };
+// IPv6 is expanded to its 8 parts first, so every spelling of an address is judged the same way (reviewer, Dec 13).
+const v6parts = (x: string) => { let t = x.replace(/^\[|\]$/g, "").split("%")[0];
+  const m4 = t.match(/(\d+\.\d+\.\d+\.\d+)$/); if (m4) { const q = m4[1].split(".").map(Number); t = t.slice(0, -m4[1].length) + ((q[0] << 8) | q[1]).toString(16) + ":" + ((q[2] << 8) | q[3]).toString(16); }
+  const [a, b] = t.split("::"), L = a ? a.split(":") : [], R = b !== undefined && b ? b.split(":") : [];
+  const all = b === undefined ? L : [...L, ...Array(8 - L.length - R.length).fill("0"), ...R];
+  return all.length === 8 ? all.map((h) => parseInt(h || "0", 16)) : null; };
 const ipPriv = (ip: string) => { const x = ip.toLowerCase();
   if (/^\d+\.\d+\.\d+\.\d+$/.test(x)) return v4priv(x);
-  const m = x.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/); if (m) return v4priv(m[1]);
-  return x === "::" || x === "::1" || /^(f[cd]|fe[89ab]|ff|64:ff9b|2001:db8|::ffff:)/.test(x) || x.startsWith("::"); };
+  const h = v6parts(x); if (!h || h.some((n) => !(n >= 0 && n <= 0xffff))) return true;
+  const v4 = () => [h[6] >> 8, h[6] & 255, h[7] >> 8, h[7] & 255].join(".");
+  if (h.slice(0, 5).every((n) => n === 0) && (h[5] === 0 || h[5] === 0xffff)) return h[5] === 0 ? true : v4priv(v4()); // ::/96, ::1, IPv4-mapped
+  return (h[0] & 0xfe00) === 0xfc00 || (h[0] & 0xffc0) === 0xfe80 || (h[0] & 0xffc0) === 0xfec0 || (h[0] & 0xff00) === 0xff00 // unique-local, link-local, site-local, multicast
+    || h[0] === 0x2002 || (h[0] === 0x2001 && (h[1] === 0 || h[1] === 0xdb8)) || (h[0] === 0x64 && h[1] === 0xff9b) // 6to4, Teredo, documentation, NAT64
+    || (h[0] === 0x100 && h[1] === 0 && h[2] === 0 && h[3] === 0); }; // 100::/64 discard
 async function publicHost(u: URL) {
   if (u.protocol !== "https:" || (u.port && u.port !== "443") || u.username || u.password || !okLink(u.href)) return false;
   const ips: string[] = [];
@@ -446,10 +458,10 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: u, error: ue } = token.startsWith("ey") ? await admin.auth.getUser(token) : { data: null, error: true };
   const uid = !ue && u?.user ? u.user.id : null;
-  // Price checks and shopping searches also work without signing in, for the Gift List and the Boys' list (price.html, shop.html);
+  // Price checks, link reads and shopping searches also work without signing in, for the Gift List and the Boys' list (price.html, link.html, shop.html);
   // anything else needs a session.
   const shopMode = mode === "shop" || mode === "stores" || mode === "where";
-  if (!uid && mode !== "price" && !shopMode) return json({ error: "session_expired" }, 401);
+  if (!uid && mode !== "price" && mode !== "link" && !shopMode) return json({ error: "session_expired" }, 401);
   // Add from a link and the price-drop watch: one page read, no Claude. Works without signing in for the shared pages (link.html), held to a daily count.
   if (mode === "link") {
     // Link reads keep their own count: price_take sums link: rows apart from price checks and shopping (migration 20261213), so they can't use up Find best price.

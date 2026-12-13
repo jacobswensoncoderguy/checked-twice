@@ -77,7 +77,11 @@ async function run(){
   +(x.read===false?'<p class="m">The page didn\'t show its details, so only the name from the link came through. Check it in the app.</p>':'')
   +'<p class="m" style="clear:both">Checked '+new Date().toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'. <a href="'+esc(u)+'" target="_blank" rel="noopener">Open the store page</a></p>'
   +'<button id="copy">Copy for your list</button><p class="m" id="cm">Then go back to Checked Twice and paste it in '+WHERE+'.'+(W?'':' The picture stays here; add it as a photo there if you want it.')+'</p>';
- document.getElementById('copy').onclick=async()=>{const t=MARK+JSON.stringify(o),cm=document.getElementById('cm');try{await navigator.clipboard.writeText(t);cm.textContent='Copied. Go back to Checked Twice and paste it in '+WHERE+'.'}catch(e){cm.textContent='Copying didn\'t work here. Long-press this line and copy it: ';cm.insertAdjacentHTML('beforeend','<br><textarea readonly rows="3" style="width:100%">'+esc(t)+'</textarea>')}};
+ // The copied line stays under 600 characters (reviewer, Dec 13): first the link loses its ?tracking part, then long words are cut, then the link's path.
+ const line=o=>{const x={...o},t=()=>MARK+JSON.stringify(x);try{if(t().length>599){const u=new URL(x.url);x.url=u.origin+u.pathname}}catch(e){}
+  for(const[k,n]of[['name',90],['brand',40],['color',30],['store',40]])if(t().length>599&&x[k])x[k]=String(x[k]).slice(0,n);
+  if(t().length>599)x.url=x.url.slice(0,Math.max(30,x.url.length-(t().length-599)));return t()};
+ document.getElementById('copy').onclick=async()=>{const t=line(o),cm=document.getElementById('cm');try{await navigator.clipboard.writeText(t);cm.textContent='Copied. Go back to Checked Twice and paste it in '+WHERE+'.'}catch(e){cm.textContent='Copying didn\'t work here. Long-press this line and copy it: ';cm.insertAdjacentHTML('beforeend','<br><textarea readonly rows="3" style="width:100%">'+esc(t)+'</textarea>')}};
 }
 run();
 }
