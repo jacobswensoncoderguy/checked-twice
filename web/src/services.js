@@ -34,15 +34,17 @@ async function getPh(id) {
   if (P) { const s = await P.collection('ph').doc(id).get(); d = s.exists ? s.data()?.img : null } else d = local.get(PK(id))
   return typeof d === 'string' && PHRE.test(d) ? d : ''
 }
-const PHC = new Map()
+const PHC = new Map(), PHL = new Map() // photo cache, and who shows each photo: one load tells all of them (Dec 13)
 export function usePhoto(q) {
   const k = q ? q[0] + ':' + q[1] : '', [src, setSrc] = useState(() => PHC.get(k) || '')
   useEffect(() => {
-    if (!q) return setSrc(''); if (PHC.has(k)) return setSrc(PHC.get(k)); let live = true
+    if (!q) return setSrc(''); const ls = PHL.get(k) || new Set(); PHL.set(k, ls); ls.add(setSrc)
+    const tell = d => PHL.get(k)?.forEach(f => f(d))
+    if (PHC.has(k)) setSrc(PHC.get(k)) // '' while another one loads it: tell() reaches this one too
     // false = saved but won't load (missing or not a picture), so Details can still offer Change photo and Remove photo
-    PHC.set(k, ''); getPh(q[0]).then(d => d && new Promise(r => { const i = new Image(); i.onload = () => r(d); i.onerror = () => r(false); i.src = d }))
-      .then(d => { d = d || false; PHC.set(k, d); if (live) setSrc(d) }).catch(() => { PHC.delete(k); if (live) setSrc(false) })
-    return () => { live = false }
+    else { PHC.set(k, ''); getPh(q[0]).then(d => d && new Promise(r => { const i = new Image(); i.onload = () => r(d); i.onerror = () => r(false); i.src = d }))
+      .then(d => { d = d || false; PHC.set(k, d); tell(d) }).catch(() => { PHC.delete(k); tell(false) }) }
+    return () => ls.delete(setSrc)
   }, [k])
   return src
 }
