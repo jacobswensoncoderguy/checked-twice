@@ -48,6 +48,8 @@ const act = {
   draw: async (id, code) => { if (site()) { const p = await window.CT.ss.draw(id, code); if (!p) throw NOPE; return p }
     const s = getS().ss, h = hashOf(id, code), n = s?.t?.[id] || 0; if (!s?.ids.includes(id)) throw new Error('gone')
     if (s.m[id]) { if (n >= TRIES) throw LOCKED; if (s.k?.[id] === h) return s.m[id]
+      /* a pick from before codes (Dec 13): the first code typed becomes its code */
+      if (!s.k?.[id]) { kept(mutate(S => { S.ss.k = { ...S.ss.k, [id]: h } }, null, false)); return s.m[id] }
       kept(mutate(S => { S.ss.t = { ...S.ss.t, [id]: n + 1 } }, null, false)); throw n + 1 >= TRIES ? LOCKED : NOPE }
     const p = ssPick(s, id); if (!p) throw new Error('none'); kept(mutate(S => { S.ss.m[id] = p; S.ss.k = { ...S.ss.k, [id]: h } }, null, false)); return p }
 }
@@ -95,8 +97,9 @@ export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setS
         <Button disabled={pick.length < 3 || st.busy} onClick={start}>Start the draw</Button></div>)}
     {dlg === 'draw' && d && (st.to ? <Reveal S={S} d={d} st={st} done={close} />
       : coding ? <form onSubmit={go} className="flex flex-col gap-3" noValidate>
-        <p className="text-mute">{again ? 'Type the 4-digit code you picked when you drew.' : 'Pick a code: 4 numbers only you will remember. You need them to see your name again.'}</p>
+        <p className="text-mute">{again ? 'Type the 4-digit code you picked when you drew. If you drew before codes were added, pick one now.' : 'Pick a code: 4 numbers only you will remember. You need them to see your name again.'}</p>
         <label className="flex flex-col gap-1 font-semibold">Your code<input name="c" type="password" inputMode="numeric" autoComplete="off" maxLength={4} autoFocus className="h-11 w-32 rounded-lg border border-line bg-card px-3 text-lg tracking-[.4em]" /></label>
+        {window.pvCode && <div role="group" aria-label="Fill test code (preview only)" className="flex items-center gap-2 rounded-lg border-2 border-dashed border-cran px-2 py-1 text-sm font-semibold">Fill test code:{['1000', '9999'].map(c => <button key={c} type="button" className="rounded border border-line px-2" onClick={e => { e.currentTarget.form.elements.c.value = c }}>{c}</button>)}</div>}
         <div className="flex flex-wrap gap-2"><Button type="submit" disabled={st.busy}>{again ? 'See my name' : 'Draw my name'}</Button>{!fixed && <Button type="button" variant="ghost" onClick={() => setSt({})}>Back</Button>}</div></form>
       : <div className="flex flex-col gap-2"><p className="text-mute">Who are you? Tap your own name.{site() ? '' : ' Keep to your own: anyone could tap someone else\'s.'}</p>
         {d.ids.filter(id => mayFor(S, id)).map(id => <Button key={id} variant="ghost" disabled={st.busy} className="justify-between" onClick={() => setSt({ ask: id })}><span>{nm(S, d, id)}</span><span className="text-sm font-normal text-mute">{d.drawn.includes(id) ? 'Drawn, see it with your code' : 'Draw'}</span></Button>)}

@@ -15,7 +15,12 @@ begin
   if not found then raise exception 'That person is not in this draw'; end if;
   if pick is not null then
     if n >= 5 then raise exception 'Too many wrong codes. Ask whoever runs the list to start the draw again'; end if;
-    if hash is not null and extensions.crypt(p_code, hash) = hash then return pick; end if;
+    -- a pick drawn before codes: the first code typed becomes its code
+    if hash is null then
+      update private.ss set code = extensions.crypt(p_code, extensions.gen_salt('bf')), tries = 0 where household_id = p_household and person = p_person;
+      return pick;
+    end if;
+    if extensions.crypt(p_code, hash) = hash then return pick; end if;
     update private.ss set tries = tries + 1 where household_id = p_household and person = p_person;
     return null;
   end if;
@@ -68,6 +73,12 @@ begin
     execute 'set local role authenticated';
     begin perform public.ss_draw(fam, 'zb'); bad := bad || ' other member looked with no code;'; exception when others then null; end;
     begin perform public.ss_draw(fam, 'za', '1234'); bad := bad || ' drew for someone else''s account;'; exception when others then null; end;
+    execute 'reset role';
+    update private.ss set gets = 'za', code = null, tries = 0 where household_id = fam and person = 'zc';
+    execute 'set local role authenticated';
+    if public.ss_draw(fam, 'zc', '4321') is distinct from 'za' then bad := bad || ' old pick without a code did not show;'; end if;
+    if public.ss_draw(fam, 'zc', '1111') is not null then bad := bad || ' old pick took a second code;'; end if;
+    if public.ss_draw(fam, 'zc', '4321') is distinct from 'za' then bad := bad || ' old pick lost its new code;'; end if;
     begin perform code from private.ss; bad := bad || ' table readable;'; exception when others then null; end;
     execute 'reset role';
     raise exception 'CT_CHECK_DONE';
