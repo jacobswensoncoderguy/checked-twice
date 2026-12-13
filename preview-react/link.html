@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>/* Preview only: stand-in for the store-page reader. */(()=>{const f0=window.fetch&&window.fetch.bind(window),J=x=>new Response(JSON.stringify(x),{status:200,headers:{'Content-Type':'application/json'}});window.fetch=async(u,o)=>{if(!/\/functions\/v1\/ai$/.test(String(u)))return f0(u,o);let b={};try{b=JSON.parse(o&&o.body||'{}')}catch(e){}if(b.mode==='link'){const url=String(b.url||'');if(/bad/.test(url))return new Response(JSON.stringify({error:'bad_link'}),{status:400,headers:{'Content-Type':'application/json'}});const k='pvlk:'+url,n=+(localStorage.getItem(k)||0);localStorage.setItem(k,n+1);const c=document.createElement('canvas');c.width=c.height=60;const x=c.getContext('2d');x.fillStyle='#1e4a38';x.fillRect(0,0,60,60);x.fillStyle='#e3a82b';x.fillRect(15,15,30,30);await new Promise(r=>setTimeout(r,600));const nm=decodeURIComponent((url.split('/').pop()||'Store item').split('?')[0]).replace(/[-_]+/g,' ').replace(/^./,s=>s.toUpperCase());return J({result:{url,name:nm,brand:'Sample Brand',color:'',price:/noprice/.test(url)?null:(n?34.99:39.99),store:'Sample Store',read:!/unread/.test(url),photo:/nophoto/.test(url)?null:{media_type:'image/png',data:c.toDataURL('image/png').split(',')[1]},checked_at:Date.now()}})}return new Response('{"error":"failed"}',{status:400})}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Read a store page · Checked Twice</title>
+<meta name="description" content="Checked Twice reads a store page for a present's name, price, store and picture.">
+<meta name="theme-color" content="#a61e22">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quick, plain answer to one question, "where is this cheapest today?"
+   IDEA: a store receipt; the item at the top, the prices as lines, lowest first
+   PICTURE: the price list itself
+   COLOUR and TYPE: Checked Twice red and pine on white, Archivo and Inter, same as the app
+   LAYOUT: one column, item, prices, store links, note */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141011);--ink:light-dark(#1d1416,#f3ecec);--mute:light-dark(#6b5c5f,#b9a9ac);--card:light-dark(#fbf7f6,#1f1819);--line:light-dark(#ead9d6,#3a2c2e);--cran:#a61e22;--pine:light-dark(#1d4a37,#5fae8a);--warn:light-dark(#9a5b00,#f0b458);--bad:light-dark(#b3141c,#ff8078);--head:light-dark(#a61e22,#ffa09a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--cran);color:#fff;padding:14px max(5vw,16px)}
+header a{color:#fff;text-decoration:none;font:800 20px/1.1 Archivo,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px max(5vw,16px) 48px}
+h1{font:800 clamp(24px,5vw,32px)/1.1 Archivo,system-ui,sans-serif;margin:0 0 6px;color:var(--head);text-wrap:balance}
+.m{color:var(--mute);font-size:14px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:18px}
+ul{list-style:none;padding:0;margin:0}
+li{padding:11px 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+li:first-child{border-top:0}
+main a{color:var(--pine);font-weight:600}
+.side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.side li{flex-direction:column;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px}
+.side li:first-child{border-top:1px solid var(--line)}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;color:var(--pine);min-height:36px;display:flex;align-items:center}
+.ibh{font:700 12px Inter,system-ui,sans-serif;background:none;color:var(--pine);border:1px solid var(--pine);border-radius:999px;padding:4px 10px;min-height:32px;margin:0}
+li b{font:800 20px/1 Archivo,system-ui,sans-serif;color:var(--pine);white-space:nowrap}
+.tag{font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--pine)}
+.tag.warn{color:var(--warn)}
+.shops{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.shops a{border:1px solid var(--line);border-radius:999px;padding:8px 14px;color:var(--ink);text-decoration:none;font-size:14px;min-height:40px;display:inline-flex;align-items:center}
+button{font:600 16px Inter,system-ui,sans-serif;background:var(--cran);color:#fff;border:0;border-radius:12px;padding:12px 18px;min-height:44px;margin-top:16px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.err{color:var(--bad)}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--cran);border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<header><a href="./">Checked Twice</a></header>
+<main>
+<h1 id="t">Read a store page</h1>
+<p class="m">The name, price, store and picture of one present, read from its store page today.</p>
+<div id="out" class="card" aria-live="polite"><span class="spin"></span>Reading the store page…</div>
+<p class="m" style="margin-top:18px">Prices change, so check the store before you buy. Nothing is bought.</p>
+</main>
+<script>
+{
+/* Add from a link and Check now for the Claude apps (Dec 13): they can't open store pages, so this page reads one
+   and Copy for your list copies a line that the app's Add from a link box takes back. */
+const SB_URL='https://jqnjkipqkijndesrhnxe.supabase.co',SB_KEY='sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H',MARK='Checked Twice present: ';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const https=u=>{try{return new URL(u).protocol==='https:'}catch(e){return false}};
+const money=n=>'$'+Number(n).toFixed(2);
+const Q=new URLSearchParams(location.search),u=(Q.get('u')||'').slice(0,1000).trim(),W=Q.has('w'),WHERE=W?"the present's Today's price box":'Add from a link',out=document.getElementById('out');
+const MSG={busy_today:'Today\'s store-page reads are used up. Try again tomorrow.',bad_link:'That page couldn\'t be read. Check the link, or add the present by hand.'};
+async function run(){
+ if(!https(u)){out.innerHTML='<p class="err">No store link was given. Open this from Add from a link or Check now in Checked Twice.</p>';return}
+ let j=null;try{const r=await fetch(SB_URL+'/functions/v1/ai',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({mode:'link',url:u})});j=await r.json()}catch(e){}
+ const x=j?.result;
+ if(!x){out.innerHTML='<p class="err">'+esc(MSG[j?.error]||'The store page couldn\'t be read just now.')+'</p><button id="again">Try again</button>';document.getElementById('again').onclick=run;return}
+ const photo=x.photo?.data?'data:'+x.photo.media_type+';base64,'+x.photo.data:'',o={url:x.url||u,name:x.name,brand:x.brand,color:x.color,price:x.price,store:x.store,read:x.read}; // the copied line stays short: no picture
+ if(x.name){document.getElementById('t').textContent=x.name;document.title=x.name+' · Checked Twice'}
+ out.innerHTML=(photo?'<img src="'+esc(photo)+'" alt="" style="width:120px;height:120px;object-fit:cover;border-radius:10px;float:right;margin-left:12px">':'')
+  +'<p style="margin:0"><b style="font:800 24px Archivo,system-ui,sans-serif;color:var(--pine)">'+(typeof x.price==='number'?money(x.price):'No price shown')+'</b></p>'
+  +'<p class="m">'+esc([x.brand,x.color,x.store].filter(Boolean).join(' · '))+'</p>'
+  +(x.read===false?'<p class="m">The page didn\'t show its details, so only the name from the link came through. Check it in the app.</p>':'')
+  +'<p class="m" style="clear:both">Checked '+new Date().toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'. <a href="'+esc(u)+'" target="_blank" rel="noopener">Open the store page</a></p>'
+  +'<button id="copy">Copy for your list</button><p class="m" id="cm">Then go back to Checked Twice and paste it in '+WHERE+'.'+(W?'':' The picture stays here; add it as a photo there if you want it.')+'</p>';
+ document.getElementById('copy').onclick=async()=>{const t=MARK+JSON.stringify(o),cm=document.getElementById('cm');try{await navigator.clipboard.writeText(t);cm.textContent='Copied. Go back to Checked Twice and paste it in '+WHERE+'.'}catch(e){cm.textContent='Copying didn\'t work here. Long-press this line and copy it: ';cm.insertAdjacentHTML('beforeend','<br><textarea readonly rows="3" style="width:100%">'+esc(t)+'</textarea>')}};
+}
+run();
+}
+</script>
+</body>
+</html>
