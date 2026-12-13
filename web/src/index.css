@@ -26,3 +26,5 @@
 
 /* a field with an error (oops.jsx badField) */
 [aria-invalid="true"] { border-color: var(--color-bad) !important; box-shadow: 0 0 0 2px var(--color-bad) }
+/* its message, right under the field, so it shows even on a long form */
+[data-err]::after { content: attr(data-err); display: block; flex-basis: 100%; margin-top: 4px; font-size: .875rem; font-weight: 600; color: var(--color-bad) }
