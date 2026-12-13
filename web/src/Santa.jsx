@@ -4,7 +4,7 @@
 import { useState, useEffect, useSyncExternalStore } from 'react'
 import { useReducedMotion } from 'motion/react'
 import { Gift } from 'lucide-react'
-import { mutate, shared, getS, uidOf } from './store'
+import { mutate, shared, getS } from './store'
 import { Button, Dialog, cn } from './components/ui'
 import { ask } from './ask'
 import { ssPick } from './model'
@@ -15,34 +15,41 @@ const site = () => shared() && !!window.CT?.ss
 let srv, ver = 0, dlg = null; const subs = new Set(), emit = () => { ver++; subs.forEach(f => f()) }
 const useVer = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => ver)
 const refresh = async () => { if (!site()) return; try { srv = await window.CT.ss.state() } catch (e) { srv = undefined } emit() }
-/* On the two artifacts the label is remembered per account on this phone, and cleared whenever someone opens the draw, so
-   passing the phone around never shows one person's match to the next (reviewer, Dec 11). */
-const WK = () => 'ct-ss-who:' + uidOf(), forget = () => { try { localStorage.removeItem(WK()) } catch (e) { } }
-const openSS = m => { if (m === 'draw' && !site()) forget(); dlg = m; emit(); refresh() }
+/* The label "You're Secret Santa for" on a section shows only after a right code on this phone, and only until the page
+   reloads or someone opens the draw, so passing the phone around never shows one person's match to the next (reviewer, Dec 11). */
+let mt = null, hold = false
+const openSS = m => { if (m === 'draw') mt = null; dlg = m; emit(); refresh() }
 
 /* { ids, drawn, names } or null; undefined while the site's draw can't be read */
 function useDraw(S) { useVer()
   if (site()) return srv === undefined ? undefined : srv && { ids: srv.ids || [], drawn: srv.drawn || [], names: srv.names || {} }
   return S.ss ? { ids: S.ss.ids, drawn: Object.keys(S.ss.m), names: {} } : null }
 const nm = (S, d, id) => S.people.find(p => p.id === id)?.name || d?.names[id] || 'Someone'
-/* the name you drew, for the label on that person's section: on the site the server gives back only your own; on the two
-   artifacts this phone remembers who drew here (honor system). Nothing shows while the name is still spinning. */
-let mt = null, hold = false
+/* the name you drew, for the label on that person's section: on the site only for yourself; on the two artifacts for
+   whoever last typed their code on this phone. Nothing shows while the name is still spinning. */
 export function useMySanta(S, myP) { const d = useDraw(S)
-  if (!d || hold) return ''
-  if (site()) { if (!myP || !d.drawn.includes(myP)) return ''
-    if (mt?.id === myP) return mt.to || ''
-    mt = { id: myP }; window.CT.ss.draw(myP).then(to => { mt = { id: myP, to }; emit() }, () => { mt = null }); return '' }
-  let who = myP && S.ss.m[myP] ? myP : ''; if (!who) try { who = localStorage.getItem(WK()) || '' } catch (e) { }
-  return S.ss.m[who] || '' }
+  if (!d || hold || !mt || !d.drawn.includes(mt.id) || site() && mt.id !== myP) return ''
+  return mt.to || '' }
 const runs = () => !site() || !!window.CT.list?.()?.runs
+/* who this phone may draw for: on the site, yourself or anyone with no account yet (pass the phone) */
+const mayFor = (S, id) => { const m = S.people.find(p => p.id === id)?.member; return !site() || !m || m === window.CT.uid() }
+/* Everyone picks a 4-digit code when they draw, and a pick shows again only with it, so whoever holds a shared phone
+   can't peek, the phone's owner included (reviewer, Dec 11). 5 wrong codes lock that pick until the draw is started again,
+   and the count survives a reload: on the site the server keeps the code and the count; on the two artifacts they're
+   saved with the draw (honor system). */
+const TRIES = 5, LOCKED = { why: 'Too many wrong codes. Ask whoever runs the list to start the draw again.' }, NOPE = { why: 'That code does not match. Try again.' }
+/* a short scramble, not real protection: the artifacts' draw is on the honor system anyway */
+const hashOf = (id, c) => { let h = 2166136261; for (const ch of 'ct-ss:' + id + ':' + c) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h.toString(16).padStart(8, '0') }
 const kept = ok => { if (!ok) throw new Error('not saved') }
 const act = {
   start: async ids => site() ? window.CT.ss.start(ids) : kept(mutate(S => { S.ss = { ids, m: {} } }, null, false)),
   stop: async () => site() ? window.CT.ss.stop() : kept(mutate(S => { delete S.ss }, null, false)),
-  draw: async id => { if (site()) return window.CT.ss.draw(id)
-    const s = getS().ss; if (!s?.ids.includes(id)) throw new Error('gone'); if (s.m[id]) return s.m[id]
-    const p = ssPick(s, id); if (!p) throw new Error('none'); kept(mutate(S => { S.ss.m[id] = p }, null, false)); return p }
+  /* the site answers nothing (no error) for a wrong code, so the server can keep count of wrong tries */
+  draw: async (id, code) => { if (site()) { const p = await window.CT.ss.draw(id, code); if (!p) throw NOPE; return p }
+    const s = getS().ss, h = hashOf(id, code), n = s?.t?.[id] || 0; if (!s?.ids.includes(id)) throw new Error('gone')
+    if (s.m[id]) { if (n >= TRIES) throw LOCKED; if (s.k?.[id] === h) return s.m[id]
+      kept(mutate(S => { S.ss.t = { ...S.ss.t, [id]: n + 1 } }, null, false)); throw n + 1 >= TRIES ? LOCKED : NOPE }
+    const p = ssPick(s, id); if (!p) throw new Error('none'); kept(mutate(S => { S.ss.m[id] = p; S.ss.k = { ...S.ss.k, [id]: h } }, null, false)); return p }
 }
 
 /* the button in the list's settings, for whoever runs the list */
@@ -56,11 +63,11 @@ export function SantaBar({ S, myP, ss, list }) { const d = useDraw(S); useEffect
   if (!d) return ss && runs() ? <div className={cn(W, 'mb-3 flex items-center gap-3 rounded-xl border border-line bg-card p-3')}>
     <Gift size={20} className="shrink-0 text-cran" aria-hidden="true" /><span className="flex-1">Secret Santa: nobody has drawn names yet.</span>
     <Button size="sm" onClick={() => openSS('setup')}>Start the draw</Button></div> : null
-  const all = d.drawn.length >= d.ids.length, mine = site() && d.drawn.includes(myP)
+  const all = d.drawn.length >= d.ids.length, mine = site() && d.drawn.includes(myP), back = d.drawn.some(id => mayFor(S, id))
   return <div className={cn(W, 'mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-gold/60 bg-card p-3')}>
     <Gift size={20} className="shrink-0 text-cran" aria-hidden="true" />
     <span className="min-w-40 flex-1"><b>Secret Santa draw</b> · {all ? 'everyone has drawn' : `${d.drawn.length} of ${d.ids.length} have drawn`}</span>
-    <Button size="sm" onClick={() => openSS('draw')}>{mine || all ? 'See my name' : 'Draw a name'}</Button></div> }
+    <Button size="sm" onClick={() => openSS('draw')}>{mine || all ? 'See my name' : back ? 'Draw or see my name' : 'Draw a name'}</Button></div> }
 
 export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setSt] = useState({}), still = useReducedMotion()
   const close = () => { dlg = null; setSt({}); emit() }, err = m => setSt(s => ({ ...s, busy: false, err: m }))
@@ -68,16 +75,17 @@ export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setS
   const start = async () => { setSt(s => ({ ...s, busy: true })); try { await act.start(pick); await refresh(); dlg = 'draw'; setSt({}) } catch (e) { err("Couldn't start the draw. Try again.") } }
   const stop = async () => { if (!await ask({ title: 'End the Secret Santa draw?', body: 'Everyone\'s drawn names are cleared, and nobody can see them again.', yes: 'End the draw', danger: true })) return
     try { await act.stop(); await refresh(); close() } catch (e) { err("Couldn't end the draw. Try again.") } }
-  const draw = async id => { setSt({ busy: true, who: id }); hold = true; try { const to = await act.draw(id); refresh()
-      const keep = () => { hold = false; if (site()) { if (id === myP) mt = { id, to } } else try { localStorage.setItem(WK(), id) } catch (e) { } emit() }
+  const draw = async (id, code) => { setSt(s => ({ ...s, busy: true, who: id, err: '' })); hold = true; try { const to = await act.draw(id, code); refresh()
+      const keep = () => { hold = false; mt = { id, to }; emit() }
       setSt({ who: id, to, spin: !still }); if (still) keep(); else setTimeout(() => { keep(); setSt(s => s.to === to ? { ...s, spin: false } : s) }, 1800) }
-    catch (e) { hold = false; emit(); err(e.message === 'none' ? 'No names are left to draw.' : "Couldn't draw a name. Try again.") } }
+    catch (e) { hold = false; emit(); refresh(); err(e.why || (e.message === 'none' ? 'No names are left to draw.' : e.message && /wrong codes/.test(e.message) ? LOCKED.why : "Couldn't draw a name. Try again.")) } }
+  const go = e => { e.preventDefault(); const c = new FormData(e.currentTarget).get('c')?.trim() || ''
+    if (!/^[0-9]{4}$/.test(c)) return err('Type 4 numbers.'); e.currentTarget.reset(); draw(st.ask, c) }
   /* on the site you draw for yourself, or for someone with no account yet (pass the phone) */
-  const fixed = site() && d?.ids.includes(myP) ? myP : '', uid = site() ? window.CT.uid() : ''
-  const mayFor = id => !site() || !S.people.find(p => p.id === id)?.member || S.people.find(p => p.id === id)?.member === uid
-  useEffect(() => { if (dlg === 'draw' && fixed && !st.who && !st.busy && !st.err) draw(fixed) }, [dlg, fixed])
-  const open = !!dlg && d !== undefined
-  return <Dialog open={open} onOpenChange={o => !o && close()} title={dlg === 'setup' ? 'Secret Santa draw' : st.to ? (st.spin ? 'Drawing a name…' : "You're Secret Santa for") : 'Draw a name'}>
+  const fixed = site() && d?.ids.includes(myP) ? myP : ''
+  useEffect(() => { if (dlg === 'draw' && fixed && !st.ask && !st.to) setSt(s => ({ ...s, ask: fixed })) }, [dlg, fixed, st.ask, st.to])
+  const open = !!dlg && d !== undefined, coding = st.ask && !st.to, again = coding && d?.drawn.includes(st.ask)
+  return <Dialog open={open} onOpenChange={o => !o && close()} title={dlg === 'setup' ? 'Secret Santa draw' : st.to ? (st.spin ? 'Drawing a name…' : "You're Secret Santa for") : coding ? nm(S, d, st.ask) + (again ? ', type your code' : ', pick a code') : 'Draw a name'}>
     {dlg === 'setup' && (d ? <div className="flex flex-col gap-3"><p>{d.drawn.length} of {d.ids.length} have drawn: {d.ids.map(id => nm(S, d, id)).join(', ')}.</p>
         <div className="flex flex-wrap gap-2"><Button onClick={() => openSS('draw')}>Draw a name</Button><Button variant="ghost" onClick={stop}>End this draw</Button></div></div>
       : <div className="flex flex-col gap-3"><p className="text-mute">Pick who's in it. Each person then draws one name. Nobody draws themselves, and {site() ? 'nobody can see who drew whom, you included.' : 'the names are saved with this list, so it works on the honor system: each person taps only their own name.'}</p>
@@ -86,12 +94,15 @@ export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setS
         {pick.length < 3 && <p className="text-sm text-mute">Pick at least 3 people.</p>}
         <Button disabled={pick.length < 3 || st.busy} onClick={start}>Start the draw</Button></div>)}
     {dlg === 'draw' && d && (st.to ? <Reveal S={S} d={d} st={st} done={close} />
-      : fixed ? <p className="text-mute">{st.err || 'Drawing…'}</p>
+      : coding ? <form onSubmit={go} className="flex flex-col gap-3" noValidate>
+        <p className="text-mute">{again ? 'Type the 4-digit code you picked when you drew.' : 'Pick a code: 4 numbers only you will remember. You need them to see your name again.'}</p>
+        <label className="flex flex-col gap-1 font-semibold">Your code<input name="c" type="password" inputMode="numeric" autoComplete="off" maxLength={4} autoFocus className="h-11 w-32 rounded-lg border border-line bg-card px-3 text-lg tracking-[.4em]" /></label>
+        <div className="flex flex-wrap gap-2"><Button type="submit" disabled={st.busy}>{again ? 'See my name' : 'Draw my name'}</Button>{!fixed && <Button type="button" variant="ghost" onClick={() => setSt({})}>Back</Button>}</div></form>
       : <div className="flex flex-col gap-2"><p className="text-mute">Who are you? Tap your own name.{site() ? '' : ' Keep to your own: anyone could tap someone else\'s.'}</p>
-        {d.ids.filter(mayFor).map(id => <Button key={id} variant="ghost" disabled={st.busy} className="justify-between" onClick={() => draw(id)}><span>{nm(S, d, id)}</span><span className="text-sm font-normal text-mute">{d.drawn.includes(id) ? 'See my name again' : 'Draw'}</span></Button>)}
-        {site() && d.ids.some(id => !mayFor(id)) && <p className="text-sm text-mute">People with their own account draw on their own phone.</p>}</div>)}
+        {d.ids.filter(id => mayFor(S, id)).map(id => <Button key={id} variant="ghost" disabled={st.busy} className="justify-between" onClick={() => setSt({ ask: id })}><span>{nm(S, d, id)}</span><span className="text-sm font-normal text-mute">{d.drawn.includes(id) ? 'Drawn, see it with your code' : 'Draw'}</span></Button>)}
+        <p className="text-sm text-mute">{site() && d.ids.some(id => !mayFor(S, id)) ? 'People with their own account draw on their own phone. ' : ''}If your name says Drawn and you didn't draw, ask whoever runs the list to start the draw again.</p></div>)}
     {dlg === 'draw' && !d && <p>There's no Secret Santa draw on this list right now.</p>}
-    {st.err && !fixed && <p role="alert" className="mt-2 text-sm text-bad">{st.err}</p>}
+    {st.err && <p role="alert" className="mt-2 text-sm text-bad">{st.err}</p>}
   </Dialog> }
 
 /* the shuffle: names flick past for a moment, then the drawn name stays */
@@ -99,5 +110,5 @@ function Reveal({ S, d, st, done }) { const names = d.ids.filter(i => i !== st.w
   useEffect(() => { if (!st.spin) return; const t = setInterval(() => setI(n => n + 1), 90); return () => clearInterval(t) }, [st.spin])
   return <div className="flex flex-col items-center gap-4 text-center">
     <div aria-live={st.spin ? 'off' : 'polite'} className={cn('grid min-h-24 w-full place-items-center rounded-2xl border-2 px-4 font-display text-3xl font-extrabold', st.spin ? 'border-line text-mute' : 'border-gold bg-act text-head')}>{st.spin ? names[i % names.length] : nm(S, d, st.to)}</div>
-    {!st.spin && <><p className="text-mute">{nm(S, d, st.who)}, keep it secret. You can see it again anytime from the Secret Santa line on the page.</p><Button onClick={done} autoFocus>Done</Button></>}
+    {!st.spin && <><p className="text-mute">{nm(S, d, st.who)}, keep it secret. You can see it again anytime from the Secret Santa line on the page, with your code.</p><Button onClick={done} autoFocus>Done</Button></>}
   </div> }
