@@ -160,6 +160,8 @@ const OffLink = ({ o }) => https(o.url) ? <a href={o.url} target="_blank" rel="n
 const OffTags = ({ o }) => <>{o.legit === 'marketplace' && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">{o.seller && o.seller !== o.store ? 'Sold by ' + o.seller : 'Marketplace seller'}</span>}
   {o.warn && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Unusually low, check the shop</span>}{o.likely && <span className="rounded-full bg-line px-2 text-xs font-semibold">Color not shown</span>}{o.stock === false && <span className="rounded-full bg-bad/15 px-2 text-xs font-semibold text-bad">Out of stock</span>}{o.unchecked && o.stock !== false && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Couldn't check stock</span>}</>
 const day = t => t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''
+/* Also on a present's own page (Jake, Dec 14), so one present can be price-checked alone. I bought it here logs the purchase there. */
+export const BestLine = ({ it, k }) => <PriceLine it={it} onBuy={i => { const o = offerAt(it, i); buyIt(it, k, o ? { store: str(o.store, 80), price: o.price, url: https(o.url) ? o.url : '' } : null) }} />
 function PriceLine({ it, onBuy }) {
   const ai = useAI(), site = !!window.CT, busy = busyPrice(it.id), b = it.bp, c = fam ? clOf(it.id) : null
   const loc = site && window.shopMark ? window.shopMark(it.id, it.price) : ''
@@ -242,7 +244,7 @@ export function Card({ it, k, S, pm, sec }) {
       <span className="vprice shrink-0 pt-0.5 font-bold tabular-nums">{it.price != null ? money(it.price) : <span className="font-normal text-mute">no price</span>}</span></div>
     <div className="mt-1 flex flex-wrap items-center gap-1"><CatChip it={it} k={k} sec={sec} S={S} /><Tags it={it} />{it.pv && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}{wont && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Won't buy</span>}</div>
     {wont ? <Button size="sm" variant="ghost" className="mt-1" onClick={() => willIt(it, true)}>Will buy after all</Button> : <Switch label="Bought" checked={false} onCheckedChange={() => buyIt(it, k)} aria-label={'Bought: ' + it.name} className="mt-1" />}
-    {!wont && <PriceLine it={it} onBuy={i => { const o = offerAt(it, i); buyIt(it, k, o ? { store: str(o.store, 80), price: o.price, url: https(o.url) ? o.url : '' } : null) }} />}
+    {!wont && <BestLine it={it} k={k} />}
     <Opener k={'fs|' + it.id + '|' + k} label={<span><span className={f.length ? 'vwho' : 'text-bad'}>{f.length ? 'For ' + whoLabel(f, it.mode, pm) : "Pick who it's for"}</span><span className="vsize"> · {it.size ? 'Size ' + it.size : 'Add size'}</span></span>}>{() => <div className="flex flex-col gap-2">
       <Field label="Size" className="max-w-56"><Input defaultValue={it.size} maxLength={40} placeholder={own ? sizeLine(own).slice(0, 40) || 'fill in' : 'fill in'} onBlur={e => mutate(s => { s.items[it.id].size = e.target.value.trim().slice(0, 40) })} /></Field>
       <ForPick it={it} k={k} S={S} pm={pm} /></div>}</Opener>

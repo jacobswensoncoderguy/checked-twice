@@ -28,9 +28,10 @@ const TT = (fam && FX.tips) || { spent: 'Presents ticked as bought, at the price
 const TI = 'ml-0.5 size-7 min-h-0 min-w-0 text-white hover:bg-white/15 [&_svg]:size-4'
 const W = 'mx-auto w-[min(760px,calc(100%-24px))]'
 /* For the site's "I'm going out shopping" search (ct.js): what's left to buy, not your own wishes, favorites first.
-   A present each person gets one of is searched once and listed under each person still waiting for it. */
-window.shopRows = () => { const S = getS(), pm = PM(S), me = myId(S), by = new Map()
-  for (const { it, key } of allRows(S, pm)) { if (it.got[key] || it.d === 'wont' || (me && vf(it, pm).join() === me)) continue
+   A present each person gets one of is searched once and listed under each person still waiting for it.
+   Jake (Dec 14): only what's still to buy, for everyone on All and for that one person on a person's page (ctScope, Clean.jsx). */
+window.shopRows = () => { const S = getS(), pm = PM(S), me = myId(S), by = new Map(), sc = window.ctScope?.()
+  for (const { it, key } of allRows(S, pm)) { if (it.got[key] || it.d === 'wont' || (me && vf(it, pm).join() === me) || (sc && !sc.has(it.id + '|' + key))) continue
     const f = vf(it, pm), w = key !== '_' ? pm[key].name : f.length ? f.map(id => pm[id].name).join(' + ') : 'Not assigned yet', r = by.get(it.id)
     if (r) { if (!r.who.includes(w)) r.who.push(w) } else by.set(it.id, { id: it.id, name: it.name, brand: it.brand, color: it.color, size: it.size, store: it.store, link: it.url, notes: it.note, price: it.price, star: it.star, r: rank(it), who: [w] }) }
   return [...by.values()].sort((a, b) => a.r - b.r) }

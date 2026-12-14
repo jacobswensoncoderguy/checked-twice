@@ -382,3 +382,9 @@ html.vc body{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .rdc .cname{flex-direction:row;align-items:center;font-weight:600}
 /* Figma 06: a person's page fills the screen, its colored header at the very top */
 main[data-page]{padding-top:0}main[data-page] .rdph{padding-top:calc(16px + env(safe-area-inset-top))}main[data-page] .rdph .rdrb{top:calc(14px + env(safe-area-inset-top))}
+/* No photo (Jake, Dec 14): a large sticker in the middle of the empty block, not a tiny one */
+.cdph>.cdnp :is(svg,.stk){width:42%;height:42%;max-width:220px;max-height:220px}
+.cph .cni{display:none}
+.cwr .cph .cni{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.cwr .cph .cni :is(svg,.stk){width:45%;height:45%}
+.cth>:is(svg,.stk){width:30px;height:30px}
+.cdbp{margin-top:10px}
