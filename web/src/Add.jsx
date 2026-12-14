@@ -108,7 +108,7 @@ function FromLink({ a }) {
     try { review(await readLink(u, ctl.signal)) } catch (x) { set({ ...A, busy: false, err: aiErr(x?.code) || say(x, 'read that page') }) } }
   return <div className="flex flex-col gap-3">
     <p>Paste a link to the present on any store's site. {ai.link ? 'The name, price, store and picture fill in for you to check.' : "This view can't open store pages, so Read the store page opens it on our site. Tap Copy for your list there, then paste it here."}</p>
-    <textarea value={t} onChange={e => setT(e.target.value)} rows={3} aria-label="Store link" className="rounded-lg border border-line bg-bg p-3" placeholder="https://" />
+    <textarea value={t} onChange={e => setT(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && (ai.link || back) && !a.busy) { e.preventDefault(); go() } }} rows={3} aria-label="Store link" className="rounded-lg border border-line bg-bg p-3" placeholder="https://" />
     {back && <p className="text-sm text-pine">Got {back.name}{back.price != null ? ' at $' + back.price.toFixed(2) : ''}. Tap Next to check it.</p>}
     <RecipSel value={def} onChange={setDef} />
     {a.busy ? <p className="text-mute" role="status">Reading the store page… <Button variant="link" onClick={() => a.ctl?.abort()}>Stop</Button></p> : a.err && <Stuck msg={a.err} />}

@@ -415,7 +415,9 @@ async function readLink(raw: string) {
     // A page with no product data, price or product tag (a home page after a redirect, a bot check) isn't this product:
     // its title and picture would be the store's, so the link's own words name the present and no photo is taken (live check, Dec 13).
     const product = !!ld || out.price != null || /product/i.test(metaOf(html, "og:type"));
-    if (!product) { out.image = ""; if (slugName(u)) out.name = ""; }
+    // An error page ("Page Not Available", 404) says nothing about the present, even when the link has no words to name it (live check, Dec 14).
+    const errPage = /\b(not (available|found)|404|no longer available|page (unavailable|can.?t be found|cannot be found|does not exist)|an error (has )?occurred|something went wrong)\b/i.test(out.name);
+    if (!product) { out.image = ""; if (slugName(u) || errPage) out.name = ""; }
     out.read = product && !!out.name;
   }
   // A store's title often ends with " | Store" or " - Store": keep just the product.
