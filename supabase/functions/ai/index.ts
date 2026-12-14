@@ -239,12 +239,16 @@ function candidates(shop: Record<string, unknown>[], web: Record<string, unknown
 // Jake (Dec 11): Amazon and the other top stores, searched directly, not only through Google Shopping.
 const SHOP_SITES = ["amazon.com", "walmart.com", "target.com", "kohls.com", "bestbuy.com", "dickssportinggoods.com", "academy.com", "scheels.com", "macys.com", "nordstrom.com", "ulta.com", "sephora.com"];
 const STATES: Record<string, string> = Object.fromEntries("AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming".split("|").map((x) => [x.slice(0, 2), x.slice(3)]));
-/* The first "Town, ST 12345" (or "Town, ST") in what Google returned, as Serper's location ("Meridian, Idaho, United States") and the ZIP. */
+/* The first "Town, ST 12345", "Town, ST" or "Town, State" in what Google returned, as Serper's location ("Meridian, Idaho, United States") and the ZIP.
+   Reviewer (Dec 14, "Boise Towne Square"): Google writes it many ways ("Mall in Boise, Idaho", "Boise Towne Square - Boise, ID",
+   "350 N. Milwaukee St. Boise, ID 83704"), so a town is 1 to 3 capitalized words after any separator, minus a street name before it. */
+const NAMES = Object.values(STATES).sort((a, b) => b.length - a.length).join("|");
+const PLACE = new RegExp(`(?<![A-Za-z'.-])([A-Z][A-Za-z.'-]*(?: [A-Z][A-Za-z.'-]*){0,2}),\\s*(${NAMES}|[A-Z]{2})(?![A-Za-z])(?:\\s+(\\d{5}))?`, "g");
+const STREET = /^.*\s(?:St|Ave|Rd|Blvd|Dr|Ln|Way|Hwy|Pkwy|Ct|Pl|Street|Avenue|Road|Drive|Lane|Boulevard|Parkway|Highway)\.?\s+/;
 export function placeOf(x: unknown): { loc: string; zip: string } | null {
-  const txt = JSON.stringify(x ?? "");
-  for (const m of txt.matchAll(/(?:^|[,"]\s*)([A-Z][A-Za-z .'-]{1,40}),\s*([A-Z]{2})(?:\s+(\d{5}))?(?=[,"\s]|$)/g)) {
-    const st = STATES[m[2]];
-    if (st && !/^\d/.test(m[1])) return { loc: m[1].trim() + ", " + st + ", United States", zip: m[3] || "" };
+  for (const m of JSON.stringify(x ?? "").matchAll(PLACE)) {
+    const st = STATES[m[2]] || (m[2].length > 2 ? m[2] : ""), town = m[1].replace(STREET, "").trim();
+    if (st && town) return { loc: town + ", " + st + ", United States", zip: m[3] || "" };
   }
   return null;
 }
@@ -329,7 +333,16 @@ function lastJson(text: string) {
   const cand = fence ? fence[1] : text.slice(text.indexOf("{\"label\""), text.lastIndexOf("}") + 1);
   try { return JSON.parse(cand); } catch { return null; }
 }
-type Offer = { store: string; price: number; url: string; seller: string; legit: string; in_stock: boolean | null; note: string };
+type Offer = { store: string; price: number; url: string; seller: string; legit: string; in_stock: boolean | null; note: string; warn?: boolean };
+/* Reviewer (Dec 14: a $22.50 tumbler from an unknown shop next to $45 to $65 elsewhere had no tag): an offer from a seller we
+   can't vouch for at under 60% of the middle price of the others gets "Unusually low, check the shop". */
+export function flagLow<T extends { price: number; warn?: boolean }>(offers: T[], known: (o: T) => boolean): T[] {
+  for (const o of offers) {
+    const p = offers.filter((x) => x !== o).map((x) => x.price).sort((a, b) => a - b), n = p.length;
+    if (n && !known(o) && o.price < 0.6 * (p[(n - 1) >> 1] + p[n >> 1]) / 2) o.warn = true;
+  }
+  return offers;
+}
 const legit = (v: unknown) => (["authorized", "marketplace", "unknown"].includes(String(v)) ? String(v) : "unknown");
 const conf = (v: unknown) => (["high", "medium", "low"].includes(String(v)) ? String(v) : "");
 const money = (v: unknown) => (typeof v === "number" && v > 0 && v < 100000 ? Math.round(v * 100) / 100 : null);
@@ -526,14 +539,22 @@ Deno.serve(async (req) => {
     // Jake, Dec 14: "The Village at Meridian" wasn't found. A named place often comes back from Maps with no list, so try in turn
     // Maps, then Google's own answer box and results (an Address line), then both again without a leading "The". Stops at the first town found.
     const where = async () => {
-      let credits = 0;
+      let credits = 0, spot = "";
+      const typed = /^\d{5}$/.test(area) ? area : "", seen: unknown[] = [];
       const qs = [...new Set([area, area.replace(/^the\s+/i, "")])];
       for (const q of qs) for (const path of ["places", "search"] as const) {
         const r = await serper(path, q, skey); credits += r.credits;
-        const p = placeOf(path === "places" ? r.list : [r.raw?.knowledgeGraph, r.raw?.places, r.raw?.answerBox, r.list]);
-        if (p) return { ...p, zip: /^\d{5}$/.test(area) ? area : p.zip, credits }; // a ZIP typed always wins (reviewer, Dec 14)
+        const got = path === "places" ? r.list : [r.raw?.knowledgeGraph, r.raw?.places, r.raw?.answerBox, r.list];
+        const p = placeOf(got);
+        if (p) return { ...p, zip: typed || p.zip, credits }; // a ZIP typed always wins (reviewer, Dec 14)
+        if (path === "places" && r.list[0]) spot ||= str(r.list[0].address, 200);
+        seen.push(got);
       }
-      return { loc: "", zip: /^\d{5}$/.test(area) ? area : "", credits };
+      // Reviewer (Dec 14): Maps found the place but no town in it, so look up its address's ZIP instead.
+      const zip = typed || (spot.match(/\b\d{5}\b/) || [""])[0];
+      if (zip && zip !== area) { const r = await serper("places", zip, skey); credits += r.credits; const p = placeOf(r.list); if (p) return { ...p, zip, credits }; }
+      console.log("where miss", JSON.stringify(seen).slice(0, 2000)); // what Google returned, so the parser is fixed from real data
+      return { loc: "", zip, credits };
     };
     if (mode === "where") {
       const w = await where();
@@ -573,7 +594,7 @@ Deno.serve(async (req) => {
       if (!shop.ok || !shop.list.length) shop = await run("shopping", q + " near " + (zip || area));
       const cands = candidates(shop.list, [...w1.list, ...w2.list], [...SHOP_SITES, ...own], 24);
       console.log("shop", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.ok ? w1.list.length : "failed " + w1.status, w2.ok ? w2.list.length : "failed " + w2.status, "kept", cands.length, "loc", !!loc);
-      let label = str(id?.label, 140), offers: { store: string; price: number; url: string; in_stock: boolean | null; in_store: boolean }[] = [];
+      let label = str(id?.label, 140), offers: { store: string; price: number; url: string; in_stock: boolean | null; in_store: boolean; warn?: boolean }[] = [];
       if (cands.length) {
         const r = await ask(SHOP_RULES, SHOP_SCHEMA, "Product: " + JSON.stringify({ label, query: q, shopper_near: loc || area, ...factsOf(f) }) + "\nResults:\n" + JSON.stringify(cands), 2500);
         if (r) {
@@ -591,6 +612,10 @@ Deno.serve(async (req) => {
           }
           const seen = new Set<string>();
           offers = offers.sort((a, b) => a.price - b.price).filter((o) => { const k = o.store.toLowerCase() + o.in_store; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
+          // A store we know (by its site, or by the name Google Shopping gives, whose links go through Google) is vouched for.
+          const ds = [...SHOP_SITES, ...own].filter(Boolean), key = (x: string) => x.toLowerCase().replace(/\.com$/, "").replace(/[^a-z0-9]/g, "");
+          const names = new Set(ds.flatMap((d) => [key(d), key(storeName(d))]));
+          flagLow(offers, (o) => names.has(key(o.store)) || ds.some((d) => host(o.url) === d || host(o.url).endsWith("." + d)));
         }
       }
       await log({ model: MODEL, ...t, kind: "price", serper: credits, via: "shop", ok: offers.length > 0 });
@@ -694,7 +719,7 @@ Deno.serve(async (req) => {
       await log({ model: MODEL, ...t, serper: credits, via, ok: false });
       return json({ error: fc.code }, fc.status);
     }
-    const offers = out?.offers || [];
+    const offers = flagLow(out?.offers || [], (o) => o.legit === "authorized");
     console.log("price", via, "offers", offers.length, "amazon offer", offers.some((o) => /amazon/i.test(o.store)), "credits", credits, "searches", t.searches, "cost", t.cost.toFixed(5));
     await log({ model: MODEL, ...t, serper: credits, via, amazon, ok: offers.length > 0 });
     const result = { label: out?.label || "", model: out?.model || "", confidence: out?.confidence || "", note: out?.note || "", offers };
