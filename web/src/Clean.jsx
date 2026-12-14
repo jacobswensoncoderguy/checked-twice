@@ -131,7 +131,7 @@ export function Board({ xs, filt, setFilt, you, onYou, pm, myP, onPerson, onAddP
   }
   /* A person's page */
   const s = secs.find(s => s.id === fil) || { id: fil, n: pm[fil]?.name || 'Someone', pp: '', g: 0, t: 0, sp: 0, pl: 0 }, p = pm[fil], me = fil === myP, mine = xs.filter(x => x.sid === fil)
-  const tb = mine.filter(x => (!x.got || JUST.has(jk(x))) && !x.wont), nbl = mine.filter(x => x.wont), got = mine.filter(x => x.got && !JUST.has(jk(x))), left = tb.filter(x => !x.wish).length
+  const tb = mine.filter(x => (!x.got || JUST.has(jk(x))) && !x.wont), nbl = mine.filter(x => x.wont), got = mine.filter(x => x.got && !JUST.has(jk(x))), left = tb.filter(x => !x.wish && !JUST.has(jk(x))).length
   ALL = tb.concat(nbl, og ? got : [])
   const z = p?.sizes || {}, chips = [[Shirt, z.shirt], [Pants, z.pants], [Shoe, z.shoe], [Tag, z.other], [Cake, p?.bd && new Date('2000-' + p.bd + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })], [Lock, p?.pv && 'Only me']].filter(c => c[1])
   const cats = new Map(); for (const x of tb) { const k = typeOf(x.it); if (!cats.has(k)) cats.set(k, []); cats.get(k).push(x) }
