@@ -12,8 +12,10 @@ async function run(area,rows,call,tick){const list=rows.slice(0,25).map(r=>({...
  try{S.where=await call({mode:'where',area})||S.where;S.cost+=SERPER}catch(e){if(STOP.includes(e.code))S.stop=e.code}
  let i=S.stop?list.length:0;
  const one=async r=>{S.now=r.name;up();
-  try{const j=await call({mode:'shop',area,loc:S.where.loc||'',zip:S.where.zip||'',facts:{name:r.name,brand:r.brand,color:r.color,size:r.size,store:r.store,link:r.link,notes:r.notes}});r.offers=Array.isArray(j.offers)?j.offers:[];S.cost+=(j.cost||0)+(j.serper||0)*SERPER}
-  catch(e){r.offers=null;S.fail++;if(STOP.includes(e.code)){S.stop=e.code;i=list.length}}
+  /* Jake, Dec 14 ("Quarter-zip: Search failed"): a search that drops on the way (a phone's network, a slow reply) is tried twice more before it counts as failed */
+  for(let k=0;k<3;k++){try{const j=await call({mode:'shop',area,loc:S.where.loc||'',zip:S.where.zip||'',facts:{name:r.name,brand:r.brand,color:r.color,size:r.size,store:r.store,link:r.link,notes:r.notes}});r.offers=Array.isArray(j.offers)?j.offers:[];S.cost+=(j.cost||0)+(j.serper||0)*SERPER;break}
+  catch(e){r.offers=null;if(STOP.includes(e.code)){S.stop=e.code;i=list.length;break}if(k<2)await new Promise(f=>setTimeout(f,1500*(k+1)))}}
+  if(!r.offers)S.fail++;
   S.done++;up()};
  await Promise.all([0,1,2,3].map(async()=>{while(i<list.length)await one(list[i++])}));S.now='';up();
  for(const r of list){const rk=x=>x.in_stock===false?2:x.unchecked?1:0,o=(r.offers||[]).slice().sort((a,b)=>rk(a)-rk(b)||a.price-b.price);r.loc=o.find(x=>x.in_store);r.webs=o.filter(x=>!x.in_store).slice(0,3);r.web=r.webs[0]}
@@ -27,7 +29,7 @@ function line(r){const l=r.loc,w=r.web,b=[];
  if(l)b.push('<span class="ofl">In store:</span> '+slk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
  if(w)b.push('<span class="ofl">Online:</span> '+r.webs.map(chip).join(' '));
  if(l&&w&&Math.abs(l.price-w.price)>=0.01)b.push(l.price<w.price?`Store is ${usd(w.price-l.price)} less than online`:`Online is ${usd(l.price-w.price)} less than the store`);
- if(!b.length)b.push(r.offers?'No store or online price found'+(r.price!=null&&r.store?`. Your saved price: ${esc(r.store)} ${usd(r.price)}`:''):'Search failed');
+ if(!b.length)b.push(r.offers?'No store or online price found'+(r.price!=null&&r.store?`. Your saved price: ${esc(r.store)} ${usd(r.price)}`:''):"This search didn't finish. Search again to retry it.");
  return `<li>${r.star?'<span aria-label="Favorite">&#9734;</span> ':''}${esc(r.name)}<div class="m ofs">${b.join('<br>')}</div></li>`}
 /* Reviewer (Dec 12): "Online prices are below" only when there are some. */
 function html(S,MSG,total){const {area,list}=S;

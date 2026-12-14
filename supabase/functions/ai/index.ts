@@ -199,13 +199,13 @@ async function serper(path: "shopping" | "search" | "places", q: string, key: st
       method: "POST", headers: { "X-API-KEY": key, "Content-Type": "application/json" },
       body: JSON.stringify({ q, gl: "us", hl: "en", ...(location ? { location } : {}) }), signal: AbortSignal.timeout(12000),
     });
-    if (!r.ok) { console.error("serper", path, "status", r.status); return { list: [] as Record<string, unknown>[], credits: 0, ok: false, status: r.status }; }
+    if (!r.ok) { console.error("serper", path, "status", r.status); return { list: [] as Record<string, unknown>[], credits: 0, ok: false, status: r.status, raw: null }; }
     const j = await r.json();
     const list = j?.[path === "search" ? "organic" : path];
-    return { list: (Array.isArray(list) ? list : []) as Record<string, unknown>[], credits: typeof j?.credits === "number" ? j.credits : 1, ok: true, status: 200 };
+    return { list: (Array.isArray(list) ? list : []) as Record<string, unknown>[], credits: typeof j?.credits === "number" ? j.credits : 1, ok: true, status: 200, raw: j };
   } catch (e) {
     console.error("serper", path, "error", String((e as Error)?.name || "")); // never the key or the request
-    return { list: [] as Record<string, unknown>[], credits: 0, ok: false, status: 0 };
+    return { list: [] as Record<string, unknown>[], credits: 0, ok: false, status: 0, raw: null };
   }
 }
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
@@ -239,6 +239,15 @@ function candidates(shop: Record<string, unknown>[], web: Record<string, unknown
 // Jake (Dec 11): Amazon and the other top stores, searched directly, not only through Google Shopping.
 const SHOP_SITES = ["amazon.com", "walmart.com", "target.com", "kohls.com", "bestbuy.com", "dickssportinggoods.com", "academy.com", "scheels.com", "macys.com", "nordstrom.com", "ulta.com", "sephora.com"];
 const STATES: Record<string, string> = Object.fromEntries("AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming".split("|").map((x) => [x.slice(0, 2), x.slice(3)]));
+/* The first "Town, ST 12345" (or "Town, ST") in what Google returned, as Serper's location ("Meridian, Idaho, United States") and the ZIP. */
+export function placeOf(x: unknown): { loc: string; zip: string } | null {
+  const txt = JSON.stringify(x ?? "");
+  for (const m of txt.matchAll(/(?:^|[,"]\s*)([A-Z][A-Za-z .'-]{1,40}),\s*([A-Z]{2})(?:\s+(\d{5}))?(?=[,"\s]|$)/g)) {
+    const st = STATES[m[2]];
+    if (st && !/^\d/.test(m[1])) return { loc: m[1].trim() + ", " + st + ", United States", zip: m[3] || "" };
+  }
+  return null;
+}
 const SHOP_SCHEMA = {
   type: "object", additionalProperties: false, required: ["label", "offers"],
   properties: {
@@ -514,11 +523,17 @@ Deno.serve(async (req) => {
       return json({ result: { stores } });
     }
     // The area typed, as a place Google can search near: "Meridian, Idaho, United States" (Serper's location format).
+    // Jake, Dec 14: "The Village at Meridian" wasn't found. A named place often comes back from Maps with no list, so try in turn
+    // Maps, then Google's own answer box and results (an Address line), then both again without a leading "The". Stops at the first town found.
     const where = async () => {
-      const pl = await serper("places", area, skey);
-      const a = str(pl.list[0]?.address, 160), m = a.match(/,\s*([^,]+),\s*([A-Z]{2})\s+(\d{5})/);
-      const st = m ? STATES[m[2]] : "";
-      return { loc: st ? m![1].trim() + ", " + st + ", United States" : "", zip: st ? m![3] : "", credits: pl.credits };
+      let credits = 0;
+      const qs = [...new Set([area, area.replace(/^the\s+/i, "")])];
+      for (const q of qs) for (const path of ["places", "search"] as const) {
+        const r = await serper(path, q, skey); credits += r.credits;
+        const p = placeOf(path === "places" ? r.list : [r.raw?.knowledgeGraph, r.raw?.places, r.raw?.answerBox, r.list]);
+        if (p) return { ...p, credits };
+      }
+      return { loc: "", zip: /^\d{5}$/.test(area) ? area : "", credits };
     };
     if (mode === "where") {
       const w = await where();
@@ -552,7 +567,7 @@ Deno.serve(async (req) => {
       //    plus the big stores' own pages and the brand's own site, in two searches so each store gets room.
       // A copy of the app opened before Dec 11 sends no location, so the server finds it from the area typed.
       let loc = str(body.loc, 80).trim(), zip = str(body.zip, 10).trim();
-      if (!loc) { const w = await where(); loc = w.loc; zip = zip || w.zip; credits += w.credits; }
+      if (!loc && body.loc === undefined) { const w = await where(); loc = w.loc; zip = zip || w.zip; credits += w.credits; } // a copy that already looked the area up sends loc, even ""
       const town = loc.split(",")[0].trim().toLowerCase();
       let [shop, w1, w2] = await Promise.all([run("shopping", q, loc), run("search", sites([...SHOP_SITES.slice(0, 6), ...own])), run("search", sites(SHOP_SITES.slice(6)))]);
       if (!shop.ok || !shop.list.length) shop = await run("shopping", q + " near " + (zip || area));
