@@ -383,7 +383,7 @@ async function safeFetch(url: string, headers: Record<string, string>, ms: numbe
   for (let hop = 0; hop < 5 && u; hop++) {
     if (!(await publicHost(u))) return null;
     const r = await fetch(u.href, { headers, redirect: "manual", signal: AbortSignal.timeout(Math.max(1000, end - Date.now())) });
-    if (r.status < 300 || r.status > 399) return r;
+    if (r.status < 300 || r.status > 399) return { r, at: u.host };
     const loc = r.headers.get("location"); await r.body?.cancel(); if (!loc) return null;
     try { u = okLink(new URL(loc, u.href).href); } catch { return null; }
   }
@@ -399,10 +399,10 @@ async function readLink(raw: string) {
   const u = okLink(raw); if (!u) return null;
   const h0 = host(u.href), store0 = storeName(h0) || h0.split(".").slice(-2, -1)[0]?.replace(/^\w/, (c) => c.toUpperCase()) || "";
   const out = { url: u.href, name: "", brand: "", color: "", price: null as number | null, store: store0, image: "", read: false };
-  let html = "";
+  let html = "", at = ""; // at: the site whose page was read, after any redirects
   try {
-    const r = await safeFetch(u.href, { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9" }, 10000);
-    if (r?.ok && /html/i.test(r.headers.get("content-type") || "")) { const b = await capped(r, 3_000_000); if (b) html = new TextDecoder().decode(b); } else await r?.body?.cancel();
+    const f = await safeFetch(u.href, { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9" }, 10000), r = f?.r;
+    if (r?.ok && /html/i.test(r.headers.get("content-type") || "")) { const b = await capped(r, 3_000_000); if (b) { html = new TextDecoder().decode(b); at = f!.at; } } else await r?.body?.cancel();
   } catch { /* blocked or slow: the link's own words below */ }
   if (html) {
     const ld = ldProduct(html), p = ld || {}, off = first(p.offers) as Record<string, unknown> | undefined, br = first(p.brand);
@@ -426,13 +426,13 @@ async function readLink(raw: string) {
   const iu = out.image ? okLink(new URL(out.image, u.href).href) : null;
   if (iu) {
     try {
-      const r = await safeFetch(iu.href, { "User-Agent": UA, Accept: "image/jpeg,image/png,image/webp,image/gif" }, 8000);
+      const r = (await safeFetch(iu.href, { "User-Agent": UA, Accept: "image/jpeg,image/png,image/webp,image/gif" }, 8000))?.r;
       const ct = (r?.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
       const b = r?.ok && /^image\/(jpeg|png|webp|gif)$/.test(ct) ? await capped(r, 2_000_000) : (await r?.body?.cancel(), null);
       if (b) { let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); photo = { media_type: ct, data: btoa(s) }; }
     } catch { /* no picture */ }
   }
-  return { url: out.url, name: out.name, brand: out.brand.slice(0, 60), color: out.color, price: out.price, store: out.store.slice(0, 60), read: out.read, photo, checked_at: Date.now() };
+  return { url: out.url, name: out.name, brand: out.brand.slice(0, 60), color: out.color, price: out.price, store: out.store.slice(0, 60), read: out.read, at, photo, checked_at: Date.now() };
 }
 // ---- Gift ideas from a description and a budget (Jake, Dec 13) ------------------------------------------------------
 const IDEAS_SCHEMA = { type: "object", additionalProperties: false, required: ["ideas"], properties: { ideas: { type: "array", items: { type: "object", additionalProperties: false,
