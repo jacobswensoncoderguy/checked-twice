@@ -49,7 +49,7 @@ export const buyIt = (it, k, pre) => new Promise(res => { buyRes?.(false); buyRe
 const endBuy = v => { const r = buyRes; buyRes = null; set({ buy: null }); r?.(v) }
 /* Will buy or Won't buy (restored Dec 12): a present you've decided against stays on the list, dimmed under Not buying, and counts in no total. */
 export const willIt = (it, will) => mutate(s => { const x = s.items[it.id]; if (x) x.d = will ? 'will' : 'wont' }, (will ? 'Back on the list: ' : "Won't buy: ") + it.name)
-const unbuyIt = (it, k, nm) => ask({ title: "Move back to Haven't Bought Yet?", body: nm + " leaves Completed purchases and goes back under Haven't Bought Yet.", yes: 'Move back' })
+const unbuyIt = (it, k, nm) => ask({ title: "Move back to Haven't Bought Yet?", body: nm + " leaves Bought and goes back under Haven't Bought Yet.", yes: 'Move back' })
   .then(ok => { if (ok) mutate(s => { delete s.items[it.id]?.got[k] }, nm + " is back under Haven't Bought Yet"); return ok })
 const tagIt = (it, m) => mutate(s => { const x = s.items[it.id]; if (!x) return; if (m === 'star') x.star = !x.star; else x.tags = x.tags.includes(m) ? x.tags.filter(t => t !== m) : TAGS.map(t => t[0]).filter(t => t === m || x.tags.includes(t)) })
 
@@ -80,14 +80,18 @@ const Thumb = ({ x }) => { const P = useView(), src = usePhoto(on(P, 'photo') ? 
 const ini2 = s => { const a = String(s).match(/\p{L}|\p{N}/gu) || ['?']; return a[0].toUpperCase() + (a[1] || '').toLowerCase() }
 const Av = ({ s, big, me }) => <span className={cn('rdav', big && 'big')} style={{ '--pct': ring(s.g, s.t) + '%' }}><b aria-hidden="true">{me ? <Star /> : s.id === '_shared' ? <Users /> : s.id === '_none' ? <Plus /> : ini2(s.n)}</b>{s.t > 0 && s.g === s.t && <i className="rdok"><Check /></i>}</span>
 /* presents bought here this visit: their card shows Bought for a moment, then wraps (Fun moments) */
-const JUST = new Set(); export const justBought = k => { JUST.add(k); setTimeout(() => JUST.delete(k), 4000) }
+/* Just bought: the card wraps where it is (1.4s), then moves to Bought */
+/* Clean calls the section Bought, Detailed calls it Completed purchases */
+const doneName = () => document.documentElement.classList.contains('vc') ? 'Bought' : 'Completed purchases'
+const JUST = new Set(), jk = x => x.it.id + '|' + x.key
+const justBought = (id, k) => { const j = id + '|' + k; JUST.add(j); setTimeout(() => { JUST.delete(j); set({}) }, 1400) }
 const TGI = { star: Star, santa: Santa, white: Elephant, fav: Heart }
 function Card({ x, fil }) {
   const c = useC(), P = useView(), tm = useRef(0), open = () => set({ cur: x.k })
   const press = { onPointerDown: () => { clearTimeout(tm.current); tm.current = setTimeout(() => { tm.current = -1; open() }, 550) }, onPointerUp: () => clearTimeout(tm.current), onPointerLeave: () => clearTimeout(tm.current), onContextMenu: e => e.preventDefault() }
   const st = x.got ? 'Bought' : x.wish ? 'Your wish' : x.wont ? "Won't buy" : '', nc = x.got && !counts(x.it, x.key)
-  const circle = x.buy ? () => buyIt(x.it, x.key).then(ok => ok && justBought(x.k)) : x.unbuy ? () => unbuyIt(x.it, x.key, x.name) : x.will ? () => willIt(x.it, true) : null
-  return <div id={'ck-' + x.k} className={cn('rdc', x.pp, x.got && 'got', JUST.has(x.k) && 'just', x.wont && 'vwont', c.glow === x.k && 'glow')}>
+  const circle = x.buy ? () => buyIt(x.it, x.key) : x.unbuy ? () => unbuyIt(x.it, x.key, x.name) : x.will ? () => willIt(x.it, true) : null
+  return <div id={'ck-' + x.k} className={cn('rdc', x.pp, x.got && 'got', JUST.has(jk(x)) && 'just', x.wont && 'vwont', c.glow === x.k && 'glow')}>
     <button type="button" className="cname" onClick={() => tm.current !== -1 && open()} {...press}>
       <Thumb x={x} />{x.got && <span className="rdrib" aria-hidden="true" />}
       <span className="rdct"><span className="cn">{x.name}</span><span className="rdpl">{x.tg.map(t => { const I = TGI[t]; return <em key={t} className={'m-' + t}>{I && <I />}{t === 'star' ? 'Favorite' : TAGS.find(g => g[0] === t)?.[1]}</em> })}{!fil && <em>{x.sec}</em>}</span>
@@ -127,7 +131,7 @@ export function Board({ xs, filt, setFilt, you, onYou, pm, myP, onPerson, onAddP
   }
   /* A person's page */
   const s = secs.find(s => s.id === fil) || { id: fil, n: pm[fil]?.name || 'Someone', pp: '', g: 0, t: 0, sp: 0, pl: 0 }, p = pm[fil], me = fil === myP, mine = xs.filter(x => x.sid === fil)
-  const tb = mine.filter(x => !x.got && !x.wont), nbl = mine.filter(x => x.wont), got = mine.filter(x => x.got), left = tb.filter(x => !x.wish).length
+  const tb = mine.filter(x => (!x.got || JUST.has(jk(x))) && !x.wont), nbl = mine.filter(x => x.wont), got = mine.filter(x => x.got && !JUST.has(jk(x))), left = tb.filter(x => !x.wish).length
   ALL = tb.concat(nbl, og ? got : [])
   const z = p?.sizes || {}, chips = [[Shirt, z.shirt], [Pants, z.pants], [Shoe, z.shoe], [Tag, z.other], [Cake, p?.bd && new Date('2000-' + p.bd + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })], [Lock, p?.pv && 'Only me']].filter(c => c[1])
   const cats = new Map(); for (const x of tb) { const k = typeOf(x.it); if (!cats.has(k)) cats.set(k, []); cats.get(k).push(x) }
@@ -180,7 +184,7 @@ export function Deck() {
   const act = async a => {
     if (a !== 'later' && gone()) return
     if (a === 'later') { if (nx) set({ cur: nx.k }); else step(1); return setMsg(null) }
-    if (a === 'buy') { if (await buyIt(x.it, x.key)) { justBought(x.k); setMsg('Wrapped: ' + x.name); if (nx) set({ cur: nx.k }) } return }
+    if (a === 'buy') { if (await buyIt(x.it, x.key)) { setMsg('Wrapped: ' + x.name); if (nx) set({ cur: nx.k }) } return }
     if (a === 'wont' || a === 'will') { willIt(x.it, a === 'will'); setMsg((a === 'will' ? 'Back on the list: ' : "Won't buy: ") + x.name); if (a === 'wont' && nx) set({ cur: nx.k }); return }
     if (a === 'unbuy') { if (await unbuyIt(x.it, x.key, x.name)) setMsg(x.name + " is back under Haven't Bought Yet") } }
   const ln = [x.sub && <p key="s" className="cdl">{x.sub}</p>, x.size && <p key="z" className="cdl vsize">Size {x.size}</p>,
@@ -225,9 +229,9 @@ export function BuyFlow({ S }) {
   useEffect(() => { if (b && (!it || it.got[b.k])) endBuy(false) })
   if (!b || !it) return null
   const pre = b.pre, price0 = pre?.price ?? it.price, store0 = pre ? pre.store : it.store
-  const save = async file => { setBusy(true)
-    const ok = mutate(s => { const x = s.items[it.id]; if (!x) return; if (https(pre?.url)) { x.url = pre.url; x.store = String(pre.store || '').slice(0, 80) } x.got[b.k] = { price: b.price !== undefined ? b.price : price0 ?? null, store: b.store ?? store0 ?? '', what: '', at: Date.now(), rc: false } }, 'Moved to Completed purchases')
-    if (ok && file) { const was = phOf(it)?.[1]; await addPhoto(it.id, file, true); const now = getS().items[it.id]; if (now && phOf(now)?.[1] !== was) toast('Moved to Completed purchases, with its photo', true) }
+  const save = async file => { setBusy(true); justBought(it.id, b.k)
+    const ok = mutate(s => { const x = s.items[it.id]; if (!x) return; if (https(pre?.url)) { x.url = pre.url; x.store = String(pre.store || '').slice(0, 80) } x.got[b.k] = { price: b.price !== undefined ? b.price : price0 ?? null, store: b.store ?? store0 ?? '', what: '', at: Date.now(), rc: false } }, 'Moved to ' + doneName())
+    if (ok && file) { const was = phOf(it)?.[1]; await addPhoto(it.id, file, true); const now = getS().items[it.id]; if (now && phOf(now)?.[1] !== was) toast('Moved to ' + doneName() + ', with its photo', true) }
     setBusy(false); endBuy(!!ok) }
   const step1 = ev => { ev.preventDefault(); const f = ev.target, price = num(f.elements.price.value.trim()); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.')
     set({ buy: { ...b, price, store: f.elements.store.value.trim().slice(0, 80), step: 2 } }) }

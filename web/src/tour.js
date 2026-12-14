@@ -11,7 +11,7 @@ const STEPS = [
   { t: 'Welcome to Checked Twice', p: 'Here is a quick look at where everything is. It takes a minute, and you can skip any time.' },
   { s: ['#qadd', '.rdnav .rdadd'], t: 'Add a present', p: 'Tap + Add to type a present, paste a list or a link, or add one from a photo.' },
   { s: ['[data-go="match"]', 'summary[data-tour="add"]'], t: 'Add photos', p: 'Snap or pick pictures of presents. Each one is matched to the present on your list, or added as a new one.' },
-  { s: [OTHERS + ' [role="switch"][aria-checked="false"]', OTHERS + ' button[aria-expanded]', '[id^="ck-"]', '.rdlist .rdrow'], t: 'Mark it bought', p: "Tap a name to open that person's list, then slide Bought on a present and confirm. It moves to Completed purchases and its price moves to Spent." },
+  { s: [OTHERS + ' [role="switch"][aria-checked="false"]', OTHERS + ' button[aria-expanded]', '[id^="ck-"]', '.rdlist .rdrow'], t: 'Mark it bought', p: "Tap a name to open that person's list, then slide Bought on a present and confirm. It moves to Bought (Completed purchases in Detailed) and its price moves to Spent." },
   { s: ['.vsw', '.rdmore'], t: 'Detailed or Clean', p: 'Detailed shows every detail. Clean shows a row for each person with their progress. Switch any time, here or in the ... menu.' },
   { s: ['header [data-ct="lists"]'], t: 'Your lists', p: 'Keep separate lists, like one for family and one for friends. Switch lists or start a new one here.' },
   { s: ['[data-ct="hh"]', '[data-share]', '.rdmore'], t: 'Share and invite', p: 'Invite someone to help with your list, or send the app to friends so they can start their own.' },

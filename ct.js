@@ -717,7 +717,7 @@ async function start(session){
  try{await pickHousehold()}catch(e){gate(`<h1>Checked Twice</h1><p>${esc(oops(e,'open your list'))} If it keeps happening, sign out and sign in again.</p><button class="btn" onclick="location.reload()">Try again</button> <button class="btn ghost" id="ctSo">Sign out</button>`);$('#ctSo').onclick=async()=>{await sb.auth.signOut();location.reload()};return}
  AI=await aiStatus()?SAMPLE:null;
  loadMembers().catch(()=>{});
- sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data},()=>{}).then(()=>sb.rpc('can_shop')).then(r=>{SHOP=ADMIN||!!(r&&r.data);shopBtn();if(SHOP)setInterval(()=>shopBtn(40),1000)},()=>{}).then(()=>setTimeout(()=>setupCheck().catch(()=>{}),1500));
+ sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data},()=>{}).then(()=>sb.rpc('can_shop')).then(r=>{SHOP=ADMIN||!!(r&&r.data);shopBtn();if(SHOP)new MutationObserver(()=>shopBtn(40)).observe(document.body,{childList:true,subtree:true})},()=>{}).then(()=>setTimeout(()=>setupCheck().catch(()=>{}),1500));
  ok()}
 let started=false;
 let resetting=false;
