@@ -1,15 +1,16 @@
 <!doctype html><html><head><meta charset="utf-8"><title>Redirect check</title></head><body>
-<h1>Redirect check against ai-next</h1><pre id="out">running…</pre>
+<h1>Redirect check against ai-next v10</h1><pre id="out">running…</pre>
 <script>
 const FN='https://jqnjkipqkijndesrhnxe.supabase.co/functions/v1/ai-next',KEY='sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H';
 const F='https://raw.githack.com/jacobswensoncoderguy/checked-twice/previews/r8live/';
 const C=[
- ['redirect to the L.L.Bean product page',{mode:'link',url:'https://httpbin.org/redirect-to?url=https%3A%2F%2Fwww.llbean.com%2Fllb%2Fshop%2F129628'}],
- ['same, through a second redirect service (httpbingo.org)',{mode:'link',url:'https://httpbingo.org/redirect-to?url=https%3A%2F%2Fwww.llbean.com%2Fllb%2Fshop%2F129628'}],
- ['L.L.Bean product page directly, same minute',{mode:'link',url:'https://www.llbean.com/llb/shop/129628'}],
- ['redirect to the small-photo product fixture',{mode:'link',url:'https://httpbin.org/redirect-to?url='+encodeURIComponent(F+'small.html')+''}],
- ['same through httpbin.org again',{mode:'link',url:'https://httpbin.org/redirect-to?url=https%3A%2F%2Fwww.llbean.com%2Fllb%2Fshop%2F129628'}],
- ['YETI link name (rambler-20oz)',{mode:'link',url:'https://www.yeti.com/drinkware/tumblers/rambler-20oz.html'}],
+ ['redirect (httpbin.org) to example.com: expect at example.com',{mode:'link',url:'https://httpbin.org/redirect-to?url=https%3A%2F%2Fexample.com%2F'}],
+ ['redirect (httpbingo.org) to example.com: expect at example.com',{mode:'link',url:'https://httpbingo.org/redirect-to?url=https%3A%2F%2Fexample.com%2F'}],
+ ['redirect (httpbin.org) to a private address 127.0.0.1: expect nothing read, at empty',{mode:'link',url:'https://httpbin.org/redirect-to?url=https%3A%2F%2F127.0.0.1%2F'}],
+ ['host name that resolves to 127.0.0.1 (localtest.me): expect nothing read, at empty',{mode:'link',url:'https://localtest.me/p/camp-stove'}],
+ ['private IP typed directly (10.0.0.1): expect bad_link',{mode:'link',url:'https://10.0.0.1/p/camp-stove'}],
+ ['YETI link name (rambler-20oz): expect a Rambler 20oz name',{mode:'link',url:'https://www.yeti.com/drinkware/tumblers/rambler-20oz.html'}],
+ ['L.L.Bean product page directly',{mode:'link',url:'https://www.llbean.com/llb/shop/129628'}],
 ];
 const out=document.getElementById('out'),log=[];
 (async()=>{for(const[name,body]of C){const t0=Date.now();let status=0,text='';
