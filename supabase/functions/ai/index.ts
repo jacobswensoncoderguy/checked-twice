@@ -557,9 +557,8 @@ Deno.serve(async (req) => {
       await log({ model: "", serper: got.reduce((a, g) => a + g.credits, 0), kind: "price", via: "stores", ok: true });
       return json({ result: { stores } });
     }
-    // The area typed, as a place Google can search near: "Meridian, Idaho, United States" (Serper's location format).
-    // Jake, Dec 14: "The Village at Meridian" wasn't found. A named place often comes back from Maps with no list, so try in turn
-    // Maps, then Google's own answer box and results (an Address line), then both again without a leading "The". Stops at the first town found.
+    // The area typed, as a place Google can search near: "Meridian, Idaho, United States" (Serper's location format), found by
+    // Google Places Text Search (geocode above), near the last place this device found when it sends one. A typed ZIP always wins.
     const where = async () => {
       const typed = /^\d{5}$/.test(area) ? area : ""; // a ZIP typed always wins (reviewer, Dec 14)
       const gkey = Deno.env.get("GOOGLE_PLACES_KEY") || "", g = gkey ? await geocode(area, gkey, nearOf(body?.near)) : undefined;
