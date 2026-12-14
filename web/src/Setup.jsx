@@ -1,6 +1,6 @@
 /* The three-step setup: who you shop for, their sizes, then any lists you already have. Also the "Add to your list" tiles. */
 import { useState, useSyncExternalStore, useEffect, useRef } from 'react'
-import { Plus, X, Camera, ClipboardList, Users, BarChart3, Link2, Lightbulb } from 'lucide-react'
+import { Plus, X, Camera, ClipboardList, Users, BarChart3, Link2, Lightbulb } from './icons'
 import { Button, Input, cn } from './components/ui'
 import { getS, mutate, useApp, fam } from './store'
 import { Carry, solo as onHome } from './Share'

@@ -1,6 +1,6 @@
 /* Share this page, and Add to Home Screen. Site: the step-by-step setup in ct.js. Artifacts: the browser's own steps, in a banner and in the share sheet. */
 import { useState, useEffect, useSyncExternalStore } from 'react'
-import { Share, X } from 'lucide-react'
+import { Share, X } from './icons'
 import { Button, Dialog } from './components/ui'
 import { useApp, listCode, takeCode, toast } from './store'
 

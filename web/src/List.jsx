@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { say, Stuck, badField } from './oops'
 import { motion, AnimatePresence } from 'motion/react'
-import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, Link2, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag, Gift } from 'lucide-react'
+import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, Link2, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag, Gift } from './icons'
 import { Button, Switch, Popover, PopoverTrigger, PopoverContent, Field, Input, cn } from './components/ui'
 import { ask, showPic, closeAsk, Pic } from './ask'
 import { moveIt } from './Move'

@@ -3,7 +3,7 @@
    Every present, the Bought interview, one + to add, and the bottom bar. Same rules and records as Detailed. */
 import { badField, Stuck } from './oops'
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
-import { X, ChevronLeft, ChevronRight, Camera, Gift, Star, Check, List, Search, Plus, Share2, CircleHelp, Link2, PenLine, Images, SlidersHorizontal } from 'lucide-react'
+import { X, ChevronLeft, ChevronRight, Camera, Gift, Star, Check, List, Search, Plus, Share2, CircleHelp, Link2, PenLine, Images, SlidersHorizontal } from './icons'
 import { Dialog, Button, cn } from './components/ui'
 import { ask } from './ask'
 import { mutate, undoLast, toast, getS, shared, useApp } from './store'

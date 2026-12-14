@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MessageSquarePlus, ImagePlus, X } from 'lucide-react'
+import { MessageSquarePlus, ImagePlus, X } from './icons'
 import { Button, Dialog, cn } from './components/ui'
 import { sendFeedback, fam } from './store'
 import { shrink } from './services'

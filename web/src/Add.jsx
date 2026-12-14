@@ -1,6 +1,6 @@
 /* Adding many presents at once: Paste a list, Add photos, and the Check before adding step. Same rules as the live page. */
 import { useState, useSyncExternalStore, useEffect } from 'react'
-import { Check, Camera, ClipboardList, FileText, Link2, Lightbulb } from 'lucide-react'
+import { Check, Camera, ClipboardList, FileText, Link2, Lightbulb } from './icons'
 import { Button, Dialog, Field, Input, cn } from './components/ui'
 import { getS, mutate, toast, shared } from './store'
 import { say, Stuck } from './oops'

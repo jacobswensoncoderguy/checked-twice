@@ -3,7 +3,7 @@
    organizer included. On the two artifacts the draw is saved with the list, so it works on the honor system. */
 import { useState, useEffect, useSyncExternalStore } from 'react'
 import { useReducedMotion } from 'motion/react'
-import { Gift } from 'lucide-react'
+import { Gift } from './icons'
 import { mutate, shared, getS } from './store'
 import { Button, Dialog, cn } from './components/ui'
 import { ask } from './ask'

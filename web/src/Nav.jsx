@@ -1,6 +1,6 @@
 /* Search, the section tabs, and Review my list (totals per person, copy as text, start over). */
 import { useState, useRef } from 'react'
-import { Plus, Search } from 'lucide-react'
+import { Plus, Search } from './icons'
 import { Button, cn } from './components/ui'
 import { mutate, toast, shared, me } from './store'
 import { PM, allRows, rowsFor, vf, tally, money, paid, https, sizeLine, live } from './model'

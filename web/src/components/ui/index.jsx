@@ -6,7 +6,7 @@ import { twMerge } from 'tailwind-merge'
 import * as SwitchP from '@radix-ui/react-switch'
 import * as DialogP from '@radix-ui/react-dialog'
 import * as PopoverP from '@radix-ui/react-popover'
-import { X } from 'lucide-react'
+import { X } from '../../icons'
 
 export const cn = (...a) => twMerge(clsx(a))
 
