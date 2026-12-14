@@ -238,37 +238,25 @@ function candidates(shop: Record<string, unknown>[], web: Record<string, unknown
 // else is labeled an online price. "stores" then finds the nearest branch of each chain with an in-store offer.
 // Jake (Dec 11): Amazon and the other top stores, searched directly, not only through Google Shopping.
 const SHOP_SITES = ["amazon.com", "walmart.com", "target.com", "kohls.com", "bestbuy.com", "dickssportinggoods.com", "academy.com", "scheels.com", "macys.com", "nordstrom.com", "ulta.com", "sephora.com"];
-const STATES: Record<string, string> = Object.fromEntries("AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming".split("|").map((x) => [x.slice(0, 2), x.slice(3)]));
-/* Where the shopper is (Jake, Dec 14: it has to work for any store or place, no one-off fixes). A geocoder gives city, state and ZIP
-   as fields, so nothing is guessed from page text: OpenStreetMap's Photon (free, no key, fair use) first, then Google Maps through
-   Serper, whose place's map point Photon turns into the same fields. Serper's location wants "Meridian, Idaho, United States". */
-const CITY_TYPES = ["city", "town", "village", "hamlet", "locality"];
-export function fieldsOf(p: Record<string, unknown> | undefined): { loc: string; zip: string } | null {
-  if (!p || String(p.countrycode).toUpperCase() !== "US") return null;
-  const st = String(p.state || ""), state = STATES[st] || (Object.values(STATES).includes(st) ? st : "");
-  const city = String((CITY_TYPES.includes(String(p.type)) || CITY_TYPES.includes(String(p.osm_value)) ? p.name : "") || p.city || p.town || p.village || p.locality || p.district || "");
-  if (!state || !city) return null;
-  return { loc: city + ", " + state + ", United States", zip: (String(p.postcode || "").match(/^\d{5}/) || [""])[0] };
+/* Where the shopper is (Jake, Dec 14: "Yes, use Google"; it has to work for any store or place). Google Places Text Search gives
+   city, state and ZIP as address fields, so nothing is read from page text. Serper's location wants "Meridian, Idaho, United States". */
+type Part = { longText?: string; shortText?: string; types?: string[] };
+export function fieldsOf(parts: Part[] | undefined): { loc: string; zip: string } | null {
+  const get = (...t: string[]) => { for (const x of t) { const c = (parts || []).find((p) => p.types?.includes(x)); if (c) return c; } };
+  if (get("country")?.shortText !== "US") return null;
+  const city = get("locality", "postal_town", "sublocality", "administrative_area_level_3", "neighborhood")?.longText, state = get("administrative_area_level_1")?.longText;
+  return city && state ? { loc: city + ", " + state + ", United States", zip: (get("postal_code")?.longText || "").slice(0, 5) } : null;
 }
-async function photon(path: "api" | "reverse", qs: string): Promise<{ properties?: Record<string, unknown>; geometry?: { coordinates?: number[] } }[]> {
+export async function geocode(area: string, key: string) {
   try {
-    const r = await fetch(`https://photon.komoot.io/${path}?${qs}&lang=en&limit=5`, { headers: { "User-Agent": "CheckedTwice/1.0 (gift list app)" }, signal: AbortSignal.timeout(6000) });
-    const j = r.ok ? await r.json() : null;
-    return Array.isArray(j?.features) ? j.features : [];
-  } catch { return []; }
-}
-/* The town, state and ZIP at a map point (fills a ZIP the search result left out). */
-async function pointPlace(lat: number, lon: number) {
-  for (const f of await photon("reverse", `lat=${lat}&lon=${lon}`)) { const p = fieldsOf(f.properties); if (p) return p; }
-  return null;
-}
-export async function geocode(area: string) {
-  for (const f of await photon("api", "q=" + encodeURIComponent(area) + "&countrycode=US")) {
-    const p = fieldsOf(f.properties), c = f.geometry?.coordinates;
-    if (!p) continue;
-    if (!p.zip && c?.length === 2) { const q = await pointPlace(c[1], c[0]); if (q?.zip && q.loc === p.loc) p.zip = q.zip; }
-    return p;
-  }
+    const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST", signal: AbortSignal.timeout(8000),
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.addressComponents" },
+      body: JSON.stringify({ textQuery: area, regionCode: "US", pageSize: 3 }),
+    });
+    if (!r.ok) { console.error("places status", r.status); return null; } // never the key
+    for (const p of (await r.json())?.places || []) { const f = fieldsOf(p.addressComponents); if (f) return f; }
+  } catch (e) { console.error("places error", String((e as Error)?.name || "")); }
   return null;
 }
 const SHOP_SCHEMA = {
@@ -559,13 +547,9 @@ Deno.serve(async (req) => {
     // Maps, then Google's own answer box and results (an Address line), then both again without a leading "The". Stops at the first town found.
     const where = async () => {
       const typed = /^\d{5}$/.test(area) ? area : ""; // a ZIP typed always wins (reviewer, Dec 14)
-      const g = await geocode(area);
-      if (g) return { ...g, zip: typed || g.zip, credits: 0 };
-      // Not in OpenStreetMap (a store's own name, a typo): Google Maps finds the place, and its map point gives the fields.
-      const r = await serper("places", area, skey), first = r.list[0] as { latitude?: number; longitude?: number } | undefined;
-      const p = typeof first?.latitude === "number" && typeof first?.longitude === "number" ? await pointPlace(first.latitude, first.longitude) : null;
-      if (!p) console.log("where miss", area.length, r.ok ? r.list.length : "failed " + r.status);
-      return { loc: p?.loc || "", zip: typed || p?.zip || "", credits: r.credits };
+      const g = await geocode(area, Deno.env.get("GOOGLE_PLACES_KEY") || "");
+      if (!g) console.log("where miss", area.length);
+      return { loc: g?.loc || "", zip: typed || g?.zip || "", credits: 0 };
     };
     if (mode === "where") {
       const w = await where();
