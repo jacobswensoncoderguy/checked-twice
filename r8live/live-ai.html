@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Redirect check</title></head><body>
+<h1>Redirect check against live ai v20</h1><pre id="out">running…</pre>
+<script>
+const FN='https://jqnjkipqkijndesrhnxe.supabase.co/functions/v1/ai',KEY='sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H';
+const F='https://raw.githack.com/jacobswensoncoderguy/checked-twice/previews/r8live/';
+const C=[
+ ['L.L.Bean product page (live ai)',{mode:'link',url:'https://www.llbean.com/llb/shop/129628'}],
+ ['gift ideas without signing in (live ai): expect session_expired',{mode:'ideas',desc:'likes camping and coffee',budget:40}],
+];
+const out=document.getElementById('out'),log=[];
+(async()=>{for(const[name,body]of C){const t0=Date.now();let status=0,text='';
+ try{const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(body)});status=r.status;text=await r.text()}catch(e){text='fetch error: '+e}
+ let shown=text;try{const j=JSON.parse(text);const p=j&&j.result&&j.result.photo;if(p&&p.data)p.data='<'+p.data.length+' base64 chars, starts '+p.data.slice(0,24)+'>';shown=JSON.stringify(j)}catch(e){}
+ log.push('### '+name+'\nREQUEST  POST '+FN+'\n'+JSON.stringify(body)+'\nRESPONSE '+status+' ('+(Date.now()-t0)+' ms)\n'+shown+'\n');out.textContent=log.join('\n')+'\n…'}
+ out.textContent=log.join('\n')+'\nALL DONE '+new Date().toISOString()})();
+</script></body></html>
