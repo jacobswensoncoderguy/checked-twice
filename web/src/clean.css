@@ -270,7 +270,7 @@ div.rdhero{cursor:default}
 .rdph h2{font:800 30px/1.1 Archivo,Inter,system-ui,sans-serif}
 .rdph p{margin-top:4px;font-size:15px;color:#4a3c3e}
 .rdsz{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
-.rdsz span{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 10px 0 6px;border-radius:16px;background:#fff;font-size:14px;font-weight:600;box-shadow:var(--sh)}
+.rdsz>span{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 10px 0 6px;border-radius:16px;background:#fff;font-size:14px;font-weight:600;box-shadow:var(--sh)}
 .rdsz :is(svg,.stk){width:20px;height:20px}
 .rdact{display:flex;gap:10px;margin:16px 0 12px}.rdact button{flex:1;background:var(--wh);color:var(--ink);box-shadow:var(--sh)}.rdact button.pri{background:var(--cran);color:#fff}
 .rdsec{margin:0 0 12px;border-radius:22px;background:var(--wh);box-shadow:var(--sh)}
