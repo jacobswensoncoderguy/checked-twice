@@ -200,7 +200,7 @@ export const LINKP = 'https://jacobswensoncoderguy.github.io/checked-twice/link.
 export const linkPage = (u, w) => LINKP + '?u=' + encodeURIComponent(u) + (w ? '&w=1' : '')
 const MARK = 'Checked Twice present: '
 const dataBlob = d => { const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(d || ''); return m ? new Blob([Uint8Array.from(atob(m[2]), c => c.charCodeAt(0))], { type: m[1] }) : null }
-const slug = u => { try { const seg = new URL(u).pathname.split('/').filter(x => /[a-z]{3,}-[a-z]/i.test(x)).sort((a, b) => b.length - a.length)[0] || ''; return decodeURIComponent(seg).replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).slice(0, 140) } catch (e) { return '' } }
+const slug = u => { try { const seg = new URL(u).pathname.split('/').filter(x => /[a-z]{3,}-[a-z0-9]/i.test(x)).sort((a, b) => b.length - a.length)[0] || ''; return decodeURIComponent(seg).replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).slice(0, 140) } catch (e) { return '' } }
 const hostStore = u => { try { const h = new URL(u).hostname.replace(/^www\./, '').split('.'); return (h[h.length - 2] || '').replace(/^\w/, c => c.toUpperCase()) } catch (e) { return '' } }
 /* one row for Check before adding; pf is the picture to save on the new present */
 export const linkRow = r => { const p = num(r?.price), url = https(r?.url) ? str(r.url, 500) : ''
@@ -211,7 +211,7 @@ export const takeLink = t => { const i = String(t || '').indexOf(MARK); if (i < 
 export const bareLink = u => linkRow({ url: u, read: false })
 /* Same store page? Host and path only, so a copied line with a trimmed link still matches its present (reviewer, Dec 13). */
 const pageOf = u => { try { const x = new URL(u); return x.hostname.replace(/^www\./, '').toLowerCase() + x.pathname.replace(/\/+$/, '').toLowerCase() } catch (e) { return '' } }
-export const sameLink = (a, b) => { const x = pageOf(a), y = pageOf(b); return !!x && !!y && (x.startsWith(y) || y.startsWith(x)) }
+export const sameLink = (a, b) => { const x = pageOf(a), y = pageOf(b); return !!x && x === y }
 export async function readLink(url, signal) { try { return linkRow(await AI.link(url, signal)) } catch (e) { offIf(e); throw e } }
 
 /* Watch for a price drop: the site re-reads the store page about once a day while the list is open, eight presents at a time.

@@ -350,7 +350,7 @@ function ldProduct(h: string): Record<string, unknown> | null {
   return null;
 }
 const first = (v: unknown): unknown => (Array.isArray(v) ? v[0] : v);
-const slugName = (u: URL) => { const seg = u.pathname.split("/").filter((s) => /[a-z]{3,}-[a-z]/i.test(s)).sort((a, b) => b.length - a.length)[0] || "";
+const slugName = (u: URL) => { const seg = u.pathname.split("/").filter((s) => /[a-z]{3,}-[a-z0-9]/i.test(s)).sort((a, b) => b.length - a.length)[0] || "";
   return seg ? decodeURIComponent(seg).replace(/\.\w+$/, "").replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 140) : ""; };
 /* Store pages come from anyone's link, so every address and every redirect is checked before it is fetched (reviewer, Dec 13):
    https on port 443, a real host name, and every address it resolves to public. Bodies stop at a size cap.

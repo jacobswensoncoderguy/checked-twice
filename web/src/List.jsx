@@ -204,7 +204,7 @@ function TodayPrice({ it }) {
     if (r && it.url && !sameLink(r.url, it.url)) return setE('That line was copied for a different present. Open Check now on ' + it.name + ' and copy its line.')
     if (p == null || !Number.isFinite(p) || p <= 0) return setE(r ? "That page didn't show a price." : "Paste the line from Check now's page, or type today's price, like 34.99.")
     setE(''); setV(''); toast(notePrice(id, p, r?.store) ? 'Price drop: ' + money(p) + '.' : 'Price noted: ' + money(p) + '.') }
-  return <div className="flex w-full flex-wrap items-center gap-2"><Input value={v} onChange={x => setV(x.target.value)} aria-label="Today's price" placeholder="Paste from Check now, or type a price" className="h-9 min-w-0 flex-1 text-sm" />
+  return <div className="flex w-full flex-wrap items-center gap-2"><Input value={v} onChange={x => setV(x.target.value)} onKeyDown={x => { if (x.key === 'Enter') { x.preventDefault(); save() } }} aria-label="Today's price" placeholder="Paste from Check now, or type a price" className="h-9 min-w-0 flex-1 text-sm" />
     <Button size="sm" variant="ghost" onClick={save}>Update</Button>{e && <p role="alert" className="w-full text-xs text-bad">{e}</p>}</div>
 }
 /* Boys' list: Ask Claude checks one present's price; the answer shows above as Claude checked */
