@@ -13,7 +13,7 @@ import { SearchBar, Tabs, ReviewBox } from './Nav'
 import { ShareSheet, A2Banner, solo as onHome, Carry } from './Share'
 import { Wizard, StartTiles, useWiz, maybeWiz, Bday } from './Setup'
 import { jump } from './Nav'
-import { Board, Deck, Every, BuyFlow, AddSheet, BottomBar, ViewBar, WhatShows, SearchScreen, presents, openSheet, openSearch } from './Clean'
+import { Board, Deck, Every, BuyFlow, AddSheet, BottomBar, ViewBar, WhatShows, SearchScreen, presents, openSheet, openSearch, pageOf, useClean } from './Clean'
 import { Head, Hero, MoreSheet, SumSheet, SiteShop } from './Home'
 import { useView, on } from './view'
 import { SantaBtn, SantaBar, SantaDlg, useMySanta } from './Santa'
@@ -96,11 +96,13 @@ export default function App() {
   const w = CT ? CT.where() : { h: mode === 'demo' ? 'Sample list' : mode === 'local' ? (why === 'nowrite' ? 'Not saving to your account: only on this browser' : why === 'chosen' ? 'Saved in this browser only' : (onHome ? 'Not signed in: this list is only in this app' : 'Not signed in: this list is only on this browser')) : !ready ? 'Opening your list…' : fam ? 'Shared with everyone who opens this link' : 'Saved to your Claude account', m: mode === 'local' ? (onHome ? (why === 'nowrite' ? "Your account can't save to this list, so your" : 'Your') + " list stays in this Home Screen app on this device. Safari, Chrome and other devices keep their own lists. To bring over a list you began in Safari or Chrome, open it there, tap Share, then Copy my list, and come back here to tap Paste my list. Signing" : (why === 'nowrite' ? "Your account can't save to this list, so your" : 'Your') + " list stays in this browser on this device. A Home Screen icon or another browser starts with an empty list, so to bring it along tap Share, then Copy my list. Signing") + (fam ? " in to Claude opens the shared list on every device; what you typed here while signed out stays here." : " in to Claude also keeps one list on every device, and anything here moves into your account the first time you open it signed in.") + " Other people who open the link start their own empty list." : !ready ? '' : fam ? 'Everyone with the link sees the same list. People and presents marked Only for my eyes stay yours.' : "It's there on any device you sign in on. Other people who open this link start their own empty list and can't see yours." }
   const x = CT?.exchange?.(), xk = [x?.ss && 'Secret Santa', x?.we && 'White Elephant'].filter(Boolean)
   const xs = clean && ready ? presents(S, pm, secs, myP, filt, ro) : []
-  const adders = ro ? [] : secs.map((s, i) => ({ id: s, i })).filter(x => x.id !== '_none').map(({ id, i }) => ({ id, n: id === myP ? 'Me' : id === '_shared' ? 'Everyone' : pm[id]?.name || 'Someone', pp: 'pp' + i % 6, mine: id === myP }))
+  /* Figma 03: the For row always ends with All (Shared) when there are two or more people to share a present */
+  const adders = ro ? [] : [...secs, ...(secs.includes('_shared') || S.people.filter(p => p.id !== myP).length < 2 ? [] : ['_shared'])].map((s, i) => ({ id: s, i })).filter(x => x.id !== '_none').map(({ id, i }) => ({ id, n: id === myP ? 'Me' : id === '_shared' ? 'Everyone' : pm[id]?.name || 'Someone', pp: 'pp' + i % 6, mine: id === myP }))
   const onYou = () => { if (myP) return openSheet(myP); setVw(true); setTimeout(() => { const b = document.getElementById('addme'); b?.scrollIntoView({ block: 'center' }); b?.querySelector('button')?.click() }, 60) }
+  const cs = useClean(), pg = clean && ready && !wz && !!pageOf(cs, xs, pm)
   let lastG = -1
   return <>
-    {clean ? <Head title={fam ? "Boys' gift checklist" : 'Checked Twice'} tag={fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'} CT={CT && ready ? CT : null} onMore={() => setMore(true)}>
+    {pg ? null : clean ? <Head title={fam ? "Boys' gift checklist" : 'Checked Twice'} tag={fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'} CT={CT && ready ? CT : null} onMore={() => setMore(true)}>
       {ready && !wz && <Hero t={t} mt={on(V, 'total')} price={on(V, 'price')} onSum={() => setSum(true)} />}</Head> :
     <header className="bg-cran pb-4 pt-5 text-white">
       <div className={W}>
@@ -130,7 +132,7 @@ export default function App() {
       </div>
     </header>}
     {ready && wz ? <Wizard w={wz} S={S} /> : !ready ? <p className="p-6 text-center text-mute">{why === 'slow' ? "Your saved list hasn't answered yet. It may still be loading." : 'Opening your list…'}</p> : <>
-    <A2Banner />
+    {!pg && <A2Banner />}
     {!clean && <SearchBar S={S} openSec={openSec} def="" ro={ro} />}
     {!clean && <>
     <Tabs S={S} secs={secs} myP={myP} openSec={openSec} onPerson={setPerson} ro={ro} empty={!S.people.length && !live(S).length} need={fam && FX.need.length > 0} />
@@ -138,12 +140,14 @@ export default function App() {
     {(anyT || filt) && <nav className="sticky top-0 z-10 border-b border-line bg-bg/95 py-2 backdrop-blur" aria-label="Filter presents"><div className={cn(W, 'flex gap-2 overflow-x-auto no-bar')}>
       {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filt === k} onClick={() => { setFilt(k); if (k) setOpenSecs(Object.fromEntries(S.people.map(p => [p.id, 1]))) }} className={cn('min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold', filt === k ? 'border-pine bg-pine text-white' : 'border-line bg-card')}>{l}</button>)}</div></nav>}
     </>}
-    <main id="main" data-busy={!ready || !!wz || undefined} className="pt-4"><fieldset disabled={ro} className="contents">
+    <main id="main" data-page={pg || undefined} data-busy={!ready || !!wz || undefined} className="pt-4"><fieldset disabled={ro} className="contents">
+      {!pg && <>
       {!ro && <><BdayAsk S={S} myP={myP} CT={CT} /><BdayNote S={S} openSec={openSec} /><BackNote S={S} /></>}
       {!ro && !clean && <StartTiles onReview={() => jump('review', null, openSec)} />}
       {ro && <p className={cn(W, 'mb-3 rounded-xl border border-gold bg-gold/10 p-3')}><b>This list is archived.</b> You can look through it, but nothing can be changed. Its owner can bring it back from Your lists.</p>}
       {x && (xk.length || x.budget || x.date) && <p className={cn(W, 'mb-3 rounded-xl bg-card p-3')}><b>Gift exchange{xk.length ? ': ' + xk.join(' and ') : ''}</b>{x.budget ? ` · ${money(x.budget)} per gift` : ''}{x.date ? ' · ' + new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''}</p>}
       {ready && <SantaBar S={S} myP={myP} ss={x?.ss} list={CT?.listName?.()} />}
+      </>}
       {CT && !ro && !myP && (clean ? vw : !filt) && CT.addMe && <AddMe />}
       {clean ? <Board xs={xs} filt={filt} setFilt={setFilt} pm={pm} myP={myP} ro={ro} onPerson={setPerson} onAddPerson={() => setPerson('')} onShop={() => document.querySelector('.rdpill [data-shop]')?.click()}
         rem={sid => { const g = gone.filter(it => { const f = vf(it, pm); return sid === '_shared' ? f.length > 1 : sid === '_none' ? !f.length : f.includes(sid) && (sid !== myP || f.length === 1) }); return g.length ? [g.length, <Removed gone={g} pm={pm} />] : null }}

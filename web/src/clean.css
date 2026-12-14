@@ -380,3 +380,5 @@ html.vc body{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 /* a sticker's own drawing always fills its box, whatever a rule above sizes */
 .stk>svg{width:100%!important;height:100%!important;padding:0!important;margin:0!important;background:none!important;border:0!important;border-radius:0!important}
 .rdc .cname{flex-direction:row;align-items:center;font-weight:600}
+/* Figma 06: a person's page fills the screen, its colored header at the very top */
+main[data-page]{padding-top:0}main[data-page] .rdph{padding-top:calc(16px + env(safe-area-inset-top))}main[data-page] .rdph .rdrb{top:calc(14px + env(safe-area-inset-top))}

@@ -105,8 +105,10 @@ function Fold({ id, k, label, n, kids, strip, children, cls }) {
   const P = useView(), o = isOp(P, k)
   return <section id={id} className={cn('rdsec', cls)}><button type="button" className="rdsh" aria-expanded={o} onClick={() => setOp(k, !o)}><span>{label} <span className="cbn">{n}</span></span>{!o && strip}<ChevronDown /></button>{o && <div className="rdsb">{children}</div>}</section>
 }
+/* the person whose page is open, or '' for the home (Figma 06: the page fills the screen) */
+export const pageOf = (c, xs, pm) => xs.some(x => x.sid === c.fil) || pm[c.fil] ? c.fil : ''
 export function Board({ xs, filt, setFilt, you, onYou, pm, myP, onPerson, onAddPerson, onShop, rem, ro }) {
-  const P = useView(), c = useC(), fil = xs.some(x => x.sid === c.fil) || pm[c.fil] ? c.fil : ''
+  const P = useView(), c = useC(), fil = pageOf(c, xs, pm)
   const secs = []; for (const x of xs) { let o = secs.find(s => s.id === x.sid); if (!o) secs.push(o = { id: x.sid, n: x.sec, pp: x.pp, g: 0, t: 0, sp: 0, pl: 0 }); if (x.got) { if (counts(x.it, x.key)) { o.g++; o.t++; o.sp += num(x.price) || 0 } } else if (!x.wish && x.buy && counts(x.it, x.key)) { o.t++; o.pl += x.it.price || 0 } }
   const og = on(P, 'got'), rows = P.lay === 'rows', price = on(P, 'price')
   ALL = []; EVERY = every(xs)
