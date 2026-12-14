@@ -239,16 +239,35 @@ function candidates(shop: Record<string, unknown>[], web: Record<string, unknown
 // Jake (Dec 11): Amazon and the other top stores, searched directly, not only through Google Shopping.
 const SHOP_SITES = ["amazon.com", "walmart.com", "target.com", "kohls.com", "bestbuy.com", "dickssportinggoods.com", "academy.com", "scheels.com", "macys.com", "nordstrom.com", "ulta.com", "sephora.com"];
 const STATES: Record<string, string> = Object.fromEntries("AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming".split("|").map((x) => [x.slice(0, 2), x.slice(3)]));
-/* The first "Town, ST 12345", "Town, ST" or "Town, State" in what Google returned, as Serper's location ("Meridian, Idaho, United States") and the ZIP.
-   Reviewer (Dec 14, "Boise Towne Square"): Google writes it many ways ("Mall in Boise, Idaho", "Boise Towne Square - Boise, ID",
-   "350 N. Milwaukee St. Boise, ID 83704"), so a town is 1 to 3 capitalized words after any separator, minus a street name before it. */
-const NAMES = Object.values(STATES).sort((a, b) => b.length - a.length).join("|");
-const PLACE = new RegExp(`(?<![A-Za-z'.-])([A-Z][A-Za-z.'-]*(?: [A-Z][A-Za-z.'-]*){0,2}),\\s*(${NAMES}|[A-Z]{2})(?![A-Za-z])(?:\\s+(\\d{5}))?`, "g");
-const STREET = /^.*\s(?:St|Ave|Rd|Blvd|Dr|Ln|Way|Hwy|Pkwy|Ct|Pl|Street|Avenue|Road|Drive|Lane|Boulevard|Parkway|Highway)\.?\s+/;
-export function placeOf(x: unknown): { loc: string; zip: string } | null {
-  for (const m of JSON.stringify(x ?? "").matchAll(PLACE)) {
-    const st = STATES[m[2]] || (m[2].length > 2 ? m[2] : ""), town = m[1].replace(STREET, "").trim();
-    if (st && town) return { loc: town + ", " + st + ", United States", zip: m[3] || "" };
+/* Where the shopper is (Jake, Dec 14: it has to work for any store or place, no one-off fixes). A geocoder gives city, state and ZIP
+   as fields, so nothing is guessed from page text: OpenStreetMap's Photon (free, no key, fair use) first, then Google Maps through
+   Serper, whose place's map point Photon turns into the same fields. Serper's location wants "Meridian, Idaho, United States". */
+const CITY_TYPES = ["city", "town", "village", "hamlet", "locality"];
+export function fieldsOf(p: Record<string, unknown> | undefined): { loc: string; zip: string } | null {
+  if (!p || String(p.countrycode).toUpperCase() !== "US") return null;
+  const st = String(p.state || ""), state = STATES[st] || (Object.values(STATES).includes(st) ? st : "");
+  const city = String((CITY_TYPES.includes(String(p.type)) || CITY_TYPES.includes(String(p.osm_value)) ? p.name : "") || p.city || p.town || p.village || p.locality || p.district || "");
+  if (!state || !city) return null;
+  return { loc: city + ", " + state + ", United States", zip: (String(p.postcode || "").match(/^\d{5}/) || [""])[0] };
+}
+async function photon(path: "api" | "reverse", qs: string): Promise<{ properties?: Record<string, unknown>; geometry?: { coordinates?: number[] } }[]> {
+  try {
+    const r = await fetch(`https://photon.komoot.io/${path}?${qs}&lang=en&limit=5`, { headers: { "User-Agent": "CheckedTwice/1.0 (gift list app)" }, signal: AbortSignal.timeout(6000) });
+    const j = r.ok ? await r.json() : null;
+    return Array.isArray(j?.features) ? j.features : [];
+  } catch { return []; }
+}
+/* The town, state and ZIP at a map point (fills a ZIP the search result left out). */
+async function pointPlace(lat: number, lon: number) {
+  for (const f of await photon("reverse", `lat=${lat}&lon=${lon}`)) { const p = fieldsOf(f.properties); if (p) return p; }
+  return null;
+}
+export async function geocode(area: string) {
+  for (const f of await photon("api", "q=" + encodeURIComponent(area) + "&countrycode=US")) {
+    const p = fieldsOf(f.properties), c = f.geometry?.coordinates;
+    if (!p) continue;
+    if (!p.zip && c?.length === 2) { const q = await pointPlace(c[1], c[0]); if (q?.zip && q.loc === p.loc) p.zip = q.zip; }
+    return p;
   }
   return null;
 }
@@ -539,22 +558,14 @@ Deno.serve(async (req) => {
     // Jake, Dec 14: "The Village at Meridian" wasn't found. A named place often comes back from Maps with no list, so try in turn
     // Maps, then Google's own answer box and results (an Address line), then both again without a leading "The". Stops at the first town found.
     const where = async () => {
-      let credits = 0, spot = "";
-      const typed = /^\d{5}$/.test(area) ? area : "", seen: unknown[] = [];
-      const qs = [...new Set([area, area.replace(/^the\s+/i, "")])];
-      for (const q of qs) for (const path of ["places", "search"] as const) {
-        const r = await serper(path, q, skey); credits += r.credits;
-        const got = path === "places" ? r.list : [r.raw?.knowledgeGraph, r.raw?.places, r.raw?.answerBox, r.list];
-        const p = placeOf(got);
-        if (p) return { ...p, zip: typed || p.zip, credits }; // a ZIP typed always wins (reviewer, Dec 14)
-        if (path === "places" && r.list[0]) spot ||= str(r.list[0].address, 200);
-        seen.push(got);
-      }
-      // Reviewer (Dec 14): Maps found the place but no town in it, so look up its address's ZIP instead.
-      const zip = typed || (spot.match(/\b\d{5}\b/) || [""])[0];
-      if (zip && zip !== area) { const r = await serper("places", zip, skey); credits += r.credits; const p = placeOf(r.list); if (p) return { ...p, zip, credits }; }
-      console.log("where miss", JSON.stringify(seen).slice(0, 2000)); // what Google returned, so the parser is fixed from real data
-      return { loc: "", zip, credits };
+      const typed = /^\d{5}$/.test(area) ? area : ""; // a ZIP typed always wins (reviewer, Dec 14)
+      const g = await geocode(area);
+      if (g) return { ...g, zip: typed || g.zip, credits: 0 };
+      // Not in OpenStreetMap (a store's own name, a typo): Google Maps finds the place, and its map point gives the fields.
+      const r = await serper("places", area, skey), first = r.list[0] as { latitude?: number; longitude?: number } | undefined;
+      const p = typeof first?.latitude === "number" && typeof first?.longitude === "number" ? await pointPlace(first.latitude, first.longitude) : null;
+      if (!p) console.log("where miss", area.length, r.ok ? r.list.length : "failed " + r.status);
+      return { loc: p?.loc || "", zip: typed || p?.zip || "", credits: r.credits };
     };
     if (mode === "where") {
       const w = await where();
