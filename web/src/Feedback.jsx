@@ -23,7 +23,7 @@ export function Feedback({ name, lift, show = true }) {
     try { await sendFeedback({ kind, body: t.slice(0, 2000), name: (name || '').slice(0, 80), page, version: __BUILD__, ...(shot ? { shot } : {}) }); setSt('sent') } catch (x) { setSt(say(x, 'send it')) } }
   return <>
     {show && <button type="button" aria-label="Report a problem or suggest an idea" onClick={() => { if (st === 'sent') reset(); setOpen(true) }}
-      className={cn('fixed left-3 z-20 flex size-11 items-center justify-center rounded-full border border-line bg-card text-mute shadow-md hover:text-ink focus-visible:outline-3 focus-visible:outline-gold', lift ? 'bottom-[calc(84px+env(safe-area-inset-bottom))]' : 'bottom-[calc(12px+env(safe-area-inset-bottom))]')}>
+      className={cn('z-20 flex size-11 items-center justify-center rounded-full border border-line bg-card text-mute shadow-md hover:text-ink focus-visible:outline-3 focus-visible:outline-gold', lift ? 'relative mx-3 my-2' : 'fixed left-3 bottom-[calc(12px+env(safe-area-inset-bottom))]')}>
       <MessageSquarePlus size={20} aria-hidden="true" /></button>}
     <Dialog open={open} onOpenChange={o => { setOpen(o); if (!o && st === 'sent') reset() }} title={st === 'sent' ? 'Thanks, sent' : 'Send a problem or an idea'}>
       {st === 'sent' ? <div className="flex flex-col gap-3"><p>Claude will look at it. Nothing in the app changes until it's approved.</p><Button onClick={() => { setOpen(false); reset() }}>Done</Button></div>

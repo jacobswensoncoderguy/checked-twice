@@ -14,8 +14,8 @@ function load(k) {
   for (const w of ['detail', 'clean']) for (const [k] of KS) { const x = p.o?.[w]?.[k]; o[w][k] = typeof x === 'boolean' && (w === 'detail' || g >= 3) && (k !== 'got' || g >= 4) ? x : d.o[w][k] }
   /* open groups are not kept: Clean starts folded on every visit (Jake, Dec 11) */
   const op = {}
-  /* g5: the redesign (Dec 13) shows presents as rows; a Cards choice made after it is kept */
-  return { v: p.v === 'clean' ? 'clean' : 'detail', o, g: 5, op, lay: g >= 5 && p.lay === 'cards' ? 'cards' : 'rows' }
+  /* a saved layout is kept; rows is only the default for people who never saved one */
+  return { v: p.v === 'clean' ? 'clean' : 'detail', o, g: 5, op, lay: p.lay === 'cards' ? 'cards' : 'rows' }
 }
 let K = key(), P = load(K); const subs = new Set()
 const apply = () => { const H = document.documentElement; H.classList.toggle('vc', P.v === 'clean'); for (const [k] of KS) H.classList.toggle('vh-' + k, !P.o[P.v][k]) }
