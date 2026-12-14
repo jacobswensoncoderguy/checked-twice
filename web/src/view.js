@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
 export const KS = [['price', 'Prices', 1, 1, 1], ['store', 'Store', 1, 0, 1], ['link', 'Links', 1, 0, 1], ['size', 'Sizes', 1, 0, 1], ['note', 'Notes', 1, 0, 1], ['photo', 'Photos', 1, 1, 1], ['total', 'Totals', 1, 1, 1], ['who', "Who it's for", 1, 0, 0], ['prog', 'Progress bars', 0, 1, 1], ['got', 'Bought presents', 1, 1, 1]]
 export const VN = { detail: 'Detailed', clean: 'Clean' }
 const key = () => 'ct-view:' + ((window.CT && typeof window.CT.me === 'function' && window.CT.me()) || '')
-const dflt = () => { const o = { detail: {}, clean: {} }; for (const [k, , d, c] of KS) { o.detail[k] = !!d; o.clean[k] = !!c } return { v: 'detail', o, g: 4, op: {}, lay: 'cards' } }
+const dflt = () => { const o = { detail: {}, clean: {} }; for (const [k, , d, c] of KS) { o.detail[k] = !!d; o.clean[k] = !!c } return { v: 'detail', o, g: 5, op: {}, lay: 'rows' } }
 function load(k) {
   let p = null; try { p = JSON.parse(localStorage.getItem(k) || 'null') } catch (e) { }
   const d = dflt(); if (!p || typeof p !== 'object') return d; const o = { detail: {}, clean: {} }, g = typeof p.g === 'number' ? p.g : 0
@@ -14,7 +14,8 @@ function load(k) {
   for (const w of ['detail', 'clean']) for (const [k] of KS) { const x = p.o?.[w]?.[k]; o[w][k] = typeof x === 'boolean' && (w === 'detail' || g >= 3) && (k !== 'got' || g >= 4) ? x : d.o[w][k] }
   /* open groups are not kept: Clean starts folded on every visit (Jake, Dec 11) */
   const op = {}
-  return { v: p.v === 'clean' ? 'clean' : 'detail', o, g: 4, op, lay: p.lay === 'rows' ? 'rows' : 'cards' }
+  /* g5: the redesign (Dec 13) shows presents as rows; a Cards choice made after it is kept */
+  return { v: p.v === 'clean' ? 'clean' : 'detail', o, g: 5, op, lay: g >= 5 && p.lay === 'cards' ? 'cards' : 'rows' }
 }
 let K = key(), P = load(K); const subs = new Set()
 const apply = () => { const H = document.documentElement; H.classList.toggle('vc', P.v === 'clean'); for (const [k] of KS) H.classList.toggle('vh-' + k, !P.o[P.v][k]) }

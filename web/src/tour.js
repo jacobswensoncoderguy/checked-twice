@@ -9,13 +9,13 @@ const pick = l => { for (const s of l) for (const el of document.querySelectorAl
 const OTHERS = 'section[id^="sec-"]:not(.mine)'
 const STEPS = [
   { t: 'Welcome to Checked Twice', p: 'Here is a quick look at where everything is. It takes a minute, and you can skip any time.' },
-  { s: ['#qadd'], t: 'Add a present', p: 'Tap + Add to type a present, paste a list or a link, or add one from a photo.' },
+  { s: ['#qadd', '.rdnav .rdadd'], t: 'Add a present', p: 'Tap + Add to type a present, paste a list or a link, or add one from a photo.' },
   { s: ['[data-go="match"]', 'summary[data-tour="add"]'], t: 'Add photos', p: 'Snap or pick pictures of presents. Each one is matched to the present on your list, or added as a new one.' },
-  { s: [OTHERS + ' [role="switch"][aria-checked="false"]', OTHERS + ' button[aria-expanded]', '[id^="ck-"]'], t: 'Mark it bought', p: "Tap a name to open that person's list, then slide Bought on a present and confirm. It moves to Completed purchases and its price moves to Spent." },
-  { s: ['.vsw'], t: 'Detailed or Clean', p: 'Detailed shows every detail. Clean shows photo cards with progress for each person. Switch any time.' },
+  { s: [OTHERS + ' [role="switch"][aria-checked="false"]', OTHERS + ' button[aria-expanded]', '[id^="ck-"]', '.rdlist .rdrow'], t: 'Mark it bought', p: "Tap a name to open that person's list, then slide Bought on a present and confirm. It moves to Completed purchases and its price moves to Spent." },
+  { s: ['.vsw', '.rdmore'], t: 'Detailed or Clean', p: 'Detailed shows every detail. Clean shows a row for each person with their progress. Switch any time, here or in the ... menu.' },
   { s: ['header [data-ct="lists"]'], t: 'Your lists', p: 'Keep separate lists, like one for family and one for friends. Switch lists or start a new one here.' },
-  { s: ['[data-ct="hh"]', '[data-share]'], t: 'Share and invite', p: 'Invite someone to help with your list, or send the app to friends so they can start their own.' },
-  { s: ['[aria-label="How this page works"]'], t: 'Tips any time', p: 'Tap the i for a tip on every button.' }
+  { s: ['[data-ct="hh"]', '[data-share]', '.rdmore'], t: 'Share and invite', p: 'Invite someone to help with your list, or send the app to friends so they can start their own.' },
+  { s: ['[aria-label="How this page works"]', '.rdmore'], t: 'Tips any time', p: 'Tap the i for a tip on every button. In Clean, How this page works is in the ... menu.' }
 ]
 const CSS = `.ctt-ring{position:fixed;z-index:2147483000;border-radius:14px;box-shadow:0 0 0 9999px rgba(29,20,22,.62);outline:3px solid #E3A82B;outline-offset:2px;pointer-events:none;transition:all .25s ease}.ctt-ring.full{top:50%;left:50%;width:0;height:0;outline:0}
 body:is(:has(#cth:not([hidden])),:has([role="dialog"]:not(.ctt-card):not([hidden] *)),:has(dialog[open])) :is(.ctt-card,.ctt-ring){visibility:hidden}.ctt-card{position:fixed;z-index:2147483001;left:16px;right:16px;max-width:420px;margin:0 auto;background:#FBF7F3;color:#1d1416;border-radius:20px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.28);font:15px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}

@@ -650,10 +650,10 @@ let TOUR=0,ADMIN=false,SHOP=false;
    still to buy, and gives each person a short list: favorites first, then the best store price nearby, with the best online price
    beside it, and the stores worth a stop. Every price shows its store and links to its listing; nothing is guessed. */
 function shopBtn(n=0){if(!SHOP||$('#shopGo'))return;const h=$('header .hd');if(!h){if(n<40)setTimeout(()=>shopBtn(n+1),250);return}
- h.insertAdjacentHTML('afterend','<button type="button" id="shopGo" class="cthb" data-ct="shop"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:6px"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg><span id="shopGoT">I\'m going out shopping</span></button>')}
+ h.insertAdjacentHTML('afterend','<button type="button" id="shopGo" class="cthb" data-ct="shop"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:6px"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg><span id="shopGoT"></span></button>');shopLbl(SL)}
 /* One search at a time. While it runs, the wheel can be hidden and the search keeps going; the button shows its progress. */
 let SJ=null,SRES='';
-const shopLbl=t=>{const b=$('#shopGoT');if(b)b.textContent=t||"I'm going out shopping"};
+let SL='';const shopLbl=t=>{SL=t||'';const b=$('#shopGoT');if(b)b.textContent=SL||"I'm going out shopping"};
 function shopWheel(show){let w=$('#shopW');
  if(!w){w=document.createElement('div');w.id='shopW';w.className='shs';w.setAttribute('role','dialog');w.setAttribute('aria-label','Shopping search');
   w.innerHTML='<div class="shp shwb"><div class="shwr"><svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--line,#e5ddd5)" stroke-width="8"/><circle id="shopArc" cx="50" cy="50" r="44" fill="none" stroke="#1E4A38" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .4s"/></svg><b id="shopWN"></b></div><p id="shopWA" class="m"></p><p id="shopWT" aria-live="polite"></p><button type="button" class="btn ghost" id="shopWH">Hide, keep searching</button></div>';
@@ -717,7 +717,7 @@ async function start(session){
  try{await pickHousehold()}catch(e){gate(`<h1>Checked Twice</h1><p>${esc(oops(e,'open your list'))} If it keeps happening, sign out and sign in again.</p><button class="btn" onclick="location.reload()">Try again</button> <button class="btn ghost" id="ctSo">Sign out</button>`);$('#ctSo').onclick=async()=>{await sb.auth.signOut();location.reload()};return}
  AI=await aiStatus()?SAMPLE:null;
  loadMembers().catch(()=>{});
- sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data},()=>{}).then(()=>sb.rpc('can_shop')).then(r=>{SHOP=ADMIN||!!(r&&r.data);shopBtn()},()=>{}).then(()=>setTimeout(()=>setupCheck().catch(()=>{}),1500));
+ sb.rpc('is_app_admin').then(r=>{ADMIN=!!r.data},()=>{}).then(()=>sb.rpc('can_shop')).then(r=>{SHOP=ADMIN||!!(r&&r.data);shopBtn();if(SHOP)setInterval(()=>shopBtn(40),1000)},()=>{}).then(()=>setTimeout(()=>setupCheck().catch(()=>{}),1500));
  ok()}
 let started=false;
 let resetting=false;

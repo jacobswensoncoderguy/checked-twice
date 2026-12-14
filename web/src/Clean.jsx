@@ -3,18 +3,18 @@
    Every present, the Bought interview, one + to add, and the bottom bar. Same rules and records as Detailed. */
 import { badField, Stuck } from './oops'
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
-import { X, ChevronLeft, ChevronRight, Camera, Gift, Star, Check, List, Search, Plus, Share2, CircleHelp, Link2, PenLine, Images, SlidersHorizontal } from './icons'
+import { X, ChevronLeft, ChevronRight, ChevronDown, Camera, Gift, Star, Check, Search, Plus, Link2, PenLine, Images, SlidersHorizontal, Users, Shirt, Pants, Shoe, Tag, Cake, Lock, More, Tree, Santa, Elephant, Heart, ShoppingBag, Receipt, PROD } from './icons'
 import { Dialog, Button, cn } from './components/ui'
 import { ask } from './ask'
 import { mutate, undoLast, toast, getS, shared, useApp } from './store'
 import { moveIt } from './Move'
 import { usePhoto, phOf, canPhoto, addPhoto, dropPhoto, useAI } from './services'
 import { pickPhotos, openAdd } from './Add'
-import { money, num, https, nid, fixI, vf, paid, rowsFor, TAGS, counts, pasteBuy } from './model'
+import { money, num, https, nid, fixI, vf, paid, rowsFor, TAGS, counts, pasteBuy, typeOf, GRPS, GRPN, gi } from './model'
 import { KS, VN, useView, setView, on, setOn, isOp, setOp, getView } from './view'
 
 /* module state: the person picked, the open present, the sheets */
-let C = { fil: '', cur: null, ov: false, add: null, buy: null, glow: '' }; const subs = new Set()
+let C = { fil: '', grp: '', cur: null, ov: false, add: null, buy: null, glow: '', ws: false, sr: false }; const subs = new Set()
 const set = p => { C = { ...C, ...p }; subs.forEach(f => f()) }
 const useC = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => C)
 let ALL = [], EVERY = []
@@ -70,47 +70,87 @@ const Chip = ({ x }) => { const P = useView(), src = usePhoto(on(P, 'photo') && 
 const Strip = ({ a, div }) => { const T = div ? 'div' : 'span'
   return <T className="cchips" aria-hidden="true">{a.slice(0, a.length > 6 ? 5 : 6).map(x => <Chip key={x.k} x={x} />)}{a.length > 6 && <em>+{a.length - 5}</em>}</T> }
 
-/* The board. vm: the page's totals opened from the summary line. */
-export function Board({ xs, filt, setFilt, mt, vm, setVm, you, onYou }) {
-  const P = useView(), c = useC(), fil = xs.some(x => x.sid === c.fil) ? c.fil : ''
-  const secs = []; for (const x of xs) { let o = secs.find(s => s.id === x.sid); if (!o) secs.push(o = { id: x.sid, n: x.sec, pp: x.pp, g: 0, t: 0 }); if (x.got) { if (counts(x.it, x.key)) { o.g++; o.t++ } } else if (!x.wish && x.buy && counts(x.it, x.key)) o.t++ }
-  const sh = xs.filter(x => !fil || x.sid === fil), tb = sh.filter(x => !x.got && !x.wont), nbl = sh.filter(x => x.wont), got = sh.filter(x => x.got), og = on(P, 'got'), rows = P.lay === 'rows'
-  const per = !fil && secs.length > 1, ps = secs.filter(s => tb.some(x => x.sid === s.id)), anyOpen = ps.some(s => isOp(P, 'p:' + s.id))
-  ALL = tb.concat(nbl, og ? got : []); EVERY = every(xs)
-  const grid = a => a.length ? <div className={cn('cgrid cmain', rows && 'crs', tb.length > 6 ? 'g8' : 'g6')}>{a.map(x => <Tile key={x.k} x={x} rows={rows} fil={fil} />)}</div> : null
-  const wrp = (a, s) => a.length ? <div key={s?.id} className={cn('cwr', s?.pp)}>{s && <p className="cwl">{s.n} <span className="cbn">{gn(a)}</span></p>}<div className={cn('cgrid', rows && 'crs')}>{a.map(x => <Tile key={x.k} x={x} rows={rows} fil={s ? s.id : fil} />)}</div></div> : null
-  /* Counts here agree with the summary line: a present left out of the totals (the car switched off) shows in Wrapped, marked not counted (reviewer, Dec 12). */
-  const ga = xs.filter(x => x.got && counts(x.it, x.key)), g = ga.length, gn = a => a.filter(x => counts(x.it, x.key)).length, n = secs.reduce((a, s) => a + s.t, 0), sp = ga.reduce((a, x) => a + (num(x.price) || 0), 0)
-  const line = (n ? `${g} of ${n} wrapped` : '') + (mt && on(P, 'price') && g ? `${n ? ' · ' : ''}$${Math.round(sp).toLocaleString('en-US')} spent` : '')
+/* The board (Figma "Redesign (Dec 13)", approved by Jake): Home is one row per person with a ring of how much is bought;
+   a person's row opens their page, with Haven't Bought Yet, Not buying, Bought and Removed, each folded with its count. */
+const PD = [[/\bslippers?\b/, 'slippers'], [/\bskate ?boards?\b/, 'skateboard'], [/\b(sketch ?books?|journals?|notebooks?)\b/, 'sketchbook'], [/\b(paints?|art|markers?|crayons?|colou?red pencils?|easels?)\b/, 'paint'],
+  [/\b(books?|novels?)\b/, 'books'], [/\b(headphones?|earbuds?|air ?pods|speakers?|beats)\b/, 'headphones'], [/\b(lego|toys?|puzzles?|board games?|card games?|plush)\b/, 'puzzle']]
+export const drawOf = it => { const s = ((it.cat || '') + ' ' + it.name).toLowerCase(); for (const [r, n] of PD) if (r.test(s)) return n; return typeOf(it) === 'Shoes' ? 'sneaker' : '' }
+export const Draw = ({ it }) => { const n = drawOf(it), D = n && PROD[n]; return D ? <D /> : typeOf(it) === 'Clothes' ? <Shirt /> : <Gift /> }
+const Thumb = ({ x }) => { const P = useView(), src = usePhoto(on(P, 'photo') ? phOf(x.it) : null); return <i className={cn('rdtb', x.pp)}>{src ? <img alt="" src={src} /> : <Draw it={x.it} />}</i> }
+const ini2 = s => { const a = String(s).match(/\p{L}|\p{N}/gu) || ['?']; return a[0].toUpperCase() + (a[1] || '').toLowerCase() }
+const Av = ({ s, big, me }) => <span className={cn('rdav', big && 'big')} style={{ '--pct': ring(s.g, s.t) + '%' }}><b aria-hidden="true">{me ? <Star /> : s.id === '_shared' ? <Users /> : s.id === '_none' ? <Plus /> : ini2(s.n)}</b>{s.t > 0 && s.g === s.t && <i className="rdok"><Check /></i>}</span>
+/* presents bought here this visit: their card shows Bought for a moment, then wraps (Fun moments) */
+const JUST = new Set(); export const justBought = k => { JUST.add(k); setTimeout(() => JUST.delete(k), 4000) }
+const TGI = { star: Star, santa: Santa, white: Elephant, fav: Heart }
+function Card({ x, fil }) {
+  const c = useC(), P = useView(), tm = useRef(0), open = () => set({ cur: x.k })
+  const press = { onPointerDown: () => { clearTimeout(tm.current); tm.current = setTimeout(() => { tm.current = -1; open() }, 550) }, onPointerUp: () => clearTimeout(tm.current), onPointerLeave: () => clearTimeout(tm.current), onContextMenu: e => e.preventDefault() }
+  const st = x.got ? 'Bought' : x.wish ? 'Your wish' : x.wont ? "Won't buy" : '', nc = x.got && !counts(x.it, x.key)
+  const circle = x.buy ? () => buyIt(x.it, x.key).then(ok => ok && justBought(x.k)) : x.unbuy ? () => unbuyIt(x.it, x.key, x.name) : x.will ? () => willIt(x.it, true) : null
+  return <div id={'ck-' + x.k} className={cn('rdc', x.pp, x.got && 'got', JUST.has(x.k) && 'just', x.wont && 'vwont', c.glow === x.k && 'glow')}>
+    <button type="button" className="cname" onClick={() => tm.current !== -1 && open()} {...press}>
+      <Thumb x={x} />{x.got && <span className="rdrib" aria-hidden="true" />}
+      <span className="rdct"><span className="cn">{x.name}</span><span className="rdpl">{x.tg.map(t => { const I = TGI[t]; return <em key={t} className={'m-' + t}>{I && <I />}{t === 'star' ? 'Favorite' : TAGS.find(g => g[0] === t)?.[1]}</em> })}{!fil && <em>{x.sec}</em>}</span>
+        <span className="csr">{st ? ', ' + st : ''}{nc ? ', not counted' : ''}</span></span>
+      <span className="rdpr"><b className="vprice">{x.price || (x.got || x.wish ? '' : '$?')}</b>{x.got ? x.store && <small className="ok vstore">{x.store}</small> : x.sm ? <small className="ok">Best price <Check /></small> : !x.price && x.buy ? <small className="bad">Add price</small> : null}{nc && <small className="bad">Not counted</small>}</span></button>
+    {circle ? <button type="button" className="rdbuy" aria-label={(x.buy ? 'Bought it: ' : x.unbuy ? 'Not bought yet: ' : 'Will buy after all: ') + x.name} onClick={circle}>{x.got ? <Bow /> : x.will ? <Plus /> : null}</button>
+      : <span className="rdbuy off" aria-hidden="true">{x.got && <Bow />}</span>}
+  </div>
+}
+function Fold({ id, k, label, n, kids, strip, children, cls }) {
+  const P = useView(), o = isOp(P, k)
+  return <section id={id} className={cn('rdsec', cls)}><button type="button" className="rdsh" aria-expanded={o} onClick={() => setOp(k, !o)}><span>{label} <span className="cbn">{n}</span></span>{!o && strip}<ChevronDown /></button>{o && <div className="rdsb">{children}</div>}</section>
+}
+export function Board({ xs, filt, setFilt, you, onYou, pm, myP, onPerson, onAddPerson, onShop, rem, ro }) {
+  const P = useView(), c = useC(), fil = xs.some(x => x.sid === c.fil) || pm[c.fil] ? c.fil : ''
+  const secs = []; for (const x of xs) { let o = secs.find(s => s.id === x.sid); if (!o) secs.push(o = { id: x.sid, n: x.sec, pp: x.pp, g: 0, t: 0, sp: 0, pl: 0 }); if (x.got) { if (counts(x.it, x.key)) { o.g++; o.t++; o.sp += num(x.price) || 0 } } else if (!x.wish && x.buy && counts(x.it, x.key)) { o.t++; o.pl += x.it.price || 0 } }
+  const og = on(P, 'got'), rows = P.lay === 'rows', price = on(P, 'price')
+  ALL = []; EVERY = every(xs)
   const fl = filt ? (filt === 'star' ? 'Favorites' : TAGS.find(t => t[0] === filt)?.[1]) : ''
-  const tbo = isOp(P, 'tb'), wro = isOp(P, 'wr'), nbo = isOp(P, 'nb')
-  return <div className="cbd mx-auto w-[min(760px,calc(100%-24px))]">
-    {(line || mt) && <button type="button" className="cml" disabled={!mt} aria-expanded={mt ? vm : undefined} onClick={() => { setVm(!vm); if (!vm) scrollTo({ top: 0, behavior: 'smooth' }) }}>{line || 'Totals'}{mt && <ChevronRight />}</button>}
-    <div className="cppl" role="group" aria-label="Show presents for">
-      {secs.length > 1 && <button type="button" className="call" aria-pressed={!fil} onClick={() => set({ fil: '' })}><span className="cring"><b>All</b></span><span>Everyone</span></button>}
-      {secs.map(s => <button key={s.id} type="button" className={s.pp} aria-pressed={fil === s.id} aria-label={`${s.n}, ${s.g} of ${s.t} wrapped`} onClick={() => set({ fil: s.id })}><span className="cring" style={{ '--pct': ring(s.g, s.t) + '%' }}><b aria-hidden="true">{ini(s.n, 1)}</b></span><span aria-hidden="true">{s.n}</span></button>)}
-      {you && <button type="button" className="cyou" onClick={onYou}><span className="cring"><b aria-hidden="true">+</b></span><span>You</span></button>}</div>
-    {fl && <p className="cline"><span>Showing only {fl}.</span><button type="button" onClick={() => setFilt('')}>Show all</button></p>}
-    {/* Still to get, then Wrapped as its own section (Jake, Dec 9: bought presents never hidden, every section starts closed with its count and chips;
-        Dec 11: wrapped presents sit with their own person, in that person's paper). Dec 12: Wrapped had moved inside Still to get, so it showed only after opening that. */}
-    {tb.length > 0 && <div className="csec cst"><button type="button" className="cbh" aria-expanded={tbo} onClick={() => setOp('tb', !tbo)}><span>Still to get <span className="cbn">{tb.length}</span></span><ChevronRight />{!tbo && <Strip a={tb} />}</button>
-      {tbo && (per ? <><div className="cstc"><button type="button" onClick={() => setView(p => { const op = { ...p.op }; for (const s of ps) if (anyOpen) delete op['p:' + s.id]; else op['p:' + s.id] = 1; return { op } })}>{anyOpen ? 'Collapse all' : 'Expand all'}</button></div>
-        {ps.map(s => { const its = tb.filter(x => x.sid === s.id), op = isOp(P, 'p:' + s.id), cg = got.filter(x => x.sid === s.id && counts(x.it, x.key))
-          return <section key={s.id} className={cn('cps', s.pp)}><button type="button" className="cpsh" aria-expanded={op} onClick={() => setOp('p:' + s.id, !op)}><span className="cring" style={{ '--pct': ring(s.g, s.t) + '%' }}><b aria-hidden="true">{ini(s.n, 1)}</b></span><span className="cpn">{s.n}<small>{its.length} to get · {cg.length} wrapped</small></span><ChevronRight /></button>
-            {op ? grid(its) : <Strip a={its} div />}</section> })}</> : grid(tb))}</div>}
-    {nbl.length > 0 && <div className="csec cnb"><button type="button" className="cbh" aria-expanded={nbo} onClick={() => setOp('nb', !nbo)}><span>Not buying <span className="cbn">{nbl.length}</span></span><ChevronRight />{!nbo && <Strip a={nbl} />}</button>
-      {nbo && grid(nbl)}</div>}
-    {og && got.length > 0 && <div className="csec cwrs"><button type="button" className="cbh" aria-expanded={wro} onClick={() => setOp('wr', !wro)}><span>Wrapped <span className="cbn">{gn(got)}</span></span><ChevronRight />{!wro && <Strip a={got} />}</button>
-      {wro && (per ? secs.map(s => wrp(got.filter(x => x.sid === s.id), s)) : wrp(got))}</div>}
-    {!tb.length && !nbl.length && !(og && got.length) && <p className="cempty">{got.length ? 'Everything here is wrapped.' : xs.length ? 'No presents here yet.' : 'No presents yet. Tap + to add one.'}</p>}
-    {got.length > 0 && !og && <p className="cline">{got.length} wrapped, hidden. Turn on Bought presents in What shows to see them.</p>}
+  const flp = fl && <p className="cline"><span>Showing only {fl}.</span><button type="button" onClick={() => setFilt('')}>Show all</button></p>
+  if (!fil) { /* Home: the people */
+    for (const s of secs) ALL.push(...xs.filter(x => x.sid === s.id && !x.got && !x.wont))
+    const gs = GRPS.map((g, i) => [g, i, Object.values(pm).filter(p => p.id !== myP && gi(p) === i && secs.some(s => s.id === p.id)).length]).filter(g => g[2]), grp = gs.length > 1 && gs.some(g => g[0] === c.grp) ? c.grp : ''
+    const sh = secs.filter(s => !grp || !pm[s.id] || s.id === myP || GRPS[gi(pm[s.id])] === grp)
+    const none = !xs.length && !Object.keys(pm).length
+    return <div className="cbd rdhome mx-auto w-[min(760px,calc(100%-24px))]">{flp}
+      {gs.length > 1 && <div className="rdgrp" role="group" aria-label="Show people in">{gs.map(([g, , n]) => <button key={g} type="button" aria-pressed={grp === g} onClick={() => set({ grp: grp === g ? '' : g })}>{g === 'family' ? <Tree /> : g === 'friends' ? <Users /> : <Gift />}{GRPN[g]} <span>{n}</span></button>)}</div>}
+      {none ? <div className="rdempty"><span className="rdbox"><Gift /></span><p>No presents yet.</p>{!ro && <button type="button" onClick={() => openSheet()}><Plus />Add</button>}</div>
+        : <div className="rdlist">{sh.map(s => { const left = xs.filter(x => x.sid === s.id && !x.got && !x.wont && !x.wish).length, me = s.id === myP, wn = me ? xs.filter(x => x.sid === s.id && x.wish).length : 0, done = s.t > 0 && !left
+          return <button key={s.id} type="button" className={cn('rdrow', s.pp)} aria-label={`${s.n}, ${me ? wn + ' wishes' : left ? left + ' left' : done ? 'all done' : 'nothing yet'}, ${s.g} of ${s.t} bought`} onClick={() => { set({ fil: s.id }); scrollTo({ top: 0 }) }}>
+            <Av s={s} me={me} /><span className="rdnm"><b>{s.n}</b><small className={done ? 'ok' : ''}>{me ? wn + (wn === 1 ? ' wish' : ' wishes') : left ? left + ' left' : done ? 'All done' : 'Nothing yet'}</small></span>
+            <span className="rdths">{xs.filter(x => x.sid === s.id && !x.got && !x.wont).slice(0, 3).map(x => <Thumb key={x.k} x={x} />)}</span><ChevronRight /></button> })}
+          {Object.values(pm).filter(p => !secs.some(s => s.id === p.id) && (p.id !== myP || !you) && (!grp || p.id === myP || GRPS[gi(p)] === grp)).map(p => <button key={p.id} type="button" className="rdrow" onClick={() => { set({ fil: p.id }); scrollTo({ top: 0 }) }}><Av s={{ id: p.id, n: p.name, g: 0, t: 0 }} me={p.id === myP} /><span className="rdnm"><b>{p.id === myP ? 'My wishes' : p.name}</b><small>{p.id === myP ? 'No wishes yet' : 'Nothing yet'}</small></span><span className="rdths" /><ChevronRight /></button>)}
+          {you && <button type="button" className="rdrow cyou" onClick={onYou}><span className="rdav"><b><Plus /></b></span><span className="rdnm"><b>You</b><small>Add your own wishes</small></span><span className="rdths" /><ChevronRight /></button>}</div>}
+      {!ro && <button type="button" className="rdaddp" onClick={onAddPerson}><Plus />Add a person</button>}
+    </div>
+  }
+  /* A person's page */
+  const s = secs.find(s => s.id === fil) || { id: fil, n: pm[fil]?.name || 'Someone', pp: '', g: 0, t: 0, sp: 0, pl: 0 }, p = pm[fil], me = fil === myP, mine = xs.filter(x => x.sid === fil)
+  const tb = mine.filter(x => !x.got && !x.wont), nbl = mine.filter(x => x.wont), got = mine.filter(x => x.got), left = tb.filter(x => !x.wish).length
+  ALL = tb.concat(nbl, og ? got : [])
+  const z = p?.sizes || {}, chips = [[Shirt, z.shirt], [Pants, z.pants], [Shoe, z.shoe], [Tag, z.other], [Cake, p?.bd && new Date('2000-' + p.bd + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })], [Lock, p?.pv && 'Only me']].filter(c => c[1])
+  const cats = new Map(); for (const x of tb) { const k = typeOf(x.it); if (!cats.has(k)) cats.set(k, []); cats.get(k).push(x) }
+  const list = a => rows ? <div className="rdcards">{a.map(x => <Card key={x.k} x={x} fil={fil} />)}</div> : <div className="cgrid cmain g6">{a.map(x => <Tile key={x.k} x={x} fil={fil} />)}</div>
+  const strip = a => <span className="rdths">{a.slice(0, 3).map(x => <Thumb key={x.k} x={x} />)}</span>, rm = rem(fil)
+  return <div className={cn('cbd rdpp mx-auto w-[min(760px,calc(100%-24px))]', s.pp)}>
+    <div className="rdph"><button type="button" className="rdrb l" aria-label="Back to everyone" onClick={() => set({ fil: '' })}><ChevronLeft /></button>{p && !ro && <button type="button" className="rdrb r" aria-label={'Details for ' + s.n} onClick={() => onPerson(p.id)}><More /></button>}
+      <Av s={s} big me={me} /><h2>{s.n}</h2><p><b>{me ? tb.length + (tb.length === 1 ? ' wish' : ' wishes') : left ? left + ' left' : s.t ? 'All done' : 'Nothing yet'}</b>{price && s.sp + s.pl > 0 && <span> · {money(s.sp)} of {money(s.sp + s.pl)}</span>}</p>
+      {chips.length > 0 && <div className="rdsz">{chips.map(([I, v], i) => <span key={i}><I />{v}</span>)}</div>}</div>
+    <div className="rdact">{onShop && !me && left > 0 && <button type="button" onClick={onShop}><ShoppingBag />Shop</button>}{!ro && <button type="button" className="pri" onClick={() => openSheet(fil)}><Plus />Add</button>}</div>{flp}
+    {tb.length > 0 && <Fold id="ck-tb" k="tb" cls="rdtb4" label={me ? 'My wishes' : "Haven't Bought Yet"} n={tb.length} strip={strip(tb)}>{cats.size > 1 ? [...cats.entries()].map(([k, a]) => <div key={k}><p className="rdcat"><Draw it={a[0].it} />{k}</p>{list(a)}</div>) : list(tb)}</Fold>}
+    {nbl.length > 0 && <Fold k="nb" label="Not buying" n={nbl.length} strip={strip(nbl)}>{list(nbl)}</Fold>}
+    {og && got.length > 0 && <Fold k="wr" cls="rdgot" label={<><Bow />Bought</>} n={got.filter(x => counts(x.it, x.key)).length} strip={strip(got)}>{list(got)}</Fold>}
+    {got.length > 0 && !og && <p className="cline">{got.length} bought, hidden. Turn on Bought presents in What shows to see them.</p>}
+    {rm && <Fold k="rm" label="Removed" n={rm[0]}>{rm[1]}</Fold>}
+    {!mine.length && <div className="rdempty"><span className="rdbox"><Gift /></span><p>{me ? 'No wishes yet.' : 'Nothing on ' + s.n + "'s list yet."}</p>{!ro && <button type="button" onClick={() => openSheet(fil)}><Plus />Add</button>}</div>}
   </div>
 }
 
 /* Jump to a present's card (search, Every present): show its person, open its sections, scroll, glow. */
 export function cleanJump(k, glow) {
   const x = EVERY.find(y => y.k === k); if (!x) return false
-  if (C.fil && x.sid !== C.fil) set({ fil: '' }); const P = getView(); for (const i of x.got ? ['wr'] : x.wont ? ['nb'] : ['tb', 'p:' + x.sid]) if (!isOp(P, i)) setOp(i, 1)
+  if (x.sid !== C.fil) set({ fil: x.sid }); const P = getView(); for (const i of x.got ? ['wr'] : x.wont ? ['nb'] : ['tb']) if (!isOp(P, i)) setOp(i, 1)
   setTimeout(() => { const t = document.getElementById('ck-' + k); if (!t) return; t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.querySelector('.cname')?.focus({ preventScroll: true })
     if (glow) { set({ glow: k }); setTimeout(() => C.glow === k && set({ glow: '' }), 1800) } }, 80)
   return true
@@ -140,7 +180,7 @@ export function Deck() {
   const act = async a => {
     if (a !== 'later' && gone()) return
     if (a === 'later') { if (nx) set({ cur: nx.k }); else step(1); return setMsg(null) }
-    if (a === 'buy') { if (await buyIt(x.it, x.key)) { setMsg('Wrapped: ' + x.name); if (nx) set({ cur: nx.k }) } return }
+    if (a === 'buy') { if (await buyIt(x.it, x.key)) { justBought(x.k); setMsg('Wrapped: ' + x.name); if (nx) set({ cur: nx.k }) } return }
     if (a === 'wont' || a === 'will') { willIt(x.it, a === 'will'); setMsg((a === 'will' ? 'Back on the list: ' : "Won't buy: ") + x.name); if (a === 'wont' && nx) set({ cur: nx.k }); return }
     if (a === 'unbuy') { if (await unbuyIt(x.it, x.key, x.name)) setMsg(x.name + " is back under Haven't Bought Yet") } }
   const ln = [x.sub && <p key="s" className="cdl">{x.sub}</p>, x.size && <p key="z" className="cdl vsize">Size {x.size}</p>,
@@ -205,50 +245,82 @@ export function BuyFlow({ S }) {
 
 /* One + : who it's for, then Paste a link, Type it or Add photos. Saves exactly as the add form under each person does. */
 export const openSheet = who => set({ add: { who: who ?? C.fil, m: 'type', t: [] } })
-export function AddSheet({ adders, S }) {
+/* The Add sheet (Figma 03): Present, Person or My wish; who it's for; then how. Photos, Camera and Receipt all go to the
+   photo reader, which reads a present, an order or a receipt. */
+export function AddSheet({ adders, S, myP, onPerson, onYou }) {
   const c = useC(), a = c.add, ai = useAI(), [e, setE] = useState(''), ref = useRef(null)
   useEffect(() => { if (a) { setE(''); ref.current?.focus() } }, [!!a])
   if (!a || !adders.length) return null
-  const w = adders.find(x => x.id === a.who) || adders[0], upd = p => set({ add: { ...a, ...p } }), close = () => set({ add: null })
+  const w = adders.find(x => x.id === a.who) || adders.find(x => x.id !== myP) || adders[0], upd = p => set({ add: { ...a, ...p } }), close = () => set({ add: null })
+  const pics = cam => { close(); ai.photo ? pickPhotos(w.id, cam) : openAdd(w.id) }
   const sub = ev => { ev.preventDefault(); const f = ev.target, v = k => (f.elements[k]?.value || '').trim(), name = v('name'), price = num(v('price')), url = v('url')
     if (!name) return badField(f, 'name', setE, 'Type what the present is.'); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.'); if (url && !https(url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
     const sec = w.id; mutate(s => { const id = nid('i'), it = fixI(id, { name, price, url, for: sec === '_shared' ? s.people.map(p => p.id) : sec.startsWith('_') ? [] : [sec], mode: 'shared', t: Date.now(), star: a.t.includes('star'), tags: a.t }); if (it) s.items[id] = it }, 'Added for ' + w.n + ': ' + name)
     close() }
-  return <div className="cas" onClick={ev => ev.target === ev.currentTarget && close()} onKeyDown={ev => ev.key === 'Escape' && close()}>
-    <div role="dialog" aria-modal="true" aria-labelledby="casH"><div className="cah"><h2 id="casH">Add a present</h2><button type="button" aria-label="Close" onClick={close}><X /></button></div>
-      <p className="cal" id="casF">For</p><div className="cafor" role="group" aria-labelledby="casF">{adders.map(x => <button key={x.id} type="button" className={x.pp} aria-pressed={x.id === w.id} onClick={() => upd({ who: x.id })}>{x.n}</button>)}</div>
-      <div className="cam" role="group" aria-label="How to add">
-        <button type="button" aria-pressed={a.m === 'link'} onClick={() => upd({ m: 'link' })}><Link2 /><span>Paste a link</span></button>
-        <button type="button" aria-pressed={a.m === 'type'} onClick={() => upd({ m: 'type' })}><PenLine /><span>Type it</span></button>
-        <button type="button" onClick={() => { close(); ai.photo ? pickPhotos(w.id) : openAdd(w.id) }}><Images /><span>Add photos</span></button></div>
+  const kind = myP && w.id === myP ? 'wish' : 'present'
+  return <div className="cas rdadds" onClick={ev => ev.target === ev.currentTarget && close()} onKeyDown={ev => ev.key === 'Escape' && close()}>
+    <div role="dialog" aria-modal="true" aria-labelledby="casH"><span className="rdgrab" aria-hidden="true" /><div className="cah"><h2 id="casH">Add</h2><button type="button" aria-label="Close" onClick={close}><X /></button></div>
+      <div className="rdseg" role="group" aria-label="What to add">
+        <button type="button" aria-pressed={kind === 'present'} onClick={() => upd({ who: adders.find(x => x.id !== myP)?.id ?? w.id })}>Present</button>
+        {onPerson && <button type="button" aria-pressed="false" onClick={() => { close(); onPerson() }}>Person</button>}
+        {(myP || onYou) && <button type="button" aria-pressed={kind === 'wish'} onClick={() => myP ? upd({ who: myP }) : (close(), onYou())}>My wish</button>}</div>
+      {kind === 'present' && <><p className="cal" id="casF">For</p><div className="cafor rdfor" role="group" aria-labelledby="casF">{adders.filter(x => x.id !== myP).map(x => <button key={x.id} type="button" className={x.pp} aria-label={x.id === '_shared' ? 'Shared' : x.n} aria-pressed={x.id === w.id} onClick={() => upd({ who: x.id })}><b aria-hidden="true">{x.id === '_shared' ? 'All' : x.id === '_none' ? <Plus /> : ini2(x.n)}</b><span>{x.id === '_shared' ? 'Shared' : x.n}</span></button>)}</div></>}
+      <p className="cal" id="casM">How</p>
+      <div className="cam rdhow2" role="group" aria-labelledby="casM">
+        <button type="button" className="h1" aria-pressed={a.m === 'link'} onClick={() => upd({ m: 'link' })}><Link2 /><span>Link</span></button>
+        <button type="button" className="h2" aria-pressed={a.m === 'type'} onClick={() => upd({ m: 'type' })}><PenLine /><span>Type</span></button>
+        <button type="button" className="h3" onClick={() => pics(true)}><Camera /><span>Camera</span></button>
+        <button type="button" className="h4" onClick={() => pics()}><Images /><span>Photos</span></button>
+        <button type="button" className="h5" onClick={() => pics()}><Receipt /><span>Receipt</span></button></div>
       <form className={cn('caf', w.pp)} noValidate onSubmit={sub} key={w.id + a.m}>
         {a.m === 'link' && <label>Link<input name="url" type="url" inputMode="url" placeholder="https://" autoComplete="off" /></label>}
         <label>What is it?<input ref={ref} name="name" maxLength={120} autoComplete="off" /></label>
         <label>Price (optional)<input name="price" inputMode="decimal" placeholder="$" autoComplete="off" /></label>
         {!w.mine && <div className="cdt" role="group" aria-label="Tags">{MKS.map(([k, l]) => <button key={k} type="button" data-cat={k} aria-pressed={a.t.includes(k)} onClick={() => upd({ t: a.t.includes(k) ? a.t.filter(y => y !== k) : [...a.t, k] })}>{k === 'star' && <Star />}{l}</button>)}</div>}
-        <p className="cae" role="alert">{e}</p><button type="submit">Add for {w.n}</button></form></div></div>
+        <p className="cae" role="alert">{e}</p><button type="submit">{kind === 'wish' ? 'Add my wish' : 'Add for ' + w.n}</button></form></div></div>
 }
 
-/* The bottom bar: List, Search, Add, Share, Help. */
-export function BottomBar({ onFind, onAdd }) {
-  const B = [['list', 'List', List, () => set({ ov: true })], ['find', 'Search', Search, onFind], ['add', 'Add a present', Plus, onAdd],
-    ['share', 'Share', Share2, () => document.querySelector('[data-share]')?.click()],
-    ['help', 'Help', CircleHelp, () => { const s = document.querySelector('[aria-label="How this page works"]'); if (!s) return; s.scrollIntoView({ block: 'center' }); setTimeout(() => s.click(), 120) }]]
-  return <nav className="rdnav" aria-label="Main">{B.map(([k, l, I, f]) => k === 'add' ? <button key={k} type="button" className="rdadd" aria-label={l} onClick={f}><I /></button>
-    : <button key={k} type="button" onClick={f} aria-haspopup={k === 'list' ? 'dialog' : undefined}><I /><span>{l}</span></button>)}</nav>
+/* Search (Figma 05): a box with Cancel, filter chips, then matching presents and people. A chip narrows what's shown;
+   tap a present to open its card, a person to open their page. */
+const SCH = [...MKS.map(([k, l]) => [k, l, x => x.tg.includes(k)]), ['got', 'Bought', x => x.got], ['left', "Haven't bought", x => !x.got && !x.wont && !x.wish], ['wont', 'Not buying', x => x.wont], ['np', 'No price', x => !x.price]]
+export const openSearch = () => set({ sr: true })
+export function SearchScreen({ xs, pm, myP }) {
+  const c = useC(), [q, setQ] = useState(''), [ch, setCh] = useState([]), ref = useRef(null)
+  useEffect(() => { if (c.sr) { setQ(''); setCh([]); setTimeout(() => ref.current?.focus(), 30) } }, [c.sr])
+  if (!c.sr) return null
+  const close = () => set({ sr: false }), n = v => (v || '').toLowerCase(), w = n(q).trim()
+  const ps = ch.length || w ? xs.filter(x => ch.every(k => SCH.find(s => s[0] === k)[2](x)) && (!w || n([x.name, x.it.brand, x.it.color, x.store, x.sec].join(' ')).includes(w))) : []
+  const ppl = w && !ch.length ? Object.values(pm).filter(p => n(p.id === myP ? 'my wishes ' + p.name : p.name).includes(w)) : []
+  return <div className="rdsr2" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={e => e.key === 'Escape' && close()}>
+    <div className="rdsq"><label><Search /><input ref={ref} type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search presents and people" aria-label="Search presents and people" autoComplete="off" />{q && <button type="button" aria-label="Clear" onClick={() => { setQ(''); ref.current?.focus() }}><X /></button>}</label><button type="button" className="rdcan" onClick={close}>Cancel</button></div>
+    <div className="rdchips" role="group" aria-label="Filters">{SCH.map(([k, l]) => { const I = k === 'star' ? Star : TGI[k]; return <button key={k} type="button" aria-pressed={ch.includes(k)} onClick={() => setCh(ch.includes(k) ? ch.filter(y => y !== k) : [...ch, k])}>{I && <I />}{l}</button> })}</div>
+    {ps.length > 0 && <><h3 className="rdsl">Presents</h3><div className="rdcards">{ps.slice(0, 60).map(x => <Card key={x.k} x={x} fil="" />)}</div></>}
+    {ppl.length > 0 && <><h3 className="rdsl">People</h3><div className="rdlist">{ppl.map(p => { const left = xs.filter(x => x.sid === p.id && !x.got && !x.wont && !x.wish).length
+      return <button key={p.id} type="button" className="rdrow" onClick={() => { set({ sr: false, fil: p.id }); scrollTo({ top: 0 }) }}><Av s={{ id: p.id, n: p.name, g: 0, t: 0 }} me={p.id === myP} /><span className="rdnm"><b>{p.id === myP ? 'My wishes' : p.name}</b><small>{left ? left + ' left' : 'Nothing left to get'}</small></span><span className="rdths" /><ChevronRight /></button> })}</div></>}
+    {(w || ch.length > 0) && !ps.length && !ppl.length && <p className="rdnone">Nothing matches. Try other words or fewer filters.</p>}
+  </div>
 }
+
+/* The bottom bar (Figma): Shop and Search in one pill, and the red + . Every present, Share and Help are in the ... menu. */
+export function BottomBar({ onFind, onAdd, shop }) {
+  return <nav className="rdnav" aria-label="Main"><div className="rdpill">{shop}<button type="button" onClick={onFind}><Search /><span>Search</span></button></div>
+    <button type="button" className="rdadd" aria-label="Add" onClick={onAdd}><Plus /></button></nav>
+}
+export const openWS = () => set({ ws: true }), openEvery = () => set({ ov: true })
 
 /* Detailed or Clean, and What shows. Switching views just switches; What shows opens only from its own button (Dec 11). */
+export const setV = v => { if (v !== getView().v) { setView(() => ({ v })); if (v !== 'clean') set({ cur: null, ov: false }) } }
+export const VSwitch = () => { const P = useView(); return <div className="vsw" role="group" aria-label="View">{['detail', 'clean'].map(v => <button key={v} type="button" aria-pressed={v === P.v} onClick={() => setV(v)}>{VN[v]}</button>)}</div> }
 export function ViewBar() {
-  const P = useView(), [o, setO] = useState(false)
-  return <div className="vbar mx-auto w-[min(760px,calc(100%-24px))]">
-    <div className="vsw" role="group" aria-label="View">{['detail', 'clean'].map(v => <button key={v} type="button" aria-pressed={v === P.v} onClick={() => { if (v !== P.v) { setView(() => ({ v })); if (v !== 'clean') set({ cur: null, ov: false }) } }}>{VN[v]}</button>)}</div>
-    <button type="button" className="vopt" aria-haspopup="dialog" onClick={() => setO(true)}><SlidersHorizontal /><span>What shows</span></button>
-    <Dialog open={o} onOpenChange={setO} title={VN[P.v] + ' view: what shows'} desc="Tick what you want to see in this view. Change it any time with What shows at the top.">
-      {P.v === 'clean' && <><p className="mb-1.5 font-bold">Layout</p><div className="vsw mb-3.5" role="group" aria-label="Layout">{[['cards', 'Cards'], ['rows', 'Rows']].map(([v, l]) => <button key={v} type="button" aria-pressed={P.lay === v} onClick={() => setView(() => ({ lay: v }))}>{l}</button>)}</div></>}
+  return <div className="vbar mx-auto w-[min(760px,calc(100%-24px))]"><VSwitch />
+    <button type="button" className="vopt" aria-haspopup="dialog" onClick={openWS}><SlidersHorizontal /><span>What shows</span></button></div>
+}
+export function WhatShows() {
+  const P = useView(), c = useC(), setO = o => set({ ws: o })
+  return <Dialog open={c.ws} onOpenChange={setO} title={VN[P.v] + ' view: what shows'} desc="Tick what you want to see in this view. Change it any time with What shows.">
+      {P.v === 'clean' && <><p className="mb-1.5 font-bold">Layout</p><div className="vsw mb-3.5" role="group" aria-label="Layout">{[['rows', 'Rows'], ['cards', 'Cards']].map(([v, l]) => <button key={v} type="button" aria-pressed={P.lay === v} onClick={() => setView(() => ({ lay: v }))}>{l}</button>)}</div></>}
       <div className="mb-3.5 grid grid-cols-2 gap-x-3 gap-y-0.5">{KS.filter(x => P.v === 'detail' || x[4]).map(([k, l]) => <label key={k} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px]"><input type="checkbox" className="size-[22px] accent-pine" checked={on(P, k)} onChange={e => setOn(k, e.target.checked)} />{l}</label>)}</div>
       <Button className="w-full" onClick={() => setO(false)}>Done</Button></Dialog>
-  </div>
 }
 
 /* Detailed: a progress bar under each person, and a note when bought presents are hidden. */

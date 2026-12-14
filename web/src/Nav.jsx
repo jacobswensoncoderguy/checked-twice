@@ -69,7 +69,7 @@ export function ReviewBox({ S, secs, myP, openSec }) {
     {txt && <><p className="mt-2 font-bold">Your list as text</p><p className="text-sm text-mute">Copying was blocked. Select all of this and copy it.</p><textarea readOnly value={txt} rows={8} className="w-full rounded-lg border border-line p-2 text-sm" /></>}
   </section>
 }
-function startOver(S) {
+export function startOver(S) {
   const all = Object.entries(S.items).filter(([, i]) => !i.gone), CT = shared() ? window.CT : null, ids = all.filter(([id, i]) => CT?.mayClear ? CT.mayClear(id) : i.mine !== false).map(([id]) => id), others = all.length - ids.length
   const nm = CT?.listName?.() || 'this list', n = ids.length, pl = k => k === 1 ? 'present' : 'presents'
   if (!n) return toast(others ? "You haven't added any presents here, so there's nothing of yours to remove. Presents other people added stay." : 'There are no presents to remove.')

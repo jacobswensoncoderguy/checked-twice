@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X, ShoppingBag } from './icons'
+import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X, ShoppingBag, More } from './icons'
 import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly, getS, toast as hint, fam } from './store'
 import { BackNote, Later } from './Move'
 import { Button, Dialog, Field, Input, Switch, cn } from './components/ui'
@@ -13,7 +13,8 @@ import { SearchBar, Tabs, ReviewBox } from './Nav'
 import { ShareSheet, A2Banner, solo as onHome, Carry } from './Share'
 import { Wizard, StartTiles, useWiz, maybeWiz, Bday } from './Setup'
 import { jump } from './Nav'
-import { Board, Deck, Every, BuyFlow, AddSheet, BottomBar, ViewBar, presents, openSheet } from './Clean'
+import { Board, Deck, Every, BuyFlow, AddSheet, BottomBar, ViewBar, WhatShows, SearchScreen, presents, openSheet, openSearch } from './Clean'
+import { Head, Hero, MoreSheet, SumSheet, SiteShop } from './Home'
 import { useView, on } from './view'
 import { SantaBtn, SantaBar, SantaDlg, useMySanta } from './Santa'
 import { purgeFiles, useAI, checkWatch } from './services'
@@ -48,12 +49,12 @@ const SKIP = window.shopSkip = window.shopSkip || new Set()
 function shopUrl(area) { const rows = window.shopRows().filter(r => !SKIP.has(r.id)), cut = (v, n) => typeof v === 'string' ? v.slice(0, n) : ''
   const r = rows.slice(0, 25).map(x => ({ name: cut(x.name, 140), brand: cut(x.brand, 60), color: cut(x.color, 40), size: cut(x.size, 40), store: cut(x.store, 80), link: cut(x.link, 300), notes: cut(x.notes, 140), price: x.price, star: !!x.star, r: x.r, who: x.who }))
   return SHOP + '#d=' + encodeURIComponent(JSON.stringify({ a: area, n: rows.length, r })) }
-function ShopGo() {
+function ShopGo({ pill }) {
   const [o, setO] = useState(false), [a, setA] = useState(() => { try { return localStorage.getItem('ct.shopArea') || '' } catch (e) { return '' } }), [, tick] = useState(0)
   const R = o ? window.shopRows() : [], k = R.filter(r => !SKIP.has(r.id)).length, v = a.trim() && k ? a.trim() : ''
   const set = (ids, on) => { ids.forEach(id => on ? SKIP.delete(id) : SKIP.add(id)); tick(x => x + 1) }
   return <>
-    <button type="button" onClick={() => setO(true)} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/50 px-3 text-sm font-semibold"><ShoppingBag size={15} />I'm going out shopping</button>
+    {pill ? <button type="button" data-shop aria-label="I'm going out shopping" onClick={() => setO(true)}><ShoppingBag /><span>Shop</span></button> : <button type="button" onClick={() => setO(true)} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/50 px-3 text-sm font-semibold"><ShoppingBag size={15} />I'm going out shopping</button>}
     <Dialog open={o} onOpenChange={setO} title="Where are you shopping?" desc="A ZIP code or a place in town.">
       <form className="flex gap-2" onSubmit={e => e.preventDefault()}>
         <Input value={a} onChange={e => setA(e.target.value)} maxLength={80} autoComplete="postal-code" placeholder="ZIP code, or a place in town" aria-label="ZIP code or a place in town" />
@@ -73,8 +74,7 @@ export default function App() {
   const [filt, setFilt] = useState(''), [openSecs, setOpenSecs] = useState({}), [person, setPerson] = useState(null)
   const wz = useWiz(), myP = myId(S), CT = mode === 'cloud' ? window.CT : null, V = useView(), clean = V.v === 'clean'
   const ssTo = useMySanta(S, myP)
-  const [vm, setVm] = useState(false), [vq, setVq] = useState(false), [vw, setVw] = useState(false)
-  useEffect(() => { document.documentElement.classList.toggle('vm', clean && vm) }, [clean, vm])
+  const [vw, setVw] = useState(false), [more, setMore] = useState(false), [sum, setSum] = useState(false)
   useEffect(() => { if (!(ready && ai.link)) return // price-drop watch: soon after opening, then hourly and on return; each present is read at most once a day
     const go = () => document.visibilityState === 'visible' && checkWatch(), t = setTimeout(go, 3000), h = setInterval(go, 3600e3)
     document.addEventListener('visibilitychange', go); return () => { clearTimeout(t); clearInterval(h); document.removeEventListener('visibilitychange', go) } }, [ready, ai.link]) // price-drop watch, about once a day
@@ -97,10 +97,11 @@ export default function App() {
   const x = CT?.exchange?.(), xk = [x?.ss && 'Secret Santa', x?.we && 'White Elephant'].filter(Boolean)
   const xs = clean && ready ? presents(S, pm, secs, myP, filt, ro) : []
   const adders = ro ? [] : secs.map((s, i) => ({ id: s, i })).filter(x => x.id !== '_none').map(({ id, i }) => ({ id, n: id === myP ? 'Me' : id === '_shared' ? 'Everyone' : pm[id]?.name || 'Someone', pp: 'pp' + i % 6, mine: id === myP }))
-  const onFind = () => { const q = document.getElementById('q'); if (vq && q && document.activeElement === q) return setVq(false); setVq(true); setTimeout(() => { const q = document.getElementById('q'); q?.scrollIntoView({ block: 'center' }); q?.focus() }, 50) }
   const onYou = () => { if (myP) return openSheet(myP); setVw(true); setTimeout(() => { const b = document.getElementById('addme'); b?.scrollIntoView({ block: 'center' }); b?.querySelector('button')?.click() }, 60) }
   let lastG = -1
   return <>
+    {clean ? <Head title={fam ? "Boys' gift checklist" : 'Checked Twice'} tag={fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'} CT={CT && ready ? CT : null} onMore={() => setMore(true)}>
+      {ready && !wz && <Hero t={t} mt={on(V, 'total')} price={on(V, 'price')} onSum={() => setSum(true)} />}</Head> :
     <header className="bg-cran pb-4 pt-5 text-white">
       <div className={W}>
         {ready && !wz && <ViewBar />}
@@ -108,6 +109,7 @@ export default function App() {
           <img src={logo} alt="" data-logo className="size-[46px] shrink-0 rounded-xl bg-[#faf4ec]" /><div className="min-w-0"><h1 className="text-[28px] font-extrabold leading-tight">{fam ? "Boys' gift checklist" : 'Checked Twice'}</h1><p className="csub text-sm text-white/85">{fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'}</p></div>
           {CT && ready && CT.listName?.() && <button type="button" data-ct="lists" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/15 px-3 text-sm font-semibold"><ListIcon size={16} />{CT.listName()}<ChevronDown size={14} /></button>}
           <span className="ml-auto" /><button type="button" data-share className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold"><Link2 size={17} />Share</button>
+          {ready && !wz && <button type="button" aria-label="More" aria-haspopup="dialog" onClick={() => setMore(true)} className="inline-flex size-9 items-center justify-center rounded-full bg-white/15"><More size={20} /></button>}
           <Tip label="How this page works" className="text-white hover:bg-white/15"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.concat(fam ? FX.help : []).map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li><li><button type="button" className="font-semibold text-pine underline" onClick={() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.ctTour?.now() }}>Take the tour</button>: a quick walk through the main buttons.</li></ul></Tip>
         </div>
         {!window.CT && ready && !wz && <ShopGo />}
@@ -126,10 +128,10 @@ export default function App() {
           <label className="mt-2 flex items-center justify-between gap-2">Sales tax rate for the estimate (%)<input key={S.tax} defaultValue={S.tax ?? ''} inputMode="decimal" placeholder="0" className="h-9 w-20 rounded-lg border-0 bg-white/15 px-2 text-white" onBlur={e => { const v = num(e.target.value); if (Number.isNaN(v) || (v != null && v > 30)) { e.target.value = S.tax ?? ''; return hint('Tax rate must be a number from 0 to 30.') } mutate(s => { s.tax = v }) }} /></label>
         </details></div>
       </div>
-    </header>
+    </header>}
     {ready && wz ? <Wizard w={wz} S={S} /> : !ready ? <p className="p-6 text-center text-mute">{why === 'slow' ? "Your saved list hasn't answered yet. It may still be loading." : 'Opening your list…'}</p> : <>
     <A2Banner />
-    {(!clean || vq) && <SearchBar S={S} openSec={openSec} def="" ro={ro} />}
+    {!clean && <SearchBar S={S} openSec={openSec} def="" ro={ro} />}
     {!clean && <>
     <Tabs S={S} secs={secs} myP={myP} openSec={openSec} onPerson={setPerson} ro={ro} empty={!S.people.length && !live(S).length} need={fam && FX.need.length > 0} />
     {fam && FX.need.length > 0 && <details id="need" className={cn(W, 'mt-3 rounded-xl border-2 border-gold bg-card px-3 py-2')}><summary className="cursor-pointer font-bold">Need from you before ordering <span className="text-sm font-semibold text-mute">{FX.need.length}</span></summary><ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm">{FX.need.map(x => <li key={x}>{x}</li>)}</ul></details>}
@@ -143,7 +145,9 @@ export default function App() {
       {x && (xk.length || x.budget || x.date) && <p className={cn(W, 'mb-3 rounded-xl bg-card p-3')}><b>Gift exchange{xk.length ? ': ' + xk.join(' and ') : ''}</b>{x.budget ? ` · ${money(x.budget)} per gift` : ''}{x.date ? ' · ' + new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''}</p>}
       {ready && <SantaBar S={S} myP={myP} ss={x?.ss} list={CT?.listName?.()} />}
       {CT && !ro && !myP && (clean ? vw : !filt) && CT.addMe && <AddMe />}
-      {clean ? <Board xs={xs} filt={filt} setFilt={setFilt} mt={on(V, 'total')} vm={vm} setVm={setVm} you={!!CT && !ro && !!(myP || (CT.addMe && !vw))} onYou={onYou} /> : <>
+      {clean ? <Board xs={xs} filt={filt} setFilt={setFilt} pm={pm} myP={myP} ro={ro} onPerson={setPerson} onAddPerson={() => setPerson('')} onShop={() => document.querySelector('.rdpill [data-shop]')?.click()}
+        rem={sid => { const g = gone.filter(it => { const f = vf(it, pm); return sid === '_shared' ? f.length > 1 : sid === '_none' ? !f.length : f.includes(sid) && (sid !== myP || f.length === 1) }); return g.length ? [g.length, <Removed gone={g} pm={pm} />] : null }}
+        you={!!CT && !ro && !myP && !!CT.addMe && !vw} onYou={onYou} /> : <>
       {!S.people.length && !live(S).length ? <p className={cn(W, 'rounded-xl border border-line bg-card p-4')}>{onHome && !CT ? <><b>Nothing here yet.</b> Tap <b>Add a person</b> to start, or bring over a list you began in Safari or Chrome:<Carry /></> : mode === 'local' && why !== 'chosen' ? <><b>Nothing saved here yet.</b> This list is only on this browser. If you added people before, open Checked Twice in the browser you used then; they're still there. Or tap <b>Add a person</b> to start here.</> : <>Your list is empty. Tap <b>Add a person</b> to add the first person you're shopping for.</>}</p>
         : filt && !shown.length ? <p className={cn(W, 'text-mute')}>No presents match this filter yet. Tap All to see everything.</p>
         : shown.map(s => { const p = pm[s]; let h = null; if (p && s !== myP && new Set(S.people.map(gi)).size > 1 && gi(p) !== lastG) { lastG = gi(p); h = <h2 className={cn(W, 'mb-2 mt-4 block text-lg font-extrabold text-mute')}>{GRPN[GRPS[lastG]]}</h2> }
@@ -155,8 +159,10 @@ export default function App() {
       </>}
     </fieldset></main>
     {!clean && <footer className={cn(W, 'pb-28 pt-4 text-sm text-mute')}>Find best price searches the web for the exact item and shows the lowest prices it finds, with a link to each store and whether the seller is the brand, a known store or a marketplace seller. Prices change, so check the store before you buy. Nothing is bought.</footer>}
-    {clean && <><Deck /><Every /><AddSheet adders={adders} S={S} /><BottomBar onFind={onFind} onAdd={() => adders.length ? openSheet() : openAdd('')} /></>}</>}
+    {clean && <><Deck /><Every /><AddSheet adders={adders} S={S} myP={myP} onPerson={ro ? null : () => setPerson('')} onYou={!ro && CT?.addMe ? onYou : null} /><SearchScreen xs={xs} pm={pm} myP={myP} /><BottomBar onFind={openSearch} onAdd={() => adders.length ? openSheet() : openAdd('')} shop={CT ? <SiteShop /> : <ShopGo pill />} /></>}</>}
     <PersonDlg pid={person} S={S} close={() => setPerson(null)} />
+    <WhatShows />{ready && !wz && <MoreSheet open={more} onClose={() => setMore(false)} name={CT?.listName?.() || (fam ? "Boys' gift checklist" : 'Checked Twice')} CT={CT} S={S} ro={ro} clean={clean} how={HOW.concat(fam ? FX.help : [])} secs={secs} myP={myP} openSec={s => { if (clean) jump('sec-' + s, s, openSec); else jump('sec-' + s, s, openSec) }} />}
+    {clean && <SumSheet open={sum} onClose={() => setSum(false)} t={t} S={S} TT={TT} car={car} carWho={carWho} w={w} saveMsg={saveMsg} save={save} slow={!ready && why === 'slow'} onLocal={useLocalOnly} />}
     <BuyFlow S={S} /><SantaDlg S={S} myP={myP} /><Ask /><AddDlg /><ShareSheet /><div id="ov" hidden />
     {ready && <Feedback name={pm[myP]?.name || CT?.memberName?.(CT.uid()) || ''} lift={clean} show={!wz} />}
     <AnimatePresence>{toast && <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} role="status"

@@ -14,6 +14,7 @@ export function Feedback({ name, lift, show = true }) {
   const [st, setSt] = useState('') /* '' | busy | sent | err | big */
   const reset = () => { setBody(''); setShot(''); setSt(''); setKind('problem') }
   const ta = useRef(null)
+  useEffect(() => { window.ctFb = () => { reset(); setOpen(true) } }, []) // Feedback in the ... menu
   useEffect(() => onTell(msg => { reset(); setBody(`The app said: "${msg}"\n\nWhat I was doing: `); setOpen(true)
     setTimeout(() => { const t = ta.current; if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length) } }, 80) }), [])
   const pick = async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { setShot(await shrink(f)); if (st === 'big') setSt('') } catch (x) { setSt('big') } }

@@ -56,8 +56,9 @@ const act = {
 }
 
 /* the button in the list's settings, for whoever runs the list */
-export function SantaBtn({ S, ro }) { const d = useDraw(S); useEffect(() => { refresh() }, [])
+export function SantaBtn({ S, ro, row }) { const d = useDraw(S); useEffect(() => { refresh() }, [])
   if (ro || d === undefined || !runs()) return null
+  if (row) return row(() => openSS('setup'))
   return <button type="button" onClick={() => openSS('setup')} className="min-h-9 rounded-full border border-white/40 px-3 font-semibold">Secret Santa draw</button> }
 
 /* the line on the page while a draw is on (and, on the site, when the list was set up for Secret Santa but nobody has started it) */
