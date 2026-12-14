@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Price test</title></head><body>
+<h1>Price test against ai-next (80852f9, the misses again)</h1><pre id="out">running…</pre>
+<script>
+const FN='https://jqnjkipqkijndesrhnxe.supabase.co/functions/v1/ai-next',KEY='sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H';
+const P=['CH Gear wrestling shoe, purple (XXVI Grape)','North Face black puffer vest','adidas Samba, white/black, gum sole','LEGO Boise State stadium','Vans Classic crew socks, 3-pack (black or white)','New Balance 530 (MR530SG)','New Balance 480 Castlerock (BB480LEC)'];
+const C=[...P.map(n=>['price: '+n,{mode:'price',fresh:true,facts:{name:n}}]),
+ ...[].map(n=>['shop: '+n,{mode:'shop',area:'Meridian, ID',loc:'Meridian, Idaho, United States',zip:'83642',facts:{name:n}}])];
+const out=document.getElementById('out'),log=[];let got=0;
+(async()=>{for(const[name,body]of C){const t0=Date.now();let line='';
+ try{const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(body)});const j=await r.json();const x=j.result||{};const o=x.offers||[];
+  const sure=o.length&&x.confidence!=='low';if(sure)got++;
+  line=(sure?'PRICE ':'NONE  ')+name+' | '+r.status+' '+(j.error||'')+' conf '+(x.confidence||'-')+' model '+(x.model||'-')+' | '+o.slice(0,4).map(v=>'$'+v.price+' '+v.store+(v.legit?' ['+v.legit+']':'')+(v.in_store?' [in store]':'')).join('; ')+' | '+(Date.now()-t0)+'ms'}catch(e){line='ERROR '+name+' '+e}
+ log.push(line);out.textContent=log.join('\n')+'\n…'}
+ out.textContent=log.join('\n')+'\n\n'+got+' of '+C.length+' got a sure price. ALL DONE '+new Date().toISOString()})();
+</script></body></html>
