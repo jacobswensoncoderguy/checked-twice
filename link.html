@@ -77,10 +77,11 @@ async function run(){
   +(x.read===false?'<p class="m">The page didn\'t show its details, so only the name from the link came through. Check it in the app.</p>':'')
   +'<p class="m" style="clear:both">Checked '+new Date().toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'. <a href="'+esc(u)+'" target="_blank" rel="noopener">Open the store page</a></p>'
   +'<button id="copy">Copy for your list</button><p class="m" id="cm">Then go back to Checked Twice and paste it in '+WHERE+'.'+(W?'':' The picture stays here; add it as a photo there if you want it.')+'</p>';
- // The copied line stays under 600 characters (reviewer, Dec 13): the link loses its ?tracking part, then the words are cut. The link's path is never cut,
- // because the app matches a pasted line to its present by the exact store page (reviewer, Dec 14).
- const line=o=>{const x={...o},t=()=>MARK+JSON.stringify(x);try{if(t().length>599){const u=new URL(x.url);x.url=u.origin+u.pathname}}catch(e){}
-  for(const c of[[90,40,30,40],[40,0,0,20]])['name','brand','color','store'].forEach((k,i)=>{if(t().length>599&&x[k])x[k]=String(x[k]).slice(0,c[i])});return t()};
+ // The copied line stays at 600 characters or under (reviewer, Dec 13 and 14): the link loses its ?tracking part, then a very long path is cut to 420,
+// then the words are cut, then the link again if still needed. The app matches a pasted line by the first 300 characters of the store page's site and path.
+const line=o=>{const x={...o},t=()=>MARK+JSON.stringify(x);try{if(t().length>599){const u=new URL(x.url);x.url=(u.origin+u.pathname).slice(0,420)}}catch(e){}
+ for(const c of[[90,40,30,40],[40,0,0,20]])['name','brand','color','store'].forEach((k,i)=>{if(t().length>599&&x[k])x[k]=String(x[k]).slice(0,c[i])});
+ if(t().length>599&&x.url)x.url=String(x.url).slice(0,Math.max(0,x.url.length-(t().length-599)));return t()};
  document.getElementById('copy').onclick=async()=>{const t=line(o),cm=document.getElementById('cm');try{await navigator.clipboard.writeText(t);cm.textContent='Copied. Go back to Checked Twice and paste it in '+WHERE+'.'}catch(e){cm.textContent='Copying didn\'t work here. Long-press this line and copy it: ';cm.insertAdjacentHTML('beforeend','<br><textarea readonly rows="3" style="width:100%">'+esc(t)+'</textarea>')}};
 }
 run();

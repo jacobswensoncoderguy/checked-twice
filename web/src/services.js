@@ -210,7 +210,8 @@ export const linkRow = r => { const p = num(r?.price), url = https(r?.url) ? str
 export const takeLink = t => { const i = String(t || '').indexOf(MARK); if (i < 0) return null; try { const o = JSON.parse(String(t).slice(i + MARK.length).trim()); return o && typeof o === 'object' ? linkRow(o) : null } catch (e) { return null } }
 export const bareLink = u => linkRow({ url: u, read: false })
 /* Same store page? Host and path only, so a copied line with a trimmed link still matches its present (reviewer, Dec 13). */
-const pageOf = u => { try { const x = new URL(u); return x.hostname.replace(/^www\./, '').toLowerCase() + x.pathname.replace(/\/+$/, '').toLowerCase() } catch (e) { return '' } }
+// Site plus path, first 300 characters: saved links are cut at 500 and copied lines at about 420, so a very long link still matches its own line (reviewer, Dec 14).
+const pageOf = u => { try { const x = new URL(u); return (x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, '')).toLowerCase().slice(0, 300) } catch (e) { return '' } }
 export const sameLink = (a, b) => { const x = pageOf(a), y = pageOf(b); return !!x && x === y }
 export async function readLink(url, signal) { try { return linkRow(await AI.link(url, signal)) } catch (e) { offIf(e); throw e } }
 
