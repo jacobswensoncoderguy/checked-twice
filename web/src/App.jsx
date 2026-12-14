@@ -169,7 +169,7 @@ export default function App() {
       </>}
     </main>
     {!clean && <footer className={cn(W, 'pb-28 pt-4 text-sm text-mute')}>Find best price searches the web for the exact item and shows the lowest prices it finds, with a link to each store and whether the seller is the brand, a known store or a marketplace seller. Prices change, so check the store before you buy. Nothing is bought.</footer>}
-    {clean && <><Deck /><Every /><AddSheet adders={adders} S={S} myP={myP} onPerson={ro ? null : () => setPerson('')} onYou={!ro && CT?.addMe ? onYou : null} /><SearchScreen xs={xs} pm={pm} myP={myP} /><BottomBar onFind={openSearch} onAdd={() => adders.length ? openSheet() : openAdd('')} shop={CT ? <SiteShop /> : <ShopGo pill />} /></>}</>}
+    {clean && <><Deck /><Every /><AddSheet adders={adders} S={S} myP={myP} onPerson={ro ? null : () => setPerson('')} onYou={!ro && CT?.addMe ? onYou : null} /><SearchScreen xs={xs} pm={pm} myP={myP} /><BottomBar onFind={openSearch} onAdd={ro ? null : () => adders.length ? openSheet() : openAdd('')} shop={CT ? <SiteShop /> : <ShopGo pill />} /></>}</>}
     <PersonDlg pid={person} S={S} close={() => setPerson(null)} />
     <WhatShows />{ready && !wz && <MoreSheet open={more} onClose={() => setMore(false)} name={CT?.listName?.() || (fam ? "Boys' gift checklist" : 'Checked Twice')} CT={CT} S={S} ro={ro} clean={clean} how={HOW.concat(fam ? FX.help : [])} secs={secs} myP={myP} openSec={s => { if (clean) jump('sec-' + s, s, openSec); else jump('sec-' + s, s, openSec) }} />}
     {clean && <SumSheet open={sum} onClose={() => setSum(false)} t={t} S={S} TT={TT} car={car} carWho={carWho} w={w} saveMsg={saveMsg} save={save} slow={!ready && why === 'slow'} onLocal={useLocalOnly} />}

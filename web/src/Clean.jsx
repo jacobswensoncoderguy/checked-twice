@@ -307,10 +307,10 @@ export function SearchScreen({ xs, pm, myP }) {
   </div>
 }
 
-/* The bottom bar (Figma): Shop and Search in one pill, and the red + . Every present, Share and Help are in the ... menu. */
+/* The bottom bar (Figma): Shop and Search in one pill, and the red + (gone on an archived list). Every present, Share and Help are in the ... menu. */
 export function BottomBar({ onFind, onAdd, shop }) {
   return <nav className="rdnav" aria-label="Main"><div className="rdpill">{shop}<button type="button" onClick={onFind}><Search /><span>Search</span></button></div>
-    <button type="button" className="rdadd" aria-label="Add" onClick={onAdd}><Plus /></button></nav>
+    {onAdd && <button type="button" className="rdadd" aria-label="Add" onClick={onAdd}><Plus /></button>}</nav>
 }
 export const openWS = () => set({ ws: true }), openEvery = () => set({ ov: true })
 
