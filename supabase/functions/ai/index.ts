@@ -531,14 +531,14 @@ Deno.serve(async (req) => {
       for (const q of qs) for (const path of ["places", "search"] as const) {
         const r = await serper(path, q, skey); credits += r.credits;
         const p = placeOf(path === "places" ? r.list : [r.raw?.knowledgeGraph, r.raw?.places, r.raw?.answerBox, r.list]);
-        if (p) return { ...p, credits };
+        if (p) return { ...p, zip: /^\d{5}$/.test(area) ? area : p.zip, credits }; // a ZIP typed always wins (reviewer, Dec 14)
       }
       return { loc: "", zip: /^\d{5}$/.test(area) ? area : "", credits };
     };
     if (mode === "where") {
       const w = await where();
       await log({ model: "", serper: w.credits, kind: "price", via: "where", ok: !!w.loc });
-      return json({ result: { loc: w.loc, zip: w.zip } });
+      return json({ result: { loc: w.loc, zip: w.zip, serper: w.credits } }); // the app adds every lookup it took to the cost shown
     }
     if (!str(f.name, 140).trim()) return json({ error: "failed" }, 400);
     const t = tally();
