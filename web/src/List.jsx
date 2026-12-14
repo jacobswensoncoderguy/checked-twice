@@ -171,12 +171,14 @@ function PriceLine({ it, onBuy }) {
   const beat = o[0] && (it.price == null || o[0].price < it.price)
   const go = site ? (ai.live && ai.on ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => bestPrice(it.id, !!b?.offers)}>{busy ? 'Checking prices…' : 'Find best price'}</Button> : null)
     : <a href={priceLink(it)} target="_blank" rel="noopener" className="inline-flex min-h-9 items-center rounded-lg border border-line px-3 text-sm font-semibold text-pine">Find best price</a>
-  return <div className="mt-1 flex flex-col gap-1 text-sm">
+  /* Jake (Dec 14): a finished search shows green when it found a price and red when it found none. */
+  const res = Array.isArray(b?.offers) && !busy ? (side.length ? 'ok' : 'none') : ''
+  return <div data-res={res || undefined} className={cn('mt-1 flex flex-col gap-1 text-sm', res && 'rounded-lg border p-2', res === 'ok' && 'border-pine bg-pine/10', res === 'none' && 'border-bad bg-bad/10')}>
     {loc && <div onClick={e => e.target.closest('[data-act=buyat]') && onBuy('loc')} dangerouslySetInnerHTML={{ __html: loc }} />}
     {lowGone && <div className="flex flex-wrap items-center gap-2"><span>Lowest found{low.at ? ' ' + day(low.at) : ''}: <b>{money(low.price)}</b> at <OffLink o={low} /></span><OffTags o={low} />{lowGone && <span className="text-xs text-mute">not in the latest check</span>}</div>}
     {side.length > 0 ? <ul className="grid grid-cols-3 gap-1.5">{side.map((x, n) => <li key={x.i} className="flex flex-col items-start gap-1 rounded-lg border border-line px-2 py-1.5">
       <span>{n === 0 && beat && !loc && 'Best: '}<b>{money(x.price)}</b> at <OffLink o={x} /></span><OffTags o={x} /><Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>
-      : unsure ? <div className="text-mute">No sure match yet</div> : b && !b.offers ? <div>Exact item: {b.label || b.q}{b.model && <span className="text-mute"> (model {b.model})</span>}</div> : null}
+      : unsure ? <div className="font-semibold text-bad">No sure match yet</div> : b && !b.offers ? <div>Exact item: {b.label || b.q}{b.model && <span className="text-mute"> (model {b.model})</span>}</div> : null}
     {b && !b.offers && <Opener k={'bpe|' + it.id} label="Earlier store search">{() => <div className="flex flex-wrap gap-x-3 gap-y-1">{shopLinks(b).map(([t, u]) => <a key={t} href={u} target="_blank" rel="noopener" className="font-semibold text-pine underline">{t}</a>)}{b.note && <p className="w-full text-mute">{b.note}</p>}</div>}</Opener>}
     {rest.length > 0 && <Opener k={'bp|' + it.id} label={`${unsure ? 'Possible matches' : 'Other prices'} (${rest.length})`}>{() => <ul className="flex flex-col gap-1.5">{rest.map(x => <li key={x.i} className="flex flex-wrap items-center gap-2"><b>{money(x.price)}</b><OffLink o={x} />
       <OffTags o={x} /><Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>}</Opener>}

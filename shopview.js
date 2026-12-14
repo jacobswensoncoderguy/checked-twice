@@ -33,7 +33,7 @@ function line(r){const l=r.loc,w=r.web,b=[];
  if(w)b.push('<span class="ofl">Online:</span> '+r.webs.map(chip).join(' '));
  if(l&&w&&Math.abs(l.price-w.price)>=0.01)b.push(l.price<w.price?`Store is ${usd(w.price-l.price)} less than online`:`Online is ${usd(l.price-w.price)} less than the store`);
  if(!b.length)b.push(r.offers?'No store or online price found'+(r.price!=null&&r.store?`. Your saved price: ${esc(r.store)} ${usd(r.price)}`:''):"This search didn't finish. Search again to retry it.");
- return `<li>${r.star?'<span aria-label="Favorite">&#9734;</span> ':''}${esc(r.name)}<div class="m ofs">${b.join('<br>')}</div></li>`}
+ return `<li>${r.star?'<span aria-label="Favorite">&#9734;</span> ':''}<b>${esc(r.name)}</b><div class="m ofs">${b.join('<br>')}</div></li>`}
 /* Reviewer (Dec 12): "Online prices are below" only when there are some. */
 function html(S,MSG,total){const {area,list}=S;
  if(S.stop&&!list.some(r=>r.offers))return `<p class="err">${esc(MSG[S.stop]||'The search failed. Try again.')}</p>`;

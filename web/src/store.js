@@ -76,9 +76,11 @@ function diffOf(b, a) {
   const bo = b.people.map(p => p.id).join(), ao = a.people.map(p => p.id).join(); if (bo !== ao) c.push({ k: 'o', b: bo, a: ao })
   if (SJ(b.tax) !== SJ(a.tax)) c.push({ k: 't', b: b.tax, a: a.tax }); return c
 }
-export function mutate(fn, msg, undoable = true) {
+/* join: an earlier step's Undo entry (from lastUndo) that this change joins, so one Undo takes both back; used only while that step is still the newest. */
+export const lastUndo = () => UNDO[UNDO.length - 1]
+export function mutate(fn, msg, undoable = true, join) {
   if (!st.ready) { toast('Still opening your list…'); return false } if (st.mode === 'cloud' && window.CT?.list?.()?.archived) { toast('This list is archived, so nothing can be changed. Its owner can bring it back from Your lists.'); return false } const before = st.S, S = clone(before); fn(S); if (SJ(S) === SJ(before)) return false
-  if (undoable) { UNDO.push(diffOf(before, S)); if (UNDO.length > 30) UNDO.shift() }
+  if (undoable) { const d = diffOf(before, S); if (join && join === lastUndo()) { for (const x of d) { const o = x.k === 'i' && join.find(y => y.k === 'i' && y.id === x.id); if (o) o.a = x.a; else join.push(x) } } else { UNDO.push(d); if (UNDO.length > 30) UNDO.shift() } }
   set({ S }); persist(); if (msg) toast(msg, undoable); return true
 }
 export function undoLast() {

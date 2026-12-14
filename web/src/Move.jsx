@@ -58,7 +58,7 @@ export function Later({ S, pm }) {
     <h2 className="mb-2 text-[22px] font-extrabold text-head">Saved for later</h2>
     <p className="mb-2 text-sm text-mute">These are off the list and the totals until their month.</p>
     <ul>{xs.map(it => { const f = vf(it, pm).map(p => pm[p].name).join(', ')
-      return <li key={it.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2"><span>{it.name}{f && <span className="text-mute"> ({f})</span>} <span className="text-mute">· back in {monthName(it.lt)}</span></span>
+      return <li key={it.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2"><span><b>{it.name}</b>{f && <span className="text-mute"> ({f})</span>} <span className="text-mute">· back in {monthName(it.lt)}</span></span>
         <Button size="sm" variant="ghost" onClick={() => mutate(s => { const x = s.items[it.id]; if (x) { x.lt = ''; x.lb = '' } }, 'Back on the list: ' + it.name)}>Bring back now</Button></li> })}</ul>
   </section>
 }

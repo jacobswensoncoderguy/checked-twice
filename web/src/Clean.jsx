@@ -57,14 +57,11 @@ const unbuyIt = (it, k, nm) => ask({ title: "Move back to Haven't Bought Yet?", 
 const tagIt = (it, m) => mutate(s => { const x = s.items[it.id]; if (!x) return; if (m === 'star') x.star = !x.star; else x.tags = x.tags.includes(m) ? x.tags.filter(t => t !== m) : TAGS.map(t => t[0]).filter(t => t === m || x.tags.includes(t)) })
 
 const Marks = ({ x }) => x.tg.length ? <span className="cmk">{MKS.filter(m => x.tg.includes(m[0])).map(([k, l]) => k === 'star' ? <i key={k} className="m-star"><Star /><span className="csr">{l}</span></i> : <i key={k} className={'m-' + k}>{l}</i>)}</span> : null
-function Tile({ x, rows, fil }) {
+function Tile({ x, fil }) {
   const P = useView(), src = usePhoto(on(P, 'photo') ? phOf(x.it) : null), nc = x.got && !counts(x.it, x.key), st = x.got ? (nc ? 'Bought, not counted' : 'Bought') : x.wish ? 'Your wish' : x.wont ? "Won't buy" : '', nm = !src, c = useC()
   const open = () => set({ cur: x.k }), who = fil ? null : <span className="cwho">{x.sec}</span>
-  if (rows) return <div id={'ck-' + x.k} className={cn('ctile crw', x.pp, x.got && 'got', x.wont && 'vwont', c.glow === x.k && 'glow')}><button type="button" className="cname" onClick={open}>
-    <span className="cth" aria-hidden="true">{src ? <img alt="" src={src} /> : x.got ? null : <Draw it={x.it} />}{x.got && <Wrap see={!!src} />}</span>
-    <span className="crt">{who}<span className="cn">{x.name}</span><Marks x={x} />{x.sm && <span className="csm">{x.sm}</span>}</span>{x.price && <span className="cp">{x.price}</span>}{st && <span className="csr">, {st}</span>}{nc && <span className="cbad">Not counted</span>}</button></div>
   return <div id={'ck-' + x.k} className={cn('ctile', x.pp, nm && 'nm', x.got && 'got', x.wont && 'vwont', c.glow === x.k && 'glow')}>
-    <div className="cph"><span className="cpo" aria-hidden="true" onClick={open}>{src ? <img alt="" src={src} /> : <><span className="cni"><Draw it={x.it} /></span><span className={cn('cnm', x.name.length > 14 && 'cl')}><b>{x.name}</b></span></>}</span>{x.got && <Wrap see={!!src} />}{!x.got && st && !nm && <span className="cbad">{st}</span>}</div>
+    <div className="cph"><span className="cpo" aria-hidden="true" onClick={open}>{src ? <img alt="" src={src} /> : <Draw it={x.it} />}</span>{x.got && <Wrap see={!!src} />}{!x.got && st && !nm && <span className="cbad">{st}</span>}</div>
     <button type="button" className="cname" onClick={open}>{who}<span className="cn">{x.name}</span><Marks x={x} />{x.sm && <span className="csm">{x.sm}</span>}{x.price && <span className="cp">{x.price}</span>}
       {!x.got && st && nm ? <><span className="csr">, </span><span className="cbad">{st}</span></> : st ? <span className="csr">, {st}</span> : null}{nc && <span className="cbad">Not counted</span>}</button></div>
 }
@@ -226,7 +223,7 @@ export function Every() {
     <div role="dialog" aria-modal="true" aria-labelledby="covH"><div className="covh"><h2 id="covH">Every present</h2><button ref={ref} type="button" className="covx" aria-label="Close" onClick={() => set({ ov: false })}><X /></button></div>
       {g.size ? [...g.entries()].map(([id, s]) => { const b = s.r.filter(x => x.got).length, n = s.r.filter(x => !x.wish).length
         return <div key={id}><h3>{s.n}<span>{n ? b + ' of ' + n + ' bought' : ''}</span></h3><ul>{s.r.map(x => <li key={x.k}><button type="button" className={x.got ? 'got' : ''} onClick={() => { set({ ov: false }); cleanJump(x.k, true) }}>
-          <span className="ck">{x.got && <Check />}</span><span>{x.name}{x.got && <span className="csr">, bought</span>}</span><ChevronRight className="chv" /></button></li>)}</ul></div> }) : <p>No presents yet.</p>}</div></div>
+          <span className="ck">{x.got && <Check />}</span><span><b>{x.name}</b>{x.got && <span className="csr">, bought</span>}</span><ChevronRight className="chv" /></button></li>)}</ul></div> }) : <p>No presents yet.</p>}</div></div>
 }
 
 /* After a purchase: add a photo of what was bought? The purchase is already saved; No photo needed closes it. */
@@ -245,7 +242,7 @@ export function BuyFlow({ S }) {
   const pick = ev => { const fl = ev.target.files?.[0]; ev.target.value = ''; if (fl) save(fl) }
   return <div className="cpq" onClick={ev => ev.target === ev.currentTarget && !busy && endBuy(false)} onKeyDown={ev => ev.key === 'Escape' && !busy && endBuy(false)}>
     <div role="dialog" aria-modal="true" aria-labelledby="cbyH"><div className="cbyt"><span>Step {b.step} of 2</span><button type="button" className="cbyx" aria-label="Close, leave it unbought" disabled={busy} onClick={() => endBuy(false)}><X /></button></div>
-      {b.step === 1 ? <form onSubmit={step1} noValidate><h2 id="cbyH">Confirm the price</h2><p>{it.name}. Include shipping and any fees.</p>
+      {b.step === 1 ? <form onSubmit={step1} noValidate><h2 id="cbyH">Confirm the price</h2><p><b>{it.name}</b>. Include shipping and any fees.</p>
         <div className="cbyf"><label>Price paid ($)<input ref={ref} name="price" inputMode="decimal" defaultValue={price0 ?? ''} placeholder="0.00" autoComplete="off" /></label><label>Store<input name="store" maxLength={80} defaultValue={store0 || ''} autoComplete="off" onPaste={pasteBuy} /></label></div>
         <Stuck msg={e} className="cbye" />
         <div className="cpa"><button type="submit" className="cbyp">Confirm</button><button type="button" onClick={() => set({ buy: { ...b, step: 2 } })}>Skip{price0 != null ? ', keep ' + money(price0) : ''}</button></div></form>

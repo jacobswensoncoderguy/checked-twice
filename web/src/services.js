@@ -1,6 +1,6 @@
 /* Photos, receipts and Claude, ported from the single-file apps. Same storage paths and keys, so nothing saved before goes missing. */
 import { useState, useEffect, useSyncExternalStore } from 'react'
-import { io, shared, mutate, toast, oopsToast, getS, clOf, addUndo } from './store'
+import { io, shared, mutate, toast, oopsToast, getS, clOf, addUndo, lastUndo } from './store'
 import { str, https, fixBp, live, num } from './model'
 
 /* ---------- pictures: shrunk on this device before they're saved ---------- */
@@ -55,8 +55,22 @@ export async function addPhoto(id, file, inStep) { // inStep: part of a bigger s
   try {
     const d = await shrink(file), P = cloud(pid), d0 = await getPh(pid).catch(() => '')
     if (P) await P.collection('ph').doc(pid).set({ img: d, at: Date.now() }); else local.set(PK(pid), d)
-    const v = Date.now(); PHC.set(pid + ':' + v, d); if (mutate(s => { if (s.items[id]) s.items[id][pid === id ? 'ph' : 'gph'] = v }, 'Photo saved', !inStep) && !inStep) addUndo(() => putPh(pid, d0))
+    const v = Date.now(); PHC.set(pid + ':' + v, d); if (mutate(s => { if (s.items[id]) s.items[id][pid === id ? 'ph' : 'gph'] = v }, 'Photo saved', !inStep) && !inStep) { addUndo(() => putPh(pid, d0)); fromPhoto(id, file, lastUndo()) }
   } catch (x) { x && x.code === 'refused' ? toast('Only the person who marked this present bought can add its photo. Ask them to add it.') : oopsToast(x, 'save that photo') }
+}
+/* Jake (Dec 14): a photo that shows the product's details (a store page, a tag, an order) fills in the present's price, color, size, model and store.
+   Claude's own picture read does the reading; only what the picture shows changes, and Undo puts it back. A picture with no details changes nothing. */
+const FROM = [['price', 'price'], ['color', 'color'], ['size', 'size'], ['brand', 'model'], ['store', 'store'], ['url', 'link']]
+const words = t => new Set(String(t || '').toLowerCase().match(/[a-z0-9]{3,}/g) || [])
+async function fromPhoto(id, file, step) {
+  if (!AI || OFF || !PHOTO && !AI.read) return; const it = getS().items[id]; if (!it) return
+  let r; try { r = await readAI({ images: [file], hint: 'This picture belongs to the present "' + it.name + '". Give one row for that product with what the picture shows: price, color, size, brand with model or style number or SKU, store and link.' }) } catch (e) { return }
+  const rows = (r?.items || []).filter(x => x && typeof x === 'object'), w = words(it.name)
+  const x = rows.length === 1 ? rows[0] : rows.map(y => [[...words(y.name)].filter(k => w.has(k)).length, y]).sort((m, n) => n[0] - m[0]).find(([k]) => k > 0)?.[1]
+  if (!x) return; const now = getS().items[id]; if (!now) return
+  const val = { price: typeof x.price === 'number' && x.price > 0 ? x.price : null, color: str(x.color, 40), size: str(x.size, 40), brand: str(x.brand, 60), store: str(x.store, 80), url: https(x.url) ? str(x.url, 500) : '' }
+  const ch = FROM.filter(([k]) => val[k] != null && val[k] !== '' && val[k] !== now[k])
+  if (ch.length) mutate(s => { const t = s.items[id]; if (t) for (const [k] of ch) t[k] = val[k] }, 'Photo saved. Updated from it: ' + ch.map(([k, l]) => k === 'price' ? 'price $' + val.price.toFixed(2) : l).join(', '), true, step)
 }
 export async function dropPhoto(id) {
   const pid = phSpot(id); if (!pid || !getS().items[id]) return; const d0 = await getPh(pid).catch(() => '')

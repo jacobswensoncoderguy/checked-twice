@@ -64,7 +64,7 @@ function ShopGo({ pill }) {
       {R.length > 1 && <details className="mt-2 text-sm"><summary className="flex min-h-9 cursor-pointer items-center font-semibold text-pine">Pick presents ({k === R.length ? 'all ' + k : k + ' of ' + R.length})</summary>
         <p className="my-1 text-xs"><button type="button" className="font-semibold text-pine underline" onClick={() => set(R.map(r => r.id), true)}>Select all</button> · <button type="button" className="font-semibold text-pine underline" onClick={() => set(R.map(r => r.id), false)}>Select none</button></p>
         <div className="flex max-h-[40vh] flex-col overflow-y-auto rounded-lg border border-line px-2 py-1">{R.map(r => <label key={r.id} className="flex min-h-10 items-center gap-2">
-          <input type="checkbox" className="size-5 shrink-0 accent-pine" checked={!SKIP.has(r.id)} onChange={e => set([r.id], e.target.checked)} /><span>{r.name} <small className="text-mute">for {r.who.join(', ')}</small></span></label>)}</div></details>}
+          <input type="checkbox" className="size-5 shrink-0 accent-pine" checked={!SKIP.has(r.id)} onChange={e => set([r.id], e.target.checked)} /><span><b>{r.name}</b> <small className="text-mute">for {r.who.join(', ')}</small></span></label>)}</div></details>}
       {R.length > 0 && !k && <p className="mt-1 text-sm text-bad">Tick at least one present, or tap Select all.</p>}
       <p className="mt-2 text-xs text-mute">Opens the results in a new page: stores near you that have the presents still to buy, and the lowest price online.</p>
     </Dialog></>
@@ -198,7 +198,7 @@ function Removed({ gone, pm }) {
     <h2 className="mb-2 text-[22px] font-extrabold text-head">Removed</h2>
     <p className="mb-2 text-sm text-mute">Removed presents leave the totals. Put one back on its list, or delete it forever.</p>
     {mine.length > 1 && <Button variant="ghost" size="sm" className="mb-2" onClick={() => setPurge(mine.map(i => i.id))}>{shared() ? 'Delete all I removed' : 'Delete all forever'} ({mine.length})</Button>}
-    <ul>{gone.map(it => <li key={it.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2"><span>{it.name} <span className="text-mute">({whoLabel(vf(it, pm), it.mode, pm)})</span></span>
+    <ul>{gone.map(it => <li key={it.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2"><span><b>{it.name}</b> <span className="text-mute">({whoLabel(vf(it, pm), it.mode, pm)})</span></span>
       <span className="flex gap-2"><Button size="sm" variant="ghost" onClick={() => mutate(s => { const x = s.items[it.id]; if (x) { x.gone = 0; x.gb = '' } }, 'Restored')}>Put back</Button><Button size="sm" variant="ghost" className="text-bad" onClick={() => setPurge([it.id])}>Delete forever</Button></span></li>)}</ul>
     <Dialog open={!!purge} onOpenChange={o => !o && setPurge(null)} title={purge?.length === 1 ? 'Delete forever?' : 'Delete all forever?'} desc={purge ? `This removes ${purge.length === 1 ? gone.find(g => g.id === purge[0])?.name : `${purge.length} presents`}${shared() ? ' for everyone on this list' : ''}. It can't be undone.` : ''}>
       <div className="flex gap-2"><Button variant="danger" onClick={go}>Delete forever</Button><Button variant="ghost" onClick={() => setPurge(null)}>Keep</Button></div></Dialog>
