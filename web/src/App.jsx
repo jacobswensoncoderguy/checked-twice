@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X, ShoppingBag, More } from './icons'
 import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly, getS, toast as hint, fam } from './store'
@@ -99,6 +99,12 @@ export default function App() {
   /* Figma 03: the For row always ends with All (Shared) when there are two or more people to share a present */
   const adders = ro ? [] : [...secs, ...(secs.includes('_shared') || S.people.filter(p => p.id !== myP).length < 2 ? [] : ['_shared'])].map((s, i) => ({ id: s, i })).filter(x => x.id !== '_none').map(({ id, i }) => ({ id, n: id === myP ? 'Me' : id === '_shared' ? 'Everyone' : pm[id]?.name || 'Someone', pp: 'pp' + i % 6, mine: id === myP }))
   const onYou = () => { if (myP) return openSheet(myP); setVw(true); setTimeout(() => { const b = document.getElementById('addme'); b?.scrollIntoView({ block: 'center' }); b?.querySelector('button')?.click() }, 60) }
+  /* An archived list can be looked through: person rows, back and open/close still work; every other control in the page stays off */
+  const mainRef = useRef(null)
+  useEffect(() => { const m = mainRef.current; if (!m || !ro) return
+    const off = () => { for (const e of m.querySelectorAll('button,input,select,textarea')) if (!e.disabled && !e.matches('.rdrow,.rdrb.l,.rdsh,.rdgrp button,[data-nav]')) { e.disabled = true; e.dataset.ro = '' } }
+    off(); const o = new MutationObserver(off); o.observe(m, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] })
+    return () => { o.disconnect(); for (const e of m.querySelectorAll('[data-ro]')) { e.disabled = false; delete e.dataset.ro } } }, [ro, ready, !!wz])
   const cs = useClean(), pg = clean && ready && !wz && !!pageOf(cs, xs, pm)
   let lastG = -1
   return <>
@@ -140,7 +146,7 @@ export default function App() {
     {(anyT || filt) && <nav className="sticky top-0 z-10 border-b border-line bg-bg/95 py-2 backdrop-blur" aria-label="Filter presents"><div className={cn(W, 'flex gap-2 overflow-x-auto no-bar')}>
       {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filt === k} onClick={() => { setFilt(k); if (k) setOpenSecs(Object.fromEntries(S.people.map(p => [p.id, 1]))) }} className={cn('min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold', filt === k ? 'border-pine bg-pine text-white' : 'border-line bg-card')}>{l}</button>)}</div></nav>}
     </>}
-    <main id="main" data-page={pg || undefined} data-busy={!ready || !!wz || undefined} className="pt-4"><fieldset disabled={ro} className="contents">
+    <main id="main" ref={mainRef} data-page={pg || undefined} data-busy={!ready || !!wz || undefined} className="pt-4">
       {!pg && <>
       {!ro && <><BdayAsk S={S} myP={myP} CT={CT} /><BdayNote S={S} openSec={openSec} /><BackNote S={S} /></>}
       {!ro && !clean && <StartTiles onReview={() => jump('review', null, openSec)} />}
@@ -161,7 +167,7 @@ export default function App() {
       {fam && FX.notes && <details className={cn(W, 'mb-3 rounded-xl border border-line bg-card px-3 py-2')}><summary className="cursor-pointer font-bold">{FX.notes.t}</summary><ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-sm">{FX.notes.l.map(([b, x]) => <li key={b}><b>{b}.</b> {x}</li>)}</ol></details>}
       <Later S={S} pm={pm} />{gone.length > 0 && <Removed gone={gone} pm={pm} />}
       </>}
-    </fieldset></main>
+    </main>
     {!clean && <footer className={cn(W, 'pb-28 pt-4 text-sm text-mute')}>Find best price searches the web for the exact item and shows the lowest prices it finds, with a link to each store and whether the seller is the brand, a known store or a marketplace seller. Prices change, so check the store before you buy. Nothing is bought.</footer>}
     {clean && <><Deck /><Every /><AddSheet adders={adders} S={S} myP={myP} onPerson={ro ? null : () => setPerson('')} onYou={!ro && CT?.addMe ? onYou : null} /><SearchScreen xs={xs} pm={pm} myP={myP} /><BottomBar onFind={openSearch} onAdd={() => adders.length ? openSheet() : openAdd('')} shop={CT ? <SiteShop /> : <ShopGo pill />} /></>}</>}
     <PersonDlg pid={person} S={S} close={() => setPerson(null)} />

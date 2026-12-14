@@ -26,7 +26,7 @@ export function Fold({ id, label, n, children, className, hl }) {
   const op = openM.use(), act = actM.use(), c = !op.includes(id)
   const tog = () => { const o = openM.get(), was = o.includes(id); openM.set(was ? o.filter(x => x !== id) : [...o, id]); if (hl) actM.set(was ? (actM.get() === id ? '' : actM.get()) : id) }
   return <div className={cn(className, hl && 'rounded-lg px-1 transition-colors', hl && !c && act === id && 'vact bg-act ring-1 ring-gold/50')}>
-    <button type="button" onClick={tog} aria-expanded={!c} className="flex min-h-9 w-full items-center gap-1.5 text-left text-[15px] font-extrabold text-ink">
+    <button type="button" onClick={tog} data-nav aria-expanded={!c} className="flex min-h-9 w-full items-center gap-1.5 text-left text-[15px] font-extrabold text-ink">
       <ChevronDown size={18} strokeWidth={2.5} className={cn('transition-transform', c && '-rotate-90')} /><span>{label}</span><span className="text-sm font-semibold text-mute">{n}</span></button>
     <AnimatePresence initial={false}>{!c && <motion.div {...H} className="overflow-hidden">{children}</motion.div>}</AnimatePresence>
   </div>
@@ -330,7 +330,7 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
   const draw = (r, D) => <D key={r.it.id + r.key} it={r.it} k={r.key} S={S} pm={pm} sec={sec} />
   return <section id={'sec-' + sec} className={cn('mx-auto mb-3 w-[min(760px,calc(100%-24px))] rounded-2xl border-2 bg-bg p-3 shadow-sm', mine ? 'mine border-gold' : 'border-line')}>
     <div className="flex items-center gap-1">
-      <button type="button" onClick={() => setOpen(sec)} aria-expanded={isOpen} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
+      <button type="button" onClick={() => setOpen(sec)} data-nav aria-expanded={isOpen} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
         <ChevronDown size={22} className={cn('shrink-0 text-head transition-transform', !isOpen && '-rotate-90')} />
         <h2 className="truncate text-[22px] font-extrabold text-head">{name}</h2>
         {chip && <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-mute">{chip}</span>}
