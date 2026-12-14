@@ -41,7 +41,7 @@ function html(S,MSG,total){const {area,list}=S;
  const by={};for(const r of list)for(const w of(r.who&&r.who.length?r.who:['Not assigned yet']))(by[w]=by[w]||[]).push(r);
  const per=Object.keys(by).map(n=>`<h3>${esc(n)}</h3><ul>${by[n].sort((a,b)=>(a.loc?0:1)-(b.loc?0:1)||a.r-b.r||(a.loc?a.loc.price:1e9)-(b.loc?b.loc.price:1e9)).map(line).join('')}</ul>`).join('');
  const st=S.top.map(c=>{const m=S.near.find(x=>x.store===c&&x.name);return `<li><b>${esc(c)}</b>: ${S.cnt[c]} present${S.cnt[c]===1?'':'s'}${m?`<br><span class="m">${esc(m.name)}, ${esc(m.address)}</span>`:''}</li>`}).join('');
- const placed=!!S.where.loc;
+ const placed=!!(S.where.loc||S.where.zip);
  const head=st?`<h2>Stores to hit</h2><ul>${st}</ul>`
   :!placed?`<p>I couldn't find ${esc(area)} on the map, so stores near you weren't checked. Type a ZIP code below to see what's in stock nearby.${anyWeb?' Online prices are below.':''}</p>`
   :anyWeb?`<p>No store near ${esc(area)} shows these presents in stock. Online prices are below.</p>`

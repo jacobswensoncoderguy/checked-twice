@@ -253,7 +253,10 @@ export function fieldsOf(parts: Part[] | undefined): { loc: string; zip: string 
 /* near: the last place this device found (reviewer, Dec 14: "Eagle River Shops" came back in Wisconsin). Google prefers results
    within 50 km of it (its locationBias circle, which allows at most 50,000 m) but still finds places farther away. */
 type Near = { lat: number; lng: number };
-export const nearOf = (v: unknown): Near | null => { const n = v as Near; return n && Math.abs(n.lat) <= 90 && Math.abs(n.lng) <= 180 ? { lat: +n.lat, lng: +n.lng } : null; };
+// Only real numbers count: a missing or empty point (null, "", {}) is no point, not 0,0 (reviewer, Dec 14).
+const deg = (x: unknown, max: number) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= max;
+export const nearOf = (v: unknown): Near | null => { const n = v as Near; return n && deg(n.lat, 90) && deg(n.lng, 180) ? { lat: n.lat, lng: n.lng } : null; };
+// null: Google answered with no US place (a billed lookup). undefined: Google errored or timed out (not billed, so not charged).
 export async function geocode(area: string, key: string, near: Near | null = null) {
   try {
     const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
@@ -262,13 +265,14 @@ export async function geocode(area: string, key: string, near: Near | null = nul
       body: JSON.stringify({ textQuery: area, regionCode: "US", pageSize: 3,
         ...(near ? { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 50000 } } } : {}) }),
     });
-    if (!r.ok) { console.error("places status", r.status); return null; } // never the key
+    if (!r.ok) { console.error("places status", r.status); return undefined; } // never the key
     for (const p of (await r.json())?.places || []) {
       const f = fieldsOf(p.addressComponents);
       if (f) return { ...f, near: nearOf({ lat: p.location?.latitude, lng: p.location?.longitude }) };
     }
+    return null;
   } catch (e) { console.error("places error", String((e as Error)?.name || "")); }
-  return null;
+  return undefined;
 }
 const SHOP_SCHEMA = {
   type: "object", additionalProperties: false, required: ["label", "offers"],
@@ -558,9 +562,9 @@ Deno.serve(async (req) => {
     // Maps, then Google's own answer box and results (an Address line), then both again without a leading "The". Stops at the first town found.
     const where = async () => {
       const typed = /^\d{5}$/.test(area) ? area : ""; // a ZIP typed always wins (reviewer, Dec 14)
-      const gkey = Deno.env.get("GOOGLE_PLACES_KEY") || "", g = gkey ? await geocode(area, gkey, nearOf(body?.near)) : null;
+      const gkey = Deno.env.get("GOOGLE_PLACES_KEY") || "", g = gkey ? await geocode(area, gkey, nearOf(body?.near)) : undefined;
       if (!g) console.log("where miss", area.length, gkey ? "" : "no key");
-      return { loc: g?.loc || "", zip: typed || g?.zip || "", near: g?.near || null, credits: 0, cost: gkey ? GPLACE : 0 };
+      return { loc: g?.loc || "", zip: typed || g?.zip || "", near: g?.near || null, credits: 0, cost: g === undefined ? 0 : GPLACE };
     };
     if (mode === "where") {
       const w = await where();
@@ -596,7 +600,8 @@ Deno.serve(async (req) => {
       let loc = str(body.loc, 80).trim(), zip = str(body.zip, 10).trim();
       if (!loc && body.loc === undefined) { const w = await where(); loc = w.loc; zip = zip || w.zip; credits += w.credits; t.cost += w.cost; } // a copy that already looked the area up sends loc, even ""
       const town = loc.split(",")[0].trim().toLowerCase();
-      let [shop, w1, w2] = await Promise.all([run("shopping", q, loc), run("search", sites([...SHOP_SITES.slice(0, 6), ...own])), run("search", sites(SHOP_SITES.slice(6)))]);
+      // A typed ZIP that Google couldn't place still searches near that ZIP (reviewer, Dec 14).
+      let [shop, w1, w2] = await Promise.all([run("shopping", loc || !zip ? q : q + " near " + zip, loc), run("search", sites([...SHOP_SITES.slice(0, 6), ...own])), run("search", sites(SHOP_SITES.slice(6)))]);
       if (!shop.ok || !shop.list.length) shop = await run("shopping", q + " near " + (zip || area));
       const cands = candidates(shop.list, [...w1.list, ...w2.list], [...SHOP_SITES, ...own], 24);
       console.log("shop", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.ok ? w1.list.length : "failed " + w1.status, w2.ok ? w2.list.length : "failed " + w2.status, "kept", cands.length, "loc", !!loc);
