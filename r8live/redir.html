@@ -6,6 +6,8 @@ const F='https://raw.githack.com/jacobswensoncoderguy/checked-twice/previews/r8l
 const C=[
  ['redirect to the L.L.Bean product page',{mode:'link',url:'https://httpbin.org/redirect-to?url=https%3A%2F%2Fwww.llbean.com%2Fllb%2Fshop%2F129628'}],
  ['same, through a second redirect service (httpbingo.org)',{mode:'link',url:'https://httpbingo.org/redirect-to?url=https%3A%2F%2Fwww.llbean.com%2Fllb%2Fshop%2F129628'}],
+ ['L.L.Bean product page directly, same minute',{mode:'link',url:'https://www.llbean.com/llb/shop/129628'}],
+ ['redirect to the small-photo product fixture',{mode:'link',url:'https://httpbin.org/redirect-to?url='+encodeURIComponent(F+'small.html')+''}],
  ['same through httpbin.org again',{mode:'link',url:'https://httpbin.org/redirect-to?url=https%3A%2F%2Fwww.llbean.com%2Fllb%2Fshop%2F129628'}],
  ['YETI link name (rambler-20oz)',{mode:'link',url:'https://www.yeti.com/drinkware/tumblers/rambler-20oz.html'}],
 ];
