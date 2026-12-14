@@ -1,13 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>/* Preview only: stand-in for the store-page reader. */(()=>{const f0=window.fetch&&window.fetch.bind(window),J=x=>new Response(JSON.stringify(x),{status:200,headers:{'Content-Type':'application/json'}});window.fetch=async(u,o)=>{if(!/\/functions\/v1\/ai$/.test(String(u)))return f0(u,o);let b={};try{b=JSON.parse(o&&o.body||'{}')}catch(e){}if(b.mode==='link'){const url=String(b.url||'');if(/bad/.test(url))return new Response(JSON.stringify({error:'bad_link'}),{status:400,headers:{'Content-Type':'application/json'}});const k='pvlk:'+url,n=+(localStorage.getItem(k)||0);localStorage.setItem(k,n+1);const c=document.createElement('canvas');c.width=c.height=60;const x=c.getContext('2d');x.fillStyle='#1e4a38';x.fillRect(0,0,60,60);x.fillStyle='#e3a82b';x.fillRect(15,15,30,30);await new Promise(r=>setTimeout(r,600));const nm=decodeURIComponent((url.split('/').pop()||'Store item').split('?')[0]).replace(/[-_]+/g,' ').replace(/^./,s=>s.toUpperCase());return J({result:{url,name:nm,brand:'Sample Brand',color:'',price:/noprice/.test(url)?null:(n?34.99:39.99),store:'Sample Store',read:!/unread/.test(url),photo:/nophoto/.test(url)?null:{media_type:'image/png',data:c.toDataURL('image/png').split(',')[1]},checked_at:Date.now()}})}return new Response('{"error":"failed"}',{status:400})}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Read a store page · Checked Twice</title>
 <meta name="description" content="Checked Twice reads a store page for a present's name, price, store and picture.">
 <meta name="theme-color" content="#a61e22">
-
+<link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -78,10 +77,10 @@ async function run(){
   +(x.read===false?'<p class="m">The page didn\'t show its details, so only the name from the link came through. Check it in the app.</p>':'')
   +'<p class="m" style="clear:both">Checked '+new Date().toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'. <a href="'+esc(u)+'" target="_blank" rel="noopener">Open the store page</a></p>'
   +'<button id="copy">Copy for your list</button><p class="m" id="cm">Then go back to Checked Twice and paste it in '+WHERE+'.'+(W?'':' The picture stays here; add it as a photo there if you want it.')+'</p>';
- // The copied line stays under 600 characters (reviewer, Dec 13): first the link loses its ?tracking part, then long words are cut, then the link's path.
+ // The copied line stays under 600 characters (reviewer, Dec 13): the link loses its ?tracking part, then the words are cut. The link's path is never cut,
+ // because the app matches a pasted line to its present by the exact store page (reviewer, Dec 14).
  const line=o=>{const x={...o},t=()=>MARK+JSON.stringify(x);try{if(t().length>599){const u=new URL(x.url);x.url=u.origin+u.pathname}}catch(e){}
-  for(const[k,n]of[['name',90],['brand',40],['color',30],['store',40]])if(t().length>599&&x[k])x[k]=String(x[k]).slice(0,n);
-  if(t().length>599)x.url=x.url.slice(0,Math.max(30,x.url.length-(t().length-599)));return t()};
+  for(const c of[[90,40,30,40],[40,0,0,20]])['name','brand','color','store'].forEach((k,i)=>{if(t().length>599&&x[k])x[k]=String(x[k]).slice(0,c[i])});return t()};
  document.getElementById('copy').onclick=async()=>{const t=line(o),cm=document.getElementById('cm');try{await navigator.clipboard.writeText(t);cm.textContent='Copied. Go back to Checked Twice and paste it in '+WHERE+'.'}catch(e){cm.textContent='Copying didn\'t work here. Long-press this line and copy it: ';cm.insertAdjacentHTML('beforeend','<br><textarea readonly rows="3" style="width:100%">'+esc(t)+'</textarea>')}};
 }
 run();
