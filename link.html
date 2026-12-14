@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>/* Preview only: stand-in for the store-page reader. */(()=>{const f0=window.fetch&&window.fetch.bind(window),J=x=>new Response(JSON.stringify(x),{status:200,headers:{'Content-Type':'application/json'}});window.fetch=async(u,o)=>{if(!/\/functions\/v1\/ai$/.test(String(u)))return f0(u,o);let b={};try{b=JSON.parse(o&&o.body||'{}')}catch(e){}if(b.mode==='link'){const url=String(b.url||'');if(/bad/.test(url))return new Response(JSON.stringify({error:'bad_link'}),{status:400,headers:{'Content-Type':'application/json'}});const k='pvlk:'+url,n=+(localStorage.getItem(k)||0);localStorage.setItem(k,n+1);const c=document.createElement('canvas');c.width=c.height=60;const x=c.getContext('2d');x.fillStyle='#1e4a38';x.fillRect(0,0,60,60);x.fillStyle='#e3a82b';x.fillRect(15,15,30,30);await new Promise(r=>setTimeout(r,600));const nm=decodeURIComponent((url.split('/').pop()||'Store item').split('?')[0]).replace(/[-_]+/g,' ').replace(/^./,s=>s.toUpperCase());return J({result:{url,name:nm,brand:'Sample Brand',color:'',price:/noprice/.test(url)?null:(n?34.99:39.99),store:'Sample Store',read:!/unread/.test(url),photo:/nophoto/.test(url)?null:{media_type:'image/png',data:c.toDataURL('image/png').split(',')[1]},checked_at:Date.now()}})}return new Response('{"error":"failed"}',{status:400})}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Read a store page · Checked Twice</title>
 <meta name="description" content="Checked Twice reads a store page for a present's name, price, store and picture.">
 <meta name="theme-color" content="#a61e22">
-<link rel="icon" href="icons/icon-192.png">
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
