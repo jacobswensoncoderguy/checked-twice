@@ -240,6 +240,9 @@ function candidates(shop: Record<string, unknown>[], web: Record<string, unknown
 const SHOP_SITES = ["amazon.com", "walmart.com", "target.com", "kohls.com", "bestbuy.com", "dickssportinggoods.com", "academy.com", "scheels.com", "macys.com", "nordstrom.com", "ulta.com", "sephora.com"];
 /* Where the shopper is (Jake, Dec 14: "Yes, use Google"; it has to work for any store or place). Google Places Text Search gives
    city, state and ZIP as address fields, so nothing is read from page text. Serper's location wants "Meridian, Idaho, United States". */
+/* A field mask with places.addressComponents bills as SKU "Places API Text Search Pro" (4FDA-34B1-A910): $32.00 per 1,000 after
+   5,000 free a month (developers.google.com/maps/billing-and-pricing/pricing and sku-details/places, read Dec 14, 2026). */
+const GPLACE = 0.032;
 type Part = { longText?: string; shortText?: string; types?: string[] };
 export function fieldsOf(parts: Part[] | undefined): { loc: string; zip: string } | null {
   const get = (...t: string[]) => { for (const x of t) { const c = (parts || []).find((p) => p.types?.includes(x)); if (c) return c; } };
@@ -547,14 +550,14 @@ Deno.serve(async (req) => {
     // Maps, then Google's own answer box and results (an Address line), then both again without a leading "The". Stops at the first town found.
     const where = async () => {
       const typed = /^\d{5}$/.test(area) ? area : ""; // a ZIP typed always wins (reviewer, Dec 14)
-      const g = await geocode(area, Deno.env.get("GOOGLE_PLACES_KEY") || "");
-      if (!g) console.log("where miss", area.length);
-      return { loc: g?.loc || "", zip: typed || g?.zip || "", credits: 0 };
+      const gkey = Deno.env.get("GOOGLE_PLACES_KEY") || "", g = gkey ? await geocode(area, gkey) : null;
+      if (!g) console.log("where miss", area.length, gkey ? "" : "no key");
+      return { loc: g?.loc || "", zip: typed || g?.zip || "", credits: 0, cost: gkey ? GPLACE : 0 };
     };
     if (mode === "where") {
       const w = await where();
-      await log({ model: "", serper: w.credits, kind: "price", via: "where", ok: !!w.loc });
-      return json({ result: { loc: w.loc, zip: w.zip, serper: w.credits } }); // the app adds every lookup it took to the cost shown
+      await log({ model: "", serper: w.credits, cost: w.cost, kind: "price", via: "where", ok: !!w.loc });
+      return json({ result: { loc: w.loc, zip: w.zip, serper: w.credits, cost: w.cost } }); // the app adds every lookup it took to the cost shown
     }
     if (!str(f.name, 140).trim()) return json({ error: "failed" }, 400);
     const t = tally();
@@ -583,7 +586,7 @@ Deno.serve(async (req) => {
       //    plus the big stores' own pages and the brand's own site, in two searches so each store gets room.
       // A copy of the app opened before Dec 11 sends no location, so the server finds it from the area typed.
       let loc = str(body.loc, 80).trim(), zip = str(body.zip, 10).trim();
-      if (!loc && body.loc === undefined) { const w = await where(); loc = w.loc; zip = zip || w.zip; credits += w.credits; } // a copy that already looked the area up sends loc, even ""
+      if (!loc && body.loc === undefined) { const w = await where(); loc = w.loc; zip = zip || w.zip; credits += w.credits; t.cost += w.cost; } // a copy that already looked the area up sends loc, even ""
       const town = loc.split(",")[0].trim().toLowerCase();
       let [shop, w1, w2] = await Promise.all([run("shopping", q, loc), run("search", sites([...SHOP_SITES.slice(0, 6), ...own])), run("search", sites(SHOP_SITES.slice(6)))]);
       if (!shop.ok || !shop.list.length) shop = await run("shopping", q + " near " + (zip || area));
