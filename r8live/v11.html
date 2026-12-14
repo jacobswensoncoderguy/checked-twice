@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Link check v11</title></head><body>
+<h1>Link check against ai-next v11</h1><pre id="out">running…</pre>
+<script>
+const FN='https://jqnjkipqkijndesrhnxe.supabase.co/functions/v1/ai-next',KEY='sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H';
+const F='https://raw.githack.com/jacobswensoncoderguy/checked-twice/previews/r8live/';
+const C=[
+ ['L.L.Bean product page: expect Men's Bean Boots, 150, read true',{mode:'link',url:'https://www.llbean.com/llb/shop/129628'}],
+ ['L.L.Bean missing page: expect no Page Not Available name, read false',{mode:'link',url:'https://www.llbean.com/llb/shop/30156?page=bean-boots'}],
+];
+const out=document.getElementById('out'),log=[];
+(async()=>{for(const[name,body]of C){const t0=Date.now();let status=0,text='';
+ try{const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(body)});status=r.status;text=await r.text()}catch(e){text='fetch error: '+e}
+ let shown=text;try{const j=JSON.parse(text);const p=j&&j.result&&j.result.photo;if(p&&p.data)p.data='<'+p.data.length+' base64 chars, starts '+p.data.slice(0,24)+'>';shown=JSON.stringify(j)}catch(e){}
+ log.push('### '+name+'\nREQUEST  POST '+FN+'\n'+JSON.stringify(body)+'\nRESPONSE '+status+' ('+(Date.now()-t0)+' ms)\n'+shown+'\n');out.textContent=log.join('\n')+'\n…'}
+ out.textContent=log.join('\n')+'\nALL DONE '+new Date().toISOString()})();
+</script></body></html>
