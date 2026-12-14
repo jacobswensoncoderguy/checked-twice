@@ -373,6 +373,56 @@ function onePerStore(list: Offer[]) {
   return list.sort((a, b) => a.price - b.price).filter((o) => { const k = o.store.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
 }
 
+/* Model and style codes (Jake, Dec 14: "New Balance 480 Castlerock (BB480LEC)" came back with no sure match). A present whose name
+   holds a code is matched on that code, the standard way stores match products: a result that shows the same code (in its title,
+   its text or its link) is that product, and Google Shopping's own price field is its price. No model call is needed for those. */
+const NOT_CODE = /^(\d+X\d+|\d+(OZ|ML|L|IN|FT|MM|CM|LB|LBS|G|KG|GB|TB|MAH|W|V|PC|PCS|PK|CT|MP|HZ|K|P|D|ST|ND|RD|TH|S)|(19|20)\d\d)$/;
+export function codesOf(...texts: string[]): string[] {
+  const out = new Set<string>();
+  for (const t of texts) for (const w of String(t || "").toUpperCase().split(/[^A-Z0-9-]+/)) {
+    const c = w.replace(/-/g, "");
+    if (NOT_CODE.test(c)) continue;
+    if ((c.length >= 4 && /[A-Z]/.test(c) && /\d/.test(c)) || /^\d{5,}$/.test(c)) out.add(c);
+  }
+  return [...out];
+}
+// The brand's own words, without any code written next to it ("New Balance BB480LEC" gives "New Balance").
+export const brandOf = (b: string) => String(b || "").split(/\s+/).filter((w) => !codesOf(w).length).join(" ");
+const toks = (t: string) => { const a = t.toUpperCase().split(/[^A-Z0-9-]+/).map((w) => w.replace(/-/g, "")).filter(Boolean); return new Set([...a, ...a.slice(1).map((w, i) => a[i] + w)]); };
+const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+const USED = /\b(used|pre-?owned|refurb\w*|renewed|open[- ]box|for parts|like new|gently worn|replica|inspired)\b/i;
+const MARKET = /ebay|poshmark|mercari|depop|grailed|stockx|goat|etsy|offerup|facebook|amazon\.com - seller|- seller\b/i;
+// The first dollar amount written in a result's price field.
+export const priceOfField = (v: string) => { const m = String(v || "").match(/\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?/); return m ? money(parseFloat(m[1].replace(/,/g, "") + (m[2] || ""))) : null; };
+/* Results that show one of the codes, sold new, with a price in their own price field. A short code (4 or 5 characters, like
+   K121) must also come with the brand, so a different product that happens to share it is left out. */
+export function codeMatches(cands: Cand[], codes: string[], brand: string): (Cand & { price_n: number; code: string })[] {
+  if (!codes.length) return [];
+  const b = squash(brandOf(brand)), out: (Cand & { price_n: number; code: string })[] = [];
+  for (const c of cands) {
+    const txt = c.title + " " + c.info + " " + c.link, tk = toks(c.title + " " + c.info + " " + decodeURIComponent(c.link.replace(/%(?![0-9a-f]{2})/gi, "")));
+    const code = codes.find((x) => tk.has(x));
+    if (!code || USED.test(c.title + " " + c.info)) continue;
+    if (code.length < 6 && b && !squash(txt + " " + c.store).includes(b)) continue;
+    const price_n = priceOfField(c.price);
+    if (price_n != null) out.push({ ...c, price_n, code });
+  }
+  return out;
+}
+const AUTH = /amazon|walmart|target|best ?buy|kohl|macy|nordstrom|dick|academy|scheels|rei\b|zappos|foot ?locker|finish ?line|jd sports|champs|dsw|famous footwear|journeys|shoe carnival|old navy|gap|american eagle|carhartt|nike|adidas|new balance|ulta|sephora|costco|sam'?s club|lowe|home depot|ace hardware|cabela|bass pro|lego|apple|best buy|gamestop|barnes/i;
+export function legitOf(c: Cand, own: string[] = []): string {
+  const h = host(c.link), s = c.store + " " + h;
+  if (MARKET.test(s)) return "marketplace";
+  if (own.some((d) => d && (h === d || h.endsWith("." + d)))) return "authorized";
+  return AUTH.test(c.store) || BIG_STORES.some((d) => h === d || h.endsWith("." + d)) ? "authorized" : "unknown";
+}
+// Jake (Dec 5): an eBay seller only when it's new and at least 10% cheaper than every other match.
+export function ebayRule(list: Offer[]): Offer[] {
+  const other = list.filter((o) => !/ebay/i.test(o.store + " " + o.url)).map((o) => o.price);
+  return list.filter((o) => !/ebay/i.test(o.store + " " + o.url) || !other.length || o.price <= 0.9 * Math.min(...other));
+}
+const stockOf = (t: string) => /out of stock|sold out|unavailable/i.test(t) ? false : /in stock|available/i.test(t) ? true : null;
+
 
 // ---- Add from a link (Jake, Dec 13: "link-adding" like Giftful) ---------------------------------------------------
 // Reads one store page the way a store shares it: the page's product data (JSON-LD Product) and its share tags (og:, product:price).
@@ -579,7 +629,8 @@ Deno.serve(async (req) => {
         const params: any = { model: MODEL, max_tokens: max, system: sys(rules), output_config: { effort: "low", format: { type: "json_schema", schema } }, messages: [{ role: "user", content }] };
         const msg = await client.messages.create(params);
         addUsage(t, MODEL, msg.usage as Usage);
-        try { return JSON.parse(msg.content.filter((c) => c.type === "text").map((c) => (c as Anthropic.TextBlock).text).join("")) as Record<string, unknown>; } catch { return null; }
+        try { return JSON.parse(msg.content.filter((c) => c.type === "text").map((c) => (c as Anthropic.TextBlock).text).join("")) as Record<string, unknown>; }
+        catch { console.log("shop answer unreadable, stop", msg.stop_reason, "out", msg.usage?.output_tokens); return null; }
       };
       // 1. The exact product, from everything the present holds: name, brand, color, size, store, link and notes
       //    (Jake, Dec 11: a bare "Quarter-zip" found nothing; its store line says Old Navy Rotation Fleece quarter-zip).
@@ -605,29 +656,38 @@ Deno.serve(async (req) => {
       const cands = candidates(shop.list, [...w1.list, ...w2.list], [...SHOP_SITES, ...own], 24);
       console.log("shop", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.ok ? w1.list.length : "failed " + w1.status, w2.ok ? w2.list.length : "failed " + w2.status, "kept", cands.length, "loc", !!loc);
       let label = str(id?.label, 140), offers: { store: string; price: number; url: string; in_stock: boolean | null; in_store: boolean; warn?: boolean }[] = [];
-      if (cands.length) {
+      const localOf = (c: Cand) => { const txt = (c.info + " " + c.title).toLowerCase();
+        return c.src === "shopping" ? /in[- ]?store(?![- ]?pick)|pick ?up today|in stock (nearby|at)|nearby/.test(txt) : !!(town && txt.includes(town)) || !!(zip && txt.includes(zip)); };
+      const hits = codeMatches(cands, codesOf(str(f.name, 140), str(f.brand, 60), str(id?.model, 60)), str(f.brand, 60) || str(id?.brand_domain, 60).replace(/\.[a-z.]+$/, ""));
+      console.log("shop code matches", hits.length);
+      if (hits.length) {
+        label = label || hits[0].title;
+        offers = hits.filter((c) => legitOf(c, own) !== "marketplace" || !/ebay/i.test(c.store)).map((c) => ({ store: c.store, price: c.price_n, url: c.link, in_stock: stockOf(c.info),
+          in_store: localOf(c) && stockOf(c.info) !== false && !/amazon/i.test(c.store + " " + host(c.link)) }));
+      } else if (cands.length) {
         const r = await ask(SHOP_RULES, SHOP_SCHEMA, "Product: " + JSON.stringify({ label, query: q, shopper_near: loc || area, ...factsOf(f) }) + "\nResults:\n" + JSON.stringify(cands), 2500);
+        if (!r) console.log("shop picks: no answer from the model");
         if (r) {
           label = str(r.label, 140) || label;
-          for (const o of (Array.isArray(r.offers) ? r.offers : []) as Record<string, unknown>[]) {
+          const picks = (Array.isArray(r.offers) ? r.offers : []) as Record<string, unknown>[], miss: string[] = [];
+          for (const o of picks) {
             const c = cands.find((x) => x.n === o.n), price = money(o.price);
-            if (!c || price == null || !priceInText(price, c.price + " " + c.info)) continue;
+            if (!c || price == null || !priceInText(price, c.price + " " + c.info)) { miss.push(!c ? "no result " + o.n : price == null ? "no price" : "price " + price + " not in " + JSON.stringify(c.price)); continue; }
             // Reviewer (Dec 11): in store only from a Google Shopping listing that says in store or pick up today ("in-store pickup" alone does not count), or a store's own page
-            // that names the shopper's town or ZIP. Never Amazon, which has no stores to walk into.
-            const txt = (c.info + " " + c.title).toLowerCase();
-            const local = c.src === "shopping" ? /in[- ]?store(?![- ]?pick)|pick ?up today|in stock (nearby|at)|nearby/.test(txt)
-              : !!(town && txt.includes(town)) || !!(zip && txt.includes(zip));
+            // that names the shopper's town or ZIP (localOf). Never Amazon, which has no stores to walk into.
             offers.push({ store: c.store, price, url: c.link, in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null,
-              in_store: o.in_store === true && local && !/amazon/i.test(c.store + " " + host(c.link)) });
+              in_store: o.in_store === true && localOf(c) && !/amazon/i.test(c.store + " " + host(c.link)) });
           }
-          const seen = new Set<string>();
-          offers = offers.sort((a, b) => a.price - b.price).filter((o) => { const k = o.store.toLowerCase() + o.in_store; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
-          // A store we know (by its site, or by the name Google Shopping gives, whose links go through Google) is vouched for.
-          const ds = [...SHOP_SITES, ...own].filter(Boolean), key = (x: string) => x.toLowerCase().replace(/\.com$/, "").replace(/[^a-z0-9]/g, "");
-          const names = new Set(ds.flatMap((d) => [key(d), key(storeName(d))]));
-          flagLow(offers, (o) => names.has(key(o.store)) || ds.some((d) => host(o.url) === d || host(o.url).endsWith("." + d)));
+          // Why a present comes back with no price (Dec 14): how many Haiku picked and why the server dropped them. Prices and result numbers only.
+          console.log("shop picks", picks.length, "kept", offers.length, "dropped", miss.slice(0, 4).join(" | "));
         }
       }
+      const seen = new Set<string>();
+      offers = offers.sort((a, b) => a.price - b.price).filter((o) => { const k = o.store.toLowerCase() + o.in_store; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
+      // A store we know (by its site, or by the name Google Shopping gives, whose links go through Google) is vouched for.
+      const ds = [...SHOP_SITES, ...own].filter(Boolean), key = (x: string) => x.toLowerCase().replace(/\.com$/, "").replace(/[^a-z0-9]/g, "");
+      const names = new Set(ds.flatMap((d) => [key(d), key(storeName(d))]));
+      flagLow(offers, (o) => names.has(key(o.store)) || ds.some((d) => host(o.url) === d || host(o.url).endsWith("." + d)));
       await log({ model: MODEL, ...t, kind: "price", serper: credits, via: "shop", ok: offers.length > 0 });
       return json({ result: { label, offers, cost: Math.round(t.cost * 100000) / 100000, serper: credits } });
     } catch (e) {
@@ -646,7 +706,8 @@ Deno.serve(async (req) => {
     if (body.fresh !== true) {
       const since = new Date(Date.now() - CACHE_HOURS * 3600_000).toISOString();
       const { data: hit } = await admin.from("price_cache").select("result,created_at").eq("key", pkey).gte("created_at", since).maybeSingle();
-      if (hit?.result) {
+      // A result with no sure match is searched again, not handed back (Dec 14: the New Balance BB480LEC kept its "No sure match").
+      if (hit?.result && (hit.result as Record<string, unknown>).confidence !== "low") {
         await log({ model: "", cached: true });
         return json({ result: { ...(hit.result as Record<string, unknown>), cached: true, checked_at: Date.parse(hit.created_at), cost: 0 }, model: MODEL });
       }
@@ -674,7 +735,12 @@ Deno.serve(async (req) => {
         const cands = candidates(shop.list, web.list);
         amazon = cands.some((c) => /amazon/i.test(c.store) || host(c.link).endsWith("amazon.com"));
         console.log("serper", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", web.ok ? web.list.length : "failed " + web.status, "kept", cands.length, "amazon", amazon);
-        if (cands.length) {
+        const codes = codesOf(p.name, p.brand), hits = codeMatches(cands, codes, p.brand);
+        console.log("price codes", codes.join(" "), "code matches", hits.length);
+        if (hits.length) {
+          const offers = hits.map((c): Offer => ({ store: c.store, price: c.price_n, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "" }));
+          out = { label: hits[0].title, model: hits[0].code, confidence: "high", note: "", offers: onePerStore(ebayRule(offers)) };
+        } else if (cands.length) {
           // deno-lint-ignore no-explicit-any
           const params: any = { model: MODEL, max_tokens: 3000, system: sys(PICK_RULES), output_config: { effort: "low", format: { type: "json_schema", schema: PICK_SCHEMA } },
             messages: [{ role: "user", content: "Product: " + JSON.stringify(p) + "\nResults:\n" + JSON.stringify(cands) }] };
@@ -734,7 +800,7 @@ Deno.serve(async (req) => {
     await log({ model: MODEL, ...t, serper: credits, via, amazon, ok: offers.length > 0 });
     const result = { label: out?.label || "", model: out?.model || "", confidence: out?.confidence || "", note: out?.note || "", offers };
     // Share it for 7 days only when prices came back, so a miss can be tried again.
-    if (offers.length) {
+    if (offers.length && result.confidence !== "low") {
       const { error: we } = await admin.from("price_cache").upsert({ key: pkey, result, created_at: new Date().toISOString() });
       if (we) console.error("price cache write failed", we.message);
     }
