@@ -240,7 +240,7 @@ function candidates(shop: Record<string, unknown>[], web: Record<string, unknown
 const SHOP_SITES = ["amazon.com", "walmart.com", "target.com", "kohls.com", "bestbuy.com", "dickssportinggoods.com", "academy.com", "scheels.com", "macys.com", "nordstrom.com", "ulta.com", "sephora.com"];
 /* Where the shopper is (Jake, Dec 14: "Yes, use Google"; it has to work for any store or place). Google Places Text Search gives
    city, state and ZIP as address fields, so nothing is read from page text. Serper's location wants "Meridian, Idaho, United States". */
-/* A field mask with places.addressComponents bills as SKU "Places API Text Search Pro" (4FDA-34B1-A910): $32.00 per 1,000 after
+/* A field mask with places.addressComponents (and places.location, same tier) bills as SKU "Places API Text Search Pro" (4FDA-34B1-A910): $32.00 per 1,000 after
    5,000 free a month (developers.google.com/maps/billing-and-pricing/pricing and sku-details/places, read Dec 14, 2026). */
 const GPLACE = 0.032;
 type Part = { longText?: string; shortText?: string; types?: string[] };
@@ -250,15 +250,23 @@ export function fieldsOf(parts: Part[] | undefined): { loc: string; zip: string 
   const city = get("locality", "postal_town", "sublocality", "administrative_area_level_3", "neighborhood")?.longText, state = get("administrative_area_level_1")?.longText;
   return city && state ? { loc: city + ", " + state + ", United States", zip: (get("postal_code")?.longText || "").slice(0, 5) } : null;
 }
-export async function geocode(area: string, key: string) {
+/* near: the last place this device found (reviewer, Dec 14: "Eagle River Shops" came back in Wisconsin). Google prefers results
+   within 50 km of it (its locationBias circle, which allows at most 50,000 m) but still finds places farther away. */
+type Near = { lat: number; lng: number };
+export const nearOf = (v: unknown): Near | null => { const n = v as Near; return n && Math.abs(n.lat) <= 90 && Math.abs(n.lng) <= 180 ? { lat: +n.lat, lng: +n.lng } : null; };
+export async function geocode(area: string, key: string, near: Near | null = null) {
   try {
     const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
       method: "POST", signal: AbortSignal.timeout(8000),
-      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.addressComponents" },
-      body: JSON.stringify({ textQuery: area, regionCode: "US", pageSize: 3 }),
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.addressComponents,places.location" },
+      body: JSON.stringify({ textQuery: area, regionCode: "US", pageSize: 3,
+        ...(near ? { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 50000 } } } : {}) }),
     });
     if (!r.ok) { console.error("places status", r.status); return null; } // never the key
-    for (const p of (await r.json())?.places || []) { const f = fieldsOf(p.addressComponents); if (f) return f; }
+    for (const p of (await r.json())?.places || []) {
+      const f = fieldsOf(p.addressComponents);
+      if (f) return { ...f, near: nearOf({ lat: p.location?.latitude, lng: p.location?.longitude }) };
+    }
   } catch (e) { console.error("places error", String((e as Error)?.name || "")); }
   return null;
 }
@@ -550,14 +558,14 @@ Deno.serve(async (req) => {
     // Maps, then Google's own answer box and results (an Address line), then both again without a leading "The". Stops at the first town found.
     const where = async () => {
       const typed = /^\d{5}$/.test(area) ? area : ""; // a ZIP typed always wins (reviewer, Dec 14)
-      const gkey = Deno.env.get("GOOGLE_PLACES_KEY") || "", g = gkey ? await geocode(area, gkey) : null;
+      const gkey = Deno.env.get("GOOGLE_PLACES_KEY") || "", g = gkey ? await geocode(area, gkey, nearOf(body?.near)) : null;
       if (!g) console.log("where miss", area.length, gkey ? "" : "no key");
-      return { loc: g?.loc || "", zip: typed || g?.zip || "", credits: 0, cost: gkey ? GPLACE : 0 };
+      return { loc: g?.loc || "", zip: typed || g?.zip || "", near: g?.near || null, credits: 0, cost: gkey ? GPLACE : 0 };
     };
     if (mode === "where") {
       const w = await where();
       await log({ model: "", serper: w.credits, cost: w.cost, kind: "price", via: "where", ok: !!w.loc });
-      return json({ result: { loc: w.loc, zip: w.zip, serper: w.credits, cost: w.cost } }); // the app adds every lookup it took to the cost shown
+      return json({ result: { loc: w.loc, zip: w.zip, near: w.near, serper: w.credits, cost: w.cost } }); // the app adds every lookup it took to the cost shown
     }
     if (!str(f.name, 140).trim()) return json({ error: "failed" }, 400);
     const t = tally();

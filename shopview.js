@@ -9,7 +9,10 @@ const usd=n=>'$'+Number(n).toFixed(2),slk=(o,t)=>/^https:\/\//.test(o.url||'')?`
 const SERPER=0.001,STOP=['busy_today','not_granted','session_expired'];
 async function run(area,rows,call,tick){const list=rows.slice(0,25).map(r=>({...r}));const S={area,list,done:0,now:'',cost:0,fail:0,stop:'',where:{loc:'',zip:''},near:[],top:[]};
  const up=()=>tick&&tick(S);up();
- try{S.where=await call({mode:'where',area})||S.where;S.cost+=(S.where.cost||0)+(S.where.serper||0)*SERPER}catch(e){if(STOP.includes(e.code))S.stop=e.code}
+ /* Reviewer (Dec 14): the last place this device found makes Google prefer nearby places with names used in more than one state */
+ try{let near=null;try{near=JSON.parse(localStorage.getItem('ct-near')||'null')}catch(e){}
+ S.where=await call({mode:'where',area,near})||S.where;if(S.where.near)try{localStorage.setItem('ct-near',JSON.stringify(S.where.near))}catch(e){}
+ S.cost+=(S.where.cost||0)+(S.where.serper||0)*SERPER}catch(e){if(STOP.includes(e.code))S.stop=e.code}
  let i=S.stop?list.length:0;
  const one=async r=>{S.now=r.name;up();
   /* Jake, Dec 14 ("Quarter-zip: Search failed"): a search that drops on the way (a phone's network, a slow reply) is tried twice more before it counts as failed */
