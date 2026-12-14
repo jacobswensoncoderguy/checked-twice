@@ -28,7 +28,7 @@ ul{list-style:none;padding:0;margin:0}
 li{padding:11px 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 li:first-child{border-top:0}
 main a{color:var(--pine);font-weight:600}
-.card.found{border:2px solid #1E4A38;background:#eaf2ee}.card.none{border:2px solid #A3181F;background:#fbecec}.nf{color:#A3181F;font-weight:600}
+.card.found{border:2px solid #1E4A38;background:#eaf2ee}.card.none{border:2px solid #A3181F;background:#fbecec}.card.close{border:2px solid #E3A82B;background:#fdf5e4}.nf{color:#A3181F;font-weight:600}
 .side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .side li{flex-direction:column;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px}
 .side li:first-child{border-top:1px solid var(--line)}
@@ -89,7 +89,7 @@ async function run(){
  const st=o=>esc(String(o.store||'Store').slice(0,60)),lnk=o=>`<a href="${esc(o.url)}" target="_blank" rel="noopener">${st(o)}</a>`;
  const tags=o=>(o.legit==='marketplace'?`<span class="tag warn">${o.seller&&o.seller!==o.store?'Sold by '+esc(String(o.seller).slice(0,60)):'Marketplace seller'}</span>`:'')+(o.warn?'<span class="tag warn">Unusually low, check the shop</span>':'')+(o.match==='likely'?'<span class="tag">Color not shown</span>':'')+(o.in_stock===false?'<span class="tag warn">Out of stock</span>':o.unchecked?'<span class="tag warn">Couldn\'t check stock</span>':'');
  const ibh=(o,n)=>`<button type="button" class="ibh" data-n="${n}">I bought it here</button>`;
- out.innerHTML=`${label?`<p style="margin:0 0 8px;font-weight:600">${esc(label)}${x.model?` <span class="m" style="display:inline">(model ${esc(String(x.model).slice(0,60))})</span>`:''}</p>`:''}
+ out.innerHTML=`${side.length&&x.confidence==='medium'?'<p style="margin:0 0 6px;font-size:13px;font-weight:600">Close match: check it\'s the same item</p>':''}${label?`<p style="margin:0 0 8px;font-weight:600">${esc(label)}${x.model?` <span class="m" style="display:inline">(model ${esc(String(x.model).slice(0,60))})</span>`:''}</p>`:''}
  ${lowGone?`<p style="margin:0 0 8px">Lowest found ${esc(lowDay)}: <b>${money(low.price)}</b> at ${lnk(low)} ${tags(low)} <span class="m" style="display:inline">not in the latest check</span></p>`:''}
  ${side.length?`<ul class="side">${side.map((o,n)=>`<li><span><b>${money(o.price)}</b><br>${lnk(o)}</span>${tags(o)}${ibh(o,n)}</li>`).join('')}</ul>`:unsure&&offers.length?'<p class="nf">No sure match yet</p>':offers.length?'':'<p class="nf">No prices for this exact item came back from the search. Try the stores below, or add a brand or model to the present.</p>'}
  ${rest.length?`<details><summary>${unsure?'Possible matches':'Other prices'} (${rest.length})</summary><ul>${rest.map((o,n)=>`<li><b>${money(o.price)}</b>${lnk(o)}${tags(o)}${ibh(o,side.length+n)}</li>`).join('')}</ul></details>`:''}
@@ -97,7 +97,7 @@ async function run(){
  <p class="m" style="margin-top:10px">From a web search${when?' on '+esc(when):''}. Prices change, so check the store before you buy.${x.note?' '+esc(String(x.note).slice(0,240)):''}</p>
  <p class="m" style="margin-top:12px">Search more stores</p><div class="shops">${shops(label||title)}</div>`;
  /* This page can't write to the list, so I bought it here copies the store and price; the list's Bought form fills itself from a paste into Store. */
- out.classList.toggle('found',side.length>0);out.classList.toggle('none',!side.length);/* green with a price, red with none (Jake, Dec 14) */
+ const close=side.length>0&&x.confidence==='medium';out.classList.toggle('found',side.length>0&&!close);out.classList.toggle('close',close);out.classList.toggle('none',!side.length);/* green with a price, red with none (Jake, Dec 14) */
  out.querySelectorAll('.ibh').forEach(b=>b.onclick=async()=>{const o=[...side,...rest][+b.dataset.n],t=String(o.store||'Store').slice(0,60)+' · '+money(o.price)+' · '+o.url;
   const ok=await (navigator.clipboard?.writeText(t).then(()=>true,()=>false)||false);
   document.getElementById('cp').textContent=ok?`Copied ${String(o.store||'Store').slice(0,60)} at ${money(o.price)}. Back on your list, tap Bought on this present and paste into Store.`:`Back on your list, tap Bought on this present and type ${String(o.store||'Store').slice(0,60)} and ${money(o.price)}.`})}

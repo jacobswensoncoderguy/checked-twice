@@ -172,8 +172,10 @@ function PriceLine({ it, onBuy }) {
   const go = site ? (ai.live && ai.on ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => bestPrice(it.id, !!b?.offers)}>{busy ? 'Checking prices…' : 'Find best price'}</Button> : null)
     : <a href={priceLink(it)} target="_blank" rel="noopener" className="inline-flex min-h-9 items-center rounded-lg border border-line px-3 text-sm font-semibold text-pine">Find best price</a>
   /* Jake (Dec 14): a finished search shows green when it found a price and red when it found none. */
-  const res = Array.isArray(b?.offers) && !busy ? (side.length ? 'ok' : 'none') : ''
-  return <div data-res={res || undefined} className={cn('mt-1 flex flex-col gap-1 text-sm', res && 'rounded-lg border p-2', res === 'ok' && 'border-pine bg-pine/10', res === 'none' && 'border-bad bg-bad/10')}>
+  /* A close match (medium confidence) shows gold, not the sure match's green (reviewer, Dec 14). */
+  const res = Array.isArray(b?.offers) && !busy ? (side.length ? (b.conf === 'medium' ? 'close' : 'ok') : 'none') : ''
+  return <div data-res={res || undefined} className={cn('mt-1 flex flex-col gap-1 text-sm', res && 'rounded-lg border p-2', res === 'ok' && 'border-pine bg-pine/10', res === 'close' && 'border-gold bg-gold/10', res === 'none' && 'border-bad bg-bad/10')}>
+    {res === 'close' && <div className="text-xs font-semibold">Close match: check it's the same item</div>}
     {loc && <div onClick={e => e.target.closest('[data-act=buyat]') && onBuy('loc')} dangerouslySetInnerHTML={{ __html: loc }} />}
     {lowGone && <div className="flex flex-wrap items-center gap-2"><span>Lowest found{low.at ? ' ' + day(low.at) : ''}: <b>{money(low.price)}</b> at <OffLink o={low} /></span><OffTags o={low} />{lowGone && <span className="text-xs text-mute">not in the latest check</span>}</div>}
     {side.length > 0 ? <ul className="grid grid-cols-3 gap-1.5">{side.map((x, n) => <li key={x.i} className="flex flex-col items-start gap-1 rounded-lg border border-line px-2 py-1.5">
