@@ -237,8 +237,8 @@ function AddPrice({ it, photo }) {
   </form>}</Opener>
 }
 
-/* short labels so Details' actions fit one line on a 360px phone; the dialog it opens is titled Move or save for later / Save for later */
-const MoveB = ({ it }) => !shared() && Object.keys(it.got).length ? null : /* nothing to do: Save for later is for presents nobody has bought yet, and the Claude apps have no Move */ <button type="button" className="font-semibold text-pine underline" onClick={() => moveIt(it)}>{shared() ? 'Move' : 'Later'}</button>
+/* a short label so Details' actions fit one line on a 360px phone; the dialog moves it to another person (and on the site another list) or saves it for later */
+const MoveB = ({ it }) => <button type="button" className="font-semibold text-pine underline" onClick={() => moveIt(it)}>Move</button>
 /* A present still to buy (Jake, Dec 11): name and price, the Bought switch, then who it's for and the details tucked away. */
 export function Card({ it, k, S, pm, sec }) {
   const ai = useAI(), f = vf(it, pm), own = k !== '_' ? pm[k] : f.length === 1 ? pm[f[0]] : null, wont = it.d === 'wont'
@@ -272,7 +272,7 @@ export function Mini({ it, k, S, pm }) {
         {g.what && g.what !== it.name && <p className="text-mute">listed as {it.name}</p>}
         <div className="flex flex-wrap items-center gap-3">{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink font-semibold text-pine underline">link</a>}
           {g.rc && <button type="button" className="inline-flex items-center gap-1 font-semibold text-pine underline" onClick={() => showPic('Receipt', getRc(it.id, k), 'Receipt photo', "This receipt photo couldn't be found on this device.")}><Receipt size={15} />Receipt</button>}</div>
-        <PhotoCtl it={it} />{shared() && <MoveB it={it} />}
+        <PhotoCtl it={it} /><MoveB it={it} />
         <Field label="Who it's for" className="col-span-full"><ForPick it={it} k={k} S={S} pm={pm} /></Field>
         <BuyForm it={it} k={k} g={g} done={done} /></div>}</Opener></div>
     <TrashB it={it} k={k} pm={pm} nm={nm} />

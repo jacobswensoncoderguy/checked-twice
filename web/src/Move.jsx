@@ -1,7 +1,8 @@
 /* Move or save for later (Jake, Dec 10-11). From a present's Details:
    - Save for later: it leaves this list and the totals until the month you pick, then comes back with a note (and, on the site, a phone reminder).
    - Move to another list (the site, where you have more than one list): it goes with its price, bought marks, photo, receipts, category and notes.
-   The Claude apps are one list each, so they offer Save for later only. */
+   - Move to another person (every version): it goes on that person's list only.
+   The Claude apps are one list each, so they have no Move to another list. */
 import { useState } from 'react'
 import { Button } from './components/ui'
 import { ask, closeAsk } from './ask'
@@ -13,7 +14,10 @@ const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Au
 export const monthName = v => MON[+v.slice(5) - 1] + ' ' + v.slice(0, 4)
 const months = () => { const d = new Date(); return Array.from({ length: 12 }, (_, i) => ym(new Date(d.getFullYear(), d.getMonth() + 1 + i, 1))) }
 
-export const moveIt = it => ask({ title: shared() ? 'Move or save for later' : 'Save for later', body: it.name, node: <MoveBody id={it.id} /> })
+export const moveIt = it => ask({ title: Object.keys(it.got).length ? 'Move' : 'Move or save for later', body: it.name, node: <MoveBody id={it.id} /> })
+/* Move to another person (Jake, Dec 15: "Add to a different list"): the present becomes theirs alone, keeping its bought mark */
+export const moveTo = (id, pid) => mutate(s => { const x = s.items[id]; if (!x) return; const g = x.got._ || x.got[Object.keys(x.got)[0]]
+  x.for = [pid]; x.mode = 'shared'; x.got = g ? { _: g } : {} }, 'Moved to ' + (getS().people.find(p => p.id === pid)?.name || 'them') + "'s list")
 
 function MoveBody({ id }) {
   const it = getS().items[id], CT = shared() ? window.CT : null, lists = CT?.otherLists?.() || []
@@ -27,7 +31,11 @@ function MoveBody({ id }) {
     catch (e) { setErr(e?.code === 'refused' ? "This present stayed here: this list doesn't let you take it off. Ask whoever runs the list to move it." : say(e, 'move it') + ' It is still on this list.') }
     setBusy('') }
   const fresh = () => { closeAsk(); const msg = CT.newList({ mv: id, who: who() }); if (msg) toast(msg) }
+  const pm = PM(getS()), f = vf(it, pm), ppl = getS().people.filter(p => !(f.length === 1 && f[0] === p.id))
   return <div className="flex flex-col gap-4">
+    {ppl.length > 0 && <section className="flex flex-col gap-2"><h3 className="font-bold">Move to another person</h3>
+      <p className="text-sm text-mute">It goes on their list only, with its price, bought mark, photo and notes.</p>
+      <div className="flex flex-wrap gap-2">{ppl.map(p => <Button key={p.id} variant="ghost" onClick={() => { closeAsk(); moveTo(id, p.id) }}>{p.name}</Button>)}</div></section>}
     {!bought && <section className="flex flex-col gap-2"><h3 className="font-bold">Save for later</h3>
       <p className="text-sm text-mute">It leaves this list and the totals, then comes back in the month you pick{CT ? ', with a note at the top and a phone alert if your reminders are on' : ', with a note at the top'}.</p>
       <div className="flex flex-wrap items-center gap-2"><select aria-label="Bring it back in" value={m} onChange={e => setM(e.target.value)} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base">
@@ -37,6 +45,7 @@ function MoveBody({ id }) {
       <div className="flex flex-wrap gap-2">{lists.map(h => <Button key={h.id} variant="ghost" disabled={!!busy} onClick={() => move(h)}>{busy === h.id ? 'Moving…' : h.name}</Button>)}
         <Button variant="ghost" disabled={!!busy} onClick={fresh}>+ New list</Button></div>
       <Stuck msg={err} /></section>}
+    {!ppl.length && bought && !CT && <p className="text-sm text-mute">There's no one else on this list to move it to.</p>}
   </div>
 }
 
