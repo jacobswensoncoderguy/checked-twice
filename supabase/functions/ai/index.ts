@@ -187,6 +187,11 @@ function failCodeFn(e: unknown): { code: string; status: number } {
 // else sees from the shared 7-day cache (Jake, Dec 9).
 const priceFacts = (f: Record<string, unknown>) => ({ name: str(f.name, 140).trim(), brand: str(f.brand, 60).trim(), color: str(f.color, 40).trim() });
 const PRICE_V = "v3";
+const SHOP_CACHE_HOURS = 24; // in-store stock changes daily, so a shop result is shared for a day, not a week
+async function shopKey(f: Record<string, unknown>, area: string) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([factsOf(f), area.toLowerCase()])));
+  return "shop|v1|" + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 export function priceKey(f: Record<string, unknown>) {
   const p = priceFacts(f), n = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   // PRICE_V: a new matcher gets its own saved results, so ones made by an older matcher stop showing (reviewer, Dec 14).
@@ -618,6 +623,15 @@ Deno.serve(async (req) => {
     if (!skey) return json({ error: "unavailable" }, 503);
     const area = str(body.area, 80).trim();
     if (!area) return json({ error: "failed" }, 400);
+    /* Fewer searches (Jake, Dec 15: "we're not wasting searches"): the same present near the same place is shopped once a day and
+       shared with everyone, so a second shopper, or Shop tapped again, costs no search and doesn't count toward the limit. */
+    const area0 = typeof body.loc === "string" ? (str(body.loc, 80).trim() || str(body.zip, 10).trim() || area) : "";
+    const skeyShop = mode === "shop" && area0 && str(f.name, 140).trim() && body.fresh !== true ? await shopKey(f, area0) : "";
+    if (skeyShop) {
+      const since = new Date(Date.now() - SHOP_CACHE_HOURS * 3600_000).toISOString();
+      const { data: hit } = await admin.from("price_cache").select("result").eq("key", skeyShop).gte("created_at", since).maybeSingle();
+      if (hit?.result) { await log({ model: "", cached: true, kind: "price", via: "shop" }); return json({ result: { ...(hit.result as Record<string, unknown>), cost: 0, serper: 0, cached: true } }); }
+    }
     const { data: used, error: ce } = await admin.rpc("price_take", { p_who: "shop:" + (uid || "anon"), p_cap: uid ? 200 : SHOP_ANON_PER_DAY, p_global: PRICE_ALL_PER_DAY });
     if (ce) { console.error("price_take failed", ce.message); return json({ error: "unavailable" }, 500); }
     if (used === -1 || used === -2) return json({ error: "busy_today" }, 429);
@@ -676,10 +690,11 @@ Deno.serve(async (req) => {
       if (!loc && body.loc === undefined) { const w = await where(); loc = w.loc; zip = zip || w.zip; credits += w.credits; t.cost += w.cost; } // a copy that already looked the area up sends loc, even ""
       const town = loc.split(",")[0].trim().toLowerCase();
       // A typed ZIP that Google couldn't place still searches near that ZIP (reviewer, Dec 14).
-      let [shop, w1, w2] = await Promise.all([run("shopping", loc || !zip ? q : q + " near " + zip, loc), run("search", sites([...SHOP_SITES.slice(0, 6), ...own])), run("search", sites(SHOP_SITES.slice(6)))]);
+      // One store-site search, not two (Dec 15): Google Shopping already lists the other stores; the site search is there for Amazon and the brand's own site.
+      let [shop, w1] = await Promise.all([run("shopping", loc || !zip ? q : q + " near " + zip, loc), run("search", sites([...SHOP_SITES.slice(0, 6), ...own]))]);
       if (!shop.ok || !shop.list.length) shop = await run("shopping", q + " near " + (zip || area));
-      const cands = candidates(shop.list, [...w1.list, ...w2.list], [...SHOP_SITES, ...own], 24);
-      console.log("shop", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.ok ? w1.list.length : "failed " + w1.status, w2.ok ? w2.list.length : "failed " + w2.status, "kept", cands.length, "loc", !!loc);
+      const cands = candidates(shop.list, w1.list, [...SHOP_SITES, ...own], 12);
+      console.log("shop", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.ok ? w1.list.length : "failed " + w1.status, "kept", cands.length, "loc", !!loc);
       let label = str(id?.label, 140), offers: { store: string; price: number; url: string; in_stock: boolean | null; in_store: boolean; warn?: boolean }[] = [];
       const localOf = (c: Cand) => { const txt = (c.info + " " + c.title).toLowerCase();
         return c.src === "shopping" ? /in[- ]?store(?![- ]?pick)|pick ?up today|in stock (nearby|at)|nearby/.test(txt) : !!(town && txt.includes(town)) || !!(zip && txt.includes(zip)); };
@@ -714,6 +729,7 @@ Deno.serve(async (req) => {
       const names = new Set(ds.flatMap((d) => [key(d), key(storeName(d))]));
       flagLow(offers, (o) => names.has(key(o.store)) || ds.some((d) => host(o.url) === d || host(o.url).endsWith("." + d)));
       await log({ model: MODEL, ...t, kind: "price", serper: credits, via: "shop", ok: offers.length > 0 });
+      if (offers.length && skeyShop) { const { error: we } = await admin.from("price_cache").upsert({ key: skeyShop, result: { label, offers }, created_at: new Date().toISOString() }); if (we) console.error("shop cache write failed", we.message); }
       return json({ result: { label, offers, cost: Math.round(t.cost * 100000) / 100000, serper: credits } });
     } catch (e) {
       const fc = failCodeFn(e);
