@@ -21,7 +21,7 @@ async function run(area,rows,call,tick){const list=rows.slice(0,25).map(r=>({...
   if(!r.offers)S.fail++;
   S.done++;up()};
  await Promise.all([0,1,2,3].map(async()=>{while(i<list.length)await one(list[i++])}));S.now='';up();
- for(const r of list){const rk=x=>x.in_stock===false?2:x.unchecked?1:0,o=(r.offers||[]).slice().sort((a,b)=>rk(a)-rk(b)||a.price-b.price);r.loc=o.find(x=>x.in_store);r.webs=o.filter(x=>!x.in_store).slice(0,3);r.web=r.webs[0]}
+ for(const r of list){const rk=x=>x.warn?3:x.in_stock===false?2:x.unchecked?1:0,o=(r.offers||[]).slice().sort((a,b)=>rk(a)-rk(b)||a.price-b.price);r.loc=o.find(x=>x.in_store);r.webs=o.filter(x=>!x.in_store).slice(0,3);r.web=r.webs[0]}
  const cnt={};for(const r of list)if(r.loc)cnt[r.loc.store]=(cnt[r.loc.store]||0)+1;S.cnt=cnt;
  S.top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,6);
  if(S.top.length)try{const j=await call({mode:'stores',area,stores:S.top});S.near=j.stores||[];S.cost+=(j.serper||0)*SERPER}catch(e){}

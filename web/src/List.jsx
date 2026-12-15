@@ -173,13 +173,14 @@ function PriceLine({ it, onBuy }) {
     : <a href={priceLink(it)} target="_blank" rel="noopener" className="inline-flex min-h-9 items-center rounded-lg border border-line px-3 text-sm font-semibold text-pine">Find best price</a>
   /* Jake (Dec 14): a finished search shows green when it found a price and red when it found none. */
   /* A close match (medium confidence) shows gold, not the sure match's green (reviewer, Dec 14). */
-  const res = Array.isArray(b?.offers) && !busy ? (side.length ? (b.conf === 'medium' ? 'close' : 'ok') : 'none') : ''
-  return <div data-res={res || undefined} className={cn('mt-1 flex flex-col gap-1 text-sm', res && 'rounded-lg border p-2', res === 'ok' && 'border-pine bg-pine/10', res === 'close' && 'border-gold bg-gold/10', res === 'none' && 'border-bad bg-bad/10')}>
+  /* An unknown shop flagged unusually low is shown with its flag, never as a green best match (reviewer, Dec 15). */
+  const res = Array.isArray(b?.offers) && !busy ? (side.length ? (b.conf === 'medium' ? 'close' : side[0].warn ? 'warn' : 'ok') : 'none') : ''
+  return <div data-res={res || undefined} className={cn('mt-1 flex flex-col gap-1 text-sm', res && 'rounded-lg border p-2', res === 'ok' && 'border-pine bg-pine/10', (res === 'close' || res === 'warn') && 'border-gold bg-gold/10', res === 'none' && 'border-bad bg-bad/10')}>
     {res === 'close' && <div className="text-xs font-semibold">Close match: check it's the same item</div>}
     {loc && <div onClick={e => e.target.closest('[data-act=buyat]') && onBuy('loc')} dangerouslySetInnerHTML={{ __html: loc }} />}
     {lowGone && <div className="flex flex-wrap items-center gap-2"><span>Lowest found{low.at ? ' ' + day(low.at) : ''}: <b>{money(low.price)}</b> at <OffLink o={low} /></span><OffTags o={low} />{lowGone && <span className="text-xs text-mute">not in the latest check</span>}</div>}
     {side.length > 0 ? <ul className="grid grid-cols-3 gap-1.5">{side.map((x, n) => <li key={x.i} className="flex flex-col items-start gap-1 rounded-lg border border-line px-2 py-1.5">
-      <span>{n === 0 && beat && !loc && 'Best: '}<b>{money(x.price)}</b> at <OffLink o={x} /></span><OffTags o={x} /><Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>
+      <span>{n === 0 && beat && !loc && !x.warn && 'Best: '}<b>{money(x.price)}</b> at <OffLink o={x} /></span><OffTags o={x} /><Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>
       : unsure ? <div className="font-semibold text-bad">No sure match yet</div> : b && !b.offers ? <div>Exact item: {b.label || b.q}{b.model && <span className="text-mute"> (model {b.model})</span>}</div> : null}
     {b && !b.offers && <Opener k={'bpe|' + it.id} label="Earlier store search">{() => <div className="flex flex-wrap gap-x-3 gap-y-1">{shopLinks(b).map(([t, u]) => <a key={t} href={u} target="_blank" rel="noopener" className="font-semibold text-pine underline">{t}</a>)}{b.note && <p className="w-full text-mute">{b.note}</p>}</div>}</Opener>}
     {rest.length > 0 && <Opener k={'bp|' + it.id} label={`${unsure ? 'Possible matches' : 'Other prices'} (${rest.length})`}>{() => <ul className="flex flex-col gap-1.5">{rest.map(x => <li key={x.i} className="flex flex-wrap items-center gap-2"><b>{money(x.price)}</b><OffLink o={x} />
@@ -238,7 +239,7 @@ function AddPrice({ it, photo }) {
 }
 
 /* a short label so Details' actions fit one line on a 360px phone; the dialog moves it to another person (and on the site another list) or saves it for later */
-const MoveB = ({ it }) => <button type="button" className="font-semibold text-pine underline" onClick={() => moveIt(it)}>Move</button>
+const MoveB = ({ it, k }) => <button type="button" className="font-semibold text-pine underline" onClick={() => moveIt(it, k)}>Move</button>
 /* A present still to buy (Jake, Dec 11): name and price, the Bought switch, then who it's for and the details tucked away. */
 export function Card({ it, k, S, pm, sec }) {
   const ai = useAI(), f = vf(it, pm), own = k !== '_' ? pm[k] : f.length === 1 ? pm[f[0]] : null, wont = it.d === 'wont'
@@ -255,7 +256,7 @@ export function Card({ it, k, S, pm, sec }) {
     {/* Details is the edit form plus one row of actions; brand, store and notes show once, in their fields (Jake, Dec 11) */}
     <Opener k={'more|' + it.id + '|' + k} label="Details" className="-mr-[34px]">{done => <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold"><PhotoCtl it={it} add />{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink text-pine underline">Open link</a>}
-        {!ai.on && <a className="vlink text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}<MoveB it={it} />
+        {!ai.on && <a className="vlink text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}<MoveB it={it} k={k} />
         {!wont && <button type="button" className="font-semibold text-ink underline" onClick={() => willIt(it, false)}>Won't buy</button>}</div>
       <EditForm it={it} done={done} /></div>}</Opener>
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
@@ -272,7 +273,7 @@ export function Mini({ it, k, S, pm }) {
         {g.what && g.what !== it.name && <p className="text-mute">listed as {it.name}</p>}
         <div className="flex flex-wrap items-center gap-3">{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink font-semibold text-pine underline">link</a>}
           {g.rc && <button type="button" className="inline-flex items-center gap-1 font-semibold text-pine underline" onClick={() => showPic('Receipt', getRc(it.id, k), 'Receipt photo', "This receipt photo couldn't be found on this device.")}><Receipt size={15} />Receipt</button>}</div>
-        <PhotoCtl it={it} /><MoveB it={it} />
+        <PhotoCtl it={it} /><MoveB it={it} k={k} />
         <Field label="Who it's for" className="col-span-full"><ForPick it={it} k={k} S={S} pm={pm} /></Field>
         <BuyForm it={it} k={k} g={g} done={done} /></div>}</Opener></div>
     <TrashB it={it} k={k} pm={pm} nm={nm} />

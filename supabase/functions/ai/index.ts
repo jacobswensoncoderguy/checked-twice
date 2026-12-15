@@ -763,8 +763,6 @@ Deno.serve(async (req) => {
       const ds = [...SHOP_SITES, ...own].filter(Boolean), key = (x: string) => x.toLowerCase().replace(/\.com$/, "").replace(/[^a-z0-9]/g, "");
       const names = new Set(ds.flatMap((d) => [key(d), key(storeName(d))]));
       flagLow(offers, (o) => names.has(key(o.store)) || ds.some((d) => host(o.url) === d || host(o.url).endsWith("." + d)));
-      // An unknown shop far below the others is likely a scam shop, so Shop leaves it out (reviewer, Dec 15: shoecove.it.com at $26.99).
-      offers = offers.filter((o) => !o.warn);
       await log({ model: MODEL, ...t, kind: "price", serper: credits, via: "shop", ok: offers.length > 0 });
       if (offers.length && skeyShop) { const { error: we } = await admin.from("price_cache").upsert({ key: skeyShop, result: { label, offers }, created_at: new Date().toISOString() }); if (we) console.error("shop cache write failed", we.message); }
       return json({ result: { label, offers, cost: Math.round(t.cost * 100000) / 100000, serper: credits } });

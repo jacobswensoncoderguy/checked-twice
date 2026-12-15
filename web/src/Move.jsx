@@ -9,17 +9,21 @@ import { ask, closeAsk } from './ask'
 import { mutate, me, shared, getS, toast } from './store'
 import { ym, away, vf, PM } from './model'
 import { say, Stuck } from './oops'
+import { copyRc } from './services'
 
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 export const monthName = v => MON[+v.slice(5) - 1] + ' ' + v.slice(0, 4)
 const months = () => { const d = new Date(); return Array.from({ length: 12 }, (_, i) => ym(new Date(d.getFullYear(), d.getMonth() + 1 + i, 1))) }
 
-export const moveIt = it => ask({ title: Object.keys(it.got).length ? 'Move' : 'Move or save for later', body: it.name, node: <MoveBody id={it.id} /> })
-/* Move to another person (Jake, Dec 15: "Add to a different list"): the present becomes theirs alone, keeping its bought mark */
-export const moveTo = (id, pid) => mutate(s => { const x = s.items[id]; if (!x) return; const g = x.got._ || x.got[Object.keys(x.got)[0]]
-  x.for = [pid]; x.mode = 'shared'; x.got = g ? { _: g } : {} }, 'Moved to ' + (getS().people.find(p => p.id === pid)?.name || 'them') + "'s list")
+export const moveIt = (it, k = '_') => ask({ title: Object.keys(it.got).length ? 'Move' : 'Move or save for later', body: it.name, node: <MoveBody id={it.id} k={k} /> })
+/* Move to another person (Jake, Dec 15: "Add to a different list"): only this person's copy moves. On an "each gets one" present the others keep theirs;
+   the bought mark and its receipt go with it (the receipt is copied, so Undo still finds it). */
+export const moveTo = (id, from, pid) => { const cp = getS().items[id]?.got[from]?.rc && copyRc(id, from, pid)
+  mutate(s => { const x = s.items[id]; if (!x) return; x.for = x.for.map(p => p === from ? pid : p); if (x.got[from]) { x.got[pid] = x.got[from]; delete x.got[from] } },
+    'Moved to ' + (getS().people.find(p => p.id === pid)?.name || 'them') + "'s list")
+  cp && cp() }
 
-function MoveBody({ id }) {
+function MoveBody({ id, k }) {
   const it = getS().items[id], CT = shared() ? window.CT : null, lists = CT?.otherLists?.() || []
   const [m, setM] = useState(months()[0]), [busy, setBusy] = useState(''), [err, setErr] = useState('')
   if (!it) return null
@@ -31,11 +35,12 @@ function MoveBody({ id }) {
     catch (e) { setErr(e?.code === 'refused' ? "This present stayed here: this list doesn't let you take it off. Ask whoever runs the list to move it." : say(e, 'move it') + ' It is still on this list.') }
     setBusy('') }
   const fresh = () => { closeAsk(); const msg = CT.newList({ mv: id, who: who() }); if (msg) toast(msg) }
-  const pm = PM(getS()), f = vf(it, pm), ppl = getS().people.filter(p => !(f.length === 1 && f[0] === p.id))
+  // whose copy moves: the row's own person, or the one person it's for. A shared present for several people moves with its For picker instead.
+  const pm = PM(getS()), f = vf(it, pm), from = k !== '_' ? k : f.length === 1 ? f[0] : null, ppl = from ? getS().people.filter(p => !f.includes(p.id)) : []
   return <div className="flex flex-col gap-4">
     {ppl.length > 0 && <section className="flex flex-col gap-2"><h3 className="font-bold">Move to another person</h3>
       <p className="text-sm text-mute">It goes on their list only, with its price, bought mark, photo and notes.</p>
-      <div className="flex flex-wrap gap-2">{ppl.map(p => <Button key={p.id} variant="ghost" onClick={() => { closeAsk(); moveTo(id, p.id) }}>{p.name}</Button>)}</div></section>}
+      <div className="flex flex-wrap gap-2">{ppl.map(p => <Button key={p.id} variant="ghost" onClick={() => { closeAsk(); moveTo(id, from, p.id) }}>{p.name}</Button>)}</div></section>}
     {!bought && <section className="flex flex-col gap-2"><h3 className="font-bold">Save for later</h3>
       <p className="text-sm text-mute">It leaves this list and the totals, then comes back in the month you pick{CT ? ', with a note at the top and a phone alert if your reminders are on' : ', with a note at the top'}.</p>
       <div className="flex flex-wrap items-center gap-2"><select aria-label="Bring it back in" value={m} onChange={e => setM(e.target.value)} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base">
@@ -45,7 +50,7 @@ function MoveBody({ id }) {
       <div className="flex flex-wrap gap-2">{lists.map(h => <Button key={h.id} variant="ghost" disabled={!!busy} onClick={() => move(h)}>{busy === h.id ? 'Moving…' : h.name}</Button>)}
         <Button variant="ghost" disabled={!!busy} onClick={fresh}>+ New list</Button></div>
       <Stuck msg={err} /></section>}
-    {!ppl.length && bought && !CT && <p className="text-sm text-mute">There's no one else on this list to move it to.</p>}
+    {!ppl.length && bought && !CT && <p className="text-sm text-mute">{from ? "There's no one else on this list to move it to." : "It's shared by several people. To change who it's for, use Who it's for in its Details."}</p>}
   </div>
 }
 

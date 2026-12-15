@@ -93,6 +93,14 @@ export async function getRc(id, k) {
   try { const P = cloud(id); if (P) { const s = await P.collection('rc').doc(id + '.' + k).get(); d = s.exists ? s.data().img : null } else d = local.get(RK(id, k)) } catch (e) { }
   return typeof d === 'string' && PHRE.test(d) ? d : ''
 }
+/* Moving one person's copy to another person: the receipt photo goes with the bought mark. */
+/* Called before the move (the source store can change with who it's for, e.g. a private person), run after it. */
+export function copyRc(id, a, b) {
+  const P0 = cloud(id)
+  return async () => { try {
+    const s = P0 ? await P0.collection('rc').doc(id + '.' + a).get() : null, d = P0 ? (s.exists ? s.data().img : '') : local.get(RK(id, a)); if (typeof d !== 'string' || !PHRE.test(d)) return
+    const P = cloud(id); if (P) await P.collection('rc').doc(id + '.' + b).set({ img: d, at: Date.now(), own: false }); else local.set(RK(id, b), d) } catch (e) { oopsToast(e, 'move the receipt') } }
+}
 /* Delete forever takes the receipts and photos too, unless the list is shared (others may still need them). */
 export async function purgeFiles(ids) {
   const S = getS(), list = ids.map(id => S.items[id]).filter(Boolean)
