@@ -9,7 +9,7 @@ import { Ask } from './ask'
 import logo from './logo'
 import { Section, Tip, Opener } from './List'
 import { AddDlg, openAdd } from './Add'
-import { SearchBar, Tabs, ReviewBox, dSec } from './Nav'
+import { SearchBar, Tabs, ReviewBox, dSec, secName } from './Nav'
 import { ShareSheet, A2Banner, solo as onHome, Carry } from './Share'
 import { Wizard, StartTiles, useWiz, maybeWiz, Bday } from './Setup'
 import { jump } from './Nav'
@@ -35,6 +35,11 @@ window.shopRows = () => { const S = getS(), pm = PM(S), me = myId(S), by = new M
     const f = vf(it, pm), w = key !== '_' ? pm[key].name : f.length ? f.map(id => pm[id].name).join(' + ') : 'Not assigned yet', r = by.get(it.id)
     if (r) { if (!r.who.includes(w)) r.who.push(w) } else by.set(it.id, { id: it.id, name: it.name, brand: it.brand, color: it.color, size: it.size, store: it.store, link: it.url, notes: it.note, price: it.price, star: it.star, r: rank(it), who: [w] }) }
   return [...by.values()].sort((a, b) => a.r - b.r) }
+/* Why the shopping search has nothing to look for (reviewer, Dec 15: an empty tab showed an empty sheet, or claimed the whole list was bought). */
+window.shopEmpty = () => { const S = getS(), pm = PM(S), me = myId(S), cs = window.ctScope?.(), ds = !cs && getView().v !== 'clean' && dSec()
+  const n = cs ? window.ctScopeName?.() : ds ? secName(ds, pm, me) : ''
+  if (n) return 'Nothing left to buy for ' + (n === 'My wishes' ? 'you' : n === 'Shared presents' ? 'Shared' : n) + '. ' + (cs ? 'Go back to everyone to shop for them all.' : 'Tap All to shop for everyone.')
+  return allRows(S, pm).some(({ it, key }) => !it.got[key] && it.d !== 'wont') ? 'Nothing left to buy for anyone else. Only your own wishes are left.' : 'Nothing left to buy. Every present on this list is bought or removed.' }
 const myId = S => shared() && window.CT.uid ? S.people.find(p => p.member && p.member === window.CT.uid())?.id || '' : ''
 const HOW = ['Your household shares this list. Use Household and sharing to invite someone to help. Anyone else who opens the link starts their own list.', 'Only for my eyes: under Details, hide a present from the rest of the household.',
   'Bought is the switch on each present. Slide it on and confirm the price and store, or tap Change price or store first. The present moves to Completed purchases, A to Z. Slide it off to put it back.',
@@ -65,6 +70,7 @@ function ShopGo({ pill }) {
         <p className="my-1 text-xs"><button type="button" className="font-semibold text-pine underline" onClick={() => set(R.map(r => r.id), true)}>Select all</button> · <button type="button" className="font-semibold text-pine underline" onClick={() => set(R.map(r => r.id), false)}>Select none</button></p>
         <div className="flex max-h-[40vh] flex-col overflow-y-auto rounded-lg border border-line px-2 py-1">{R.map(r => <label key={r.id} className="flex min-h-10 items-center gap-2">
           <input type="checkbox" className="size-5 shrink-0 accent-pine" checked={!SKIP.has(r.id)} onChange={e => set([r.id], e.target.checked)} /><span><b>{r.name}</b> <small className="text-mute">for {r.who.join(', ')}</small></span></label>)}</div></details>}
+      {o && !R.length && <p className="mt-1 text-sm" role="status">{window.shopEmpty()}</p>}
       {R.length > 0 && !k && <p className="mt-1 text-sm text-bad">Tick at least one present, or tap Select all.</p>}
       <p className="mt-2 text-xs text-mute">Opens the results in a new page: stores near you that have the presents still to buy, and the lowest price online.</p>
     </Dialog></>

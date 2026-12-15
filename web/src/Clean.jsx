@@ -18,7 +18,7 @@ import { KS, VN, useView, setView, on, setOn, isOp, setOp, getView } from './vie
 let C = { fil: '', grp: '', cur: null, ov: false, add: null, buy: null, glow: '', ws: false, sr: false }; const subs = new Set()
 const set = p => { C = { ...C, ...p }; subs.forEach(f => f()) }
 /* Shop on a person's page searches only that person's presents (Jake, Dec 14); on All, everyone's. */
-let SCOPE = null; window.ctScope = () => getView().v === 'clean' && C.fil ? SCOPE : null
+let SCOPE = null, SCOPEN = ''; window.ctScope = () => getView().v === 'clean' && C.fil ? SCOPE : null; window.ctScopeName = () => SCOPEN
 const useC = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => C)
 let ALL = [], EVERY = []
 
@@ -135,7 +135,7 @@ export function Board({ xs, filt, setFilt, you, onYou, pm, myP, onPerson, onAddP
   /* A person's page */
   const s = secs.find(s => s.id === fil) || { id: fil, n: pm[fil]?.name || 'Someone', pp: '', g: 0, t: 0, sp: 0, pl: 0 }, p = pm[fil], me = fil === myP, mine = xs.filter(x => x.sid === fil)
   const tb = mine.filter(x => (!x.got || JUST.has(jk(x))) && !x.wont), nbl = mine.filter(x => x.wont), got = mine.filter(x => x.got && !JUST.has(jk(x))), left = tb.filter(x => !x.wish && !JUST.has(jk(x))).length
-  ALL = tb.concat(nbl, og ? got : []); SCOPE = new Set(mine.map(x => x.k))
+  ALL = tb.concat(nbl, og ? got : []); SCOPE = new Set(mine.map(x => x.k)); SCOPEN = me ? 'My wishes' : s.n
   const z = p?.sizes || {}, chips = [[Shirt, z.shirt], [Pants, z.pants], [Shoe, z.shoe], [Tag, z.other], [Cake, p?.bd && new Date('2000-' + p.bd + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })], [Lock, p?.pv && 'Only me']].filter(c => c[1])
   const cats = new Map(); for (const x of tb) { const k = typeOf(x.it); if (!cats.has(k)) cats.set(k, []); cats.get(k).push(x) }
   const list = a => rows ? <div className="rdcards">{a.map(x => <Card key={x.k} x={x} fil={fil} />)}</div> : <div className="cgrid cmain g6">{a.map(x => <Tile key={x.k} x={x} fil={fil} />)}</div>
