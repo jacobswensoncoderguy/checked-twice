@@ -188,6 +188,10 @@ function failCodeFn(e: unknown): { code: string; status: number } {
 const priceFacts = (f: Record<string, unknown>) => ({ name: str(f.name, 140).trim(), brand: str(f.brand, 60).trim(), color: str(f.color, 40).trim() });
 const PRICE_V = "v3";
 const SHOP_CACHE_HOURS = 24; // in-store stock changes daily, so a shop result is shared for a day, not a week
+async function hkey(tag: string, v: unknown) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(v)));
+  return tag + "|v1|" + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 async function shopKey(f: Record<string, unknown>, area: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([factsOf(f), area.toLowerCase()])));
   return "shop|v1|" + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -296,6 +300,9 @@ The product's name can be short, like "Quarter-zip"; its label, store, link and 
 "Old Navy Rotation Fleece quarter-zip" names the exact product). Match that item.
 Rules:
 - Match the exact item: same brand, product line, model or style number, and color when given. Leave out lookalikes, other models, used or refurbished items, bundles and multipacks.
+- Many products have no model or style number (fragrance, makeup, books, gift sets). Then a result matches when it names the same product (brand may be left out
+  when the name is the brand's own line, like "Born in Roma" for Valentino) and, if the shopper gave a size, the same size (3.4 oz is 100 ml). Wording like
+  "Eau de Parfum" or "EDP", "Men's" or "Uomo", and word order don't matter. Leave out testers, minis, sample sizes and gift sets unless the shopper's item is one.
 - "price": the price written in that result, as a number. Never guess or change a price.
 - "in_stock": true only if the result's own text says it is in stock, available for pickup or available at a store; false if it says out of stock or unavailable; else null.
 - "in_store": true only if the result's own text says the item is in stock at a store near the shopper: in store, pick up today, in stock nearby, or a named store in the shopper's town. "In-store pickup" or "pick up in store" alone is a delivery option, not stock nearby: false. Otherwise false, even for a chain that has stores; its price is then the website's price. Amazon is never in store.
@@ -316,6 +323,9 @@ Rules:
 - Match the exact item: same brand, same product line, same model or style number and the same color when the shopper gave one.
   Leave out lookalikes, other models, kids' or women's versions when the shopper's item is men's (and the other way round), multipacks,
   bundles, used, renewed, refurbished, open-box and pre-owned items, and accessories for the product.
+- Many products have no model or style number (fragrance, makeup, books, gift sets). Then a result matches when it names the same product (brand may be left out
+  when the name is the brand's own line, like "Born in Roma" for Valentino) and, if the shopper gave a size, the same size (3.4 oz is 100 ml). Wording like
+  "Eau de Parfum" or "EDP", "Men's" or "Uomo", and word order don't matter. Leave out testers, minis, sample sizes and gift sets unless the shopper's item is one.
 - "n" is the result's number from the list. "price" is the price written in that result (its price field, or a price in its text) as a number.
   Use only a price written in that same result. If a result shows no price, leave it out. Never estimate a price.
 - "legit": "authorized" for the brand's own site or a major retailer selling it new (Amazon only when the result says Amazon itself sells it,
@@ -609,6 +619,12 @@ Deno.serve(async (req) => {
     if (error) console.error("cost log failed", error.message);
   };
   const client = new Anthropic({ apiKey: key });
+  // Saved lookups in price_cache, shared with everyone: a hit costs nothing (reviewer, Dec 15: place lookups too, not only prices).
+  const cacheGet = async (k: string, hours: number) => {
+    const { data } = await admin.from("price_cache").select("result").eq("key", k).gte("created_at", new Date(Date.now() - hours * 3600_000).toISOString()).maybeSingle();
+    return data?.result as Record<string, unknown> | undefined;
+  };
+  const cachePut = async (k: string, result: unknown) => { const { error } = await admin.from("price_cache").upsert({ key: k, result, created_at: new Date().toISOString() }); if (error) console.error("cache write failed", error.message); };
   const f = (body.facts && typeof body.facts === "object" ? body.facts : {}) as Record<string, unknown>;
 
   if (shopMode) {
@@ -638,25 +654,32 @@ Deno.serve(async (req) => {
     if (mode === "stores") {
       // The nearest branch of each chain to the area typed: name and street address, as Google Maps lists them.
       const names = (Array.isArray(body.stores) ? body.stores : []).map((x) => str(x, 60).trim()).filter(Boolean).slice(0, 6);
+      const sk = await hkey("stores", [names.map((n) => n.toLowerCase()), area.toLowerCase()]), was = await cacheGet(sk, SHOP_CACHE_HOURS);
+      if (was) { await log({ model: "", cached: true, kind: "price", via: "stores", ok: true }); return json({ result: { stores: was.stores, cached: true } }); }
       const got = await Promise.all(names.map((n) => serper("places", n + " near " + area, skey)));
       const stores = names.map((n, i) => {
         const pl = got[i].list.find((x) => str(x.title, 120).toLowerCase().includes(n.toLowerCase().replace(/'s$/, "").split(" ")[0]));
         return pl ? { store: n, name: str(pl.title, 120), address: str(pl.address, 160) } : { store: n, name: "", address: "" };
       });
       await log({ model: "", serper: got.reduce((a, g) => a + g.credits, 0), kind: "price", via: "stores", ok: true });
+      if (got.every((g) => g.ok)) await cachePut(sk, { stores });
       return json({ result: { stores } });
     }
     // The area typed, as a place Google can search near: "Meridian, Idaho, United States" (Serper's location format), found by
     // Google Places Text Search (geocode above), near the last place this device found when it sends one. A typed ZIP always wins.
     const where = async () => {
       const typed = /^\d{5}$/.test(area) ? area : ""; // a ZIP typed always wins (reviewer, Dec 14)
-      const gkey = Deno.env.get("GOOGLE_PLACES_KEY") || "", g = gkey ? await geocode(area, gkey, nearOf(body?.near)) : undefined;
+      // A town doesn't move: the same words near the same point are looked up once a week, not on every Shop (reviewer, Dec 15).
+      const near = nearOf(body?.near), wk = await hkey("where", [area.toLowerCase(), near && [Math.round(near.lat * 100), Math.round(near.lng * 100)]]), was = await cacheGet(wk, CACHE_HOURS);
+      if (was) { const g = was.g as { loc?: string; zip?: string; near?: Near | null } | null; return { loc: g?.loc || "", zip: typed || g?.zip || "", near: g?.near || null, credits: 0, cost: 0, cached: true }; }
+      const gkey = Deno.env.get("GOOGLE_PLACES_KEY") || "", g = gkey ? await geocode(area, gkey, near) : undefined;
       if (!g) console.log("where miss", area.length, gkey ? "" : "no key");
-      return { loc: g?.loc || "", zip: typed || g?.zip || "", near: g?.near || null, credits: 0, cost: g === undefined ? 0 : GPLACE };
+      if (g !== undefined) await cachePut(wk, { g });
+      return { loc: g?.loc || "", zip: typed || g?.zip || "", near: g?.near || null, credits: 0, cost: g === undefined ? 0 : GPLACE, cached: false };
     };
     if (mode === "where") {
       const w = await where();
-      await log({ model: "", serper: w.credits, cost: w.cost, kind: "price", via: "where", ok: !!w.loc });
+      await log({ model: "", serper: w.credits, cost: w.cost, kind: "price", via: "where", ok: !!w.loc, ...(w.cached ? { cached: true } : {}) });
       return json({ result: { loc: w.loc, zip: w.zip, near: w.near, serper: w.credits, cost: w.cost } }); // the app adds every lookup it took to the cost shown
     }
     if (!str(f.name, 140).trim()) return json({ error: "failed" }, 400);
@@ -693,34 +716,46 @@ Deno.serve(async (req) => {
       // One store-site search, not two (Dec 15): Google Shopping already lists the other stores; the site search is there for Amazon and the brand's own site.
       let [shop, w1] = await Promise.all([run("shopping", loc || !zip ? q : q + " near " + zip, loc), run("search", sites([...SHOP_SITES.slice(0, 6), ...own]))]);
       if (!shop.ok || !shop.list.length) shop = await run("shopping", q + " near " + (zip || area));
-      const cands = candidates(shop.list, w1.list, [...SHOP_SITES, ...own], 12);
+      let cands = candidates(shop.list, w1.list, [...SHOP_SITES, ...own], 12);
       console.log("shop", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.ok ? w1.list.length : "failed " + w1.status, "kept", cands.length, "loc", !!loc);
       let label = str(id?.label, 140), offers: { store: string; price: number; url: string; in_stock: boolean | null; in_store: boolean; warn?: boolean }[] = [];
       const localOf = (c: Cand) => { const txt = (c.info + " " + c.title).toLowerCase();
         return c.src === "shopping" ? /in[- ]?store(?![- ]?pick)|pick ?up today|in stock (nearby|at)|nearby/.test(txt) : !!(town && txt.includes(town)) || !!(zip && txt.includes(zip)); };
-      const hits = codeMatches(cands, codesOf(str(f.name, 140), str(f.brand, 60), str(id?.model, 60)), str(f.brand, 60) || str(id?.brand_domain, 60).replace(/\.[a-z.]+$/, ""), str(f.name, 140));
-      console.log("shop code matches", hits.length);
-      if (hits.length) {
-        label = label || str(f.name, 140);
-        offers = hits.filter((c) => legitOf(c, own) !== "marketplace" || !/ebay/i.test(c.store)).map((c) => ({ store: c.store, price: c.price_n, url: c.link, in_stock: stockOf(c.info),
-          in_store: localOf(c) && stockOf(c.info) !== false && !/amazon/i.test(c.store + " " + host(c.link)) }));
-      } else if (cands.length) {
-        const r = await ask(SHOP_RULES, SHOP_SCHEMA, "Product: " + JSON.stringify({ label, query: q, shopper_near: loc || area, ...factsOf(f) }) + "\nResults:\n" + JSON.stringify(cands), 2500);
-        if (!r) console.log("shop picks: no answer from the model");
-        if (r) {
-          label = str(r.label, 140) || label;
-          const picks = (Array.isArray(r.offers) ? r.offers : []) as Record<string, unknown>[], miss: string[] = [];
-          for (const o of picks) {
-            const c = cands.find((x) => x.n === o.n), price = money(o.price);
-            if (!c || price == null || !priceInText(price, c.price + " " + c.info)) { miss.push(!c ? "no result " + o.n : price == null ? "no price" : "price " + price + " not in " + JSON.stringify(c.price)); continue; }
-            // Reviewer (Dec 11): in store only from a Google Shopping listing that says in store or pick up today ("in-store pickup" alone does not count), or a store's own page
-            // that names the shopper's town or ZIP (localOf). Never Amazon, which has no stores to walk into.
-            offers.push({ store: c.store, price, url: c.link, in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null,
-              in_store: o.in_store === true && localOf(c) && !/amazon/i.test(c.store + " " + host(c.link)) });
+      /* Reviewer (Dec 15): Born in Roma came back with nothing once the second store search was cut. When the first pass picks nothing,
+         the other stores' own pages (Macy's, Nordstrom, Ulta, Sephora...) are searched once more, and only then. */
+      for (let pass = 0; pass < 2; pass++) {
+        const hits = codeMatches(cands, codesOf(str(f.name, 140), str(f.brand, 60), str(id?.model, 60)), str(f.brand, 60) || str(id?.brand_domain, 60).replace(/\.[a-z.]+$/, ""), str(f.name, 140));
+        console.log("shop code matches", hits.length);
+        if (hits.length) {
+          label = label || str(f.name, 140);
+          offers = hits.filter((c) => legitOf(c, own) !== "marketplace" || !/ebay/i.test(c.store)).map((c) => ({ store: c.store, price: c.price_n, url: c.link, in_stock: stockOf(c.info),
+            in_store: localOf(c) && stockOf(c.info) !== false && !/amazon/i.test(c.store + " " + host(c.link)) }));
+        } else if (cands.length) {
+          const r = await ask(SHOP_RULES, SHOP_SCHEMA, "Product: " + JSON.stringify({ label, query: q, shopper_near: loc || area, ...factsOf(f) }) + "\nResults:\n" + JSON.stringify(cands), 2500);
+          if (!r) console.log("shop picks: no answer from the model");
+          if (r) {
+            label = str(r.label, 140) || label;
+            const picks = (Array.isArray(r.offers) ? r.offers : []) as Record<string, unknown>[], miss: string[] = [];
+            for (const o of picks) {
+              const c = cands.find((x) => x.n === o.n), price = money(o.price);
+              if (!c || price == null || !priceInText(price, c.price + " " + c.info)) { miss.push(!c ? "no result " + o.n : price == null ? "no price" : "price " + price + " not in " + JSON.stringify(c.price)); continue; }
+              // Reviewer (Dec 11): in store only from a Google Shopping listing that says in store or pick up today ("in-store pickup" alone does not count), or a store's own page
+              // that names the shopper's town or ZIP (localOf). Never Amazon, which has no stores to walk into.
+              offers.push({ store: c.store, price, url: c.link, in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null,
+                in_store: o.in_store === true && localOf(c) && !/amazon/i.test(c.store + " " + host(c.link)) });
+            }
+            // Why a present comes back with no price (Dec 14): how many Haiku picked and why the server dropped them. Prices and result numbers only.
+            console.log("shop picks", picks.length, "kept", offers.length, "dropped", miss.slice(0, 4).join(" | "));
           }
-          // Why a present comes back with no price (Dec 14): how many Haiku picked and why the server dropped them. Prices and result numbers only.
-          console.log("shop picks", picks.length, "kept", offers.length, "dropped", miss.slice(0, 4).join(" | "));
         }
+        if (offers.length) break;
+        // Why nothing was picked (reviewer, Dec 15): each result's store, price and the start of its title.
+        console.log("shop none picked, pass", pass + 1, cands.map((x) => x.n + " " + x.store + " " + x.price + " " + x.title.slice(0, 50)).join(" | ").slice(0, 1800));
+        if (pass) break;
+        const w2 = await run("search", sites(SHOP_SITES.slice(6)));
+        cands = candidates([], w2.list, [...SHOP_SITES, ...own], 12);
+        console.log("shop second store search", w2.ok ? w2.list.length : "failed " + w2.status, "kept", cands.length);
+        if (!cands.length) break;
       }
       const seen = new Set<string>();
       offers = offers.sort((a, b) => a.price - b.price).filter((o) => { const k = o.store.toLowerCase() + o.in_store; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
@@ -728,6 +763,8 @@ Deno.serve(async (req) => {
       const ds = [...SHOP_SITES, ...own].filter(Boolean), key = (x: string) => x.toLowerCase().replace(/\.com$/, "").replace(/[^a-z0-9]/g, "");
       const names = new Set(ds.flatMap((d) => [key(d), key(storeName(d))]));
       flagLow(offers, (o) => names.has(key(o.store)) || ds.some((d) => host(o.url) === d || host(o.url).endsWith("." + d)));
+      // An unknown shop far below the others is likely a scam shop, so Shop leaves it out (reviewer, Dec 15: shoecove.it.com at $26.99).
+      offers = offers.filter((o) => !o.warn);
       await log({ model: MODEL, ...t, kind: "price", serper: credits, via: "shop", ok: offers.length > 0 });
       if (offers.length && skeyShop) { const { error: we } = await admin.from("price_cache").upsert({ key: skeyShop, result: { label, offers }, created_at: new Date().toISOString() }); if (we) console.error("shop cache write failed", we.message); }
       return json({ result: { label, offers, cost: Math.round(t.cost * 100000) / 100000, serper: credits } });
