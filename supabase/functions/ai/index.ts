@@ -405,10 +405,11 @@ export const priceOfField = (v: string) => { const m = String(v || "").match(/\$
    K121) must also come with the brand, so a different product that happens to share it is left out. */
 // Words that say what a present looks like or who it's for, never whose it is ("Black K121 hoodie" has no brand).
 const NOT_BRAND = /^(the|new|under|and|for|with|mens?|womens?|boys?|girls?|kids?|youth|black|white|gr[ae]y|red|blue|navy|green|olive|brown|tan|khaki|beige|cream|pink|purple|yellow|orange|gold|silver|charcoal|heather|dark|light)$/i;
-/* What has to show up beside a short code: the brand, or with no brand any word of the name that isn't the code, a color or a
-   who-it's-for word, by its start so "hoodie" finds "Hooded" ("K121 hoodie" works, "Black K121" alone has nothing to go on). */
+/* What has to show up beside a short code: the brand, or with no brand the name's first word that isn't the code, a color or a
+   who-it's-for word, by its start so "hoodie" finds "Hooded". "Carhartt K121 hoodie" needs Carhartt, so "Generic K121 Hoodie"
+   isn't it (reviewer, Dec 15); "K121 hoodie" needs hoodie; "Black K121" alone has nothing to go on. */
 const anchorsOf = (brand: string, name: string) => { const b = squash(brandOf(brand)); if (b) return [b];
-  return String(name).split(/\s+/).map(squash).filter((w) => w.length >= 3 && !codesOf(w).length && !NOT_BRAND.test(w)).map((w) => w.length > 4 ? w.slice(0, 4) : w); };
+  return String(name).split(/\s+/).map(squash).filter((w) => w.length >= 3 && !codesOf(w).length && !NOT_BRAND.test(w)).map((w) => w.length > 4 ? w.slice(0, 4) : w).slice(0, 1); };
 export function codeMatches(cands: Cand[], codes: string[], brand: string, name = ""): (Cand & { price_n: number; code: string })[] {
   if (!codes.length) return [];
   const an = anchorsOf(brand, name), out: (Cand & { price_n: number; code: string })[] = [];

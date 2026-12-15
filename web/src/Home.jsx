@@ -56,7 +56,7 @@ export function MoreSheet({ open, onClose, name, CT, S, ro, clean, how, secs, my
   const R = ({ I, l, k, on, d, end }) => <button type="button" className="rdmi" {...(d || {})} onClick={() => { on?.(); later(onClose)() }}><span className="rdmic"><I /></span><span>{l}</span>{end}<ChevronRight /></button>
   return <><Sheet open={open} onClose={onClose} label="More" title={<h2>{name}</h2>} cls="rdmore-s">
     <VSwitch />
-    <div className="rdgrp-m"><R I={Eye} l="What shows" on={openWS} />{CT?.listName?.() && <R I={Lists} l="Lists" d={{ 'data-ct': 'lists' }} />}<R I={Share} l="Share list" d={{ 'data-share': '' }} /></div>
+    <div className="rdgrp-m"><R I={Eye} l="What shows" on={openWS} />{CT?.listName?.() && <R I={Lists} l="Lists" d={{ 'data-ct': 'lists' }} />}{/* Share list shares the list: on the site that's inviting someone in (Household and sharing); the page link elsewhere */}<R I={Share} l="Share list" d={CT ? { 'data-ct': 'hh' } : { 'data-share': '' }} /></div>
     <div className="rdgrp-m">{clean && <R I={Lists} l="Every present" on={openEvery} />}<R I={ClipboardList} l="Review my list" on={() => setRv(true)} />
       {CT && <><R I={Users} l="Household and sharing" d={{ 'data-ct': 'hh' }} /><R I={Eye} l="Who sees what" d={{ 'data-ct': 'who' }} /></>}
       <SantaBtn S={S} ro={ro} row={go => <R I={Santa} l="Secret Santa" on={go} />} /></div>

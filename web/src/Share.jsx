@@ -29,11 +29,11 @@ export function Carry({ onDone }) {
       <div className="mt-2"><Button size="sm" onClick={copy}>Copy my list</Button></div>
       {show && <><p className="mt-2">Copying is blocked here. Press and hold the box, tap Select All, then Copy.</p><textarea readOnly value={show} onFocus={e => e.target.select()} className="mt-1 h-20 w-full rounded border border-line p-1 text-xs" /></>}</div>
   }
-  const add = async t => { const r = takeCode(t); if (r == null) return toast("That isn't a copied list. In Safari or Chrome, open this list, tap Share, then Copy my list.", false, true); setTxt(''); setNo(false); onDone?.(); toast(r === 'nothing new' ? 'Everything in that list is already here.' : 'Added ' + r + ' from your browser.') }
+  const add = async t => { const r = takeCode(t); if (r == null) return toast("That isn't a copied list. In Safari or Chrome, open this list, tap Share the app, then Copy my list.", false, true); setTxt(''); setNo(false); onDone?.(); toast(r === 'nothing new' ? 'Everything in that list is already here.' : 'Added ' + r + ' from your browser.') }
   /* iPhone may refuse or hand back nothing; then say so right here and point to the box beside the button (Jake, Dec 12) */
   /* a browser can also leave the read waiting with no answer, so after 3 seconds point to the box anyway (a late answer still adds) */
   const paste = async () => { setNo(false); const w = setTimeout(() => setNo(true), 3000); try { const t = await navigator.clipboard.readText(); clearTimeout(w); if (t?.trim()) return add(t) } catch (e) { clearTimeout(w) } setNo(true) }
-  return <div className="mt-2 rounded-lg border border-gold p-2 text-sm"><b>Started your list in Safari or Chrome?</b> Open it there, tap <b>Share</b>, then <b>Copy my list</b>. Come back here and tap <b>Paste my list</b>. People, presents and prices come over; photos stay in the browser.
+  return <div className="mt-2 rounded-lg border border-gold p-2 text-sm"><b>Started your list in Safari or Chrome?</b> Open it there, tap <b>Share the app</b>, then <b>Copy my list</b>. Come back here and tap <b>Paste my list</b>. People, presents and prices come over; photos stay in the browser.
     <div className="mt-2 flex items-start gap-2"><Button size="sm" onClick={paste}>Paste my list</Button>
       <textarea value={txt} onChange={e => { setTxt(e.target.value); setNo(false) }} placeholder="Or paste it here" aria-label="Paste your copied list here" className="h-14 min-w-0 flex-1 rounded border border-line p-1 text-xs" /></div>
     {no && <p role="alert" className="mt-1">Your phone didn't hand over what you copied. Press and hold the box beside the button, tap Paste, then tap Add my list.</p>}
@@ -50,7 +50,7 @@ function How({ nb }) {
       : <>In <b>Safari</b>, tap <b>Share</b> {S}{ipad ? ' at the top' : ''} (on newer iPhones, tap <b>⋯</b> first, then <b>Share</b>), then{fin}{sw('Using Chrome?')}</>)
     : and && DP ? <>Tap <b>Install</b> to put Checked Twice on your home screen as an app. <Button size="sm" onClick={() => { const d = DP; DP = null; d.prompt(); d.userChoice.finally(bump) }}>Install</Button></>
     : and ? <>Open your browser's menu <b>⋮</b>, choose <b>Add to Home screen</b> or <b>Install app</b>, and name it Checked Twice.</> : <>On your phone, open this page in Safari or Chrome, then choose <b>Add to Home Screen</b> from the browser's Share or ⋮ menu.</>
-    return <><p>{nb && (ios || and) && !solo && !(and && DP) && <><b>Use your browser's own button in its address bar</b>, not the Share button at the top of Checked Twice. That one only sends the link. </>}{t}</p><Carry /></>
+    return <><p>{nb && (ios || and) && !solo && !(and && DP) && <><b>Use your browser's own button in its address bar</b>, not the Share the app button at the top of Checked Twice. That one only sends the link. </>}{t}</p><Carry /></>
 }
 export function A2Banner() {
   const [off, setOff] = useState(() => { try { return localStorage.getItem(C.k) === '1' } catch (e) { return true } })
