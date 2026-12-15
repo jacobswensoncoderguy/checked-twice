@@ -37,12 +37,17 @@ export function SearchBar({ S, openSec, def, ro }) {
   </div>
 }
 
+/* Jake (Dec 14-15): Shop searches only what's left to buy for the person whose tab you tapped; All, or no tab yet, searches everyone's. */
+let DSEC = null; export const dSec = () => DSEC
 export function Tabs({ S, secs, myP, openSec, onPerson, empty, ro, need }) {
-  const pm = PM(S), a = 'shrink-0 whitespace-nowrap rounded-full border border-line bg-card px-3 py-1.5 text-sm font-semibold'
+  const [, setSel] = useState(DSEC), pick = s => { DSEC = s; setSel(s) }
+  if (DSEC && !secs.includes(DSEC)) DSEC = null
+  const pm = PM(S), a = 'shrink-0 whitespace-nowrap rounded-full border border-line bg-card px-3 py-1.5 text-sm font-semibold', on = 'border-pine bg-pine text-white'
   return <nav id="tabs" aria-label="Sections" className={cn(W, 'no-bar mt-3 flex gap-2 overflow-x-auto')}>
     {!ro && S.people.length > 0 && <a href="#" className={cn(a, 'border-dashed text-pine')} onClick={e => { e.preventDefault(); onPerson('') }}>+ Add someone else?</a>}
     {need && <a href="#need" className={cn(a, 'border-gold')} onClick={e => { e.preventDefault(); const d = document.getElementById('need'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }) } }}>Needs you</a>}
-    {secs.map(s => <a key={s} href={'#sec-' + s} className={a} onClick={e => { e.preventDefault(); jump('sec-' + s, s, openSec) }}>{s === '_shared' ? 'Shared' : s === '_none' ? 'Assign' : secName(s, pm, myP)}</a>)}
+    {secs.length > 1 && <a href="#tabs" className={cn(a, !DSEC && on)} aria-current={!DSEC ? 'true' : undefined} onClick={e => { e.preventDefault(); pick(null) }}>All</a>}
+    {secs.map(s => <a key={s} href={'#sec-' + s} className={cn(a, DSEC === s && on)} aria-current={DSEC === s ? 'true' : undefined} onClick={e => { e.preventDefault(); pick(s); jump('sec-' + s, s, openSec) }}>{s === '_shared' ? 'Shared' : s === '_none' ? 'Assign' : secName(s, pm, myP)}</a>)}
     {!empty && <a href="#review" className={a} onClick={e => { e.preventDefault(); jump('review', null, openSec) }}>Review</a>}</nav>
 }
 
