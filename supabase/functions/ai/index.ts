@@ -186,9 +186,11 @@ function failCodeFn(e: unknown): { code: string; status: number } {
 // Only brand, name and color shape a price check, so one person's notes, size or link can't change what everyone
 // else sees from the shared 7-day cache (Jake, Dec 9).
 const priceFacts = (f: Record<string, unknown>) => ({ name: str(f.name, 140).trim(), brand: str(f.brand, 60).trim(), color: str(f.color, 40).trim() });
-function priceKey(f: Record<string, unknown>) {
+const PRICE_V = "v3";
+export function priceKey(f: Record<string, unknown>) {
   const p = priceFacts(f), n = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  return [n(p.brand), n(p.name), n(p.color)].join("|");
+  // PRICE_V: a new matcher gets its own saved results, so ones made by an older matcher stop showing (reviewer, Dec 14).
+  return [PRICE_V, n(p.brand), n(p.name), n(p.color)].join("|");
 }
 // Jake (Dec 9): Amazon, Google Shopping and the other big online stores must be searchable. Google Shopping rarely lists Amazon,
 // so the second search asks Google for these stores' own pages.
@@ -401,26 +403,35 @@ const MARKET = /ebay|poshmark|mercari|depop|grailed|stockx|goat|etsy|offerup|fac
 export const priceOfField = (v: string) => { const m = String(v || "").match(/\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?/); return m ? money(parseFloat(m[1].replace(/,/g, "") + (m[2] || ""))) : null; };
 /* Results that show one of the codes, sold new, with a price in their own price field. A short code (4 or 5 characters, like
    K121) must also come with the brand, so a different product that happens to share it is left out. */
+// Words that say what a present looks like or who it's for, never whose it is ("Black K121 hoodie" has no brand).
+const NOT_BRAND = /^(the|new|under|and|for|with|mens?|womens?|boys?|girls?|kids?|youth|black|white|gr[ae]y|red|blue|navy|green|olive|brown|tan|khaki|beige|cream|pink|purple|yellow|orange|gold|silver|charcoal|heather|dark|light)$/i;
+/* What has to show up beside a short code: the brand, or with no brand any word of the name that isn't the code, a color or a
+   who-it's-for word, by its start so "hoodie" finds "Hooded" ("K121 hoodie" works, "Black K121" alone has nothing to go on). */
+const anchorsOf = (brand: string, name: string) => { const b = squash(brandOf(brand)); if (b) return [b];
+  return String(name).split(/\s+/).map(squash).filter((w) => w.length >= 3 && !codesOf(w).length && !NOT_BRAND.test(w)).map((w) => w.length > 4 ? w.slice(0, 4) : w); };
 export function codeMatches(cands: Cand[], codes: string[], brand: string, name = ""): (Cand & { price_n: number; code: string })[] {
   if (!codes.length) return [];
-  // With no brand given, the name's first word stands in for it ("Carhartt K122 hoodie" needs Carhartt), unless that word is the code.
-  const b = squash(brandOf(brand) || brandOf(String(name).trim().split(/\s+/)[0] || "")), out: (Cand & { price_n: number; code: string })[] = [];
+  const an = anchorsOf(brand, name), out: (Cand & { price_n: number; code: string })[] = [];
   for (const c of cands) {
     const txt = c.title + " " + c.info + " " + c.link, tk = toks(c.title + " " + c.info + " " + decodeURIComponent(c.link.replace(/%(?![0-9a-f]{2})/gi, "")));
     const code = codes.find((x) => tk.has(x));
     if (!code || USED.test(c.title + " " + c.info)) continue;
-    if (code.length < 6 && (!b || !squash(txt + " " + c.store).includes(b))) continue;
+    if (code.length < 6 && !an.some((w) => squash(txt + " " + c.store).includes(w))) continue;
     const price_n = priceOfField(c.price);
     if (price_n != null) out.push({ ...c, price_n, code });
   }
   return out;
 }
 /* Reviewer (Dec 14): "LEGO Boise State stadium" matched a FOCO set. A picked offer whose own text doesn't name the brand isn't that
-   product. The brand is the one the shopper gave, or the one the picker read from the present ("LEGO"). */
-// The whole brand, or its longest word ("Carhartt WIP" in a Carhartt title, "The North Face" in a North Face one).
+   product. The brand is the one the shopper gave, or the one the picker read from the present ("LEGO").
+   It counts when the text has the whole brand, its first or longest real word (4+ letters: "adidas" for Adidas Originals), or its
+   initials as a word of their own (UA for Under Armour, NB for New Balance). */
 export const hasBrand = (brand: string, ...texts: string[]) => {
-  const b = brandOf(brand), t = squash(texts.join(" ")), w = b.split(/\s+/).map(squash).sort((x, y) => y.length - x.length)[0] || "";
-  return !squash(b) || t.includes(squash(b)) || (w.length >= 4 && t.includes(w));
+  const b = brandOf(brand), t = squash(texts.join(" ")), ws = b.split(/\s+/).map(squash).filter(Boolean);
+  if (!ws.length) return true;
+  const words = ws.filter((w) => w.length >= 4 && !NOT_BRAND.test(w)), first = words[0] || "", long = [...words].sort((x, y) => y.length - x.length)[0] || "";
+  const ini = ws.length > 1 ? ws.map((w) => w[0]).join("") : "", tw = new Set(texts.join(" ").toLowerCase().split(/[^a-z0-9]+/));
+  return t.includes(ws.join("")) || (!!first && t.includes(first)) || (!!long && t.includes(long)) || (ini.length >= 2 && tw.has(ini));
 };
 const AUTH = /amazon|walmart|target|best ?buy|kohl|macy|nordstrom|dick|academy|scheels|rei\b|zappos|foot ?locker|finish ?line|jd sports|champs|dsw|famous footwear|journeys|shoe carnival|old navy|gap|american eagle|carhartt|nike|adidas|new balance|ulta|sephora|costco|sam'?s club|lowe|home depot|ace hardware|cabela|bass pro|lego|apple|best buy|gamestop|barnes/i;
 export function legitOf(c: Cand, own: string[] = []): string {

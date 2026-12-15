@@ -34,7 +34,7 @@ export function Head({ title, tag, CT, onMore, children }) {
   return <header className="rdhd"><div className="mx-auto w-[min(760px,calc(100%-24px))]">
     <div className="hd rdhr"><div className="min-w-0"><h1>{title}</h1><p className="csub">{tag}</p></div><button type="button" className="rdmore" aria-label="More" aria-haspopup="dialog" onClick={onMore}><More /></button></div>
     <div className="rdtop">{CT?.listName?.() && <button type="button" data-ct="lists" className="rdchip" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'}><Tree />{CT.listName()}<ChevronDown /></button>}
-      {/* Share stays on the home screen (Jake, Dec 14: "Sharing the app isn't available anymore") */}<button type="button" data-share className="rdchip rdshare"><Share />Share</button></div>
+      {/* Share the app with new people, on the home screen (Jake, Dec 14) */}<button type="button" data-share="app" className="rdchip rdshare"><Share />Share the app</button></div>
     {children}</div></header>
 }
 

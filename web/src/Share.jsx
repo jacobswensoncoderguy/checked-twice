@@ -13,8 +13,10 @@ const crios = /CriOS/.test(ua) || !!window.__gCrWeb, oth = /FxiOS|EdgiOS|OPiOS|G
 export const solo = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches } catch (e) { return false } })()
 let DP = null, subs = new Set(), ver = 0; const bump = () => { ver++; subs.forEach(f => f()) }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); DP = e; bump() }); addEventListener('appinstalled', () => { DP = null; bump() })
-const body = C.text + ' ' + C.url, canNative = () => { try { return !!(navigator.share && (!navigator.canShare || navigator.canShare({ title: C.title, text: C.text, url: C.url }))) } catch (e) { return false } }
-const native = async () => { try { await navigator.share({ title: C.title, text: C.text, url: C.url }); return 'ok' } catch (e) { return e?.name === 'AbortError' ? 'cancel' : 'fail' } }
+/* Share the app with new people: the Checked Twice site in all 3 versions, so they start their own lists (Jake, Dec 14) */
+const APP = { url: 'https://jacobswensoncoderguy.github.io/checked-twice/', title: 'Checked Twice', text: 'Checked Twice: a Christmas gift list that starts fresh for you. Add the people you shop for and track every present.', note: 'Anyone with this link can make their own account and start their own lists.' }
+const canNative = c => { try { return !!(navigator.share && (!navigator.canShare || navigator.canShare({ title: c.title, text: c.text, url: c.url }))) } catch (e) { return false } }
+const native = async c => { try { await navigator.share({ title: c.title, text: c.text, url: c.url }); return 'ok' } catch (e) { return e?.name === 'AbortError' ? 'cancel' : 'fail' } }
 
 /* Gift List and Boys' list: carry a signed-out list from Safari or Chrome to the Home Screen app, which has its own storage (Jake, Dec 11) */
 export function Carry({ onDone }) {
@@ -59,18 +61,19 @@ export function A2Banner() {
 }
 
 export function ShareSheet() {
-  const [open, setOpen] = useState(false), [msg, setMsg] = useState('')
+  const [open, setOpen] = useState(false), [msg, setMsg] = useState(''), [c, setC] = useState(C)
   useEffect(() => { const f = async e => { const t = e.target.closest?.('[data-a2hs],[data-share]'); if (!t) return
-      if (t.matches('[data-a2hs]')) { e.preventDefault(); t.closest('details')?.removeAttribute('open'); setOpen(false); if (SITE) window.ctSetup?.(); else { setMsg(''); setOpen(true) } return }
-      if (canNative() && await native() !== 'fail') return; setMsg(''); setOpen(true) }
+      if (t.matches('[data-a2hs]')) { e.preventDefault(); t.closest('details')?.removeAttribute('open'); setOpen(false); if (SITE) window.ctSetup?.(); else { setMsg(''); setC(C); setOpen(true) } return }
+      const k = t.dataset.share === 'app' ? APP : C; if (canNative(k) && await native(k) !== 'fail') return; setMsg(''); setC(k); setOpen(true) }
     document.addEventListener('click', f); return () => document.removeEventListener('click', f) }, [])
-  const copy = async () => { try { await navigator.clipboard.writeText(C.url); setMsg('Link copied.') } catch (x) { const i = document.getElementById('shU'); i?.focus(); i?.select(); setMsg('Your browser blocked copying. The link is selected: copy it from the box.') } }
-  const tried = () => setMsg('If nothing opened, copy the link and paste it into a message: ' + C.url), a = 'inline-flex min-h-10 items-center rounded-lg border border-line px-3 font-semibold'
-  return <Dialog open={open} onOpenChange={setOpen} title="Share this page" desc={C.note}>
-    <div className="flex gap-2"><input id="shU" readOnly value={C.url} aria-label="Link to this page" className="min-h-11 flex-1 rounded-lg border border-line bg-card px-3 text-sm" /><Button onClick={copy} autoFocus>Copy link</Button></div>
+  const body = c.text + ' ' + c.url
+  const copy = async () => { try { await navigator.clipboard.writeText(c.url); setMsg('Link copied.') } catch (x) { const i = document.getElementById('shU'); i?.focus(); i?.select(); setMsg('Your browser blocked copying. The link is selected: copy it from the box.') } }
+  const tried = () => setMsg('If nothing opened, copy the link and paste it into a message: ' + c.url), a = 'inline-flex min-h-10 items-center rounded-lg border border-line px-3 font-semibold'
+  return <Dialog open={open} onOpenChange={setOpen} title={c === APP ? 'Share Checked Twice' : 'Share this page'} desc={c.note}>
+    <div className="flex gap-2"><input id="shU" readOnly value={c.url} aria-label="Link to this page" className="min-h-11 flex-1 rounded-lg border border-line bg-card px-3 text-sm" /><Button onClick={copy} autoFocus>Copy link</Button></div>
     <p role="status" className="mt-1 min-h-5 text-sm text-mute">{msg}</p>
-    <div className="flex flex-wrap gap-2">{canNative() && <button type="button" className={a} onClick={async () => { if (await native() === 'fail') setMsg('Your browser blocked its share sheet here. Use Copy link, Text or Email.') }}>More…</button>}
-      <a className={a} onClick={tried} href={'sms:' + (ios ? '&' : '?') + 'body=' + encodeURIComponent(body)}>Text</a><a className={a} onClick={tried} href={'mailto:?subject=' + encodeURIComponent(C.title) + '&body=' + encodeURIComponent(body)}>Email</a></div>
+    <div className="flex flex-wrap gap-2">{canNative(c) && <button type="button" className={a} onClick={async () => { if (await native(c) === 'fail') setMsg('Your browser blocked its share sheet here. Use Copy link, Text or Email.') }}>More…</button>}
+      <a className={a} onClick={tried} href={'sms:' + (ios ? '&' : '?') + 'body=' + encodeURIComponent(body)}>Text</a><a className={a} onClick={tried} href={'mailto:?subject=' + encodeURIComponent(c.title) + '&body=' + encodeURIComponent(body)}>Email</a></div>
     <h3 className="mt-6 mb-2 border-t border-line pt-5 font-bold leading-snug">Put Checked Twice on your Home Screen</h3>
     {SITE ? <p className="text-sm">To put Checked Twice on your phone like an app, tap <button type="button" data-a2hs className="font-semibold text-pine underline">Add to Home Screen</button> for step-by-step help.</p>
       : <div className="text-sm"><How /><p className="text-mute">A share sheet opened from a page doesn't offer Add to Home Screen, so use your browser's own Share or menu button.</p></div>}
