@@ -38,7 +38,7 @@ window.shopRows = () => { const S = getS(), pm = PM(S), me = myId(S), by = new M
 /* Why the shopping search has nothing to look for (reviewer, Dec 15: an empty tab showed an empty sheet, or claimed the whole list was bought). */
 window.shopEmpty = () => { const S = getS(), pm = PM(S), me = myId(S), cs = window.ctScope?.(), ds = !cs && getView().v !== 'clean' && dSec()
   const n = cs ? window.ctScopeName?.() : ds ? secName(ds, pm, me) : ''
-  if (n) return 'Nothing left to buy for ' + (n === 'My wishes' ? 'you' : n === 'Shared presents' ? 'Shared' : n) + '. ' + (cs ? 'Go back to everyone to shop for them all.' : 'Tap All to shop for everyone.')
+  if (n) return 'Nothing left to buy ' + (n === 'My wishes' ? 'for you' : n === 'Shared presents' ? 'among the shared presents' : n === 'Assign to a person' ? 'that isn\'t assigned yet' : 'for ' + n) + '. ' + (cs ? 'Go back to everyone to shop for them all.' : 'Tap All to shop for everyone.')
   return allRows(S, pm).some(({ it, key }) => !it.got[key] && it.d !== 'wont') ? 'Nothing left to buy for anyone else. Only your own wishes are left.' : 'Nothing left to buy. Every present on this list is bought or removed.' }
 const myId = S => shared() && window.CT.uid ? S.people.find(p => p.member && p.member === window.CT.uid())?.id || '' : ''
 const HOW = ['Your household shares this list. Use Household and sharing to invite someone to help. Anyone else who opens the link starts their own list.', 'Only for my eyes: under Details, hide a present from the rest of the household.',
