@@ -197,9 +197,9 @@ export function Deck() {
       <span className="cct" aria-live="polite">{i + 1} of {ALL.length} · {x.sec}</span><button type="button" aria-label="Next present" disabled={i >= ALL.length - 1} onClick={() => step(1)}><ChevronRight /></button></div>
     <div className={cn('cdb', x.pp)}>
       <div className="cdph" onPointerDown={e => { sx.current = e.clientX }} onPointerUp={e => { if (sx.current == null) return; const dx = e.clientX - sx.current; sx.current = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1) }}>{src ? <img alt="" src={src} /> : <span className="cdnp"><Draw it={x.it} /></span>}{x.got && <Wrap see={!!src} />}</div>
-      {x.up && <label className="cdadd"><Camera /><span>{phOf(x.it) ? 'Change photo' : x.got ? 'Add a photo of what you bought' : 'Add a photo'}</span><input type="file" accept="image/*" aria-label={'Photo: ' + x.name} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(x.it.id, f) }} /></label>}
+      <div className="cdrow">{x.up && <label className="cdadd"><Camera /><span>{phOf(x.it) ? 'Change photo' : x.got ? 'Add a photo of what you bought' : 'Add a photo'}</span><input type="file" accept="image/*" aria-label={'Photo: ' + x.name} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(x.it.id, f) }} /></label>}
       {x.up && phOf(x.it) && <button type="button" className="cdrm" onClick={() => gone() || dropPhoto(x.it.id)}>Remove photo</button>}
-      {x.buy && <button type="button" className="cdrm" onClick={() => moveIt(x.it)}>{shared() ? 'Move or save for later' : 'Save for later'}</button>}
+      {x.buy && <button type="button" className="cdrm" onClick={() => moveIt(x.it)}>{shared() ? 'Move or save for later' : 'Save for later'}</button>}</div>
       <h2>{x.name}</h2>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
       {x.buy && !x.got && !x.wont && <div className="cdbp"><BestLine it={x.it} k={x.key} /></div>}
       {x.mk && <div className="cdt" role="group" aria-label="Tags">{MKS.map(([k, l]) => <button key={k} type="button" data-cm={k} aria-pressed={x.tg.includes(k)} onClick={() => gone() || tagIt(x.it, k)}>{k === 'star' && <Star />}{l}</button>)}</div>}</div>

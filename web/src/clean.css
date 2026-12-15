@@ -359,3 +359,12 @@ main[data-page]{padding-top:0}main[data-page] .rdph{padding-top:calc(16px + env(
 .ctile.nm .cpo>:is(svg,.stk){width:45%;height:45%;max-width:140px;max-height:140px}
 /* A present's page at phone width: its 3 best prices stack so each has room */
 @media (max-width:520px){.cdbp ul{grid-template-columns:1fr}}
+/* One present fits one phone screen (Jake, Dec 15: "I shouldn't have to scroll on this view"). The picture takes only the room the
+   rest leaves, never more than a square and never under 112px; everything else keeps its size. Taller content still scrolls. */
+.cdb{display:flex;flex-direction:column;padding-top:10px;padding-bottom:4px}.cdb>*{flex-shrink:0}
+.cdb>.cdph{flex:1 1 0;aspect-ratio:auto;min-height:96px;max-height:calc(min(100vw,520px) - 32px)}
+/* Add a photo and Save for later (and Remove photo) share one row, wrapping only when they don't fit */
+.cdrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:8px}.cdrow:empty{display:none}
+.cdrow .cdadd{flex:1 1 auto;min-height:44px;margin:0;padding:0 12px}.cdrow .cdrm{margin:0}
+.cdk h2{margin-top:10px}.cdk .cdl{margin-top:4px}.cdk .cdbp{margin-top:8px}.cdk .cdt{margin-top:8px}.cdk .cdt button{min-height:38px}
+.cdph>.cdnp :is(svg,.stk){width:auto;height:min(58%,220px);aspect-ratio:1/1;max-width:60%}
