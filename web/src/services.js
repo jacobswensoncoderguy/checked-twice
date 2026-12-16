@@ -22,10 +22,10 @@ export async function sticker(file, onP, which) {
   const u = URL.createObjectURL(file)
   try {
     const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u })
-    let H; try { const { heads, onLoad } = await import('./head.js'); onLoad(onP); H = await heads(im) } catch (e) { /* round sticker below */ }
+    let H; try { const { heads, onLoad } = await import('./head.js'); onLoad(onP); H = await heads(im) } catch (e) { console.warn('sticker head: no face finder:', e) /* round sticker below */ }
     /* more than one face: ask which (which() answers its number, or null when they close it without picking) */
     let f = 0; if (H) { if (H.faces.length > 1 && which) f = await which(H.faces); if (f == null) return null
-      try { for (const w of [128, 112]) { const c = await H.cut(f, w); if (!c) break; const d = c.toDataURL('image/png'); if (d.length < 40000 && PICRE.test(d)) return d } } catch (e) { /* round sticker below */ } }
+      try { for (const w of [128, 112]) { const c = await H.cut(f, w); if (!c) break; const d = c.toDataURL('image/png'); if (d.length < 40000 && PICRE.test(d)) return d } } catch (e) { console.warn('sticker head: cut-out failed:', e) /* round sticker below */ } }
     /* the round sticker: around the chosen face, so the head fills the circle, or a square a little above the middle when no face was found */
     const b = H?.box?.(f), W = 160, w = im.naturalWidth, h = im.naturalHeight, m = b ? Math.min(w, h, Math.max(b.w, b.h) * 2.2) : Math.min(w, h), c = document.createElement('canvas'), g = c.getContext('2d'), dot = (r, f) => { g.beginPath(); g.arc(W / 2, W / 2, r, 0, 7); g.fillStyle = f; g.fill() }
     const sx = b ? Math.max(0, Math.min(w - m, b.x + b.w / 2 - m / 2)) : (w - m) / 2, sy = b ? Math.max(0, Math.min(h - m, b.y + b.h * .4 - m / 2)) : (h - m) * .35

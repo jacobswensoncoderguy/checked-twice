@@ -7,9 +7,10 @@ const get = async (u, n, tick) => { const r = await fetch(u); if (!r.ok || !r.bo
 const bytes = async b => Uint8Array.from(atob(await b.text()), c => c.charCodeAt(0))
 /* reviewer, Dec 16: check first that this page can run it (a tiny WebAssembly module), so a Claude page that blocks WebAssembly downloads nothing;
    and a failure is remembered for the rest of the visit, so a second picture doesn't download it all again; a dropped connection (TypeError) is not, so the next picture tries again.
-   Finding faces needs only WebAssembly; the cut-out also needs WebGL2, so without it the cut-out's model is not downloaded (Jake, Dec 16: find faces on every phone) */
+   MediaPipe needs WebGL even on its CPU setting (reviewer, Dec 16), so with no WebGL at all nothing downloads and the round sticker is used;
+   the cut-out needs WebGL2, so with only WebGL1 the faces are still found but the cut-out's model is not downloaded */
 let NO = false
-const can = async () => { try { await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return true } catch (e) { return false } }
+const can = async () => { try { const c = document.createElement('canvas'); if (!c.getContext('webgl2') && !c.getContext('webgl')) return false; await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return true } catch (e) { return false } }
 const load = async () => { if (NO) throw new Error('no cut-out on this page'); return BASE || (BASE = (async () => { if (!(await can())) throw new Error('no cut-out on this page')
   const gl = !!document.createElement('canvas').getContext('webgl2'), b = new URL('mp/', location.href).href, V = await import(/* @vite-ignore */ b + 'vision.js')
   const fs = await V.FilesetResolver.forVisionTasks(b.replace(/\/$/, '')), SZ = [14754812, 306328, gl ? 21829116 : 0], got = [0, 0, 0], tick = k => n => { got[k] = n; ON(Math.min(.99, (got[0] + got[1] + got[2]) / (SZ[0] + SZ[1] + SZ[2]))) }
@@ -17,7 +18,7 @@ const load = async () => { if (NO) throw new Error('no cut-out on this page'); r
   /* the downloaded copy, or the file itself (from the browser cache) where a page may not read blob: addresses */
   const blob = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' })), mk = async (C, o) => { try { return await C.createFromOptions({ ...fs, wasmBinaryPath: blob }, o) } catch (e) { return C.createFromOptions({ ...fs, wasmBinaryPath: fs.wasmBinaryPath }, o) } }
   return { V, mk, face: await bytes(face), head: head && await bytes(head) } })().catch(e => { BASE = null; NO = !(e instanceof TypeError); throw e })) }
-/* Google's face finder (BlazeFace) runs on the CPU, so it works where the cut-out can't */
+/* Google's face finder (BlazeFace), on the CPU setting: it needs only WebGL1, where the cut-out needs WebGL2 */
 const finder = async () => FD || (FD = load().then(B => B.mk(B.V.FaceDetector, { baseOptions: { modelAssetBuffer: B.face, delegate: 'CPU' }, runningMode: 'IMAGE', minDetectionConfidence: .5 })).catch(e => { FD = null; throw e }))
 const segmenter = async () => SEG || (SEG = load().then(B => { if (!B.head) throw new Error('no WebGL2'); return B.mk(B.V.ImageSegmenter, { baseOptions: { modelAssetBuffer: B.head }, runningMode: 'IMAGE', outputCategoryMask: true, outputConfidenceMasks: false }) }).catch(e => { SEG = null; throw e }))
 export const ready = () => !!BASE
@@ -44,7 +45,7 @@ export async function heads(im) {
   const box = fi => F[fi] ? (({ x, y, w, h }) => ({ x, y, w, h }))(F[fi]) : null
   /* cut(i, W) cuts out only that person (hair, face and hats joined to that face, never a neighbor's) and scales them to fill the sticker; null where the cut-out can't run.
      It looks at the part of the photo around that face (or the whole photo when no face was found), so a small face is cut out as cleanly as a selfie */
-  const cut = async (fi, W = 160) => { let seg; try { seg = await segmenter() } catch (e) { return null }
+  const cut = async (fi, W = 160) => { let seg; try { seg = await segmenter() } catch (e) { console.warn('sticker head: no cut-out:', e); return null }
     const f = F[fi], z = f ? Math.max(f.w, f.h) * 3.4 : Math.max(iw, ih), w = f ? 512 : Math.round(iw * Math.min(1, 512 / z)), h = f ? 512 : Math.round(ih * Math.min(1, 512 / z)), K = f ? 512 / z : w / iw
     const OX = f ? z / 2 - (f.x + f.w / 2) : 0, OY = f ? z * .55 - (f.y + f.h / 2) : 0
     const src = document.createElement('canvas'); src.width = w; src.height = h; src.getContext('2d').drawImage(im, OX * K, OY * K, iw * K, ih * K)
