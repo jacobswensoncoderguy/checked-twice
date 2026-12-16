@@ -462,10 +462,7 @@ ${owner&&!hh.bf&&!hh.arch&&run?`<h3>Make this a birthday list</h3><p class="m">T
    if(!em&&!p.member){note('Add the birthday person\'s email, so this list stays hidden from them.');return}if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){note('That email doesn\'t look right.');return}
    const ids=new Set([...cache.people,...cache.names].map(x=>x.id)),oth=[...new Set([...cache.items.values()].filter(it=>!it.gone).flatMap(it=>(it.for||[]).filter(id=>id!==pid&&ids.has(id))))].map(id=>[...cache.people,...cache.names].find(x=>x.id===id)?.name).filter(Boolean);
    if(oth.length){note('Presents here are for '+oth.join(', ')+'. A birthday list is only for '+p.name+', so move or remove those presents first.');return}
-   let r=await sb.from('households').update({look:lk,...(p.member?{bday_user:p.member}:{})}).eq('id',HID);
-   if(!r.error){r=await sb.rpc('set_bday',{p_household:HID,p_for:pid,p_email:em||null});if(r.error&&p.member)await sb.from('households').update({bday_user:null}).eq('id',HID)}
-   if(r.error){bad(r.error,'make it a birthday list');return}
-   await sb.from('invites').delete().eq('household_id',HID).is('email',null).is('accepted_at',null);location.reload()}}
+   const {error}=await sb.rpc('set_bday',{p_household:HID,p_for:pid,p_email:em||null,p_look:lk});if(error){bad(error,'make it a birthday list');return}location.reload()}}
  const kb=s.querySelector('#ctKind');if(kb)kb.onclick=async()=>{if(!confirm(`Switch "${hh.name}" to a Friends list? Everyone on it becomes equal: parents stop seeing the presents other people add, and the Parent and Child roles go away. Wishes stay visible to everyone. This can't be switched back.`))return;
   const {error}=await sb.from('households').update({kind:'friends'}).eq('id',HID);if(error){bad(error,'switch it to Friends');return}location.reload()};
  pushRow(s.querySelector('#ctPushRow')).catch(()=>{});
