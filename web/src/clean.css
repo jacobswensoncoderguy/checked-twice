@@ -260,7 +260,7 @@ div.rdhero{cursor:default}
 .rdc .cname{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:60px;padding:6px 0 6px 8px;border:0;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer;-webkit-touch-callout:none;user-select:none}
 .rdc .rdtb{width:44px;height:44px;border-radius:12px;border:0}.rdc .rdtb :is(svg,.stk){width:32px;height:32px}
 .rdct{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.rdct .cn{font-size:16px;font-weight:700;line-height:1.2}
-.rdpl{display:flex;flex-wrap:wrap;gap:4px}.rdpl:empty{display:none}
+.rdpl{display:flex;gap:4px;min-width:0}.rdpl em{flex:0 1 auto;min-width:0}.rdpl em span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rdpl em :is(svg,.stk){flex:none}.rdpl:empty{display:none}
 .rdpl em{display:inline-flex;align-items:center;gap:3px;min-height:24px;padding:0 8px;border-radius:12px;background:var(--line);font:600 13px Inter,system-ui,sans-serif;font-style:normal}.rdpl em :is(svg,.stk){width:16px;height:16px}
 .rdpr{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}.rdpr b{font:800 17px Archivo,Inter,system-ui,sans-serif}
 .rdpr small{display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600}.rdpr small :is(svg,.stk){width:14px;height:14px}
