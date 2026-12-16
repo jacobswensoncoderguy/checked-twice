@@ -138,7 +138,7 @@ export function Board({ xs, filt, setFilt, you, onYou, pm, myP, onPerson, onAddP
             <span className="rdths">{xs.filter(x => x.sid === s.id && !x.got && !x.wont).slice(0, 3).map(x => <Thumb key={x.k} x={x} />)}</span><ChevronRight /></button> })}
           {Object.values(pm).filter(p => !secs.some(s => s.id === p.id) && (p.id !== myP || !you) && (!grp || p.id === myP || GRPS[gi(p)] === grp)).map(p => <button key={p.id} type="button" className="rdrow" onClick={() => { set({ fil: p.id }); scrollTo({ top: 0 }) }}><Av s={{ id: p.id, n: p.name, g: 0, t: 0 }} me={p.id === myP} /><span className="rdnm"><b>{p.id === myP ? 'My wishes' : p.name}</b><small>{p.id === myP ? 'No wishes yet' : 'Nothing yet'}</small></span><span className="rdths" /><ChevronRight /></button>)}
           {you && <button type="button" className="rdrow cyou" onClick={onYou}><span className="rdav"><b><Plus /></b></span><span className="rdnm"><b>You</b><small>Add your own wishes</small></span><span className="rdths" /><ChevronRight /></button>}</div>}
-      {!ro && <button type="button" className="rdaddp" onClick={onAddPerson}><Plus />Add a person</button>}
+      {!ro && onAddPerson && <button type="button" className="rdaddp" onClick={onAddPerson}><Plus />Add a person</button>}
     </div>
   }
   /* A person's page */

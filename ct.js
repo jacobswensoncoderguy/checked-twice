@@ -136,7 +136,9 @@ async function fetchProfile(){
  cache.names=[];const hx=cur();{const {data}=await sb.rpc('list_names',{p_household:HID});
   const have=new Set(cache.people.map(p=>p.id));cache.names=(data||[]).filter(n=>!have.has(n.id)).map(n=>({id:n.id,name:n.name,grp:hx.lk==='friends'?'friends':'family',...(n.me?{member:USER.id}:{}),...(n.me&&n.pic?{pic:n.pic}:{})}))}
  return merged()}
-function merged(){return{v:2,people:[...cache.people.map(({hs,ord,...p})=>p),...cache.names],tax:cache.tax}}
+/* a birthday list shows only the birthday person (Jake, Dec 16): everyone else's rows stay, for the names on the presents they add, but are not shown or saved over */
+const shown=p=>!cur()?.bf||p.id===cur().bf;
+function merged(){return{v:2,people:[...cache.people.filter(shown).map(({hs,ord,...p})=>p),...cache.names.filter(shown)],tax:cache.tax}}
 const nameOnly=id=>cache.names.some(n=>n.id===id);
 /* Hides to send: the ones picked, plus ones other members set (only they or the owner can take those off). */
 /* Jake (Dec 9): only the member who set a hide can take it off. The list owner can once that member has left the list. */
@@ -146,7 +148,7 @@ function hideMap(hf,hs){const o={};for(const u of [...(hf||[]),...locked(hs)])o[
 const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v);
 const pdata=({id,pv,hf,hs,by,...r},i)=>({...r,ord:i});
 async function writeProfile(d){
- const people=Array.isArray(d?.people)?d.people:[],was=new Map(cache.people.map(p=>[p.id,p]));
+ const people=Array.isArray(d?.people)?d.people:[],was=new Map(cache.people.filter(shown).map(p=>[p.id,p]));
  busy.prof++;
  try{
   let ro=false;
@@ -439,6 +441,7 @@ async function household(){
  ${owner&&fam&&!hh.arch?`<p class="m">Is this really a group of friends or grown-ups? Switch it so everyone is equal and no one sees the presents other people add.</p><div class="shr"><span></span><span></span><button type="button" id="ctKind">Switch to a Friends list</button></div>`:''}
  ${owner&&!fam&&!hh.arch?'<p class="m">To have parents and children instead, start a new Family list from Your lists.</p>':''}
  ${hh.bf?`<h3>Birthday list</h3><p class="m">${esc(people.find(p=>p.id===hh.bf)?.name||'The birthday person')} can't see this list, even if invited.</p>${run&&!hh.arch?`<div class="ctrow" role="group" aria-label="Colors">${[['girl','Girl: pinks and purples'],['boy','Boy: blues and greens']].map(([v,t])=>`<button type="button" class="lnk" data-look="${v}" aria-pressed="${hh.look===v}">${t}</button>`).join('')}</div>`:''}${owner&&!hh.arch?`<form id="ctBe" class="ctrow"><input id="ctBeE" type="email" inputmode="email" maxlength="200" placeholder="${hh.bu?'Their email (optional)':'Their email is saved. Type a new one to change it'}" aria-label="Birthday person's email, to keep them out"><button class="shc" type="submit">Save</button></form><p class="m">Their email keeps them out even if they get a link.</p>`:''}`:''}
+${owner&&!hh.bf&&!hh.arch&&run?`<h3>Make this a birthday list</h3><p class="m">The birthday person can't see a birthday list, even if invited. Everyone adds presents to their one list, and the list gets birthday colors.</p><form id="ctBd" class="ctrow" style="flex-wrap:wrap"><select id="ctBdP" aria-label="Whose birthday is it?"><option value="">Whose birthday is it?</option>${people.filter(p=>p.member!==USER.id).map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select><input id="ctBdE" type="email" inputmode="email" maxlength="200" placeholder="Their email" aria-label="Birthday person's email, to keep them out"><div class="ctrow" role="group" aria-label="Colors">${[['girl','Girl: pinks and purples'],['boy','Boy: blues and greens']].map(([v,t])=>`<button type="button" class="lnk" data-bdlook="${v}" aria-pressed="false">${t}</button>`).join('')}</div><button class="shc" type="submit">Make it a birthday list</button></form><p class="m" id="ctBdN">Open invite links stop working, since on a birthday list each invite is for one email.</p>`:''}
  <h3>Who's on this list</h3><ul class="ctul">${mem}${run?pend:''}</ul>
  ${run?`<h3>Invite someone</h3><p class="m">They open the link and make an account with their email and a password. ${hh.bf?'On a birthday list each invite is for one email, so no one else can use it.':'Adding their mobile number or email helps the app tell you when someone you add to the list is them.'}</p>
  <form id="ctIv" class="ctrow" style="flex-wrap:wrap"><input id="ctIvP" type="tel" inputmode="tel" maxlength="20" placeholder="Their mobile number (optional)" aria-label="Their mobile number" autocomplete="off"><input id="ctIvE" type="email" inputmode="email" maxlength="200" placeholder="Their email${hh.bf?'':' (optional)'}" aria-label="Their email"${hh.bf?' required':''}>${fam?'<select id="ctIvK" aria-label="Their role"><option value="parent">Parent (sees everything)</option><option value="child">Child (sees only their own)</option></select>':''}<button class="shc" type="submit">Make invite link</button></form>
@@ -452,6 +455,17 @@ async function household(){
  s.querySelectorAll('[data-look]').forEach(b=>b.onclick=async()=>{const {error}=await sb.from('households').update({look:b.dataset.look}).eq('id',HID);if(error){bad(error,'change the colors');return}location.reload()});
  const bf=s.querySelector('#ctBe');if(bf)bf.onsubmit=async e=>{e.preventDefault();const v=s.querySelector('#ctBeE').value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){note('That email doesn\'t look right.');return}
   const {error}=await sb.rpc('set_bday',{p_household:HID,p_for:null,p_email:v});if(error){bad(error,'save their email');return}note('Saved. That email can\'t open this list.');household()};
+ /* an existing list becomes a birthday list (Jake, Dec 16): pick the birthday person, their email (not needed when their account is on the list) and the colors */
+ const bd=s.querySelector('#ctBd');if(bd){let lk='';bd.querySelectorAll('[data-bdlook]').forEach(b=>b.onclick=()=>{lk=b.dataset.bdlook;bd.querySelectorAll('[data-bdlook]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  bd.onsubmit=async e=>{e.preventDefault();const pid=s.querySelector('#ctBdP').value,p=cache.people.find(x=>x.id===pid),em=s.querySelector('#ctBdE').value.trim();
+   if(!p){note('Pick whose birthday it is.');return}if(!lk){note('Pick the colors for this birthday list: Girl or Boy.');return}
+   if(!em&&!p.member){note('Add the birthday person\'s email, so this list stays hidden from them.');return}if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){note('That email doesn\'t look right.');return}
+   const ids=new Set([...cache.people,...cache.names].map(x=>x.id)),oth=[...new Set([...cache.items.values()].filter(it=>!it.gone).flatMap(it=>(it.for||[]).filter(id=>id!==pid&&ids.has(id))))].map(id=>[...cache.people,...cache.names].find(x=>x.id===id)?.name).filter(Boolean);
+   if(oth.length){note('Presents here are for '+oth.join(', ')+'. A birthday list is only for '+p.name+', so move or remove those presents first.');return}
+   let r=await sb.from('households').update({look:lk,...(p.member?{bday_user:p.member}:{})}).eq('id',HID);
+   if(!r.error){r=await sb.rpc('set_bday',{p_household:HID,p_for:pid,p_email:em||null});if(r.error&&p.member)await sb.from('households').update({bday_user:null}).eq('id',HID)}
+   if(r.error){bad(r.error,'make it a birthday list');return}
+   await sb.from('invites').delete().eq('household_id',HID).is('email',null).is('accepted_at',null);location.reload()}}
  const kb=s.querySelector('#ctKind');if(kb)kb.onclick=async()=>{if(!confirm(`Switch "${hh.name}" to a Friends list? Everyone on it becomes equal: parents stop seeing the presents other people add, and the Parent and Child roles go away. Wishes stay visible to everyone. This can't be switched back.`))return;
   const {error}=await sb.from('households').update({kind:'friends'}).eq('id',HID);if(error){bad(error,'switch it to Friends');return}location.reload()};
  pushRow(s.querySelector('#ctPushRow')).catch(()=>{});
