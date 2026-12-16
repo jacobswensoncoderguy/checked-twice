@@ -106,6 +106,7 @@ function EditBody({ id, k, buy }) {
   useApp(); const it = getS().items[id], g = it?.got[k]
   if (!it) return <p className="text-sm">That present changed. Have another look.</p>
   return <div className="flex flex-col gap-2">{buy && g && <><h3 className="text-sm font-bold">What you bought</h3><BuyForm it={it} k={k} g={g} done={closeAsk} /><h3 className="mt-2 text-sm font-bold">The present</h3></>}
+    <h3 className="text-sm font-bold">Who it's for</h3><ForPick it={it} k={k} S={getS()} pm={PM(getS())} />
     <EditForm it={it} done={closeAsk} shut /></div>
 }
 /* who it's for, and Shared or Each gets one when it's for two or more */
@@ -309,7 +310,7 @@ function AddForm({ sec, pm, S, mine }) {
       <Field label="Present" className="col-span-full"><Input name="name" maxLength={140} autoComplete="off" autoFocus={!lk} /></Field>
       <Field label="Price ($)"><Input name="price" inputMode="decimal" placeholder="0.00" autoComplete="off" /></Field>
       <Field label="Store"><Input name="store" maxLength={80} autoComplete="off" /></Field>
-      <Field label="Status"><select name="status" className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal"><option value="will">Haven't bought yet</option><option value="bought">Already bought</option></select></Field>
+      <Field label="Status"><select name="status" className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal"><option value="will">Not bought yet</option><option value="bought">Already bought</option></select></Field>
       {sec === '_shared' && <EveryoneFields people={S.people} />}
       {!lk && <Field label="Link (optional)" className="col-span-full"><Input name="url" type="url" inputMode="url" placeholder="https://" autoComplete="off" /></Field>}
       <TagSet />

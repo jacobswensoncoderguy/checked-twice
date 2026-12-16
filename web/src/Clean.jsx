@@ -202,7 +202,7 @@ export function Deck() {
       <div className="cdrow">{x.up && <label className="cdadd"><Camera /><span>{phOf(x.it) ? 'Change photo' : x.got ? 'Add a photo of what you bought' : 'Add a photo'}</span><input type="file" accept="image/*" aria-label={'Photo: ' + x.name} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(x.it.id, f) }} /></label>}
       {x.up && phOf(x.it) && <button type="button" className="cdrm" onClick={() => gone() || dropPhoto(x.it.id)}>Remove photo</button>}
       {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => moveIt(x.it, x.key)}>{x.got ? 'Move' : 'Move or save for later'}</button>}
-      {x.got && x.unbuy && <button type="button" className="cdrm" onClick={() => gone() || editIt(x.it, x.key, true)}>Edit</button>}</div>
+      {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => gone() || editIt(x.it, x.key, !!x.got)}>Edit</button>}</div>
       <h2>{x.name}</h2>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
       {x.buy && !x.got && !x.wont && <div className="cdbp"><BestLine it={x.it} k={x.key} /></div>}
       {x.mk && <div className="cdt" role="group" aria-label="Tags">{MKS.map(([k, l]) => <button key={k} type="button" data-cm={k} aria-pressed={x.tg.includes(k)} onClick={() => gone() || tagIt(x.it, k)}>{k === 'star' && <Star />}{l}</button>)}</div>}</div>
@@ -270,10 +270,12 @@ export function AddSheet({ adders, S, myP, onPerson, onYou }) {
   if (!a || !adders.length) return null
   const w = adders.find(x => x.id === a.who) || adders.find(x => x.id !== myP) || adders[0], upd = p => set({ add: { ...a, ...p } }), close = () => set({ add: null })
   const pics = cam => { close(); ai.photo ? pickPhotos(w.id, cam) : openAdd(w.id) }
-  const sub = ev => { ev.preventDefault(); const f = ev.target, v = k => (f.elements[k]?.value || '').trim(), name = v('name'), price = num(v('price')), url = v('url')
+  const sub = ev => { ev.preventDefault(); const f = ev.target, v = k => (f.elements[k]?.value || '').trim(), name = v('name'), price = num(v('price')), url = v('url'), store = v('store').slice(0, 80), bt = kind === 'present' && a.b
     if (!name) return badField(f, 'name', setE, 'Type what the present is.'); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.'); if (url && !https(url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
     const sec = w.id, eo = sec === '_shared' ? everyoneOf(f, S.people) : null; if (sec === '_shared' && !eo) return setE('Pick who gets one.')
-    mutate(s => { const id = nid('i'), it = fixI(id, { name, price, url, for: eo ? eo.for : sec.startsWith('_') ? [] : [sec], mode: eo ? eo.mode : 'shared', t: Date.now(), star: a.t.includes('star'), tags: a.t }); if (it) s.items[id] = it }, 'Added for ' + (eo ? whoLabel(eo.for, eo.mode, PM(S)) : w.n) + ': ' + name)
+    mutate(s => { const id = nid('i'), it = fixI(id, { name, price, url, store, for: eo ? eo.for : sec.startsWith('_') ? [] : [sec], mode: eo ? eo.mode : 'shared', t: Date.now(), star: a.t.includes('star'), tags: a.t }); if (!it) return
+      if (bt) for (const k of it.mode === 'each' ? it.for : ['_']) it.got[k] = { price, store, what: '', at: Date.now(), rc: false } /* Already bought (Jake, Dec 16) */
+      s.items[id] = it }, (bt ? 'Added as bought for ' : 'Added for ') + (eo ? whoLabel(eo.for, eo.mode, PM(S)) : w.n) + ': ' + name)
     close() }
   const kind = myP && w.id === myP ? 'wish' : 'present'
   return <div className="cas rdadds" onClick={ev => ev.target === ev.currentTarget && close()} onKeyDown={ev => ev.key === 'Escape' && close()}>
@@ -293,10 +295,12 @@ export function AddSheet({ adders, S, myP, onPerson, onYou }) {
       <form className={cn('caf', w.pp)} noValidate onSubmit={sub} key={w.id + a.m}>
         {a.m === 'link' && <label>Link<input name="url" type="url" inputMode="url" placeholder="https://" autoComplete="off" /></label>}
         <label>What is it?<input ref={ref} name="name" maxLength={120} autoComplete="off" /></label>
-        <label>Price (optional)<input name="price" inputMode="decimal" placeholder="$" autoComplete="off" /></label>
+        {kind === 'present' && <div className="rdseg" role="group" aria-label="Bought yet?"><button type="button" aria-pressed={!a.b} onClick={() => upd({ b: false })}>Not bought yet</button><button type="button" aria-pressed={!!a.b} onClick={() => upd({ b: true })}>Already bought</button></div>}
+        <label>{kind === 'present' && a.b ? 'Price paid' : 'Price'} (optional)<input name="price" inputMode="decimal" placeholder="$" autoComplete="off" /></label>
+        {kind === 'present' && a.b && <label>Store (optional)<input name="store" maxLength={80} autoComplete="off" /></label>}
         {w.id === '_shared' && <EveryoneFields people={S.people} />}
         {!w.mine && <div className="cdt" role="group" aria-label="Tags">{MKS.map(([k, l]) => <button key={k} type="button" data-cat={k} aria-pressed={a.t.includes(k)} onClick={() => upd({ t: a.t.includes(k) ? a.t.filter(y => y !== k) : [...a.t, k] })}>{k === 'star' && <Star />}{l}</button>)}</div>}
-        <p className="cae" role="alert">{e}</p><button type="submit">{kind === 'wish' ? 'Add my wish' : 'Add for ' + w.n}</button></form></div></div>
+        <p className="cae" role="alert">{e}</p><button type="submit">{kind === 'wish' ? 'Add my wish' : (a.b ? 'Add as bought for ' : 'Add for ') + w.n}</button></form></div></div>
 }
 
 /* Search (Figma 05): a box with Cancel, filter chips, then matching presents and people. A chip narrows what's shown;

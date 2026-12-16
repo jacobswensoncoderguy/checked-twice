@@ -98,6 +98,8 @@ function Paste({ a }) {
 }
 /* Add from a link (Jake, Dec 13). The site reads the store page itself; the Claude apps open the site's reader, whose Copy for your list comes back here. */
 /* the site saves a new present to the list first; its photo can go on once the list has it (up to 6 seconds) */
+/* a present just added on a shared list reaches it a moment later; its photo waits for it (Jake, Dec 16: the photo didn't carry over) */
+const whenSaved = async id => { for (let n = 0; n < 30 && !canPhoto(id); n++) await new Promise(r => setTimeout(r, 200)) }
 const photoWhenSaved = (id, f, n = 30) => canPhoto(id) ? addPhoto(id, f, true) : n > 0 && setTimeout(() => photoWhenSaved(id, f, n - 1), 200)
 function FromLink({ a }) {
   const ai = useAI(), [t, setT] = useState(''), [def, setDef] = useState(a.sec.startsWith('_') && a.sec !== '_shared' ? '' : a.sec)
@@ -119,7 +121,7 @@ function FromLink({ a }) {
 }
 /* Gift ideas from a description and a budget (Jake, Dec 13): six ideas with why each fits; Add puts one on the list for that person. */
 function Ideas({ a }) {
-  const S = getS(), [who, setWho] = useState(S.people.some(p => p.id === a.sec) ? a.sec : ''), [d, setD] = useState(''), [b, setB] = useState(''), [got, setGot] = useState(null), [done, setDone] = useState({})
+  const S = getS(), [who, setWho] = useState(S.people.some(p => p.id === a.sec) ? a.sec : ''), [d, setD] = useState(''), [b, setB] = useState(''), [got, setGot] = useState(null), [done, setDone] = useState({}), [bo, setBo] = useState(null)
   const p = S.people.find(x => x.id === who)
   const go = async () => { if (!d.trim()) return set({ ...A, err: 'Tell me a little about them first: what they like, what they do, what they already have.' })
     const bn = num(b); if (Number.isNaN(bn)) return set({ ...A, err: 'Type the budget as a number, like 50.' })
@@ -127,7 +129,9 @@ function Ideas({ a }) {
     try { const r = await giftIdeas({ desc: d.trim().slice(0, 1000), budget: bn || null, age: p?.age || '', have: p ? live(S).filter(it => it.for.includes(p.id)).map(it => it.name).slice(0, 40) : [], signal: ctl.signal })
       setGot(r); setDone({}); set({ ...A, busy: false, err: r.length ? '' : 'No ideas came back. Add a few more details and try again.' }) }
     catch (x) { set({ ...A, busy: false, err: aiErr(x?.code) || say(x, 'get ideas') }) } }
-  const add = (x, i) => { const sec = who; mutate(s => { const id = nid('i'), it = fixI(id, { name: x.name, brand: x.brand, note: x.why, for: s.people.some(q => q.id === sec) ? [sec] : [], mode: 'shared', t: Date.now() }); if (it) s.items[id] = it }, 'Added ' + x.name); setDone(o => ({ ...o, [i]: 1 })) }
+  /* Not bought yet, or Already bought with the price paid and the store (Jake, Dec 16: every way of adding asks) */
+  const add = (x, i, b) => { const sec = who, price = b ? num(b.pr) : null, store = b ? b.so.trim().slice(0, 80) : ''; if (Number.isNaN(price)) return set({ ...A, err: 'Type the price as a number, like 24.99.' })
+    mutate(s => { const id = nid('i'), it = fixI(id, { name: x.name, brand: x.brand, note: x.why, price, store, for: s.people.some(q => q.id === sec) ? [sec] : [], mode: 'shared', t: Date.now() }); if (!it) return; if (b) it.got._ = { price, store, what: '', at: Date.now(), rc: false }; s.items[id] = it }, (b ? 'Added as bought: ' : 'Added ') + x.name); setDone(o => ({ ...o, [i]: b ? 2 : 1 })); setBo(null); set({ ...A, err: '' }) }
   return <div className="flex flex-col gap-3">
     <label className="flex flex-col gap-1 text-sm font-semibold">Who is it for?
       <select value={who} onChange={e => setWho(e.target.value)} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal"><option value="">Pick a person</option>{S.people.map(q => <option key={q.id} value={q.id}>{q.name}</option>)}</select></label>
@@ -135,9 +139,10 @@ function Ideas({ a }) {
     <Field label="Budget per present ($, optional)" className="max-w-56"><Input value={b} onChange={e => setB(e.target.value)} inputMode="decimal" placeholder="50" /></Field>
     {a.busy ? <p className="text-mute" role="status">Claude is thinking of ideas… <Button variant="link" onClick={() => a.ctl?.abort()}>Stop</Button></p> : a.err && <Stuck msg={a.err} />}
     <div><Button disabled={a.busy || !who} onClick={go}>{got ? 'More ideas' : 'Get ideas'}</Button>{!who && <span className="ml-2 text-sm text-mute">Pick who it's for first.</span>}</div>
-    {got?.length > 0 && <ul className="flex flex-col gap-2">{got.map((x, i) => <li key={i} className="flex items-start gap-2 rounded-xl border border-line bg-card p-3">
+    {got?.length > 0 && <ul className="flex flex-col gap-2">{got.map((x, i) => <li key={i} className="flex flex-wrap items-start gap-2 rounded-xl border border-line bg-card p-3">
       <div className="min-w-0 flex-1"><b>{x.name}</b>{x.brand && <span className="text-mute"> · {x.brand}</span>}<p className="text-sm text-mute">{x.why}</p></div>
-      <Button size="sm" variant={done[i] ? 'ghost' : 'default'} disabled={!!done[i]} onClick={() => add(x, i)}>{done[i] ? 'Added' : 'Add'}</Button></li>)}</ul>}
+      {done[i] ? <Button size="sm" variant="ghost" disabled>{done[i] === 2 ? 'Added as bought' : 'Added'}</Button> : <div className="flex shrink-0 flex-col gap-1"><Button size="sm" onClick={() => add(x, i)}>Add</Button><Button size="sm" variant="ghost" aria-pressed={bo?.i === i} onClick={() => setBo(bo?.i === i ? null : { i, pr: '', so: '' })}>Already bought</Button></div>}
+      {bo?.i === i && !done[i] && <div className="flex basis-full flex-wrap items-end gap-2"><label className="flex w-28 flex-col gap-1 text-sm font-semibold">Price paid ($)<Input inputMode="decimal" placeholder="0.00" value={bo.pr} onChange={e => setBo({ ...bo, pr: e.target.value })} /></label><label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">Store<Input maxLength={80} value={bo.so} onChange={e => setBo({ ...bo, so: e.target.value })} /></label><Button size="sm" onClick={() => add(x, i, bo)}>Add as bought</Button></div>}</li>)}</ul>}
     {got?.length > 0 && <p className="text-xs text-mute">Ideas from Claude, without prices. Tap Find best price on a present once it's added.</p>}
   </div>
 }
@@ -256,18 +261,20 @@ function Photos({ a }) {
   const st = rd ? `Reading photo ${Math.min(a.done + 1, a.n)} of ${a.n}…` : a.busy || `${go} ready to save${un ? `, ${un} need${un === 1 ? 's' : ''} you` : ''}.` + (a.over ? ' I took the first 20 photos.' : '')
   const choose = i => { const o = rows[i], cs = avail(rows, o, P), sib = rows.find(y => y !== o && y.pi === o.pi && y.st === 'ok' && n2(y)), ss = sib && (sib.sids[0] || xOf(sib.ks[0])?.sid)
     const ds = o.sids.length || o.ks.length ? '' : (people.find(p => p.id === a.def) || people.find(p => p.id === ss) || (people.length === 1 ? people[0] : null))?.id || ''
-    setPick({ i, ks: new Set(o.ks), sids: new Set(o.sids), nm: o.nm, who: o.sc.some(s => cs.some(x => x.k === s.k)) || o.ks.length ? 'best' : (cs.find(x => x.sid === ds) || cs[0])?.sid || 'best' }) }
+    setPick({ i, ks: new Set(o.ks), sids: new Set(o.sids), nm: o.nm, bt: !!o.bt, pr: o.pr != null ? String(o.pr) : '', so: o.so || '', who: o.sc.some(s => cs.some(x => x.k === s.k)) || o.ks.length ? 'best' : (cs.find(x => x.sid === ds) || cs[0])?.sid || 'best' }) }
   /* a photo with no present and no person is never dropped: Save opens its picker instead and saves nothing (Dec 12, reviewer L15) */
   /* the picker's ticks, as Done keeps them; false when a new present still needs its name */
-  const keep = p => { const nm = p.nm.trim(); if (p.sids.size && !nm) return false; upd(p.i, { ks: [...p.ks], sids: [...p.sids], nm: nm ? nm.slice(0, 120) : rows[p.i].nm }); setPick(null); return true }
+  const keep = p => { const nm = p.nm.trim(), pr = num(p.pr); if (p.sids.size && !nm || Number.isNaN(pr)) return false
+    const o = rows[p.i], ch = pr !== o.pr || p.bt !== !!o.bt; upd(p.i, { ks: [...p.ks], sids: [...p.sids], nm: nm ? nm.slice(0, 120) : o.nm, bt: p.bt, pr, so: p.so.trim().slice(0, 80), pe: o.pe || ch && pr != null }); setPick(null); return true }
   /* Save with the picker still open keeps what was ticked, as if Done was tapped (reviewer, Dec 12: it was thrown away) */
   const save = async () => { if (pick && !keep(pick)) return setNeed(true)
     const u = rows.findIndex(r => r.st === 'ok' && !n2(r)); if (u >= 0) { setNeed(true); return choose(u) }
-    const todo = rows.filter(r => r.st === 'ok' && n2(r)); let ok = 0, add = 0, bad = 0, bt = 0, n = 0; setPick(null)
+    const todo = rows.filter(r => r.st === 'ok' && n2(r)); let ok = 0, add = 0, bad = 0, bt = 0, n = 0; const ph = new Set(); setPick(null)
     for (const r of todo) { set({ ...A, busy: `Saving ${++n} of ${todo.length}…` }); const ks = r.ks.map(k => { const x = xOf(k); return { id: x.id, key: x.key, ph: x.ph, got: x.got } })
       if (r.sids.length) mutate(s => { for (const sid of r.sids) { if (!s.people.some(p => p.id === sid)) { bad++; continue } const id = nid('i'); s.items[id] = fixI(id, { name: r.nm, price: r.pr, store: r.so, brand: r.br, color: r.co, for: [sid], mode: 'shared', t: Date.now() + add }); ks.push({ id, key: '_' }); add++ } }, null)
-      const nb = ks.filter(k => !k.got), c = r.pr != null ? Math.round(r.pr * 100) : null, sh = i => c == null ? null : (Math.floor(c / nb.length) + (i < c % nb.length ? 1 : 0)) / 100
-      for (const k of ks) { if (r.f && !k.ph) { try { await addPhoto(k.id, r.f, true); ok++ } catch (e) { bad++ } }
+      const nb = ks.filter(k => !k.got), c = r.pr != null ? Math.round(r.pr * 100) : null, sh = i => c == null ? null : r.pe ? r.pr : (Math.floor(c / nb.length) + (i < c % nb.length ? 1 : 0)) / 100
+      for (const k of ks) { if (r.f && !k.ph && !ph.has(k.id)) { ph.add(k.id); await whenSaved(k.id); if (!canPhoto(k.id)) bad++; else try { await addPhoto(k.id, r.f, true); ok++ } catch (e) { bad++ } }
+        if (r.pe && !r.bt && !k.got) mutate(s => { const it = s.items[k.id]; if (it) it.price = r.pr }, null)
         if (r.bt && !k.got) { let rc = false; try { await saveRc(k.id, k.key, r.src); rc = true } catch (e) { }
           if (mutate(s => { const it = s.items[k.id]; if (it) it.got[k.key] = { price: sh(nb.indexOf(k)) ?? it.price, store: r.so || it.store, what: '', at: Date.now(), rc } }, null) !== false) bt++ } } }
     wizAdded(add + bt); close(); toast(([ok ? `Saved ${ok} photo${ok === 1 ? '' : 's'}` : '', add ? `added ${add} present${add === 1 ? '' : 's'}` : '', bt ? `marked ${bt} bought` : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) || 'Nothing saved') + (bad ? `. ${bad} didn't save; add ${bad === 1 ? 'it' : 'them'} from the card.` : '.')) }
@@ -277,7 +284,7 @@ function Photos({ a }) {
       <Field label="Anything Claude should know? (optional)" className="min-w-0 flex-1"><Input name="hint" maxLength={200} defaultValue={a.note} placeholder="e.g. this is a receipt; the left one is Sam's" autoComplete="off" /></Field><Button size="sm" variant="ghost" type="submit">Read again</Button></form>}
     <ul className="flex flex-col gap-2">{rows.map((r, i) => { const xs = r.ks.map(xOf).filter(Boolean), n = xs.length + r.sids.length, nb = xs.filter(x => !x.got).length + r.sids.length
       const [b, d] = r.st === 'read' ? ['Reading…', ''] : r.st === 'skip' ? ['Skipped', "This photo won't be saved."] : !n ? ['Which present is this?', r.nm ? 'Looks like: ' + r.nm + (r.pr != null ? ', $' + r.pr.toFixed(2) : '') + (r.bt ? ', bought' : '') + '.' : "I couldn't read this one."]
-        : [xs.map(x => x.sec + ': ' + x.name).concat(r.sids.map(s => 'New for ' + pnm(s) + ': ' + r.nm)).join(' and '), [r.f ? '' : 'No photo will be saved.', r.bt && nb ? 'Will be saved as bought' + (r.pr != null ? ' for $' + r.pr.toFixed(2) : '') + (r.so ? ' at ' + r.so : '') + (nb > 1 ? ', split between the ' + nb : '') + '.' : '', r.bt && nb < n ? 'Already bought, so its purchase stays as it is.' : ''].filter(Boolean).join(' ')]
+        : [xs.map(x => x.sec + ': ' + x.name).concat(r.sids.map(s => 'New for ' + pnm(s) + ': ' + r.nm)).join(' and '), [r.f ? '' : 'No photo will be saved.', r.bt && nb ? 'Will be saved as bought' + (r.pr != null ? ' for $' + r.pr.toFixed(2) + (r.pe && nb > 1 ? ' each' : '') : '') + (r.so ? ' at ' + r.so : '') + (nb > 1 && !r.pe ? ', split between the ' + nb : '') + '.' : !r.bt && r.pe && r.pr != null ? 'Price $' + r.pr.toFixed(2) + (n > 1 ? ' for each person' : '') + '.' : '', r.bt && nb < n ? 'Already bought, so its purchase stays as it is.' : ''].filter(Boolean).join(' ')]
       const p = pick?.i === i ? pick : null, cs = p ? avail(rows, r, P) : [], by = new Map(r.sc.map(o => [o.k, o.s])), best = cs.filter(x => by.has(x.k) || p?.ks.has(x.k)).sort((m, q) => (by.get(q.k) || 0) - (by.get(m.k) || 0)).slice(0, 6)
       const secs = [...new Map(cs.map(x => [x.sid, x.sec]))], list = p ? (p.who === 'best' ? best : cs.filter(x => x.sid === p.who)) : []
       const tg = (s, v) => { const c = new Set(p[s]); c.has(v) ? c.delete(v) : c.add(v); setPick({ ...p, [s]: c }) }
@@ -292,9 +299,14 @@ function Photos({ a }) {
             <div className="flex flex-wrap gap-1">{list.length ? list.map(x => <span key={x.k}>{chip(p.ks.has(x.k), (p.who === 'best' ? x.sec + ': ' : '') + x.name, () => tg('ks', x.k))}</span>) : <p className="text-sm text-mute">No presents left here without a photo.</p>}</div>
             <p className="text-sm text-mute">Or add it as a new present for</p><div className="flex flex-wrap gap-1">{people.map(y => <span key={y.id}>{chip(p.sids.has(y.id), '+ ' + y.name, () => tg('sids', y.id))}</span>)}</div>
             {p.sids.size > 0 && <label className="flex flex-col gap-1 text-sm font-semibold">What is it?<Input maxLength={120} value={p.nm} onChange={e => setPick({ ...p, nm: e.target.value })} /></label>}
-            <div className="flex gap-2"><Button size="sm" onClick={() => keep(p)}>Done</Button><Button size="sm" variant="ghost" onClick={() => setPick(null)}>Cancel</Button></div></div>}
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Bought yet?">{chip(!p.bt, 'Not bought yet', () => setPick({ ...p, bt: false }))}{chip(p.bt, 'Already bought', () => setPick({ ...p, bt: true }))}</div>
+            <div className="flex flex-wrap gap-2"><label className="flex w-36 flex-col gap-1 text-sm font-semibold">{p.bt ? 'Price paid ($)' : 'Price ($)'}<Input inputMode="decimal" placeholder="0.00" value={p.pr} onChange={e => setPick({ ...p, pr: e.target.value })} /></label>
+              {p.bt && <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">Store<Input maxLength={80} value={p.so} onChange={e => setPick({ ...p, so: e.target.value })} /></label>}</div>
+            {p.ks.size + p.sids.size > 1 && <p className="text-sm text-mute">The price is for each person.</p>}
+            <div className="flex gap-2"><Button size="sm" onClick={() => keep(p) || setNeed(true)}>Done</Button><Button size="sm" variant="ghost" onClick={() => setPick(null)}>Cancel</Button></div></div>}
         </div></li> })}</ul>
     {need && pick?.sids.size > 0 && !pick.nm.trim() && <p role="alert" className="text-sm">Type what the new present is under What is it?, then tap Save.</p>}
+    {need && pick && Number.isNaN(num(pick.pr)) && <p role="alert" className="text-sm">Type the price as a number, like 24.99.</p>}
     {need && un > 0 && !a.busy && <p role="alert" className="text-sm">Nothing is saved yet. Each photo marked "Which present is this?" needs a present or a person ({un} left). Tap Choose, or Skip it.</p>}
     {!a.busy && <Button disabled={!!rd || !(go + un)} onClick={save}>Save</Button>}</div>
 }
