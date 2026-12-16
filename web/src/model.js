@@ -49,7 +49,7 @@ export const fixI = (id, o) => {
     gone: typeof o.gone === 'number' && o.gone ? o.gone : 0, car: o.car === true, cc: o.cc === true,
     gb: typeof o.gb === 'string' ? o.gb.slice(0, 40) : '', bp: fixBp(o.bp), pv: o.pv === true, hx: Array.isArray(o.hx) ? o.hx.filter(uu).slice(0, 20) : [], mine: o.mine !== false, star: o.star === true,
     ph: typeof o.ph === 'number' && o.ph > 0 ? o.ph : 0, gph: typeof o.gph === 'number' && o.gph > 0 ? o.gph : 0, tags: Array.isArray(o.tags) ? TAGS.filter(t => o.tags.includes(t[0])).map(t => t[0]) : [], found: fixFound(o.found),
-    wt: fixWt(o.wt), lt: typeof o.lt === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.lt) ? o.lt : '', lb: uu(o.lb) ? o.lb : '', lk: fixLk(o.lk)
+    wt: fixWt(o.wt), lt: typeof o.lt === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.lt) ? o.lt : '', lb: uu(o.lb) ? o.lb : '', lk: fixLk(o.lk), ...(o.ab ? { ab: str(o.ab, 40) } : {})
   }
 }
 export const fixS = o => { const s = { people: [], tax: null, items: {} }; if (!o || typeof o !== 'object') return s; if (Array.isArray(o.people)) s.people = o.people.map(fixP).filter(Boolean); s.tax = fnum(o.tax); const ss = fixSS(o.ss); if (ss) s.ss = ss; if (o.items && typeof o.items === 'object') for (const id of Object.keys(o.items)) { const it = fixI(id, o.items[id]); if (it) s.items[id] = it } return s }

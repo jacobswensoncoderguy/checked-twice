@@ -156,7 +156,7 @@ export default function App() {
     </>}
     <main id="main" ref={mainRef} data-page={pg || undefined} data-busy={!ready || !!wz || undefined} className="pt-4">
       {!pg && <>
-      {!ro && <><BdayAsk S={S} myP={myP} CT={CT} /><BdayNote S={S} openSec={openSec} /><BackNote S={S} /></>}
+      {!ro && <>{!CT?.list?.().bday && <BdayAsk S={S} myP={myP} CT={CT} />}<BdayNote S={S} openSec={openSec} /><BackNote S={S} /></>}
       {!ro && !clean && <StartTiles onReview={() => jump('review', null, openSec)} />}
       {ro && <p className={cn(W, 'mb-3 rounded-xl border border-gold bg-gold/10 p-3')}><b>This list is archived.</b> You can look through it, but nothing can be changed. Its owner can bring it back from Your lists.</p>}
       {x && (xk.length || x.budget || x.date) && <p className={cn(W, 'mb-3 rounded-xl bg-card p-3')}><b>Gift exchange{xk.length ? ': ' + xk.join(' and ') : ''}</b>{x.budget ? ` · ${money(x.budget)} per gift` : ''}{x.date ? ' · ' + new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''}</p>}
@@ -165,7 +165,7 @@ export default function App() {
       {CT && !ro && !myP && (clean ? vw : !filt) && CT.addMe && <AddMe />}
       {clean ? <Board xs={xs} filt={filt} setFilt={setFilt} pm={pm} myP={myP} ro={ro} onPerson={setPerson} onAddPerson={() => setPerson('')} onShop={() => document.querySelector('.rdpill [data-shop]')?.click()}
         rem={sid => { const g = gone.filter(it => { const f = vf(it, pm); return sid === '_shared' ? f.length > 1 : sid === '_none' ? !f.length : f.includes(sid) && (sid !== myP || f.length === 1) }); return g.length ? [g.length, <Removed gone={g} pm={pm} />] : null }}
-        you={!!CT && !ro && !myP && !!CT.addMe && !vw} onYou={onYou} /> : <>
+        you={!!CT && !ro && !myP && !!CT.addMe && !vw && !CT.list?.().bday} onYou={onYou} /> : <>
       {!S.people.length && !live(S).length ? <p className={cn(W, 'rounded-xl border border-line bg-card p-4')}>{onHome && !CT ? <><b>Nothing here yet.</b> Tap <b>Add a person</b> to start, or bring over a list you began in Safari or Chrome:<Carry /></> : mode === 'local' && why !== 'chosen' ? <><b>Nothing saved here yet.</b> This list is only on this browser. If you added people before, open Checked Twice in the browser you used then; they're still there. Or tap <b>Add a person</b> to start here.</> : <>Your list is empty. Tap <b>Add a person</b> to add the first person you're shopping for.</>}</p>
         : filt && !shown.length ? <p className={cn(W, 'text-mute')}>No presents match this filter yet. Tap All to see everything.</p>
         : shown.map(s => { const p = pm[s]; let h = null; if (p && s !== myP && new Set(S.people.map(gi)).size > 1 && gi(p) !== lastG) { lastG = gi(p); h = <h2 className={cn(W, 'mb-2 mt-4 block text-lg font-extrabold text-mute')}>{GRPN[GRPS[lastG]]}</h2> }
@@ -232,7 +232,7 @@ const bdOn = b => b.date.toLocaleDateString('en-US', { month: 'long', day: 'nume
 function BdayAsk({ S, myP, CT }) {
   const p = S.people.find(x => bdOk(x.bd) && !x.bl && x.id !== myP); if (!p) return null
   const mark = v => mutate(s => { const x = s.people.find(x => x.id === p.id); if (x) x.bl = v }, '', false)
-  const yes = e => { if (!CT) return mark('y'); e.preventDefault(); const m = CT.newList({ name: p.name, bd: p.bd }); if (m) hint(m); else mark('y') }
+  const yes = e => { if (!CT) return mark('y'); e.preventDefault(); const m = CT.newList({ name: p.name, bd: p.bd, pid: p.id }); if (m) hint(m); else mark('y') }
   const cls = 'inline-flex min-h-9 items-center rounded-full bg-pine px-3 text-sm font-semibold text-white'
   return <div role="status" className={cn(W, 'mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-gold bg-gold/10 py-2 pl-3 pr-2')}>
     <Cake size={20} className="shrink-0 text-head" aria-hidden="true" />
@@ -281,7 +281,7 @@ function PicPick({ pic, setPic, msg }) {
     <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-card text-mute shadow-md">{shown ? <img src={shown} alt={c ? 'Sticker preview' : 'Profile picture'} className="ppic size-full object-cover" /> : <Camera size={28} aria-hidden="true" />}</span>
     <div className="flex min-w-0 flex-col gap-2"><b className="text-sm">{busy && dl >= 0 && dl < 1 ? 'Downloading the sticker maker (37 MB)' : busy ? 'Making the sticker…' : c ? 'Use this sticker?' : msg || 'Profile picture (optional)'}</b>
       {busy && dl >= 0 && dl < 1 && <div role="progressbar" aria-label="Downloading the sticker maker" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(dl * 100)} className="h-2 w-full overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-pine" style={{ width: Math.round(dl * 100) + '%' }} /></div>}
-      {busy && dl >= 0 && dl < 1 && <small className="text-mute">{(dl * 36).toFixed(0)} of 36 MB. Only the first time.</small>}
+      {busy && dl >= 0 && dl < 1 && <small className="text-mute">{(dl * 37).toFixed(0)} of 37 MB</small>}
       <div className="flex flex-wrap gap-2">{c ? <><Button type="button" onClick={() => { setPic(c); setC('') }}>Use it</Button><Button type="button" variant="ghost" onClick={() => setC('')}>Try another</Button></> : <>
         <label className={L}>Take a photo<input type="file" accept="image/*" capture="user" className="sr-only" disabled={busy} onChange={pick} /></label>
         <label className={L}>Choose a photo<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={pick} /></label>

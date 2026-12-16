@@ -68,7 +68,7 @@ function Tile({ x, fil }) {
   const open = () => set({ cur: x.k }), who = fil ? null : <span className="cwho">{x.sec}</span>
   return <div id={'ck-' + x.k} className={cn('ctile', x.pp, nm && 'nm', x.got && 'got', x.wont && 'vwont', c.glow === x.k && 'glow')}>
     <div className="cph"><span className="cpo" aria-hidden="true" onClick={open}>{src ? <img alt="" src={src} /> : <Draw it={x.it} />}</span>{x.got && <Wrap see={!!src} />}{!x.got && st && !nm && <span className="cbad">{st}</span>}</div>
-    <button type="button" className="cname" onClick={open}>{who}<span className="cn">{x.it.name}</span>{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}<Marks x={x} />{x.sm && <span className="csm">{x.sm}</span>}{x.price && <span className="cp">{x.price}</span>}
+    <button type="button" className="cname" onClick={open}>{who}<span className="cn">{x.it.name}</span><By it={x.it} />{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}<Marks x={x} />{x.sm && <span className="csm">{x.sm}</span>}{x.price && <span className="cp">{x.price}</span>}
       {!x.got && st && nm ? <><span className="csr">, </span><span className="cbad">{st}</span></> : st ? <span className="csr">, {st}</span> : null}{nc && <span className="cbad">Not counted</span>}</button></div>
 }
 const Chip = ({ x }) => { const P = useView(), src = usePhoto(on(P, 'photo') && !x.got ? phOf(x.it) : null)
@@ -93,6 +93,8 @@ const doneName = () => document.documentElement.classList.contains('vc') ? 'Boug
 const JUST = new Set(), jk = x => x.it.id + '|' + x.key
 const justBought = (id, k) => { const j = id + '|' + k; JUST.add(j); setTimeout(() => { JUST.delete(j); set({}) }, 1400) }
 const TGI = { star: Star, santa: Santa, white: Elephant, fav: Heart }
+/* a birthday list is one list for the birthday person; a present someone else added shows their name (Jake, Dec 16) */
+export const By = ({ it }) => it.ab ? <span className="rdab"><span className="sr-only">Added by </span>{it.ab}</span> : null
 function Card({ x, fil }) {
   const c = useC(), P = useView(), tm = useRef(0), open = () => set({ cur: x.k })
   const p0 = useRef(null), press = { onPointerDown: e => { p0.current = [e.clientX, e.clientY]; clearTimeout(tm.current); tm.current = setTimeout(() => { tm.current = -1; open() }, 550) }, onPointerMove: e => { const a = p0.current; if (a && Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 10) clearTimeout(tm.current) }, onPointerUp: () => clearTimeout(tm.current), onPointerLeave: () => clearTimeout(tm.current), onContextMenu: e => e.preventDefault() }
@@ -101,7 +103,7 @@ function Card({ x, fil }) {
   return <div id={'ck-' + x.k} className={cn('rdc', x.pp, x.got && 'got', JUST.has(jk(x)) && 'just', x.wont && 'vwont', c.glow === x.k && 'glow')}>
     <button type="button" className="cname" onClick={() => tm.current !== -1 && open()} {...press}>
       <Thumb x={x} />
-      <span className="rdct"><span className="cn">{x.it.name}</span>{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}{x.got && x.store && <span className="rdnt vstore">{x.store}</span>}{!fil && <span className="rdnt rdwho">{x.sec}</span>/* in search, who it's for gets its own line (reviewer, Dec 16) */}{/* labels live on the present page only, in its Labels dropdown (Jake, Dec 16) */}
+      <span className="rdct"><span className="cn">{x.it.name}</span><By it={x.it} />{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}{x.got && x.store && <span className="rdnt vstore">{x.store}</span>}{!fil && <span className="rdnt rdwho">{x.sec}</span>/* in search, who it's for gets its own line (reviewer, Dec 16) */}{/* labels live on the present page only, in its Labels dropdown (Jake, Dec 16) */}
         <span className="csr">{st ? ', ' + st : ''}{nc ? ', not counted' : ''}</span></span>
       <span className="rdpr"><b className="vprice">{x.price || (x.got || x.wish ? '' : '$?')}</b>{x.got ? null : x.sm ? <small className="ok">Best price <Check /></small> : !x.price && x.buy ? <small className="bad">Add price</small> : null}{nc && <small className="bad">Not counted</small>}</span></button>
     {circle ? <button type="button" className="rdbuy" aria-label={(x.buy ? 'Bought or not buying: ' : x.unbuy ? 'Not bought yet: ' : 'Will buy after all: ') + x.name} onClick={circle}>{x.got ? <Bow /> : x.will ? <Plus /> : null}</button>

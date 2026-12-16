@@ -8,7 +8,7 @@ import { Swipe } from './swipe'
 import { EveryoneFields, everyoneOf } from './everyone'
 import { moveIt } from './Move'
 import { pickPhotos, openPaste, openAdd } from './Add'
-import { buyIt, Prog, willIt } from './Clean'
+import { buyIt, By, Prog, willIt } from './Clean'
 import { copyRc, useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked, watchIt, watching, useDrop, linkPage, notePrice, takeLink, sameLink } from './services'
 import { mutate, toast, me, shared, fam, clOf, getS, useApp } from './store'
 import { askText, FX } from './fam.js'
@@ -259,7 +259,7 @@ export function Card({ it, k, S, pm, sec }) {
   const ai = useAI(), f = vf(it, pm), own = k !== '_' ? pm[k] : f.length === 1 ? pm[f[0]] : null, wont = it.d === 'wont'
   const card = <motion.div layout="position" id={`it-${it.id}-${k}`} className={cn('relative rounded-xl border border-line bg-card py-2 pl-2.5 pr-11', wont ? 'vwont mb-1.5' : '')}>
     <Thumb it={it} />
-    <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span></h3>
+    <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span><By it={it} /></h3>
       <span className="vprice shrink-0 pt-0.5 font-bold tabular-nums">{it.price != null ? money(it.price) : <span className="font-normal text-mute">no price</span>}</span></div>
     <div className="mt-1 flex flex-wrap items-center gap-1"><CatChip it={it} k={k} sec={sec} S={S} /><Tags it={it} />{it.pv && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}{wont && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Won't buy</span>}</div>
     {wont ? <Button size="sm" variant="ghost" className="mt-1" onClick={() => willIt(it, true)}>Will buy after all</Button> : <Switch label="Bought" checked={false} onCheckedChange={() => buyIt(it, k)} aria-label={'Bought: ' + it.name} className="mt-1" />}
@@ -323,7 +323,7 @@ function WishCard({ it, k, pm }) {
   const sub = [it.brand, it.color].filter(Boolean).join(' · ')
   return <motion.div layout="position" id={`it-${it.id}-${k}`} className="relative mb-1.5 rounded-xl border border-line bg-card py-2 pl-2.5 pr-11">
     <Thumb it={it} />
-    <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span></h3>
+    <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span><By it={it} /></h3>
       <span className="vprice shrink-0 pt-0.5 font-bold tabular-nums">{it.price != null ? money(it.price) : <span className="font-normal text-mute">no price</span>}</span></div>
     <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">{sub && <span className="text-mute">{sub}</span>}{it.pv && <span className="rounded-full bg-bg px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}
       <label className="vsize flex items-center gap-1.5">Size<Input defaultValue={it.size} maxLength={40} placeholder="fill in" className="min-h-9 w-28" onBlur={e => mutate(s => { s.items[it.id].size = e.target.value.trim().slice(0, 40) })} /></label></div>

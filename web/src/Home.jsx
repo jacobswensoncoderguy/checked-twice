@@ -2,7 +2,7 @@
    the ... menu that holds what used to sit across the top, and the Summary sheet with the totals, tax and save status.
    Every button here runs the same thing it ran before; only where it sits changed. */
 import { useState, useEffect, useRef } from 'react'
-import { X, More, Tree, ChevronDown, ChevronRight, Eye, List as Lists, Share, ClipboardList, Users, Santa, House, Flag, MessageSquarePlus, Undo2, CircleHelp, ShoppingBag, HeroGift } from './icons'
+import { X, More, Tree, Cake, ChevronDown, ChevronRight, Eye, List as Lists, Share, ClipboardList, Users, Santa, House, Flag, MessageSquarePlus, Undo2, CircleHelp, ShoppingBag, HeroGift } from './icons'
 import { cn, Switch } from './components/ui'
 import { Tip } from './List'
 import { money, num } from './model'
@@ -33,7 +33,7 @@ export function Hero({ t, mt, price, onSum }) {
 export function Head({ title, tag, CT, onMore, children }) {
   return <header className="rdhd"><div className="mx-auto w-[min(760px,calc(100%-24px))]">
     <div className="hd rdhr"><div className="min-w-0"><h1>{title}</h1><p className="csub">{tag}</p></div><button type="button" className="rdmore" aria-label="More" aria-haspopup="dialog" onClick={onMore}><More /></button></div>
-    <div className="rdtop">{CT?.listName?.() && <button type="button" data-ct="lists" className="rdchip" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'}><Tree />{CT.listName()}<ChevronDown /></button>}
+    <div className="rdtop">{CT?.listName?.() && <button type="button" data-ct="lists" className="rdchip" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'}>{CT.list?.().bday ? <Cake /> : <Tree />}{CT.listName()}<ChevronDown /></button>}
       {/* Share the app with new people, on the home screen (Jake, Dec 14) */}<button type="button" data-share="app" className="rdchip rdshare"><Share />Share the app</button></div>
     {children}</div></header>
 }
