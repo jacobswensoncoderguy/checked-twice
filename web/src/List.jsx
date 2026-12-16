@@ -357,6 +357,7 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
     <div className="flex items-center gap-1">
       <button type="button" onClick={() => setOpen(sec)} data-nav aria-expanded={isOpen} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
         <ChevronDown size={22} className={cn('shrink-0 text-head transition-transform', !isOpen && '-rotate-90')} />
+        {p?.pic && !mine && <img src={p.pic} alt="" className="size-9 shrink-0 rounded-full shadow" />}
         <h2 className="truncate text-[22px] font-extrabold text-head">{name}</h2>
         {chip && <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-mute">{chip}</span>}
         <span className="ml-auto shrink-0 text-sm font-semibold text-mute">{isOpen ? 'Hide' : `${will} · ${money(got + wb)}`}</span></button>

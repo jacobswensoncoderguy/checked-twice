@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X, ShoppingBag, More } from './icons'
+import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X, ShoppingBag, More, Camera } from './icons'
 import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly, getS, toast as hint, fam, myId } from './store'
 import { BackNote, Later } from './Move'
 import { Button, Dialog, Field, Input, Switch, cn } from './components/ui'
@@ -17,7 +17,7 @@ import { Board, Deck, Every, BuyFlow, AddSheet, BottomBar, ViewBar, WhatShows, S
 import { Head, Hero, MoreSheet, SumSheet, SiteShop } from './Home'
 import { useView, on, getView } from './view'
 import { SantaBtn, SantaBar, SantaDlg, useMySanta } from './Santa'
-import { purgeFiles, useAI, checkWatch } from './services'
+import { purgeFiles, useAI, checkWatch, sticker } from './services'
 import { Feedback } from './Feedback'
 import { canTell, tell, say, Stuck, badField } from './oops'
 import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank, bdOk, soonBdays, nextBd } from './model'
@@ -270,9 +270,22 @@ function Who({ p, nm, S }) {
       {note && <p className="text-sm text-mute">{note}</p>}
     </fieldset></>
 }
+/* Profile picture (Jake, Dec 16): take or choose a photo, see it as a sticker, then Use it or Try another. It is kept when the person is saved. */
+function PicPick({ pic, setPic }) {
+  const [c, setC] = useState(''), [busy, setBusy] = useState(false), shown = c || pic
+  const pick = async ev => { const f = ev.target.files?.[0]; ev.target.value = ''; if (!f) return; setBusy(true); const d = await sticker(f); setBusy(false); if (d) setC(d); else hint('That picture could not be read. Try another one.') }
+  const L = 'inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line px-4 text-sm font-semibold text-pine'
+  return <div className="col-span-2 flex items-center gap-3">
+    <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-card text-mute shadow-md">{shown ? <img src={shown} alt={c ? 'Sticker preview' : 'Profile picture'} className="size-full object-cover" /> : <Camera size={28} aria-hidden="true" />}</span>
+    <div className="flex min-w-0 flex-col gap-2"><b className="text-sm">{busy ? 'Making the sticker…' : c ? 'Use this sticker?' : 'Profile picture (optional)'}</b>
+      <div className="flex flex-wrap gap-2">{c ? <><Button type="button" onClick={() => { setPic(c); setC('') }}>Use it</Button><Button type="button" variant="ghost" onClick={() => setC('')}>Try another</Button></> : <>
+        <label className={L}>Take a photo<input type="file" accept="image/*" capture="user" className="sr-only" disabled={busy} onChange={pick} /></label>
+        <label className={L}>Choose a photo<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={pick} /></label>
+        {pic && <button type="button" className="min-h-11 px-2 text-sm font-semibold text-mute underline" onClick={() => setPic('')}>Remove picture</button>}</>}</div></div></div>
+}
 function PersonDlg({ pid, S, close }) {
-  const p = pid ? S.people.find(x => x.id === pid) : null, z = p?.sizes || {}, [e, setE] = useState(''), [nm, setNm] = useState('')
-  useEffect(() => setNm(p?.name || ''), [pid])
+  const p = pid ? S.people.find(x => x.id === pid) : null, z = p?.sizes || {}, [e, setE] = useState(''), [nm, setNm] = useState(''), [pic, setPic] = useState('')
+  useEffect(() => { setNm(p?.name || ''); setPic(p?.pic || '') }, [pid])
   const sub = ev => { ev.preventDefault(); const v = Object.fromEntries([...new FormData(ev.target)].map(([k, x]) => [k, String(x).trim()])), lim = num(v.lim)
     const f = ev.target; if (!v.name) return badField(f, 'name', setE, 'Type a name for this person.'); if (Number.isNaN(lim)) return badField(f, 'lim', setE, 'Type the spending limit as a number, like 200.')
     /* Site only (restored Dec 12): link to a member's account and who can see this person. A linked person is always hidden from that account. */
@@ -282,12 +295,13 @@ function PersonDlg({ pid, S, close }) {
     const twin = mem && mem !== p?.member && S.people.find(x => x.id !== pid && x.member === mem); if (twin) return setE('That account is already ' + twin.name + ' on this list.')
     const setV = x => { x.pv = vis === 'eyes'; if (hf.length) x.hf = hf; else delete x.hf; if (mem && mem === p?.member) x.member = mem; else delete x.member }
     const grp = GRPS.includes(v.grp) ? v.grp : 'family', sizes = { shirt: v.shirt, pants: v.pants, shoe: v.shoe, other: v.other }
-    mutate(s => { if (pid) { const x = s.people.find(x => x.id === pid); Object.assign(x, { name: v.name, age: v.age, sizes, note: v.note, grp }); if (bdOk(v.bd)) x.bd = v.bd; else delete x.bd; if (fam) x.pv = v.pv === 'on'; if (cl) setV(x); if (lim != null) x.lim = lim; else delete x.lim }
-      else { const np = { id: nid('p'), name: v.name, age: v.age, sizes, note: v.note, grp, ...(bdOk(v.bd) ? { bd: v.bd } : {}), ...(lim != null ? { lim } : {}), ...(fam && v.pv === 'on' ? { pv: true } : {}) }; if (cl) setV(np); s.people.push(np) } }, pid ? 'Saved' : 'Added ' + v.name)
+    mutate(s => { if (pid) { const x = s.people.find(x => x.id === pid); Object.assign(x, { name: v.name, age: v.age, sizes, note: v.note, grp }); if (pic) x.pic = pic; else delete x.pic; if (bdOk(v.bd)) x.bd = v.bd; else delete x.bd; if (fam) x.pv = v.pv === 'on'; if (cl) setV(x); if (lim != null) x.lim = lim; else delete x.lim }
+      else { const np = { id: nid('p'), name: v.name, age: v.age, sizes, note: v.note, grp, ...(pic ? { pic } : {}), ...(bdOk(v.bd) ? { bd: v.bd } : {}), ...(lim != null ? { lim } : {}), ...(fam && v.pv === 'on' ? { pv: true } : {}) }; if (cl) setV(np); s.people.push(np) } }, pid ? 'Saved' : 'Added ' + v.name)
     setE(''); close() }
   const del = () => { mutate(s => { s.people = s.people.filter(x => x.id !== pid); for (const it of Object.values(s.items)) { it.for = it.for.filter(x => x !== pid); delete it.got[pid] } }, 'Removed ' + p.name + '; their presents moved to Assign'); close() }
   return <Dialog open={pid !== null} onOpenChange={o => !o && close()} title={p ? 'Edit ' + p.name : 'Add a person'}>
     <form key={pid} onSubmit={sub} noValidate className="grid grid-cols-2 gap-3">
+      <PicPick pic={pic} setPic={setPic} />
       <Field label="Name"><Input name="name" maxLength={40} defaultValue={p?.name} autoComplete="off" onInput={ev => setNm(ev.target.value)} /></Field>
       <Field label="Age (optional)"><Input name="age" maxLength={12} inputMode="numeric" defaultValue={p?.age} autoComplete="off" /></Field>
       <Field label="Birthday (optional)" className="col-span-2"><Bday name="bd" value={p?.bd} /></Field>

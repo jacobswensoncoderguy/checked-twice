@@ -15,6 +15,18 @@ export async function shrink(file) {
     let d = c.toDataURL('image/jpeg', .65); if (d.length > 200000) d = c.toDataURL('image/jpeg', .45); if (d.length > 240000) throw Object.assign(new Error('big'), { code: 'image_rejected' }); return d
   } finally { URL.revokeObjectURL(u) }
 }
+/* a person's profile picture as a round sticker (Jake, Dec 16): a square crop a little above the middle, a thick white edge and a thin outline, small enough to keep with the person */
+export const PICRE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{100,60000}$/
+export async function sticker(file) {
+  const u = URL.createObjectURL(file)
+  try {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u })
+    const W = 160, w = im.naturalWidth, h = im.naturalHeight, m = Math.min(w, h), c = document.createElement('canvas'), g = c.getContext('2d'), dot = (r, f) => { g.beginPath(); g.arc(W / 2, W / 2, r, 0, 7); g.fillStyle = f; g.fill() }
+    c.width = c.height = W; g.fillStyle = '#fff'; g.fillRect(0, 0, W, W); dot(W / 2 - 1, '#D9D2C8'); dot(W / 2 - 3, '#fff')
+    g.save(); g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 13, 0, 7); g.clip(); g.drawImage(im, (w - m) / 2, (h - m) * .35, m, m, 13, 13, W - 26, W - 26); g.restore()
+    const d = c.toDataURL('image/jpeg', .82); return PICRE.test(d) ? d : ''
+  } catch (e) { return '' } finally { URL.revokeObjectURL(u) }
+}
 const MEM = new Map() /* the sample list keeps pictures in memory only */
 const local = {
   get: k => io().mode === 'demo' ? MEM.get(k) ?? null : localStorage.getItem(k),

@@ -220,6 +220,7 @@ div.rdhero{cursor:default}
 .rdav{position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:conic-gradient(var(--pc,#A3181F) 0 var(--pct,0%),var(--line) var(--pct,0%) 100%)}
 .rdav>b{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:var(--pt,#F6E3E1);color:var(--ink);font:700 17px Inter,system-ui,sans-serif}
 .rdav>b :is(svg,.stk){width:24px;height:24px}
+.rdav>b>img{width:100%;height:100%;border-radius:50%;object-fit:cover;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .rdok{position:absolute;right:-2px;bottom:-2px;display:flex;width:20px;height:20px;border-radius:10px;background:var(--pine);color:#fff;align-items:center;justify-content:center;border:2px solid var(--wh)}
 .rdok :is(svg,.stk){width:12px;height:12px}
 .rdnm{flex:1;min-width:0;display:flex;flex-direction:column}.rdnm b{font-size:17px;font-weight:700}.rdnm small{font-size:14px;color:var(--mute)}.rdnm small.ok{color:var(--pine);font-weight:700}

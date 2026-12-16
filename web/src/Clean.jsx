@@ -80,7 +80,8 @@ export const drawOf = it => { const s = ((it.cat || '') + ' ' + it.name).toLower
 export const Draw = ({ it }) => { const n = drawOf(it), D = n && PROD[n]; return D ? <D /> : typeOf(it) === 'Clothes' ? <Shirt /> : <Gift /> }
 const Thumb = ({ x }) => { const P = useView(), src = usePhoto(on(P, 'photo') ? phOf(x.it) : null); return <i className={cn('rdtb', x.pp)}>{src ? <img alt="" src={src} /> : <Draw it={x.it} />}</i> }
 const ini2 = s => { const a = String(s).match(/\p{L}|\p{N}/gu) || ['?']; return a[0].toUpperCase() + (a[1] || '').toLowerCase() }
-const Av = ({ s, big, me }) => <span className={cn('rdav', big && 'big')} style={{ '--pct': ring(s.g, s.t) + '%' }}><b aria-hidden="true">{me ? <Star /> : s.id === '_shared' ? <Users /> : s.id === '_none' ? <Plus /> : ini2(s.n)}</b>{s.t > 0 && s.g === s.t && <i className="rdok"><Check /></i>}</span>
+const picOf = id => getS().people.find(p => p.id === id)?.pic
+const Av = ({ s, big, me }) => <span className={cn('rdav', big && 'big')} style={{ '--pct': ring(s.g, s.t) + '%' }}><b aria-hidden="true">{me ? <Star /> : s.id === '_shared' ? <Users /> : s.id === '_none' ? <Plus /> : picOf(s.id) ? <img src={picOf(s.id)} alt="" /> : ini2(s.n)}</b>{s.t > 0 && s.g === s.t && <i className="rdok"><Check /></i>}</span>
 /* presents bought here this visit: their card shows Bought for a moment, then wraps (Fun moments) */
 /* Just bought: the card wraps where it is (1.4s), then moves to Bought */
 /* Clean calls the section Bought, Detailed calls it Completed purchases */
