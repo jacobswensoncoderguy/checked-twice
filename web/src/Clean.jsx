@@ -47,7 +47,7 @@ export function presents(S, pm, secs, myP, filt, ro) {
 const every = xs => xs.filter(x => !x.got).concat(xs.filter(x => x.got))
 
 /* Buying and putting back, the same confirm and records as the cards in Detailed. */
-/* Marking a present bought (Jake, Dec 11): a short interview, each step skippable. 1 Confirm the price and store, 2 Add a picture.
+/* Marking a present bought (Jake, Dec 11): a short interview, each step skippable. 1 Confirm the price and store, 2 Add a picture (left out when the present already has one).
    Nothing is saved until the last step, and X leaves it unbought. Resolves true once it's saved. */
 let buyRes = null
 export const buyIt = (it, k, pre) => new Promise(res => { buyRes?.(false); buyRes = res; set({ buy: { id: it.id, k, pre: pre || null, step: 1 } }) })
@@ -95,10 +95,10 @@ function Card({ x, fil }) {
   const circle = x.buy ? () => buyIt(x.it, x.key) : x.unbuy ? () => unbuyIt(x.it, x.key, x.name) : x.will ? () => willIt(x.it, true) : null
   return <div id={'ck-' + x.k} className={cn('rdc', x.pp, x.got && 'got', JUST.has(jk(x)) && 'just', x.wont && 'vwont', c.glow === x.k && 'glow')}>
     <button type="button" className="cname" onClick={() => tm.current !== -1 && open()} {...press}>
-      <Thumb x={x} />{x.got && <span className="rdrib" aria-hidden="true" />}
-      <span className="rdct"><span className="cn">{x.it.name}</span>{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}<span className="rdpl">{x.tg.map(t => { const I = TGI[t]; return <em key={t} className={'m-' + t}>{I && <I />}{t === 'star' ? 'Favorite' : TAGS.find(g => g[0] === t)?.[1]}</em> })}{!fil && <em>{x.sec}</em>}</span>
+      <Thumb x={x} />
+      <span className="rdct"><span className="cn">{x.it.name}</span>{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}{x.got && x.store && <span className="rdnt vstore">{x.store}</span>}<span className="rdpl">{x.tg.map(t => { const I = TGI[t]; return <em key={t} className={'m-' + t}>{I && <I />}{t === 'star' ? 'Favorite' : TAGS.find(g => g[0] === t)?.[1]}</em> })}{!fil && <em>{x.sec}</em>}</span>
         <span className="csr">{st ? ', ' + st : ''}{nc ? ', not counted' : ''}</span></span>
-      <span className="rdpr"><b className="vprice">{x.price || (x.got || x.wish ? '' : '$?')}</b>{x.got ? x.store && <small className="ok vstore">{x.store}</small> : x.sm ? <small className="ok">Best price <Check /></small> : !x.price && x.buy ? <small className="bad">Add price</small> : null}{nc && <small className="bad">Not counted</small>}</span></button>
+      <span className="rdpr"><b className="vprice">{x.price || (x.got || x.wish ? '' : '$?')}</b>{x.got ? null : x.sm ? <small className="ok">Best price <Check /></small> : !x.price && x.buy ? <small className="bad">Add price</small> : null}{nc && <small className="bad">Not counted</small>}</span></button>
     {circle ? <button type="button" className="rdbuy" aria-label={(x.buy ? 'Bought it: ' : x.unbuy ? 'Not bought yet: ' : 'Will buy after all: ') + x.name} onClick={circle}>{x.got ? <Bow /> : x.will ? <Plus /> : null}</button>
       : <span className="rdbuy off" aria-hidden="true">{x.got && <Bow />}</span>}
   </div>
@@ -241,19 +241,20 @@ export function BuyFlow({ S }) {
     fit(); vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit) } }, [!!b])
   if (!b || !it) return null
   const pre = b.pre, price0 = pre?.price ?? it.price, store0 = pre ? pre.store : it.store
-  const save = async file => { setBusy(true); justBought(it.id, b.k)
-    const ok = mutate(s => { const x = s.items[it.id]; if (!x) return; if (https(pre?.url)) { x.url = pre.url; x.store = String(pre.store || '').slice(0, 80) } x.got[b.k] = { price: b.price !== undefined ? b.price : price0 ?? null, store: b.store ?? store0 ?? '', what: '', at: Date.now(), rc: false } }, 'Moved to ' + doneName())
+  const has = !!phOf(it) // it already has a picture (Jake, Dec 16): no step 2, Confirm saves
+  const save = async (file, p = b) => { setBusy(true); justBought(it.id, b.k)
+    const ok = mutate(s => { const x = s.items[it.id]; if (!x) return; if (https(pre?.url)) { x.url = pre.url; x.store = String(pre.store || '').slice(0, 80) } x.got[b.k] = { price: p.price !== undefined ? p.price : price0 ?? null, store: p.store ?? store0 ?? '', what: '', at: Date.now(), rc: false } }, 'Moved to ' + doneName())
     if (ok && file) { const was = phOf(it)?.[1]; await addPhoto(it.id, file, true); const now = getS().items[it.id]; if (now && phOf(now)?.[1] !== was) toast('Moved to ' + doneName() + ', with its photo', true) }
     setBusy(false); endBuy(!!ok) }
   const step1 = ev => { ev.preventDefault(); const f = ev.target, price = num(f.elements.price.value.trim()); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.')
-    set({ buy: { ...b, price, store: f.elements.store.value.trim().slice(0, 80), step: 2 } }) }
+    const nb = { ...b, price, store: f.elements.store.value.trim().slice(0, 80) }; if (has) save(null, nb); else set({ buy: { ...nb, step: 2 } }) }
   const pick = ev => { const fl = ev.target.files?.[0]; ev.target.value = ''; if (fl) save(fl) }
   return <div ref={q} className="cpq" onClick={ev => ev.target === ev.currentTarget && !busy && endBuy(false)} onKeyDown={ev => ev.key === 'Escape' && !busy && endBuy(false)}>
-    <div role="dialog" aria-modal="true" aria-labelledby="cbyH"><div className="cbyt"><span>Step {b.step} of 2</span><button type="button" className="cbyx" aria-label="Close, leave it unbought" disabled={busy} onClick={() => endBuy(false)}><X /></button></div>
+    <div role="dialog" aria-modal="true" aria-labelledby="cbyH"><div className="cbyt"><span>Step {b.step} of {has ? 1 : 2}</span><button type="button" className="cbyx" aria-label="Close, leave it unbought" disabled={busy} onClick={() => endBuy(false)}><X /></button></div>
       {b.step === 1 ? <form onSubmit={step1} noValidate><h2 id="cbyH">Confirm the price</h2><p><b>{it.name}</b>. Include shipping and any fees.</p>
         <div className="cbyf"><label>Price paid ($)<input ref={ref} name="price" inputMode="decimal" defaultValue={price0 ?? ''} placeholder="0.00" autoComplete="off" /></label><label>Store<input name="store" maxLength={80} defaultValue={store0 || ''} autoComplete="off" onPaste={pasteBuy} /></label></div>
         <Stuck msg={e} className="cbye" />
-        <div className="cpa"><button type="submit" className="cbyp">Confirm</button><button type="button" onClick={() => set({ buy: { ...b, step: 2 } })}>Skip{price0 != null ? ', keep ' + money(price0) : ''}</button></div></form>
+        <div className="cpa"><button type="submit" className="cbyp">Confirm</button><button type="button" disabled={busy} onClick={() => has ? save(null) : set({ buy: { ...b, step: 2 } })}>Skip{price0 != null ? ', keep ' + money(price0) : ''}</button></div></form>
       : <><h2 id="cbyH">Add a picture</h2><p>A photo of the present, the order or the receipt. It shows on its card, for the same people who can see the present.</p>
         <div className="cpa"><label><Camera /><span>{busy ? 'Saving…' : 'Take a photo'}</span><input ref={ref} type="file" accept="image/*" capture="environment" disabled={busy} onChange={pick} /></label><label><span>Choose from photos</span><input type="file" accept="image/*" disabled={busy} onChange={pick} /></label><button type="button" disabled={busy} onClick={() => save(null)}>Skip, no picture</button></div></>}
     </div></div>

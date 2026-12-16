@@ -268,7 +268,6 @@ div.rdhero{cursor:default}
 .rdbuy.off{border-style:dashed;cursor:default}.rdbuy svg{width:30px;height:20px}
 .rdc.got{background:#A3181F;color:#fff}.rdc.got .cname,.rdc.got .rdpr .ok{color:#fff}.rdc.got .rdpl em{background:rgb(255 255 255/.2)}
 .rdc.got .rdtb{background:rgb(255 255 255/.18)}.rdc.got .rdbuy{background:#E3A82B;border-color:#E3A82B}
-.rdrib{position:absolute;left:38px;top:0;bottom:0;width:14px;background:#E3A82B;opacity:.9;pointer-events:none}
 .rdc.just{animation:rdwrap 1.2s ease-out 1}
 @keyframes rdwrap{0%,50%{background:var(--wh);color:var(--ink)}100%{background:#A3181F}}
 .rdc.just::before{content:"";position:absolute;inset:-10px;pointer-events:none;background:radial-gradient(circle,#E3A82B 2px,transparent 2.5px) 0 0/18px 16px,radial-gradient(circle,#1E4A38 2px,transparent 2.5px) 9px 8px/22px 18px,radial-gradient(circle,#A3181F 2px,transparent 2.5px) 4px 3px/26px 22px;animation:rdconf .6s ease-out 1 forwards}
@@ -383,6 +382,6 @@ main[data-page]{padding-top:0}main[data-page] .rdph{padding-top:calc(16px + env(
 .evf>div{display:flex;flex-wrap:wrap;gap:0 16px}
 .caf .evf label,.evf label{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:40px;margin:0;font-weight:600;font-size:15px;color:var(--ink)}
 .caf .evf input,.evf input{width:20px;height:20px;min-height:0;padding:0;margin:0;accent-color:var(--pine,#1d4a37)}
-/* a wrapped row (Jake, Dec 16): the present name first, the price always whole, what was bought and the store cut short */
+/* a wrapped row (Jake, Dec 16): the present name first and full width, the price always whole; what was bought and the store go under the name, cut short */
 .rdnt{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:500;opacity:.9}
-.rdpr{max-width:46%;min-width:0}.rdpr b{white-space:nowrap}.rdpr small.vstore{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rdpr{max-width:46%;min-width:0}.rdpr b{white-space:nowrap}

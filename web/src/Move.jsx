@@ -15,7 +15,9 @@ const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Au
 export const monthName = v => MON[+v.slice(5) - 1] + ' ' + v.slice(0, 4)
 const months = () => { const d = new Date(); return Array.from({ length: 12 }, (_, i) => ym(new Date(d.getFullYear(), d.getMonth() + 1 + i, 1))) }
 
-export const moveIt = (it, k = '_') => ask({ title: Object.keys(it.got).length ? 'Move' : 'Move or save for later', body: it.name, node: <MoveBody id={it.id} k={k} /> })
+// bought: this person's own copy when the row is one person's (reviewer, Dec 16: a bought copy for one person hid Save for later on another's).
+const gotIt = (it, k) => k !== '_' ? !!it.got[k] : Object.keys(it.got).length > 0
+export const moveIt = (it, k = '_') => ask({ title: gotIt(it, k) ? 'Move' : 'Move or save for later', body: it.name, node: <MoveBody id={it.id} k={k} /> })
 /* Move to another person (Jake, Dec 15: "Add to a different list"): only this person's copy moves. On an "each gets one" present the others keep theirs;
    the bought mark and its receipt go with it (the receipt is copied, so Undo still finds it). */
 export const moveTo = (id, from, pid) => { const cp = getS().items[id]?.got[from]?.rc && copyRc(id, from, pid)
@@ -27,7 +29,7 @@ function MoveBody({ id, k }) {
   const it = getS().items[id], CT = shared() ? window.CT : null, lists = CT?.otherLists?.() || []
   const [m, setM] = useState(months()[0]), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [step, setStep] = useState(''), [nm, setNm] = useState('')
   if (!it) return null
-  const bought = Object.keys(it.got).length > 0
+  const bought = gotIt(it, k)
   const save = () => { closeAsk(); mutate(s => { const x = s.items[id]; if (x) { x.lt = m; x.lb = me() } }, 'Saved for later. It comes back in ' + monthName(m) + '.') }
   const who = () => { const pm = PM(getS()); return vf(it, pm).map(p => pm[p]) }
   const move = async h => { setBusy(h.id); setErr('')
@@ -37,10 +39,10 @@ function MoveBody({ id, k }) {
   const fresh = () => { closeAsk(); const msg = CT.newList({ mv: id, who: who() }); if (msg) toast(msg) }
   // whose copy moves: the row's own person, or the one person it's for. A shared present for several people moves with its For picker instead.
   const pm = PM(getS()), f = vf(it, pm), from = k !== '_' ? k : f.length === 1 ? f[0] : null, ppl = from ? getS().people.filter(p => !f.includes(p.id)) : []
-  // a new person's list, made right here, then the present moves onto it
+  // a new person's list, made right here, then the present moves onto it, in the same group as the person it moves from (Friends stays Friends)
   const newP = e => { e.preventDefault(); const n = nm.trim().slice(0, 60); if (!n) return setErr('Type a name for the new list.')
     if (getS().people.some(p => p.name.toLowerCase() === n.toLowerCase())) return setErr(n + ' already has a list. Pick it above.')
-    const pid = nid('p'); mutate(s => { s.people.push({ id: pid, name: n, age: '', note: '', grp: 'family', sizes: { shirt: '', pants: '', shoe: '', other: '' } }) }, null); closeAsk(); moveTo(id, from, pid) }
+    const pid = nid('p'); mutate(s => { s.people.push({ id: pid, name: n, age: '', note: '', grp: pm[from]?.grp || 'family', sizes: { shirt: '', pants: '', shoe: '', other: '' } }) }, null); closeAsk(); moveTo(id, from, pid) }
   /* Jake (Dec 16): tapping Move or save for later asks which first, then Move picks a list or makes a new one. A bought present can only move. */
   if (!step && !bought) return <div className="flex flex-col gap-2">
     <Button onClick={() => setStep('later')}>Save for later</Button>
