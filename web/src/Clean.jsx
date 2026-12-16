@@ -97,13 +97,11 @@ function Card({ x, fil }) {
   const c = useC(), P = useView(), tm = useRef(0), open = () => set({ cur: x.k })
   const p0 = useRef(null), press = { onPointerDown: e => { p0.current = [e.clientX, e.clientY]; clearTimeout(tm.current); tm.current = setTimeout(() => { tm.current = -1; open() }, 550) }, onPointerMove: e => { const a = p0.current; if (a && Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 10) clearTimeout(tm.current) }, onPointerUp: () => clearTimeout(tm.current), onPointerLeave: () => clearTimeout(tm.current), onContextMenu: e => e.preventDefault() }
   const st = x.got ? 'Bought' : x.wish ? 'Your wish' : x.wont ? "Won't buy" : '', nc = x.got && !counts(x.it, x.key)
-  /* Reviewer (Dec 16): rows stay short, so the first label shows in full and the rest are counted in +N; the present page lists them all */
-  const lb = x.tg.map(t => [t, TGI[t], t === 'star' ? 'Favorite' : TAGS.find(g => g[0] === t)?.[1]])
   const circle = x.buy ? () => quickIt(x) : x.unbuy ? () => unbuyIt(x.it, x.key, x.name) : x.will ? () => willIt(x.it, true) : null
   return <div id={'ck-' + x.k} className={cn('rdc', x.pp, x.got && 'got', JUST.has(jk(x)) && 'just', x.wont && 'vwont', c.glow === x.k && 'glow')}>
     <button type="button" className="cname" onClick={() => tm.current !== -1 && open()} {...press}>
       <Thumb x={x} />
-      <span className="rdct"><span className="cn">{x.it.name}</span>{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}{x.got && x.store && <span className="rdnt vstore">{x.store}</span>}{!fil && <span className="rdnt rdwho">{x.sec}</span>/* in search, who it's for gets its own line (reviewer, Dec 16) */}<span className="rdpl">{lb.slice(0, 1).map(([k, I, l]) => <em key={k} className={'m-' + k}>{I && <I />}<span className="rdlb">{l}</span></em>)}{lb.length > 1 && <em className="rdplus" title={lb.slice(1).map(z => z[2]).join(', ')}>+{lb.length - 1}</em>}</span>
+      <span className="rdct"><span className="cn">{x.it.name}</span>{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}{x.got && x.store && <span className="rdnt vstore">{x.store}</span>}{!fil && <span className="rdnt rdwho">{x.sec}</span>/* in search, who it's for gets its own line (reviewer, Dec 16) */}{/* labels live on the present page only, in its Labels dropdown (Jake, Dec 16) */}
         <span className="csr">{st ? ', ' + st : ''}{nc ? ', not counted' : ''}</span></span>
       <span className="rdpr"><b className="vprice">{x.price || (x.got || x.wish ? '' : '$?')}</b>{x.got ? null : x.sm ? <small className="ok">Best price <Check /></small> : !x.price && x.buy ? <small className="bad">Add price</small> : null}{nc && <small className="bad">Not counted</small>}</span></button>
     {circle ? <button type="button" className="rdbuy" aria-label={(x.buy ? 'Bought or not buying: ' : x.unbuy ? 'Not bought yet: ' : 'Will buy after all: ') + x.name} onClick={circle}>{x.got ? <Bow /> : x.will ? <Plus /> : null}</button>
@@ -211,7 +209,8 @@ export function Deck() {
       {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => moveIt(x.it, x.key)}>{x.got ? 'Move' : 'Move or save for later'}</button>}</div>
       <div className="cdnm"><h2>{x.name}</h2>{(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => gone() || editIt(x.it, x.key, !!x.got)}>Edit</button>}</div>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
       {x.buy && !x.got && !x.wont && <div className="cdbp"><BestLine it={x.it} k={x.key} /></div>}
-      {x.mk && <div className="cdt" role="group" aria-label="Tags">{MKS.map(([k, l]) => <button key={k} type="button" data-cm={k} aria-pressed={x.tg.includes(k)} onClick={() => gone() || tagIt(x.it, k)}>{k === 'star' && <Star />}{l}</button>)}</div>}</div>
+      {x.mk && <details className="cdtg"><summary>Labels<span>{x.tg.length ? MKS.filter(m => x.tg.includes(m[0])).map(m => m[1]).join(', ') : 'None'}</span><ChevronDown /></summary>
+        <div className="cdt" role="group" aria-label="Labels">{MKS.map(([k, l]) => <button key={k} type="button" data-cm={k} aria-pressed={x.tg.includes(k)} onClick={() => gone() || tagIt(x.it, k)}>{k === 'star' && <Star />}{l}</button>)}</div></details>}</div>
     {/* the page's own messages (Photo saved, with its Undo) show here while the card covers the page (reviewer, Dec 12: they sat behind the card) */}
     <div className="cdu" role="status">{msg ? <><span>{msg}</span>{msg !== CHG && <button type="button" onClick={() => { undoLast(); setMsg(null) }}>Undo</button>}</> : ap.toast && <><span>{ap.toast}</span>{ap.canUndo && <button type="button" onClick={() => undoLast()}>Undo</button>}</>}</div>
     <div className="cda" style={x.wish || x.got || x.will ? { gridTemplateColumns: '1fr' } : undefined}>
