@@ -22,7 +22,8 @@ create or replace function public.set_my_pic(p_household uuid, p_pic text)
 as $$
 begin
   if not private.is_member(p_household) then raise exception 'Not on this list'; end if;
-  if p_pic is not null and p_pic !~ '^data:image/(jpeg|png);base64,[A-Za-z0-9+/=]{100,60000}$' then raise exception 'That picture could not be saved'; end if;
+  if p_pic is not null and (p_pic !~ '^data:image/(jpeg|png);base64,[A-Za-z0-9+/=]+$'
+      or length(split_part(p_pic, ',', 2)) not between 100 and 60000) then raise exception 'That picture could not be saved'; end if;
   update public.people set data = case when p_pic is null then data - 'pic' else jsonb_set(data, '{pic}', to_jsonb(p_pic)) end
    where household_id = p_household and data->>'member' = (select auth.uid())::text;
 end $$;
