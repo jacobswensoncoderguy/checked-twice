@@ -274,12 +274,14 @@ function Who({ p, nm, S }) {
 }
 /* Profile picture (Jake, Dec 16): take or choose a photo, see it as a sticker, then Use it or Try another. Saved at once on someone already on the list, with the new person otherwise. */
 function PicPick({ pic, setPic, msg }) {
-  const [c, setC] = useState(''), [busy, setBusy] = useState(false), shown = c || pic
-  const pick = async ev => { const f = ev.target.files?.[0]; ev.target.value = ''; if (!f) return; setBusy(true); const d = await sticker(f); setBusy(false); if (d) setC(d); else hint('That picture could not be read. Try another one.') }
+  const [c, setC] = useState(''), [busy, setBusy] = useState(false), [dl, setDl] = useState(-1), shown = c || pic
+  const pick = async ev => { const f = ev.target.files?.[0]; ev.target.value = ''; if (!f) return; setBusy(true); setDl(-1); const d = await sticker(f, setDl); setBusy(false); setDl(-1); if (d) setC(d); else hint('That picture could not be read. Try another one.') }
   const L = 'inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line px-4 text-sm font-semibold text-pine'
   return <div className="col-span-2 flex items-center gap-3">
-    <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-card text-mute shadow-md">{shown ? <img src={shown} alt={c ? 'Sticker preview' : 'Profile picture'} className="size-full object-cover" /> : <Camera size={28} aria-hidden="true" />}</span>
-    <div className="flex min-w-0 flex-col gap-2"><b className="text-sm">{busy ? 'Making the sticker…' : c ? 'Use this sticker?' : msg || 'Profile picture (optional)'}</b>
+    <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-card text-mute shadow-md">{shown ? <img src={shown} alt={c ? 'Sticker preview' : 'Profile picture'} className="ppic size-full object-cover" /> : <Camera size={28} aria-hidden="true" />}</span>
+    <div className="flex min-w-0 flex-col gap-2"><b className="text-sm">{busy && dl >= 0 && dl < 1 ? 'Downloading the sticker maker (one time)' : busy ? 'Making the sticker…' : c ? 'Use this sticker?' : msg || 'Profile picture (optional)'}</b>
+      {busy && dl >= 0 && dl < 1 && <div role="progressbar" aria-label="Downloading the sticker maker" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(dl * 100)} className="h-2 w-full overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-pine" style={{ width: Math.round(dl * 100) + '%' }} /></div>}
+      {busy && dl >= 0 && dl < 1 && <small className="text-mute">{(dl * 36).toFixed(0)} of 36 MB. Only the first time.</small>}
       <div className="flex flex-wrap gap-2">{c ? <><Button type="button" onClick={() => { setPic(c); setC('') }}>Use it</Button><Button type="button" variant="ghost" onClick={() => setC('')}>Try another</Button></> : <>
         <label className={L}>Take a photo<input type="file" accept="image/*" capture="user" className="sr-only" disabled={busy} onChange={pick} /></label>
         <label className={L}>Choose a photo<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={pick} /></label>

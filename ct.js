@@ -132,7 +132,7 @@ async function fetchProfile(){
  /* Names the people rows don't show: for a Child, or anyone on a Friends list, everyone else; for everyone, their own
     entry (My wishes, Dec 9). Names only (list_names: no sizes, notes or presents), and they can't be changed from here. */
  cache.names=[];const hx=cur();{const {data}=await sb.rpc('list_names',{p_household:HID});
-  const have=new Set(cache.people.map(p=>p.id));cache.names=(data||[]).filter(n=>!have.has(n.id)).map(n=>({id:n.id,name:n.name,grp:hx.lk==='friends'?'friends':'family',...(n.me?{member:USER.id}:{})}))}
+  const have=new Set(cache.people.map(p=>p.id));cache.names=(data||[]).filter(n=>!have.has(n.id)).map(n=>({id:n.id,name:n.name,grp:hx.lk==='friends'?'friends':'family',...(n.me?{member:USER.id}:{}),...(n.me&&n.pic?{pic:n.pic}:{})}))}
  return merged()}
 function merged(){return{v:2,people:[...cache.people.map(({hs,ord,...p})=>p),...cache.names],tax:cache.tax}}
 const nameOnly=id=>cache.names.some(n=>n.id===id);
@@ -148,7 +148,7 @@ async function writeProfile(d){
  busy.prof++;
  try{
   let ro=false;
-  for(const [i,p] of people.entries()){if(nameOnly(p.id)){ro=ro||p.name!==cache.names.find(n=>n.id===p.id).name||!!(p.age||p.note||Object.values(p.sizes||{}).some(Boolean));continue}
+  for(const [i,p] of people.entries()){if(nameOnly(p.id)){const n0=cache.names.find(n=>n.id===p.id);/* your own picture (Dec 16): your own row is hidden from you, so it goes through set_my_pic */if(n0.member===USER.id&&(p.pic||'')!==(n0.pic||'')){const {error}=await sb.rpc('set_my_pic',{p_household:HID,p_pic:p.pic||null});if(error)throw errOf(error)}ro=ro||p.name!==cache.names.find(n=>n.id===p.id).name||!!(p.age||p.note||Object.values(p.sizes||{}).some(Boolean));continue}
    const o=was.get(p.id),data=pdata(p,i),hf=[...new Set(p.hf||[])];
    if(!o){const {error}=await sb.from('people').insert({household_id:HID,id:p.id,data,is_private:!!p.pv,hides:hideMap(hf,{})});if(error)throw errOf(error);continue}
    const ch={};if(canon(pdata(o,o.ord??i))!==canon(data))ch.data=data;

@@ -390,4 +390,6 @@ button.rdbuy{position:relative}button.rdbuy::after{content:"";position:absolute;
 
 .cdtg{margin:8px 0 0;border:1px solid var(--line);border-radius:14px}.cdtg summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;list-style:none;cursor:pointer;font:600 14px Inter,system-ui,sans-serif}.cdtg summary::-webkit-details-marker{display:none}.cdtg summary span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-weight:500;text-align:right}.cdtg summary svg{flex:none;width:18px;height:18px;color:var(--mute);transition:transform .2s}.cdtg[open] summary svg{transform:rotate(180deg)}.cdtg .cdt{padding:0 12px 12px}.cdtg summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:14px}
 /* sticker heads (Jake, Dec 16): a cut-out face and hair on a clear background shows whole, not clipped to a circle */
-img[src^="data:image/png;"]{object-fit:contain;border-radius:0!important;box-shadow:none!important;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.25))}
+img.ppic[src^="data:image/png;"]{object-fit:contain;border-radius:0!important;box-shadow:none!important;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.25))}
+
+.rdph .rdpic{position:relative;display:block;margin:0 auto}.rdph .rdpic>i{position:absolute;right:2px;bottom:10px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:#1d1416;box-shadow:0 1px 3px rgba(0,0,0,.25)}.rdph .rdpic>i svg{width:16px;height:16px}

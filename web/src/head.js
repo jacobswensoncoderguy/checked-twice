@@ -1,9 +1,17 @@
 /* Sticker head (Jake, Dec 16): cut the person's face and hair out of the photo with MediaPipe's selfie segmenter (hair, face skin, body skin, clothes),
    keep face and hair around the biggest face, and give it a thick white die-cut edge on a clear background. null when no face is found. */
-let SEG
+let SEG, ON = () => {}
+/* first use downloads about 36 MB once (the model comes as base64 text, since Claude pages serve no .tflite files) (the browser keeps it); say how far along it is (reviewer, Dec 16) */
+const get = async (u, n, tick) => { const r = await fetch(u); if (!r.ok || !r.body) throw new Error('fetch ' + r.status)
+  const rd = r.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; tick(got) } return new Blob(parts) }
 const load = async () => SEG || (SEG = (async () => { const b = new URL('mp/', location.href).href, V = await import(/* @vite-ignore */ b + 'vision.js')
-  const fs = await V.FilesetResolver.forVisionTasks(b.replace(/\/$/, ''))
-  return V.ImageSegmenter.createFromOptions(fs, { baseOptions: { modelAssetPath: b + 'head.tflite' }, runningMode: 'IMAGE', outputCategoryMask: true, outputConfidenceMasks: false }) })().catch(e => { SEG = null; throw e }))
+  const fs = await V.FilesetResolver.forVisionTasks(b.replace(/\/$/, '')), SZ = [14754812, 21829116], got = [0, 0], tick = k => n => { got[k] = n; ON(Math.min(.99, (got[0] + got[1]) / (SZ[0] + SZ[1]))) }
+  const [wasm, model] = await Promise.all([get(fs.wasmBinaryPath, SZ[0], tick(0)), get(b + 'head.txt', SZ[1], tick(1))]); ON(1)
+  const o = { baseOptions: { modelAssetBuffer: Uint8Array.from(atob(await model.text()), c => c.charCodeAt(0)) }, runningMode: 'IMAGE', outputCategoryMask: true, outputConfidenceMasks: false }, real = fs.wasmBinaryPath
+  /* the downloaded copy, or the file itself (from the browser cache) where a page may not read blob: addresses */
+  try { return await V.ImageSegmenter.createFromOptions({ ...fs, wasmBinaryPath: URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' })) }, o) } catch (e) { return V.ImageSegmenter.createFromOptions({ ...fs, wasmBinaryPath: real }, o) } })().catch(e => { SEG = null; throw e }))
+export const ready = () => !!SEG
+export const onLoad = f => { ON = f || (() => {}) }
 export async function head(im, W = 160) {
   const s = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.round(im.naturalWidth * s), h = Math.round(im.naturalHeight * s)
   const src = document.createElement('canvas'); src.width = w; src.height = h; src.getContext('2d').drawImage(im, 0, 0, w, h)
