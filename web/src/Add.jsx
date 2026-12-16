@@ -60,7 +60,7 @@ function toReview(res, def, src, extra) {
     let hit = L.find(it => whoOk(it) && (same(norm(it.name), n) || same(norm([it.brand, it.name].join(' ')), nb))), maybe = false
     if (!hit) { hit = L.find(it => whoOk(it) && like(norm([it.brand, it.name].join(' ')), nb)); maybe = !!hit }
     const hk = hit ? (ks => ks.includes(k) ? k : ks[0])(keysOf(hit, pm)) : ''
-    const r = { ...x, for: fixed === '_shared' ? S.people.map(p => p.id) : k ? [k] : [], mode: 'shared', dupId: hit?.id || '', dupKey: hk, dupName: hit?.name || '', dupBought: !!(hit && hit.got[hk]), dupMaybe: maybe, dupNoFor: !!(hit && !vf(hit, pm).length) }
+    const r = { ...x, for: fixed === '_shared' ? S.people.map(p => p.id) : k ? [k] : [], mode: fixed === '_shared' && S.people.length > 1 ? 'each' : 'shared', dupId: hit?.id || '', dupKey: hk, dupName: hit?.name || '', dupBought: !!(hit && hit.got[hk]), dupMaybe: maybe, dupNoFor: !!(hit && !vf(hit, pm).length) }
     if (seen.has(sig)) { r.act = 'skip'; r.batch = true } else r.act = hit ? (maybe ? 'add' : r.dupBought ? 'skip' : r.bought ? 'mark' : 'skip') : 'add'; seen.add(sig); return r })
   if (!rows.length) return src === 'photo' ? 'No presents found in that picture. Try a clearer or closer one.' : 'No presents found. Put one present on each line.'
   set({ k: 'review', src, rows, news, sizes: res.people.filter(p => p.sizes.shirt || p.sizes.pants || p.sizes.shoe).map(p => ({ ...p, who: keyOf(p.name), on: true })), ...extra })
@@ -80,7 +80,7 @@ function RecipSel({ value, onChange, ai }) {
   return <label className="flex flex-col gap-1 text-sm font-semibold">Who is it for?
     <select value={value} onChange={e => onChange(e.target.value)} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal">
       <option value="">{ai ? 'Let Claude suggest from the names in it (you confirm each)' : 'Use names in the list (you confirm each)'}</option>
-      {S.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}{S.people.length > 1 && <option value="_shared">Shared by everyone</option>}
+      {S.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}{S.people.length > 1 && <option value="_shared">Gifts for everyone</option>}
     </select></label>
 }
 function Paste({ a }) {
@@ -188,7 +188,7 @@ function Review({ a }) {
         <label key={f} className={cn('flex flex-col gap-0.5', (f === 'store' || f === 'url') && 'col-span-2')}>{l}<Input value={r[f] ?? ''} inputMode={f === 'price' ? 'decimal' : undefined} placeholder={f === 'url' ? 'https://' : f === 'price' ? '0.00' : ''} onChange={e => upd(i, { [f]: e.target.value })} className="min-h-9" /></label>)}</div>
       <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg text-sm', nf && 'bg-bad/10 p-2')}><b>{nf ? 'Who is this for?' : 'For:'}</b>
         {opts.map(o => <label key={o.v} className="inline-flex items-center gap-1"><input type="checkbox" checked={r.for.includes(o.v)} onChange={e => upd(i, { for: e.target.checked ? [...r.for, o.v] : r.for.filter(x => x !== o.v) })} />{o.l}</label>)}
-        {S.people.length > 1 && <Button variant="link" size="sm" onClick={() => upd(i, { for: S.people.map(p => p.id), mode: 'shared' })}>Shared (everyone)</Button>}
+        {S.people.length > 1 && <Button variant="link" size="sm" onClick={() => upd(i, { for: S.people.map(p => p.id), mode: 'each' })}>Everyone (each gets one)</Button>}
         {np?.i === i ? <span className="inline-flex gap-1"><Input autoFocus value={np.v} onChange={e => setNp({ i, v: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addNew(i) } }} maxLength={40} placeholder="Name" aria-label="New person's name" className="min-h-9 w-32" /><Button size="sm" onClick={() => addNew(i)}>Add</Button></span>
           : <Button variant="link" size="sm" onClick={() => setNp({ i, v: '' })}>+ Add someone</Button>}
         {r.for.length > 1 && <span className="inline-flex gap-2">{[['shared', 'Shared'], ['each', 'Each gets one']].map(([v, l]) => <label key={v} className="inline-flex items-center gap-1"><input type="radio" checked={(r.mode === 'each') === (v === 'each')} onChange={() => upd(i, { mode: v })} />{l}</label>)}</span>}
@@ -226,7 +226,7 @@ async function thumb(f) { try { const im = await img(f), s = 240 / Math.max(im.n
 function pool() { const S = getS(), pm = PM(S), myP = shared() && window.CT?.uid ? S.people.find(p => p.member === window.CT.uid())?.id : ''
   const secs = [...S.people.map(p => p.id), '_shared', '_none'], out = []
   for (const sid of secs) for (const { it, key } of rowsFor(S, sid, pm)) { if (sid === myP || !canPhoto(it.id) || out.some(x => x.k === it.id + '|' + key)) continue
-    out.push({ k: it.id + '|' + key, id: it.id, key, sid, sec: sid === '_shared' ? 'Shared' : sid === '_none' ? 'Assign to a person' : pm[sid].name, name: nameOf({ it, key }), note: it.note, got: !!it.got[key], ph: !!phOf(it) }) }
+    out.push({ k: it.id + '|' + key, id: it.id, key, sid, sec: sid === '_shared' ? 'Gifts for everyone' : sid === '_none' ? 'Assign to a person' : pm[sid].name, name: nameOf({ it, key }), note: it.note, got: !!it.got[key], ph: !!phOf(it) }) }
   return out }
 const peopleTo = () => { const S = getS(), myP = shared() && window.CT?.uid ? S.people.find(p => p.member === window.CT.uid())?.id : ''; return S.people.filter(p => p.id !== myP) }
 const avail = (rows, r, P) => { const tk = new Set(rows.filter(y => y !== r && y.st !== 'skip').flatMap(y => y.ks)); return P.filter(x => !tk.has(x.k) && (r.bt ? x.sid !== '_none' && !(x.got && x.ph) : !x.ph)) }

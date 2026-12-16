@@ -74,7 +74,7 @@ async function run(){
  let r,j=null;
  try{r=await fetch(SB_URL+'/functions/v1/ai',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({mode:'price',facts})});j=await r.json()}catch(e){}
  if(!r||!r.ok||!j||j.error){const c=j&&j.error;out.innerHTML=`<p class="err">${esc(MSG[c]||'The price check didn\'t work. Try again in a minute.')}</p><button type="button" id="again">Try again</button><div class="shops">${shops(title)}</div>`;document.getElementById('again').onclick=run;return}
- const rk=o=>o.in_stock===false?2:o.unchecked?1:0;
+ const rk=o=>o.warn?3:o.in_stock===false?2:o.unchecked?1:0;
  const x=j.result||{},offers=(Array.isArray(x.offers)?x.offers:[]).filter(o=>o&&https(o.url)&&typeof o.price==='number').slice(0,6).sort((a,b)=>rk(a)-rk(b));
  /* Same as the site's price card (Dec 12 reviewer): the three cheapest side by side, the rest under Other prices, I bought it here on each.
     A low-confidence search shows its prices as Possible matches and never becomes the lowest found. The cheapest price ever found

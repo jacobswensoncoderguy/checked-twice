@@ -10,8 +10,10 @@ import { mutate, undoLast, toast, getS, shared, useApp } from './store'
 import { moveIt } from './Move'
 import { usePhoto, phOf, canPhoto, addPhoto, dropPhoto, useAI } from './services'
 import { pickPhotos, openAdd } from './Add'
-import { BestLine } from './List'
-import { money, num, https, nid, fixI, vf, paid, rowsFor, TAGS, counts, pasteBuy, typeOf, GRPS, GRPN, gi } from './model'
+import { BestLine, editIt } from './List'
+import { Swipe } from './swipe'
+import { EveryoneFields, everyoneOf } from './everyone'
+import { money, num, https, nid, fixI, vf, paid, rowsFor, TAGS, counts, pasteBuy, typeOf, GRPS, GRPN, gi, whoLabel, PM } from './model'
 import { KS, VN, useView, setView, on, setOn, isOp, setOp, getView } from './view'
 
 /* module state: the person picked, the open present, the sheets */
@@ -25,7 +27,7 @@ let ALL = [], EVERY = []
 const MKS = [['star', 'Favorite'], ...TAGS]
 const ini = (s, n) => (String(s).match(/\p{L}|\p{N}/gu) || ['?']).slice(0, n).join('').toUpperCase()
 const ring = (g, n) => n ? Math.round(g / n * 100) : 0
-const secLabel = (sec, pm, myP) => sec === myP ? 'My wishes' : sec === '_shared' ? 'Shared presents' : sec === '_none' ? 'Assign to a person' : pm[sec]?.name || 'Someone'
+const secLabel = (sec, pm, myP) => sec === myP ? 'My wishes' : sec === '_shared' ? 'Gifts for everyone' : sec === '_none' ? 'Assign to a person' : pm[sec]?.name || 'Someone'
 const smOf = it => { const h = window.shopMark?.(it.id, it.price); if (!h) return ''; try { return new DOMParser().parseFromString(h, 'text/html').querySelector('.shmt')?.textContent.trim() || '' } catch (e) { return '' } }
 const Bow = () => <svg viewBox="0 0 64 42" aria-hidden="true" stroke="#8a5d0c" strokeWidth="1.6" strokeLinejoin="round"><path d="M29 23l-8 17 5-2 3 4 4-17zM35 23l8 17-5-2-3 4-4-17z" fill="#d39a22" /><path d="M32 21C22 3 3 1 5 14c2 11 19 11 27 7zM32 21C42 3 61 1 59 14c-2 11-19 11-27 7z" fill="#efb73a" /><path d="M32 21C25 11 14 9 14 15c0 5 11 7 18 6zM32 21c7-10 18-12 18-6 0 5-11 7-18 6z" fill="#b9821a" stroke="none" opacity=".55" /><path d="M10 9c4-4 11-3 15 1M54 9c-4-4-11-3-15 1" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity=".55" /><rect x="27.5" y="16" width="9" height="10" rx="3" fill="#e3a82b" /></svg>
 const Wrap = ({ see }) => <span className={cn('cwrap', see && 'see')}><Bow /><b>Wrapped</b></span>
@@ -62,7 +64,7 @@ function Tile({ x, fil }) {
   const open = () => set({ cur: x.k }), who = fil ? null : <span className="cwho">{x.sec}</span>
   return <div id={'ck-' + x.k} className={cn('ctile', x.pp, nm && 'nm', x.got && 'got', x.wont && 'vwont', c.glow === x.k && 'glow')}>
     <div className="cph"><span className="cpo" aria-hidden="true" onClick={open}>{src ? <img alt="" src={src} /> : <Draw it={x.it} />}</span>{x.got && <Wrap see={!!src} />}{!x.got && st && !nm && <span className="cbad">{st}</span>}</div>
-    <button type="button" className="cname" onClick={open}>{who}<span className="cn">{x.name}</span><Marks x={x} />{x.sm && <span className="csm">{x.sm}</span>}{x.price && <span className="cp">{x.price}</span>}
+    <button type="button" className="cname" onClick={open}>{who}<span className="cn">{x.it.name}</span>{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}<Marks x={x} />{x.sm && <span className="csm">{x.sm}</span>}{x.price && <span className="cp">{x.price}</span>}
       {!x.got && st && nm ? <><span className="csr">, </span><span className="cbad">{st}</span></> : st ? <span className="csr">, {st}</span> : null}{nc && <span className="cbad">Not counted</span>}</button></div>
 }
 const Chip = ({ x }) => { const P = useView(), src = usePhoto(on(P, 'photo') && !x.got ? phOf(x.it) : null)
@@ -88,13 +90,13 @@ const justBought = (id, k) => { const j = id + '|' + k; JUST.add(j); setTimeout(
 const TGI = { star: Star, santa: Santa, white: Elephant, fav: Heart }
 function Card({ x, fil }) {
   const c = useC(), P = useView(), tm = useRef(0), open = () => set({ cur: x.k })
-  const press = { onPointerDown: () => { clearTimeout(tm.current); tm.current = setTimeout(() => { tm.current = -1; open() }, 550) }, onPointerUp: () => clearTimeout(tm.current), onPointerLeave: () => clearTimeout(tm.current), onContextMenu: e => e.preventDefault() }
+  const p0 = useRef(null), press = { onPointerDown: e => { p0.current = [e.clientX, e.clientY]; clearTimeout(tm.current); tm.current = setTimeout(() => { tm.current = -1; open() }, 550) }, onPointerMove: e => { const a = p0.current; if (a && Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 10) clearTimeout(tm.current) }, onPointerUp: () => clearTimeout(tm.current), onPointerLeave: () => clearTimeout(tm.current), onContextMenu: e => e.preventDefault() }
   const st = x.got ? 'Bought' : x.wish ? 'Your wish' : x.wont ? "Won't buy" : '', nc = x.got && !counts(x.it, x.key)
   const circle = x.buy ? () => buyIt(x.it, x.key) : x.unbuy ? () => unbuyIt(x.it, x.key, x.name) : x.will ? () => willIt(x.it, true) : null
   return <div id={'ck-' + x.k} className={cn('rdc', x.pp, x.got && 'got', JUST.has(jk(x)) && 'just', x.wont && 'vwont', c.glow === x.k && 'glow')}>
     <button type="button" className="cname" onClick={() => tm.current !== -1 && open()} {...press}>
       <Thumb x={x} />{x.got && <span className="rdrib" aria-hidden="true" />}
-      <span className="rdct"><span className="cn">{x.name}</span><span className="rdpl">{x.tg.map(t => { const I = TGI[t]; return <em key={t} className={'m-' + t}>{I && <I />}{t === 'star' ? 'Favorite' : TAGS.find(g => g[0] === t)?.[1]}</em> })}{!fil && <em>{x.sec}</em>}</span>
+      <span className="rdct"><span className="cn">{x.it.name}</span>{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}<span className="rdpl">{x.tg.map(t => { const I = TGI[t]; return <em key={t} className={'m-' + t}>{I && <I />}{t === 'star' ? 'Favorite' : TAGS.find(g => g[0] === t)?.[1]}</em> })}{!fil && <em>{x.sec}</em>}</span>
         <span className="csr">{st ? ', ' + st : ''}{nc ? ', not counted' : ''}</span></span>
       <span className="rdpr"><b className="vprice">{x.price || (x.got || x.wish ? '' : '$?')}</b>{x.got ? x.store && <small className="ok vstore">{x.store}</small> : x.sm ? <small className="ok">Best price <Check /></small> : !x.price && x.buy ? <small className="bad">Add price</small> : null}{nc && <small className="bad">Not counted</small>}</span></button>
     {circle ? <button type="button" className="rdbuy" aria-label={(x.buy ? 'Bought it: ' : x.unbuy ? 'Not bought yet: ' : 'Will buy after all: ') + x.name} onClick={circle}>{x.got ? <Bow /> : x.will ? <Plus /> : null}</button>
@@ -138,7 +140,7 @@ export function Board({ xs, filt, setFilt, you, onYou, pm, myP, onPerson, onAddP
   ALL = tb.concat(nbl, og ? got : []); SCOPE = new Set(mine.map(x => x.k)); SCOPEN = me ? 'My wishes' : s.n
   const z = p?.sizes || {}, chips = [[Shirt, z.shirt], [Pants, z.pants], [Shoe, z.shoe], [Tag, z.other], [Cake, p?.bd && new Date('2000-' + p.bd + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })], [Lock, p?.pv && 'Only me']].filter(c => c[1])
   const cats = new Map(); for (const x of tb) { const k = typeOf(x.it); if (!cats.has(k)) cats.set(k, []); cats.get(k).push(x) }
-  const list = a => rows ? <div className="rdcards">{a.map(x => <Card key={x.k} x={x} fil={fil} />)}</div> : <div className="cgrid cmain g6">{a.map(x => <Tile key={x.k} x={x} fil={fil} />)}</div>
+  const list = a => rows ? <div className="rdcards">{a.map(x => x.buy ? <Swipe key={x.k} name={x.name} onWont={() => willIt(x.it, false)}><Card x={x} fil={fil} /></Swipe> : <Card key={x.k} x={x} fil={fil} />)}</div> : <div className="cgrid cmain g6">{a.map(x => <Tile key={x.k} x={x} fil={fil} />)}</div>
   const strip = a => <span className="rdths">{a.slice(0, 3).map(x => <Thumb key={x.k} x={x} />)}</span>, rm = rem(fil)
   return <div className={cn('cbd rdpp mx-auto w-[min(760px,calc(100%-24px))]', s.pp)}>
     <div className="rdph"><button type="button" className="rdrb l" aria-label="Back to everyone" onClick={() => set({ fil: '' })}><ChevronLeft /></button>{p && !ro && <button type="button" className="rdrb r" aria-label={'Details for ' + s.n} onClick={() => onPerson(p.id)}><More /></button>}
@@ -199,7 +201,8 @@ export function Deck() {
       <div className="cdph" onPointerDown={e => { sx.current = e.clientX }} onPointerUp={e => { if (sx.current == null) return; const dx = e.clientX - sx.current; sx.current = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1) }}>{src ? <img alt="" src={src} /> : <span className="cdnp"><Draw it={x.it} /></span>}{x.got && <Wrap see={!!src} />}</div>
       <div className="cdrow">{x.up && <label className="cdadd"><Camera /><span>{phOf(x.it) ? 'Change photo' : x.got ? 'Add a photo of what you bought' : 'Add a photo'}</span><input type="file" accept="image/*" aria-label={'Photo: ' + x.name} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(x.it.id, f) }} /></label>}
       {x.up && phOf(x.it) && <button type="button" className="cdrm" onClick={() => gone() || dropPhoto(x.it.id)}>Remove photo</button>}
-      {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => moveIt(x.it, x.key)}>{x.got ? 'Move' : 'Move or save for later'}</button>}</div>
+      {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => moveIt(x.it, x.key)}>{x.got ? 'Move' : 'Move or save for later'}</button>}
+      {x.got && x.unbuy && <button type="button" className="cdrm" onClick={() => gone() || editIt(x.it, x.key, true)}>Edit</button>}</div>
       <h2>{x.name}</h2>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
       {x.buy && !x.got && !x.wont && <div className="cdbp"><BestLine it={x.it} k={x.key} /></div>}
       {x.mk && <div className="cdt" role="group" aria-label="Tags">{MKS.map(([k, l]) => <button key={k} type="button" data-cm={k} aria-pressed={x.tg.includes(k)} onClick={() => gone() || tagIt(x.it, k)}>{k === 'star' && <Star />}{l}</button>)}</div>}</div>
@@ -231,6 +234,11 @@ export function BuyFlow({ S }) {
   const c = useC(), b = c.buy, it = b && S.items[b.id], [e, setE] = useState(''), [busy, setBusy] = useState(false), ref = useRef(null)
   useEffect(() => { setE(''); ref.current?.focus(); ref.current?.select?.() }, [b?.step, b?.id]) // the price is selected, so typing replaces it
   useEffect(() => { if (b && (!it || it.got[b.k])) endBuy(false) })
+  /* iOS keeps a fixed sheet behind the keyboard: fit the sheet to the part of the screen above it, heading at the top */
+  const q = useRef(null)
+  useEffect(() => { const vv = window.visualViewport, el = q.current; if (!vv || !el) return
+    const fit = () => { const kb = innerHeight - vv.height > 80; el.style.top = kb ? vv.offsetTop + 'px' : ''; el.style.height = kb ? vv.height + 'px' : ''; el.style.bottom = kb ? 'auto' : ''; if (kb) el.firstChild && (el.firstChild.scrollTop = 0) }
+    fit(); vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit) } }, [!!b])
   if (!b || !it) return null
   const pre = b.pre, price0 = pre?.price ?? it.price, store0 = pre ? pre.store : it.store
   const save = async file => { setBusy(true); justBought(it.id, b.k)
@@ -240,7 +248,7 @@ export function BuyFlow({ S }) {
   const step1 = ev => { ev.preventDefault(); const f = ev.target, price = num(f.elements.price.value.trim()); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.')
     set({ buy: { ...b, price, store: f.elements.store.value.trim().slice(0, 80), step: 2 } }) }
   const pick = ev => { const fl = ev.target.files?.[0]; ev.target.value = ''; if (fl) save(fl) }
-  return <div className="cpq" onClick={ev => ev.target === ev.currentTarget && !busy && endBuy(false)} onKeyDown={ev => ev.key === 'Escape' && !busy && endBuy(false)}>
+  return <div ref={q} className="cpq" onClick={ev => ev.target === ev.currentTarget && !busy && endBuy(false)} onKeyDown={ev => ev.key === 'Escape' && !busy && endBuy(false)}>
     <div role="dialog" aria-modal="true" aria-labelledby="cbyH"><div className="cbyt"><span>Step {b.step} of 2</span><button type="button" className="cbyx" aria-label="Close, leave it unbought" disabled={busy} onClick={() => endBuy(false)}><X /></button></div>
       {b.step === 1 ? <form onSubmit={step1} noValidate><h2 id="cbyH">Confirm the price</h2><p><b>{it.name}</b>. Include shipping and any fees.</p>
         <div className="cbyf"><label>Price paid ($)<input ref={ref} name="price" inputMode="decimal" defaultValue={price0 ?? ''} placeholder="0.00" autoComplete="off" /></label><label>Store<input name="store" maxLength={80} defaultValue={store0 || ''} autoComplete="off" onPaste={pasteBuy} /></label></div>
@@ -263,7 +271,8 @@ export function AddSheet({ adders, S, myP, onPerson, onYou }) {
   const pics = cam => { close(); ai.photo ? pickPhotos(w.id, cam) : openAdd(w.id) }
   const sub = ev => { ev.preventDefault(); const f = ev.target, v = k => (f.elements[k]?.value || '').trim(), name = v('name'), price = num(v('price')), url = v('url')
     if (!name) return badField(f, 'name', setE, 'Type what the present is.'); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.'); if (url && !https(url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
-    const sec = w.id; mutate(s => { const id = nid('i'), it = fixI(id, { name, price, url, for: sec === '_shared' ? s.people.map(p => p.id) : sec.startsWith('_') ? [] : [sec], mode: 'shared', t: Date.now(), star: a.t.includes('star'), tags: a.t }); if (it) s.items[id] = it }, 'Added for ' + w.n + ': ' + name)
+    const sec = w.id, eo = sec === '_shared' ? everyoneOf(f, S.people) : null; if (sec === '_shared' && !eo) return setE('Pick who gets one.')
+    mutate(s => { const id = nid('i'), it = fixI(id, { name, price, url, for: eo ? eo.for : sec.startsWith('_') ? [] : [sec], mode: eo ? eo.mode : 'shared', t: Date.now(), star: a.t.includes('star'), tags: a.t }); if (it) s.items[id] = it }, 'Added for ' + (eo ? whoLabel(eo.for, eo.mode, PM(S)) : w.n) + ': ' + name)
     close() }
   const kind = myP && w.id === myP ? 'wish' : 'present'
   return <div className="cas rdadds" onClick={ev => ev.target === ev.currentTarget && close()} onKeyDown={ev => ev.key === 'Escape' && close()}>
@@ -272,7 +281,7 @@ export function AddSheet({ adders, S, myP, onPerson, onYou }) {
         <button type="button" aria-pressed={kind === 'present'} onClick={() => upd({ who: adders.find(x => x.id !== myP)?.id ?? w.id })}>Present</button>
         {onPerson && <button type="button" aria-pressed="false" onClick={() => { close(); onPerson() }}>Person</button>}
         {(myP || onYou) && <button type="button" aria-pressed={kind === 'wish'} onClick={() => myP ? upd({ who: myP }) : (close(), onYou())}>My wish</button>}</div>
-      {kind === 'present' && <><p className="cal" id="casF">For</p><div className="cafor rdfor" role="group" aria-labelledby="casF">{adders.filter(x => x.id !== myP).map(x => <button key={x.id} type="button" className={x.pp} aria-label={x.id === '_shared' ? 'Shared' : x.n} aria-pressed={x.id === w.id} onClick={() => upd({ who: x.id })}><b aria-hidden="true">{x.id === '_shared' ? 'All' : x.id === '_none' ? <Plus /> : ini2(x.n)}</b><span>{x.id === '_shared' ? 'Shared' : x.n}</span></button>)}</div></>}
+      {kind === 'present' && <><p className="cal" id="casF">For</p><div className="cafor rdfor" role="group" aria-labelledby="casF">{adders.filter(x => x.id !== myP).map(x => <button key={x.id} type="button" className={x.pp} aria-label={x.id === '_shared' ? 'Everyone' : x.n} aria-pressed={x.id === w.id} onClick={() => upd({ who: x.id })}><b aria-hidden="true">{x.id === '_shared' ? 'All' : x.id === '_none' ? <Plus /> : ini2(x.n)}</b><span>{x.id === '_shared' ? 'Everyone' : x.n}</span></button>)}</div></>}
       <p className="cal" id="casM">How</p>
       <div className="cam rdhow2" role="group" aria-labelledby="casM">
         <button type="button" className="h1" aria-pressed={a.m === 'link'} onClick={() => upd({ m: 'link' })}><Link2 /><span>Link</span></button>
@@ -284,6 +293,7 @@ export function AddSheet({ adders, S, myP, onPerson, onYou }) {
         {a.m === 'link' && <label>Link<input name="url" type="url" inputMode="url" placeholder="https://" autoComplete="off" /></label>}
         <label>What is it?<input ref={ref} name="name" maxLength={120} autoComplete="off" /></label>
         <label>Price (optional)<input name="price" inputMode="decimal" placeholder="$" autoComplete="off" /></label>
+        {w.id === '_shared' && <EveryoneFields people={S.people} />}
         {!w.mine && <div className="cdt" role="group" aria-label="Tags">{MKS.map(([k, l]) => <button key={k} type="button" data-cat={k} aria-pressed={a.t.includes(k)} onClick={() => upd({ t: a.t.includes(k) ? a.t.filter(y => y !== k) : [...a.t, k] })}>{k === 'star' && <Star />}{l}</button>)}</div>}
         <p className="cae" role="alert">{e}</p><button type="submit">{kind === 'wish' ? 'Add my wish' : 'Add for ' + w.n}</button></form></div></div>
 }

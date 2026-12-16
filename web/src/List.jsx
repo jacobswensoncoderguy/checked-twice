@@ -4,11 +4,13 @@ import { motion, AnimatePresence } from 'motion/react'
 import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, Link2, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag, Gift } from './icons'
 import { Button, Switch, Popover, PopoverTrigger, PopoverContent, Field, Input, cn } from './components/ui'
 import { ask, showPic, closeAsk, Pic } from './ask'
+import { Swipe } from './swipe'
+import { EveryoneFields, everyoneOf } from './everyone'
 import { moveIt } from './Move'
 import { pickPhotos, openPaste, openAdd } from './Add'
 import { buyIt, Prog, willIt } from './Clean'
-import { useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked, watchIt, watching, useDrop, linkPage, notePrice, takeLink, sameLink } from './services'
-import { mutate, toast, me, shared, fam, clOf, getS } from './store'
+import { copyRc, useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked, watchIt, watching, useDrop, linkPage, notePrice, takeLink, sameLink } from './services'
+import { mutate, toast, me, shared, fam, clOf, getS, useApp } from './store'
 import { askText, FX } from './fam.js'
 import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, grpOf, az, ab, rowsFor, PM, TYPES, typeOf, tally, pasteBuy } from './model'
 
@@ -74,11 +76,11 @@ function BuyForm({ it, k, g, done }) {
     <div className="col-span-full flex flex-wrap items-center gap-2"><Button type="submit" disabled={busy}>Save</Button><Err e={e} /></div>
   </form>
 }
-function EditForm({ it, done }) {
+function EditForm({ it, done, shut }) {
   const [e, setE] = useState('')
   const sub = ev => { ev.preventDefault(); const f = ev.target, v = vals(f), price = num(v.price)
     if (!v.name) return badField(f, 'name', setE, 'Type a name for the present.'); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.'); if (v.url && !https(v.url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
-    /* a link just added keeps Details open, so its Open link shows right away */ if (!(https(v.url) && !https(it.url))) done(); mutate(s => { const x = s.items[it.id]; Object.assign(x, { name: v.name.slice(0, 140), brand: v.brand.slice(0, 60), color: v.color.slice(0, 40), price, store: v.store.slice(0, 80), url: v.url, note: v.note.slice(0, 400), ...tagVals(v) })
+    /* a link just added keeps Details open, so its Open link shows right away */ if (shut || !(https(v.url) && !https(it.url))) done(); mutate(s => { const x = s.items[it.id]; Object.assign(x, { name: v.name.slice(0, 140), brand: v.brand.slice(0, 60), color: v.color.slice(0, 40), price, store: v.store.slice(0, 80), url: v.url, note: v.note.slice(0, 400), ...tagVals(v) })
       if (fam) x.pv = v.mine === 'on'; if (v.who) { x.pv = v.who === 'me'; x.hx = v.who.startsWith('x:') ? [v.who.slice(2)] : [] } }, 'Saved') }
   const CT = window.CT, kid = CT?.kid?.(), who = shared() && it.mine && CT
   return <form onSubmit={sub} noValidate className={grid}>
@@ -97,6 +99,15 @@ function EditForm({ it, done }) {
     <div className="col-span-full flex items-center gap-2"><Button type="submit">Save</Button><Err e={e} /></div>
   </form>
 }
+/* Edit a wrapped or bought present (Jake, Dec 15: "Need the option to edit it after it's been wrapped or bought"): the same edit form as an unbought present,
+   and on the Clean page, where the bought details aren't shown, what you bought, the price paid and the receipt too. */
+export const editIt = (it, k, buy) => ask({ title: 'Edit', body: it.name, node: <EditBody id={it.id} k={k} buy={buy} /> })
+function EditBody({ id, k, buy }) {
+  useApp(); const it = getS().items[id], g = it?.got[k]
+  if (!it) return <p className="text-sm">That present changed. Have another look.</p>
+  return <div className="flex flex-col gap-2">{buy && g && <><h3 className="text-sm font-bold">What you bought</h3><BuyForm it={it} k={k} g={g} done={closeAsk} /><h3 className="mt-2 text-sm font-bold">The present</h3></>}
+    <EditForm it={it} done={closeAsk} shut /></div>
+}
 /* who it's for, and Shared or Each gets one when it's for two or more */
 function ForPick({ it, k, S, pm }) {
   const f = vf(it, pm)
@@ -104,8 +115,10 @@ function ForPick({ it, k, S, pm }) {
     const nf = S.people.map(p => p.id).filter(x => set.has(x))
     mutate(s => { const x = s.items[it.id]; x.for = nf; for (const g of Object.keys(x.got)) if (g !== '_' && !x.for.includes(g)) delete x.got[g]
       if ((x.for.length < 2 || x.mode !== 'each') && !x.got._) { const g = Object.keys(x.got)[0]; if (g) { x.got._ = x.got[g]; delete x.got[g] } } }, 'For: ' + whoLabel(nf, it.mode, pm)) }
-  const mode = m => mutate(s => { const x = s.items[it.id]; x.mode = m
-    if (m === 'shared') { const g = Object.keys(x.got).find(g => g !== '_'); if (g && !x.got._) x.got._ = x.got[g]; for (const g2 of Object.keys(x.got)) if (g2 !== '_') delete x.got[g2] } else if (x.got._) { const g = x.got._; delete x.got._; x.got[f[0]] = g } })
+  /* Each gets one (Dec 16): a bought shared present becomes bought for everyone it's for, each with its receipt */
+  const mode = m => { mutate(s => { const x = s.items[it.id]; x.mode = m
+    if (m === 'shared') { const g = Object.keys(x.got).find(g => g !== '_'); if (g && !x.got._) x.got._ = x.got[g]; for (const g2 of Object.keys(x.got)) if (g2 !== '_') delete x.got[g2] } else if (x.got._) { const g = x.got._; delete x.got._; for (const id of f) x.got[id] = { ...g } } })
+    if (m === 'each' && it.got._?.rc) for (const id of f) copyRc(it.id, '_', id)() }
   return <div className="flex flex-col gap-2">
     <div className="flex flex-wrap gap-x-4">{S.people.map(p => <label key={p.id} className="flex min-h-9 items-center gap-1.5"><input type="checkbox" className="size-4 accent-pine" checked={f.includes(p.id)} onChange={e => tog(p.id, e.target.checked)} />{p.name}</label>)}</div>
     {f.length > 1 && <div className="flex flex-wrap gap-x-4">{[['shared', 'Shared: one, counted once'], ['each', 'Each gets one']].map(([m, l]) => <label key={m} className="flex min-h-9 items-center gap-1.5"><input type="radio" className="size-4 accent-pine" checked={(it.mode === 'each') === (m === 'each')} onChange={() => mode(m)} />{l}</label>)}</div>}
@@ -243,7 +256,7 @@ const MoveB = ({ it, k }) => <button type="button" className="font-semibold text
 /* A present still to buy (Jake, Dec 11): name and price, the Bought switch, then who it's for and the details tucked away. */
 export function Card({ it, k, S, pm, sec }) {
   const ai = useAI(), f = vf(it, pm), own = k !== '_' ? pm[k] : f.length === 1 ? pm[f[0]] : null, wont = it.d === 'wont'
-  return <motion.div layout="position" id={`it-${it.id}-${k}`} className={cn('relative mb-1.5 rounded-xl border border-line bg-card py-2 pl-2.5 pr-11', wont && 'vwont')}>
+  const card = <motion.div layout="position" id={`it-${it.id}-${k}`} className={cn('relative rounded-xl border border-line bg-card py-2 pl-2.5 pr-11', wont ? 'vwont mb-1.5' : '')}>
     <Thumb it={it} />
     <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span></h3>
       <span className="vprice shrink-0 pt-0.5 font-bold tabular-nums">{it.price != null ? money(it.price) : <span className="font-normal text-mute">no price</span>}</span></div>
@@ -261,6 +274,7 @@ export function Card({ it, k, S, pm, sec }) {
       <EditForm it={it} done={done} /></div>}</Opener>
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
   </motion.div>
+  return wont ? card : <Swipe className="mb-1.5 rounded-xl" name={it.name} onWont={() => willIt(it, false)}>{card}</Swipe>
 }
 /* A completed purchase: one line, switch on; turning it off asks, then moves it back with Undo. */
 export function Mini({ it, k, S, pm }) {
@@ -273,7 +287,7 @@ export function Mini({ it, k, S, pm }) {
         {g.what && g.what !== it.name && <p className="text-mute">listed as {it.name}</p>}
         <div className="flex flex-wrap items-center gap-3">{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink font-semibold text-pine underline">link</a>}
           {g.rc && <button type="button" className="inline-flex items-center gap-1 font-semibold text-pine underline" onClick={() => showPic('Receipt', getRc(it.id, k), 'Receipt photo', "This receipt photo couldn't be found on this device.")}><Receipt size={15} />Receipt</button>}</div>
-        <PhotoCtl it={it} /><MoveB it={it} k={k} />
+        <PhotoCtl it={it} /><MoveB it={it} k={k} /><button type="button" className="font-semibold text-pine underline" onClick={() => editIt(it, k)}>Edit present</button>
         <Field label="Who it's for" className="col-span-full"><ForPick it={it} k={k} S={S} pm={pm} /></Field>
         <BuyForm it={it} k={k} g={g} done={done} /></div>}</Opener></div>
     <TrashB it={it} k={k} pm={pm} nm={nm} />
@@ -281,10 +295,12 @@ export function Mini({ it, k, S, pm }) {
 }
 function AddForm({ sec, pm, S, mine }) {
   const ai = useAI()
-  const [e, setE] = useState(''), [lk, setLk] = useState(false), who = sec === '_shared' ? ' everyone shares' : sec === '_none' ? '' : ' for ' + (pm[sec]?.name || '')
+  const [e, setE] = useState(''), [lk, setLk] = useState(false), who = sec === '_shared' ? ' for everyone' : sec === '_none' ? '' : ' for ' + (pm[sec]?.name || '')
   const sub = ev => { ev.preventDefault(); const f = ev.target, v = vals(f), price = num(v.price)
     if (!v.name) return badField(f, 'name', setE, 'Type a name for the present.'); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.'); if (v.url && !https(v.url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
-    mutate(s => { const id = nid('i'), it = fixI(id, { name: v.name, price, store: v.store, url: v.url, for: sec === '_shared' ? s.people.map(p => p.id) : sec.startsWith('_') ? [] : [sec], mode: 'shared', t: Date.now(), ...tagVals(v) }); if (v.status === 'bought') it.got._ = { price, store: v.store, what: '', at: Date.now(), rc: false }; s.items[id] = it }, 'Added ' + v.name)
+    const eo = sec === '_shared' ? everyoneOf(f, S.people) : null; if (sec === '_shared' && !eo) return setE('Pick who gets one.')
+    mutate(s => { const id = nid('i'), it = fixI(id, { name: v.name, price, store: v.store, url: v.url, for: eo ? eo.for : sec.startsWith('_') ? [] : [sec], mode: eo ? eo.mode : 'shared', t: Date.now(), ...tagVals(v) }); if (!it) return
+      if (v.status === 'bought') for (const k of it.mode === 'each' ? it.for : ['_']) it.got[k] = { price, store: v.store, what: '', at: Date.now(), rc: false }; s.items[id] = it }, 'Added ' + v.name + (eo ? ' for ' + whoLabel(eo.for, eo.mode, pm) : ''))
     f.reset(); setE(''); f.elements.name.focus() }
   return <Opener k={'add|' + sec} label={<span className="inline-flex items-center gap-1"><Plus size={18} />{mine ? 'Add a wish' : 'Add a present' + who}</span>} className="mt-1">{() =>
     <form onSubmit={sub} noValidate className={grid}>
@@ -294,6 +310,7 @@ function AddForm({ sec, pm, S, mine }) {
       <Field label="Price ($)"><Input name="price" inputMode="decimal" placeholder="0.00" autoComplete="off" /></Field>
       <Field label="Store"><Input name="store" maxLength={80} autoComplete="off" /></Field>
       <Field label="Status"><select name="status" className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal"><option value="will">Haven't bought yet</option><option value="bought">Already bought</option></select></Field>
+      {sec === '_shared' && <EveryoneFields people={S.people} />}
       {!lk && <Field label="Link (optional)" className="col-span-full"><Input name="url" type="url" inputMode="url" placeholder="https://" autoComplete="off" /></Field>}
       <TagSet />
       <div className="col-span-full flex items-center gap-2"><Button type="submit">Add present</Button><Err e={e} /></div>
@@ -317,7 +334,7 @@ function WishCard({ it, k, pm }) {
 }
 /* Long help (Boys' list on a phone, Dec 12 review) scrolls inside the bubble instead of running off the screen. */
 export const Tip = ({ label, children, className }) => <Popover><PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={label} className={cn('border-0', className)}><Info size={20} /></Button></PopoverTrigger><PopoverContent className="max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain text-sm">{children}</PopoverContent></Popover>
-const SECTIP = { _shared: 'One present for two or more people, counted once. Use For on any present to pick people, then Shared or Each gets one.', _none: "Presents saved before a person was picked. Tap Pick who it's for on each one and it moves into that person's section and subtotal." }
+const SECTIP = { _shared: 'The same present for several people. Pick who gets one: each copy shows on that person\'s list at its price and counts in their total. A present two people share counts once and stays here.', _none: "Presents saved before a person was picked. Tap Pick who it's for on each one and it moves into that person's section and subtotal." }
 async function shareMine() { let ok = false; try { ok = await window.CT.invite() } catch (e) { }
   if (!ok) toast(`${window.CT.owner?.() || 'The list owner'} runs this list, so ask them to invite the people you'd like. Everyone already on it sees your wishes.`) }
 const WishTop = ({ n }) => <div className="my-2 rounded-xl bg-card p-3 text-sm"><p><b>Who can see my wishes:</b> everyone on this list.</p>
@@ -332,7 +349,7 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
   const solo = it => vf(it, pm).join() === sec, wl = mine ? all.filter(r => solo(r.it)) : []
   /* totals count every present, whatever filter is on (Dec 9) */
   const { spent: got, plan: wb, will } = tally(all)
-  const name = mine ? 'My wishes' : sec === '_shared' ? 'Shared presents' : sec === '_none' ? 'Assign to a person' : p?.name || 'Someone'
+  const name = mine ? 'My wishes' : sec === '_shared' ? 'Gifts for everyone' : sec === '_none' ? 'Assign to a person' : p?.name || 'Someone'
   const cloud = shared(), chip = mine ? p?.name : p ? GRPN[p.grp] + ((cloud || fam) && p.pv ? ' · Only for my eyes' : '') + (cloud && !p.pv && p.hf?.length ? ' · Hidden from ' + (window.CT.memberName?.(p.hf[0]) || 'a member') : '') : ''
   const draw = (r, D) => <D key={r.it.id + r.key} it={r.it} k={r.key} S={S} pm={pm} sec={sec} />
   return <section id={'sec-' + sec} className={cn('mx-auto mb-3 w-[min(760px,calc(100%-24px))] rounded-2xl border-2 bg-bg p-3 shadow-sm', mine ? 'mine border-gold' : 'border-line')}>

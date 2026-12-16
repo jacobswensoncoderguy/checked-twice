@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X, ShoppingBag, More } from './icons'
-import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly, getS, toast as hint, fam } from './store'
+import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly, getS, toast as hint, fam, myId } from './store'
 import { BackNote, Later } from './Move'
 import { Button, Dialog, Field, Input, Switch, cn } from './components/ui'
 import { FX } from './fam.js'
@@ -38,9 +38,8 @@ window.shopRows = () => { const S = getS(), pm = PM(S), me = myId(S), by = new M
 /* Why the shopping search has nothing to look for (reviewer, Dec 15: an empty tab showed an empty sheet, or claimed the whole list was bought). */
 window.shopEmpty = () => { const S = getS(), pm = PM(S), me = myId(S), cs = window.ctScope?.(), ds = !cs && getView().v !== 'clean' && dSec()
   const n = cs ? window.ctScopeName?.() : ds ? secName(ds, pm, me) : ''
-  if (n) return 'Nothing left to buy ' + (n === 'My wishes' ? 'for you' : n === 'Shared presents' ? 'among the shared presents' : n === 'Assign to a person' ? 'that isn\'t assigned yet' : 'for ' + n) + '. ' + (cs ? 'Go back to everyone to shop for them all.' : 'Tap All to shop for everyone.')
+  if (n) return 'Nothing left to buy ' + (n === 'My wishes' ? 'for you' : n === 'Gifts for everyone' ? 'among the gifts for everyone' : n === 'Assign to a person' ? 'that isn\'t assigned yet' : 'for ' + n) + '. ' + (cs ? 'Go back to everyone to shop for them all.' : 'Tap All to shop for everyone.')
   return allRows(S, pm).some(({ it, key }) => !it.got[key] && it.d !== 'wont') ? 'Nothing left to buy for anyone else. Only your own wishes are left.' : 'Nothing left to buy. Every present on this list is bought or removed.' }
-const myId = S => shared() && window.CT.uid ? S.people.find(p => p.member && p.member === window.CT.uid())?.id || '' : ''
 const HOW = ['Your household shares this list. Use Household and sharing to invite someone to help. Anyone else who opens the link starts their own list.', 'Only for my eyes: under Details, hide a present from the rest of the household.',
   'Bought is the switch on each present. Slide it on and confirm the price and store, or tap Change price or store first. The present moves to Completed purchases, A to Z. Slide it off to put it back.',
   'Photo or screenshot: upload a product photo, a store screenshot, a receipt or a written list, and Claude fills in the presents for you to check.', 'For: pick one or more people. Shared counts it once; Each gets one adds a copy per person.',

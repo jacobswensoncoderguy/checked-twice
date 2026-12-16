@@ -30,4 +30,4 @@
 [data-err]::after { content: attr(data-err); display: block; flex-basis: 100%; margin-top: 4px; font-size: .875rem; font-weight: 600; color: var(--color-bad) }
 /* Jake's sticker icons (icons.jsx): each fills its box; the white edge is in the drawing, the soft shadow is here so no two icons share an id */
 .stk { display: inline-block; flex: none; width: 1.5em; height: 1.5em; line-height: 0; vertical-align: middle; filter: drop-shadow(0 .75px .6px rgb(61 26 13 / .3)) }
-.stk > svg { width: 100%; height: 100%; display: block }
+.stk > svg { width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; display: block }

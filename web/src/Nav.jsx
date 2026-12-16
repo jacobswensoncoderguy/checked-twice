@@ -9,7 +9,7 @@ import { reveal } from './List'
 import { ask } from './ask'
 
 const W = 'mx-auto w-[min(760px,calc(100%-24px))]', smooth = () => matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'
-export const secName = (s, pm, myP) => s === myP ? 'My wishes' : s === '_shared' ? 'Shared presents' : s === '_none' ? 'Assign to a person' : pm[s]?.name || 'Someone'
+export const secName = (s, pm, myP) => s === myP ? 'My wishes' : s === '_shared' ? 'Gifts for everyone' : s === '_none' ? 'Assign to a person' : pm[s]?.name || 'Someone'
 /* Open the section (and its folds), then scroll to it; an item gets a short highlight. */
 export function jump(id, sec, openSec, r) { if (window.ctClean?.(id)) return; if (sec) { openSec(sec); reveal(sec, r) }
   /* 350ms: the folds have opened and a phone's keyboard has closed, so the page has stopped moving */
@@ -47,7 +47,7 @@ export function Tabs({ S, secs, myP, openSec, onPerson, empty, ro, need }) {
     {!ro && S.people.length > 0 && <a href="#" className={cn(a, 'border-dashed text-pine')} onClick={e => { e.preventDefault(); onPerson('') }}>+ Add someone else?</a>}
     {need && <a href="#need" className={cn(a, 'border-gold')} onClick={e => { e.preventDefault(); const d = document.getElementById('need'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }) } }}>Needs you</a>}
     {secs.length > 1 && <a href="#tabs" className={cn(a, !DSEC && on)} aria-current={!DSEC ? 'true' : undefined} onClick={e => { e.preventDefault(); pick(null) }}>All</a>}
-    {secs.map(s => <a key={s} href={'#sec-' + s} className={cn(a, DSEC === s && on)} aria-current={DSEC === s ? 'true' : undefined} onClick={e => { e.preventDefault(); pick(s); jump('sec-' + s, s, openSec) }}>{s === '_shared' ? 'Shared' : s === '_none' ? 'Assign' : secName(s, pm, myP)}</a>)}
+    {secs.map(s => <a key={s} href={'#sec-' + s} className={cn(a, DSEC === s && on)} aria-current={DSEC === s ? 'true' : undefined} onClick={e => { e.preventDefault(); pick(s); jump('sec-' + s, s, openSec) }}>{s === '_shared' ? 'Everyone' : s === '_none' ? 'Assign' : secName(s, pm, myP)}</a>)}
     {!empty && <a href="#review" className={a} onClick={e => { e.preventDefault(); jump('review', null, openSec) }}>Review</a>}</nav>
 }
 

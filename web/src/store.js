@@ -203,3 +203,6 @@ export function useLs(key, init) {
   const read = () => { try { const v = localStorage.getItem(key); return v == null ? init : JSON.parse(v) } catch (e) { return init } }
   return [read, v => { try { localStorage.setItem(key, JSON.stringify(v)) } catch (e) { } }]
 }
+
+/* your own person on a shared list (they can't see what's bought for them) */
+export const myId = S => shared() && window.CT.uid ? S.people.find(p => p.member && p.member === window.CT.uid())?.id || '' : ''

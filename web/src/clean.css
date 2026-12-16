@@ -368,3 +368,21 @@ main[data-page]{padding-top:0}main[data-page] .rdph{padding-top:calc(16px + env(
 .cdrow .cdadd{flex:1 1 auto;min-height:44px;margin:0;padding:0 12px}.cdrow .cdrm{margin:0}
 .cdk h2{margin-top:10px}.cdk .cdl{margin-top:4px}.cdk .cdbp{margin-top:8px}.cdk .cdt{margin-top:8px}.cdk .cdt button{min-height:38px}
 .cdph>.cdnp :is(svg,.stk){width:auto;height:min(58%,220px);aspect-ratio:1/1;max-width:60%}
+/* swipe a present left for Won't buy (Dec 16) */
+.swp{position:relative;border-radius:20px}.swp.on{overflow:hidden}.swp.rounded-xl{border-radius:.75rem}
+.swb{position:absolute;top:0;right:0;bottom:0;width:104px;border:0;background:var(--cran,#a61e22);color:#fff;font:700 14px Inter,system-ui,sans-serif;visibility:hidden}
+.swp.on .swb{visibility:visible}
+.swr{position:relative;touch-action:pan-y;transition:transform .18s ease}
+/* the present page's text runs the full width (Jake, Dec 16), not balanced to half */
+.cdk :is(h2,p,.cdl){text-wrap:wrap}
+/* with the phone keyboard up, the price sheet sits in what's left of the screen, heading first (Jake, Dec 16) */
+.cpq>div{max-height:100%;overflow-y:auto}
+/* Gifts for everyone: who gets one */
+.evf{border:0;padding:0;margin:0 0 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.evf legend{padding:0;margin:0 0 4px;font-weight:700;font-size:14px}
+.evf>div{display:flex;flex-wrap:wrap;gap:0 16px}
+.caf .evf label,.evf label{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:40px;margin:0;font-weight:600;font-size:15px;color:var(--ink)}
+.caf .evf input,.evf input{width:20px;height:20px;min-height:0;padding:0;margin:0;accent-color:var(--pine,#1d4a37)}
+/* a wrapped row (Jake, Dec 16): the present name first, the price always whole, what was bought and the store cut short */
+.rdnt{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:500;opacity:.9}
+.rdpr{max-width:46%;min-width:0}.rdpr b{white-space:nowrap}.rdpr small.vstore{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
