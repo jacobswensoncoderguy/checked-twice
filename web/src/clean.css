@@ -321,6 +321,7 @@ html.vc body{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .rdfor button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0;padding:0;border:0;background:none;font-size:14px;color:var(--mute)}
 .rdfor button b{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:50%;background:var(--pt,#F6E3E1);color:var(--ink);font:700 18px Inter,system-ui,sans-serif;border:3px solid transparent}
 .rdfor button b :is(svg,.stk){width:24px;height:24px}
+.rdfor button b>img{width:100%;height:100%;border-radius:50%;object-fit:cover}
 .rdfor button[aria-pressed=true]{color:var(--ink);font-weight:700}.rdfor button[aria-pressed=true] b{border-color:#A3181F}
 .rdhow2{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
 .rdhow2 button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:0;padding:0;border:0;background:none;color:var(--ink);font:500 14px Inter,system-ui,sans-serif;cursor:pointer}
@@ -388,3 +389,5 @@ button.rdbuy{position:relative}button.rdbuy::after{content:"";position:absolute;
 .cdnm{display:flex;align-items:flex-start;gap:8px}.cdnm h2{flex:1;min-width:0}.cdnm .cdrm{flex:none;margin:-8px -8px -10px 0;padding:0 10px}
 
 .cdtg{margin:8px 0 0;border:1px solid var(--line);border-radius:14px}.cdtg summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;list-style:none;cursor:pointer;font:600 14px Inter,system-ui,sans-serif}.cdtg summary::-webkit-details-marker{display:none}.cdtg summary span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-weight:500;text-align:right}.cdtg summary svg{flex:none;width:18px;height:18px;color:var(--mute);transition:transform .2s}.cdtg[open] summary svg{transform:rotate(180deg)}.cdtg .cdt{padding:0 12px 12px}.cdtg summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:14px}
+/* sticker heads (Jake, Dec 16): a cut-out face and hair on a clear background shows whole, not clipped to a circle */
+img[src^="data:image/png;"]{object-fit:contain;border-radius:0!important;box-shadow:none!important;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.25))}

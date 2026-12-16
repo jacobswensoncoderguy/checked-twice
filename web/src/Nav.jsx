@@ -47,7 +47,7 @@ export function Tabs({ S, secs, myP, openSec, onPerson, empty, ro, need }) {
     {!ro && S.people.length > 0 && <a href="#" className={cn(a, 'border-dashed text-pine')} onClick={e => { e.preventDefault(); onPerson('') }}>+ Add someone else?</a>}
     {need && <a href="#need" className={cn(a, 'border-gold')} onClick={e => { e.preventDefault(); const d = document.getElementById('need'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }) } }}>Needs you</a>}
     {secs.length > 1 && <a href="#tabs" className={cn(a, !DSEC && on)} aria-current={!DSEC ? 'true' : undefined} onClick={e => { e.preventDefault(); pick(null) }}>All</a>}
-    {secs.map(s => <a key={s} href={'#sec-' + s} className={cn(a, DSEC === s && on)} aria-current={DSEC === s ? 'true' : undefined} onClick={e => { e.preventDefault(); pick(s); jump('sec-' + s, s, openSec) }}>{s === '_shared' ? 'Everyone' : s === '_none' ? 'Assign' : secName(s, pm, myP)}</a>)}
+    {secs.map(s => <a key={s} href={'#sec-' + s} className={cn(a, DSEC === s && on)} aria-current={DSEC === s ? 'true' : undefined} onClick={e => { e.preventDefault(); pick(s); jump('sec-' + s, s, openSec) }}>{pm[s]?.pic && <img src={pm[s].pic} alt="" className="-my-1 mr-1.5 inline-block size-6 rounded-full align-middle" />}{s === '_shared' ? 'Everyone' : s === '_none' ? 'Assign' : secName(s, pm, myP)}</a>)}
     {!empty && <a href="#review" className={a} onClick={e => { e.preventDefault(); jump('review', null, openSec) }}>Review</a>}</nav>
 }
 

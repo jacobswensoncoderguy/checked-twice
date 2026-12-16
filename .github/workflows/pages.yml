@@ -34,6 +34,7 @@ jobs:
           cp price.html shop.html link.html shopview.js ct.js ct.css supabase.js sw.js manifest.webmanifest _site/
           cp web/dist/index.html _site/index.html
           cp -r icons _site/
+          sh scripts/mp.sh _site
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

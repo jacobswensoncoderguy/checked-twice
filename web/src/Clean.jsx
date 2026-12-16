@@ -85,7 +85,7 @@ export const Draw = ({ it }) => { const n = drawOf(it), D = n && PROD[n]; return
 const Thumb = ({ x }) => { const P = useView(), src = usePhoto(on(P, 'photo') ? phOf(x.it) : null); return <i className={cn('rdtb', x.pp)}>{src ? <img alt="" src={src} /> : <Draw it={x.it} />}</i> }
 const ini2 = s => { const a = String(s).match(/\p{L}|\p{N}/gu) || ['?']; return a[0].toUpperCase() + (a[1] || '').toLowerCase() }
 const picOf = id => getS().people.find(p => p.id === id)?.pic
-const Av = ({ s, big, me }) => <span className={cn('rdav', big && 'big')} style={{ '--pct': ring(s.g, s.t) + '%' }}><b aria-hidden="true">{me ? <Star /> : s.id === '_shared' ? <Users /> : s.id === '_none' ? <Plus /> : picOf(s.id) ? <img src={picOf(s.id)} alt="" /> : ini2(s.n)}</b>{s.t > 0 && s.g === s.t && <i className="rdok"><Check /></i>}</span>
+const Av = ({ s, big, me }) => <span className={cn('rdav', big && 'big')} style={{ '--pct': ring(s.g, s.t) + '%' }}><b aria-hidden="true">{me && !picOf(s.id) ? <Star /> : s.id === '_shared' ? <Users /> : s.id === '_none' ? <Plus /> : picOf(s.id) ? <img src={picOf(s.id)} alt="" /> : ini2(s.n)}</b>{s.t > 0 && s.g === s.t && <i className="rdok"><Check /></i>}</span>
 /* presents bought here this visit: their card shows Bought for a moment, then wraps (Fun moments) */
 /* Just bought: the card wraps where it is (1.4s), then moves to Bought */
 /* Clean calls the section Bought, Detailed calls it Completed purchases */
@@ -289,7 +289,7 @@ export function AddSheet({ adders, S, myP, onPerson, onYou }) {
         <button type="button" aria-pressed={kind === 'present'} onClick={() => upd({ who: adders.find(x => x.id !== myP)?.id ?? w.id })}>Present</button>
         {onPerson && <button type="button" aria-pressed="false" onClick={() => { close(); onPerson() }}>Person</button>}
         {(myP || onYou) && <button type="button" aria-pressed={kind === 'wish'} onClick={() => myP ? upd({ who: myP }) : (close(), onYou())}>My wish</button>}</div>
-      {kind === 'present' && <><p className="cal" id="casF">For</p><div className="cafor rdfor" role="group" aria-labelledby="casF">{adders.filter(x => x.id !== myP).map(x => <button key={x.id} type="button" className={x.pp} aria-label={x.id === '_shared' ? 'Everyone' : x.n} aria-pressed={x.id === w.id} onClick={() => upd({ who: x.id })}><b aria-hidden="true">{x.id === '_shared' ? 'All' : x.id === '_none' ? <Plus /> : ini2(x.n)}</b><span>{x.id === '_shared' ? 'Everyone' : x.n}</span></button>)}</div></>}
+      {kind === 'present' && <><p className="cal" id="casF">For</p><div className="cafor rdfor" role="group" aria-labelledby="casF">{adders.filter(x => x.id !== myP).map(x => <button key={x.id} type="button" className={x.pp} aria-label={x.id === '_shared' ? 'Everyone' : x.n} aria-pressed={x.id === w.id} onClick={() => upd({ who: x.id })}><b aria-hidden="true">{x.id === '_shared' ? 'All' : x.id === '_none' ? <Plus /> : picOf(x.id) ? <img src={picOf(x.id)} alt="" /> : ini2(x.n)}</b><span>{x.id === '_shared' ? 'Everyone' : x.n}</span></button>)}</div></>}
       <p className="cal" id="casM">How</p>
       <div className="cam rdhow2" role="group" aria-labelledby="casM">
         <button type="button" className="h1" aria-pressed={a.m === 'link'} onClick={() => upd({ m: 'link' })}><Link2 /><span>Link</span></button>

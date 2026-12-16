@@ -15,12 +15,14 @@ export async function shrink(file) {
     let d = c.toDataURL('image/jpeg', .65); if (d.length > 200000) d = c.toDataURL('image/jpeg', .45); if (d.length > 240000) throw Object.assign(new Error('big'), { code: 'image_rejected' }); return d
   } finally { URL.revokeObjectURL(u) }
 }
-/* a person's profile picture as a round sticker (Jake, Dec 16): a square crop a little above the middle, a thick white edge and a thin outline, small enough to keep with the person */
-export const PICRE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{100,60000}$/
+/* a person's profile picture (Jake, Dec 16): a sticker head, the face and hair cut out of the photo with a white die-cut edge (head.js);
+   a photo with no face found, or a device that can't run the cut-out, gets the round sticker: a square crop a little above the middle, a white edge and a thin outline */
+export const PICRE = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]{100,60000}$/
 export async function sticker(file) {
   const u = URL.createObjectURL(file)
   try {
     const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u })
+    try { const { head } = await import('./head.js'); for (const w of [128, 112]) { const c = await head(im, w); if (!c) break; const d = c.toDataURL('image/png'); if (d.length < 40000 && PICRE.test(d)) return d } } catch (e) { /* round sticker below */ }
     const W = 160, w = im.naturalWidth, h = im.naturalHeight, m = Math.min(w, h), c = document.createElement('canvas'), g = c.getContext('2d'), dot = (r, f) => { g.beginPath(); g.arc(W / 2, W / 2, r, 0, 7); g.fillStyle = f; g.fill() }
     c.width = c.height = W; g.fillStyle = '#fff'; g.fillRect(0, 0, W, W); dot(W / 2 - 1, '#D9D2C8'); dot(W / 2 - 3, '#fff')
     g.save(); g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 13, 0, 7); g.clip(); g.drawImage(im, (w - m) / 2, (h - m) * .35, m, m, 13, 13, W - 26, W - 26); g.restore()

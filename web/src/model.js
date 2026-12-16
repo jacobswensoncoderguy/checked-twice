@@ -29,7 +29,7 @@ export const fixP = p => p && typeof p === 'object' && typeof p.id === 'string' 
   grp: GRPS.includes(p.grp) ? p.grp : 'family', pv: p.pv === true, ...(bdOk(p.bd) ? { bd: p.bd } : {}), ...(p.bl === 'y' || p.bl === 'n' ? { bl: p.bl } : {}),
   ...(fnum(p.lim) != null ? { lim: fnum(p.lim) } : {}), ...(uu(p.by) ? { by: p.by } : {}), ...(uu(p.member) ? { member: p.member } : {}),
   ...(Array.isArray(p.hf) && p.hf.some(uu) ? { hf: p.hf.filter(uu).slice(0, 20) } : {}),
-  ...(typeof p.pic === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{100,60000}$/.test(p.pic) ? { pic: p.pic } : {})
+  ...(typeof p.pic === 'string' && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]{100,60000}$/.test(p.pic) ? { pic: p.pic } : {})
 } : null
 /* the site's record shape (a superset of the artifacts'): who can see it (pv, hx), whose it is (mine), live store prices (bp.offers) and a price you found (found) */
 function fixBp(b) { if (!b || typeof b !== 'object' || typeof b.q !== 'string' || !b.q.trim() && !(Array.isArray(b.offers) && b.offers.length)) return null

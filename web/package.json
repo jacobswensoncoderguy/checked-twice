@@ -8,6 +8,7 @@
     "build:artifact": "vite build --mode artifact"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
     "@radix-ui/react-collapsible": "^1.2.4",
     "@radix-ui/react-dialog": "^1.3.4",
     "@radix-ui/react-popover": "^1.3.4",
