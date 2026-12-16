@@ -274,8 +274,13 @@ function Who({ p, nm, S }) {
 }
 /* Profile picture (Jake, Dec 16): take or choose a photo, see it as a sticker, then Use it or Try another. Saved at once on someone already on the list, with the new person otherwise. */
 function PicPick({ pic, setPic, msg }) {
-  const [c, setC] = useState(''), [busy, setBusy] = useState(false), [dl, setDl] = useState(-1), shown = c || pic
-  const pick = async ev => { const f = ev.target.files?.[0]; ev.target.value = ''; if (!f) return; setBusy(true); setDl(-1); const d = await sticker(f, setDl); setBusy(false); setDl(-1); if (d) setC(d); else hint('That picture could not be read. Try another one.') }
+  const [c, setC] = useState(''), [busy, setBusy] = useState(false), [dl, setDl] = useState(-1), [fc, setFc] = useState(null), shown = c || pic
+  /* more than one face in the photo (Jake, Dec 16): show each face, the tapped one becomes the sticker */
+  const which = th => new Promise(res => setFc({ th, res }))
+  const pick = async ev => { const f = ev.target.files?.[0]; ev.target.value = ''; if (!f) return; setBusy(true); setDl(-1); const d = await sticker(f, setDl, which); setBusy(false); setDl(-1); setFc(null); if (d) setC(d); else if (d !== null) hint('That picture could not be read. Try another one.') }
+  if (fc) return <div className="col-span-2 flex flex-col gap-2"><b className="text-sm">Which face is it?</b>
+    <div className="flex flex-wrap gap-3">{fc.th.map((t, i) => <button key={i} type="button" aria-label={'Face ' + (i + 1) + ' of ' + fc.th.length + ', from the left'} className="size-16 overflow-hidden rounded-full border-2 border-line shadow" onClick={() => { setFc(null); fc.res(i) }}><img src={t} alt="" className="size-full object-cover" /></button>)}
+      <button type="button" className="min-h-11 px-2 text-sm font-semibold text-mute underline" onClick={() => { setFc(null); fc.res(null) }}>Cancel</button></div></div>
   const L = 'inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line px-4 text-sm font-semibold text-pine'
   return <div className="col-span-2 flex items-center gap-3">
     <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-card text-mute shadow-md">{shown ? <img src={shown} alt={c ? 'Sticker preview' : 'Profile picture'} className="ppic size-full object-cover" /> : <Camera size={28} aria-hidden="true" />}</span>

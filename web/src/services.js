@@ -16,13 +16,16 @@ export async function shrink(file) {
   } finally { URL.revokeObjectURL(u) }
 }
 /* a person's profile picture (Jake, Dec 16): a sticker head, the face and hair cut out of the photo with a white die-cut edge (head.js);
-   a photo with no face found, or a device that can't run the cut-out, gets the round sticker: a square crop a little above the middle, a white edge and a thin outline */
+   a photo with more than one face asks which one (Jake, Dec 16); a photo with no face found, or a device that can't run the cut-out, gets the round sticker: a square crop a little above the middle, a white edge and a thin outline */
 export const PICRE = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]{100,60000}$/
-export async function sticker(file, onP) {
+export async function sticker(file, onP, which) {
   const u = URL.createObjectURL(file)
   try {
     const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u })
-    try { const { head, onLoad } = await import('./head.js'); onLoad(onP); for (const w of [128, 112]) { const c = await head(im, w); if (!c) break; const d = c.toDataURL('image/png'); if (d.length < 40000 && PICRE.test(d)) return d } } catch (e) { /* round sticker below */ }
+    let H; try { const { heads, onLoad } = await import('./head.js'); onLoad(onP); H = await heads(im) } catch (e) { /* round sticker below */ }
+    /* more than one face: ask which (which() answers its number, or null when they close it without picking) */
+    if (H?.faces.length) { const f = H.faces.length > 1 && which ? await which(H.faces) : 0; if (f == null) return null
+      try { for (const w of [128, 112]) { const d = H.cut(f, w).toDataURL('image/png'); if (d.length < 40000 && PICRE.test(d)) return d } } catch (e) { /* round sticker below */ } }
     const W = 160, w = im.naturalWidth, h = im.naturalHeight, m = Math.min(w, h), c = document.createElement('canvas'), g = c.getContext('2d'), dot = (r, f) => { g.beginPath(); g.arc(W / 2, W / 2, r, 0, 7); g.fillStyle = f; g.fill() }
     c.width = c.height = W; g.fillStyle = '#fff'; g.fillRect(0, 0, W, W); dot(W / 2 - 1, '#D9D2C8'); dot(W / 2 - 3, '#fff')
     g.save(); g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 13, 0, 7); g.clip(); g.drawImage(im, (w - m) / 2, (h - m) * .35, m, m, 13, 13, W - 26, W - 26); g.restore()
