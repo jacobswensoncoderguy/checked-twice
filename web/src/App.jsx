@@ -281,7 +281,7 @@ function PicPick({ pic, setPic, msg }) {
     <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-card text-mute shadow-md">{shown ? <img src={shown} alt={c ? 'Sticker preview' : 'Profile picture'} className="ppic size-full object-cover" /> : <Camera size={28} aria-hidden="true" />}</span>
     <div className="flex min-w-0 flex-col gap-2"><b className="text-sm">{busy && dl >= 0 && dl < 1 ? 'Downloading the sticker maker (37 MB)' : busy ? 'Making the sticker…' : c ? 'Use this sticker?' : msg || 'Profile picture (optional)'}</b>
       {busy && dl >= 0 && dl < 1 && <div role="progressbar" aria-label="Downloading the sticker maker" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(dl * 100)} className="h-2 w-full overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-pine" style={{ width: Math.round(dl * 100) + '%' }} /></div>}
-      {busy && dl >= 0 && dl < 1 && <small className="text-mute">{(dl * 37).toFixed(0)} of 37 MB</small>}
+      {busy && dl >= 0 && dl < 1 && <small className="text-mute">{(dl * 37).toFixed(0)} of 37 MB. Only the first time.</small>}
       <div className="flex flex-wrap gap-2">{c ? <><Button type="button" onClick={() => { setPic(c); setC('') }}>Use it</Button><Button type="button" variant="ghost" onClick={() => setC('')}>Try another</Button></> : <>
         <label className={L}>Take a photo<input type="file" accept="image/*" capture="user" className="sr-only" disabled={busy} onChange={pick} /></label>
         <label className={L}>Choose a photo<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={pick} /></label>

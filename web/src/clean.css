@@ -412,3 +412,5 @@ img.ppic[src^="data:image/png;"]{object-fit:contain;border-radius:0!important;bo
 :root[data-look=boy] .pp5{--pc:#16365F;--pt:#DFE6F0;--pw:linear-gradient(90deg,rgba(255,255,255,.2) 50%,transparent 50%) 0 0/14px 14px,#16365F}
 .rdab{display:inline-flex;align-self:flex-start;align-items:center;margin:2px 0 0 4px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;line-height:18px;white-space:nowrap;max-width:12em;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--gold2) 24%,var(--card));color:var(--ink);vertical-align:middle}
 .rdct .rdab,.cname .rdab{margin-left:0}
+:root[data-look=girl] .rdgift::after{background:linear-gradient(to top,transparent calc(var(--f)*1%),rgb(194 24 91/.45) calc(var(--f)*1%))}
+:root[data-look=boy] .rdgift::after{background:linear-gradient(to top,transparent calc(var(--f)*1%),rgb(31 78 140/.45) calc(var(--f)*1%))}
