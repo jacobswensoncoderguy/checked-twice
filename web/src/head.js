@@ -1,15 +1,19 @@
 /* Sticker head (Jake, Dec 16): cut the person's face and hair out of the photo with MediaPipe's selfie segmenter (hair, face skin, body skin, clothes),
    keep face and hair around the biggest face, and give it a thick white die-cut edge on a clear background. null when no face is found. */
 let SEG, ON = () => {}
-/* first use downloads about 36 MB once (the model comes as base64 text, since Claude pages serve no .tflite files) (the browser keeps it); say how far along it is (reviewer, Dec 16) */
+/* first use downloads about 37 MB once (the model comes as base64 text, since Claude pages serve no .tflite files) (the browser keeps it); say how far along it is (reviewer, Dec 16) */
 const get = async (u, n, tick) => { const r = await fetch(u); if (!r.ok || !r.body) throw new Error('fetch ' + r.status)
   const rd = r.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; tick(got) } return new Blob(parts) }
-const load = async () => SEG || (SEG = (async () => { const b = new URL('mp/', location.href).href, V = await import(/* @vite-ignore */ b + 'vision.js')
+/* reviewer, Dec 16: check first that this page can run it (a tiny WebAssembly module and WebGL2), so a Claude page that blocks WebAssembly downloads nothing;
+   and a failure is remembered for the rest of the visit, so a second picture doesn't download it all again */
+let NO = false
+const can = async () => { try { await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return !!document.createElement('canvas').getContext('webgl2') } catch (e) { return false } }
+const load = async () => { if (NO) throw new Error('no cut-out on this page'); return SEG || (SEG = (async () => { if (!(await can())) throw new Error('no cut-out on this page'); const b = new URL('mp/', location.href).href, V = await import(/* @vite-ignore */ b + 'vision.js')
   const fs = await V.FilesetResolver.forVisionTasks(b.replace(/\/$/, '')), SZ = [14754812, 21829116], got = [0, 0], tick = k => n => { got[k] = n; ON(Math.min(.99, (got[0] + got[1]) / (SZ[0] + SZ[1]))) }
   const [wasm, model] = await Promise.all([get(fs.wasmBinaryPath, SZ[0], tick(0)), get(b + 'head.txt', SZ[1], tick(1))]); ON(1)
   const o = { baseOptions: { modelAssetBuffer: Uint8Array.from(atob(await model.text()), c => c.charCodeAt(0)) }, runningMode: 'IMAGE', outputCategoryMask: true, outputConfidenceMasks: false }, real = fs.wasmBinaryPath
   /* the downloaded copy, or the file itself (from the browser cache) where a page may not read blob: addresses */
-  try { return await V.ImageSegmenter.createFromOptions({ ...fs, wasmBinaryPath: URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' })) }, o) } catch (e) { return V.ImageSegmenter.createFromOptions({ ...fs, wasmBinaryPath: real }, o) } })().catch(e => { SEG = null; throw e }))
+  try { return await V.ImageSegmenter.createFromOptions({ ...fs, wasmBinaryPath: URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' })) }, o) } catch (e) { return V.ImageSegmenter.createFromOptions({ ...fs, wasmBinaryPath: real }, o) } })().catch(e => { SEG = null; NO = true; throw e })) }
 export const ready = () => !!SEG
 export const onLoad = f => { ON = f || (() => {}) }
 export async function head(im, W = 160) {

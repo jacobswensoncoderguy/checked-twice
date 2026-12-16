@@ -279,7 +279,7 @@ function PicPick({ pic, setPic, msg }) {
   const L = 'inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line px-4 text-sm font-semibold text-pine'
   return <div className="col-span-2 flex items-center gap-3">
     <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-card text-mute shadow-md">{shown ? <img src={shown} alt={c ? 'Sticker preview' : 'Profile picture'} className="ppic size-full object-cover" /> : <Camera size={28} aria-hidden="true" />}</span>
-    <div className="flex min-w-0 flex-col gap-2"><b className="text-sm">{busy && dl >= 0 && dl < 1 ? 'Downloading the sticker maker (one time)' : busy ? 'Making the sticker…' : c ? 'Use this sticker?' : msg || 'Profile picture (optional)'}</b>
+    <div className="flex min-w-0 flex-col gap-2"><b className="text-sm">{busy && dl >= 0 && dl < 1 ? 'Downloading the sticker maker (37 MB)' : busy ? 'Making the sticker…' : c ? 'Use this sticker?' : msg || 'Profile picture (optional)'}</b>
       {busy && dl >= 0 && dl < 1 && <div role="progressbar" aria-label="Downloading the sticker maker" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(dl * 100)} className="h-2 w-full overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-pine" style={{ width: Math.round(dl * 100) + '%' }} /></div>}
       {busy && dl >= 0 && dl < 1 && <small className="text-mute">{(dl * 36).toFixed(0)} of 36 MB. Only the first time.</small>}
       <div className="flex flex-wrap gap-2">{c ? <><Button type="button" onClick={() => { setPic(c); setC('') }}>Use it</Button><Button type="button" variant="ghost" onClick={() => setC('')}>Try another</Button></> : <>
