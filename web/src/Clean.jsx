@@ -13,7 +13,7 @@ import { pickPhotos, openAdd } from './Add'
 import { BestLine, editIt } from './List'
 import { Swipe } from './swipe'
 import { EveryoneFields, everyoneOf } from './everyone'
-import { money, num, https, nid, fixI, vf, paid, rowsFor, TAGS, counts, pasteBuy, typeOf, GRPS, GRPN, gi, whoLabel, PM } from './model'
+import { money, num, https, nid, fixI, vf, paid, rowsFor, TAGS, counts, pasteBuy, typeOf, GRPS, GRPN, gi, whoLabel, PM, bdLabel } from './model'
 import { KS, VN, useView, setView, on, setOn, isOp, setOp, getView } from './view'
 
 /* module state: the person picked, the open present, the sheets */
@@ -54,6 +54,10 @@ export const buyIt = (it, k, pre) => new Promise(res => { buyRes?.(false); buyRe
 const endBuy = v => { const r = buyRes; buyRes = null; set({ buy: null }); r?.(v) }
 /* Will buy or Won't buy (restored Dec 12): a present you've decided against stays on the list, dimmed under Not buying, and counts in no total. */
 export const willIt = (it, will) => mutate(s => { const x = s.items[it.id]; if (x) x.d = will ? 'will' : 'wont' }, (will ? 'Back on the list: ' : "Won't buy: ") + it.name)
+/* the circle on a row (Jake, Dec 16): a quick Bought or Won't buy, with no price, store or photo steps; Undo on the message. Bought it on the present page keeps its steps. */
+const quickIt = x => ask({ title: x.name, body: 'Mark it bought, or not buying it?', yes: 'Bought', alt: "Won't buy", pair: true }).then(v => {
+  if (v === true) { justBought(x.it.id, x.key); mutate(s => { const i = s.items[x.it.id]; if (i && !i.got[x.key]) i.got[x.key] = { price: i.price ?? null, store: i.store || '', what: '', at: Date.now(), rc: false } }, 'Moved to ' + doneName()) }
+  else if (v === 'alt') willIt(x.it, false) })
 const unbuyIt = (it, k, nm) => ask({ title: "Move back to Haven't Bought Yet?", body: nm + " leaves Bought and goes back under Haven't Bought Yet.", yes: 'Move back' })
   .then(ok => { if (ok) mutate(s => { delete s.items[it.id]?.got[k] }, nm + " is back under Haven't Bought Yet"); return ok })
 const tagIt = (it, m) => mutate(s => { const x = s.items[it.id]; if (!x) return; if (m === 'star') x.star = !x.star; else x.tags = x.tags.includes(m) ? x.tags.filter(t => t !== m) : TAGS.map(t => t[0]).filter(t => t === m || x.tags.includes(t)) })
@@ -93,14 +97,14 @@ function Card({ x, fil }) {
   const c = useC(), P = useView(), tm = useRef(0), open = () => set({ cur: x.k })
   const p0 = useRef(null), press = { onPointerDown: e => { p0.current = [e.clientX, e.clientY]; clearTimeout(tm.current); tm.current = setTimeout(() => { tm.current = -1; open() }, 550) }, onPointerMove: e => { const a = p0.current; if (a && Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 10) clearTimeout(tm.current) }, onPointerUp: () => clearTimeout(tm.current), onPointerLeave: () => clearTimeout(tm.current), onContextMenu: e => e.preventDefault() }
   const st = x.got ? 'Bought' : x.wish ? 'Your wish' : x.wont ? "Won't buy" : '', nc = x.got && !counts(x.it, x.key)
-  const circle = x.buy ? () => buyIt(x.it, x.key) : x.unbuy ? () => unbuyIt(x.it, x.key, x.name) : x.will ? () => willIt(x.it, true) : null
+  const circle = x.buy ? () => quickIt(x) : x.unbuy ? () => unbuyIt(x.it, x.key, x.name) : x.will ? () => willIt(x.it, true) : null
   return <div id={'ck-' + x.k} className={cn('rdc', x.pp, x.got && 'got', JUST.has(jk(x)) && 'just', x.wont && 'vwont', c.glow === x.k && 'glow')}>
     <button type="button" className="cname" onClick={() => tm.current !== -1 && open()} {...press}>
       <Thumb x={x} />
       <span className="rdct"><span className="cn">{x.it.name}</span>{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}{x.got && x.store && <span className="rdnt vstore">{x.store}</span>}<span className="rdpl">{x.tg.map(t => { const I = TGI[t]; return <em key={t} className={'m-' + t}>{I && <I />}{t === 'star' ? 'Favorite' : TAGS.find(g => g[0] === t)?.[1]}</em> })}{!fil && <em>{x.sec}</em>}</span>
         <span className="csr">{st ? ', ' + st : ''}{nc ? ', not counted' : ''}</span></span>
       <span className="rdpr"><b className="vprice">{x.price || (x.got || x.wish ? '' : '$?')}</b>{x.got ? null : x.sm ? <small className="ok">Best price <Check /></small> : !x.price && x.buy ? <small className="bad">Add price</small> : null}{nc && <small className="bad">Not counted</small>}</span></button>
-    {circle ? <button type="button" className="rdbuy" aria-label={(x.buy ? 'Bought it: ' : x.unbuy ? 'Not bought yet: ' : 'Will buy after all: ') + x.name} onClick={circle}>{x.got ? <Bow /> : x.will ? <Plus /> : null}</button>
+    {circle ? <button type="button" className="rdbuy" aria-label={(x.buy ? 'Bought or not buying: ' : x.unbuy ? 'Not bought yet: ' : 'Will buy after all: ') + x.name} onClick={circle}>{x.got ? <Bow /> : x.will ? <Plus /> : null}</button>
       : <span className="rdbuy off" aria-hidden="true">{x.got && <Bow />}</span>}
   </div>
 }
@@ -139,7 +143,7 @@ export function Board({ xs, filt, setFilt, you, onYou, pm, myP, onPerson, onAddP
   const s = secs.find(s => s.id === fil) || { id: fil, n: pm[fil]?.name || 'Someone', pp: '', g: 0, t: 0, sp: 0, pl: 0 }, p = pm[fil], me = fil === myP, mine = xs.filter(x => x.sid === fil)
   const tb = mine.filter(x => (!x.got || JUST.has(jk(x))) && !x.wont), nbl = mine.filter(x => x.wont), got = mine.filter(x => x.got && !JUST.has(jk(x))), left = tb.filter(x => !x.wish && !JUST.has(jk(x))).length
   ALL = tb.concat(nbl, og ? got : []); SCOPE = new Set(mine.map(x => x.k)); SCOPEN = me ? 'My wishes' : s.n
-  const z = p?.sizes || {}, chips = [[Shirt, z.shirt], [Pants, z.pants], [Shoe, z.shoe], [Tag, z.other], [Cake, p?.bd && new Date('2000-' + p.bd + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })], [Lock, p?.pv && 'Only me']].filter(c => c[1])
+  const z = p?.sizes || {}, chips = [[Shirt, z.shirt], [Pants, z.pants], [Shoe, z.shoe], [Tag, z.other], [Cake, bdLabel(p?.bd)], [Lock, p?.pv && 'Only me']].filter(c => c[1])
   const cats = new Map(); for (const x of tb) { const k = typeOf(x.it); if (!cats.has(k)) cats.set(k, []); cats.get(k).push(x) }
   const list = a => rows ? <div className="rdcards">{a.map(x => x.buy ? <Swipe key={x.k} name={x.name} onWont={() => willIt(x.it, false)}><Card x={x} fil={fil} /></Swipe> : <Card key={x.k} x={x} fil={fil} />)}</div> : <div className="cgrid cmain g6">{a.map(x => <Tile key={x.k} x={x} fil={fil} />)}</div>
   const strip = a => <span className="rdths">{a.slice(0, 3).map(x => <Thumb key={x.k} x={x} />)}</span>, rm = rem(fil)
@@ -202,9 +206,8 @@ export function Deck() {
       <div className="cdph" onPointerDown={e => { sx.current = e.clientX }} onPointerUp={e => { if (sx.current == null) return; const dx = e.clientX - sx.current; sx.current = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1) }}>{src ? <img alt="" src={src} /> : <span className="cdnp"><Draw it={x.it} /></span>}{x.got && <Wrap see={!!src} />}</div>
       <div className="cdrow">{x.up && <label className="cdadd"><Camera /><span>{phOf(x.it) ? 'Change photo' : x.got ? 'Add a photo of what you bought' : 'Add a photo'}</span><input type="file" accept="image/*" aria-label={'Photo: ' + x.name} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(x.it.id, f) }} /></label>}
       {x.up && phOf(x.it) && <button type="button" className="cdrm" onClick={() => gone() || dropPhoto(x.it.id)}>Remove photo</button>}
-      {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => moveIt(x.it, x.key)}>{x.got ? 'Move' : 'Move or save for later'}</button>}
-      {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => gone() || editIt(x.it, x.key, !!x.got)}>Edit</button>}</div>
-      <h2>{x.name}</h2>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
+      {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => moveIt(x.it, x.key)}>{x.got ? 'Move' : 'Move or save for later'}</button>}</div>
+      <div className="cdnm"><h2>{x.name}</h2>{(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => gone() || editIt(x.it, x.key, !!x.got)}>Edit</button>}</div>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
       {x.buy && !x.got && !x.wont && <div className="cdbp"><BestLine it={x.it} k={x.key} /></div>}
       {x.mk && <div className="cdt" role="group" aria-label="Tags">{MKS.map(([k, l]) => <button key={k} type="button" data-cm={k} aria-pressed={x.tg.includes(k)} onClick={() => gone() || tagIt(x.it, k)}>{k === 'star' && <Star />}{l}</button>)}</div>}</div>
     {/* the page's own messages (Photo saved, with its Undo) show here while the card covers the page (reviewer, Dec 12: they sat behind the card) */}

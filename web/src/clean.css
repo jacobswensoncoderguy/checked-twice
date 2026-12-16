@@ -254,19 +254,19 @@ div.rdhero{cursor:default}
 .rdsh .cwrap,.rdsh>span>svg{width:28px;height:20px}
 .rdsb{padding:0 10px 12px}
 .rdcat{display:flex;align-items:center;gap:6px;margin:8px 6px 6px;font-size:14px;font-weight:700;color:var(--pine)}.rdcat :is(svg,.stk){width:20px;height:20px}
-.rdcards{display:flex;flex-direction:column;gap:10px}
+.rdcards{display:flex;flex-direction:column;gap:6px}
 /* a present card: to get, bought (green check, a moment), wrapped (red paper with a gold ribbon) */
-.rdc{position:relative;display:flex;align-items:center;gap:4px;border-radius:20px;background:var(--wh);box-shadow:var(--sh);transition:background .35s}
-.rdc .cname{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:84px;padding:10px 0 10px 12px;border:0;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer;-webkit-touch-callout:none;user-select:none}
-.rdc .rdtb{width:64px;height:64px;border-radius:16px;border:0}.rdc .rdtb :is(svg,.stk){width:46px;height:46px}
-.rdct{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.rdct .cn{font-size:17px;font-weight:700;line-height:1.2}
+.rdc{position:relative;display:flex;align-items:center;gap:4px;border-radius:16px;background:var(--wh);box-shadow:var(--sh);transition:background .35s}
+.rdc .cname{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:60px;padding:6px 0 6px 8px;border:0;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer;-webkit-touch-callout:none;user-select:none}
+.rdc .rdtb{width:44px;height:44px;border-radius:12px;border:0}.rdc .rdtb :is(svg,.stk){width:32px;height:32px}
+.rdct{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.rdct .cn{font-size:16px;font-weight:700;line-height:1.2}
 .rdpl{display:flex;flex-wrap:wrap;gap:4px}.rdpl:empty{display:none}
 .rdpl em{display:inline-flex;align-items:center;gap:3px;min-height:24px;padding:0 8px;border-radius:12px;background:var(--line);font:600 13px Inter,system-ui,sans-serif;font-style:normal}.rdpl em :is(svg,.stk){width:16px;height:16px}
-.rdpr{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}.rdpr b{font:800 19px Archivo,Inter,system-ui,sans-serif}
+.rdpr{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}.rdpr b{font:800 17px Archivo,Inter,system-ui,sans-serif}
 .rdpr small{display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600}.rdpr small :is(svg,.stk){width:14px;height:14px}
 .rdpr .ok{color:var(--pine)}.rdpr .bad{color:var(--cran)}
-.rdbuy{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-right:10px;border:2px solid var(--line);border-radius:22px;background:var(--wh);cursor:pointer;padding:0}
-.rdbuy.off{border-style:dashed;cursor:default}.rdbuy svg{width:30px;height:20px}
+.rdbuy{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin-right:8px;border:2px solid var(--line);border-radius:18px;background:var(--wh);cursor:pointer;padding:0}
+.rdbuy.off{border-style:dashed;cursor:default}.rdbuy svg{width:24px;height:16px}
 .rdc.got{background:#A3181F;color:#fff}.rdc.got .cname,.rdc.got .rdpr .ok{color:#fff}.rdc.got .rdpl em{background:rgb(255 255 255/.2)}
 .rdc.got .rdtb{background:rgb(255 255 255/.18)}.rdc.got .rdbuy{background:#E3A82B;border-color:#E3A82B}
 .rdc.just{animation:rdwrap 1.2s ease-out 1}
@@ -364,9 +364,9 @@ main[data-page]{padding-top:0}main[data-page] .rdph{padding-top:calc(16px + env(
 .cdb{display:flex;flex-direction:column;padding-top:10px;padding-bottom:4px}.cdb>*{flex-shrink:0}
 .cdb>.cdph{flex:1 1 0;aspect-ratio:auto;min-height:96px;max-height:calc(min(100vw,520px) - 32px)}
 /* Add a photo and Save for later (and Remove photo) share one row, wrapping only when they don't fit */
-.cdrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:8px}.cdrow:empty{display:none}
+.cdrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px}.cdrow:empty{display:none}
 .cdrow .cdadd{flex:1 1 auto;min-height:44px;margin:0;padding:0 12px}.cdrow .cdrm{margin:0}
-.cdk h2{margin-top:10px}.cdk .cdl{margin-top:4px}.cdk .cdbp{margin-top:8px}.cdk .cdt{margin-top:8px}.cdk .cdt button{min-height:38px}
+.cdk h2{margin-top:6px}.cdk .cdl{margin-top:4px}.cdk .cdbp{margin-top:4px}.cdk .cdt{margin-top:4px}.cdk .cdt button{min-height:38px}
 .cdph>.cdnp :is(svg,.stk){width:auto;height:min(58%,220px);aspect-ratio:1/1;max-width:60%}
 /* swipe a present left for Won't buy (Dec 16) */
 .swp{position:relative;border-radius:20px}.swp.on{overflow:hidden}.swp.rounded-xl{border-radius:.75rem}
@@ -386,3 +386,5 @@ main[data-page]{padding-top:0}main[data-page] .rdph{padding-top:calc(16px + env(
 /* a wrapped row (Jake, Dec 16): the present name first and full width, the price always whole; what was bought and the store go under the name, cut short */
 .rdnt{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:500;opacity:.9}
 .rdpr{max-width:46%;min-width:0}.rdpr b{white-space:nowrap}
+button.rdbuy{position:relative}button.rdbuy::after{content:"";position:absolute;inset:-5px}
+.cdnm{display:flex;align-items:flex-start;gap:8px}.cdnm h2{flex:1;min-width:0}.cdnm .cdrm{flex:none;margin:-8px -8px -10px 0;padding:0 10px}

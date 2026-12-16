@@ -297,7 +297,7 @@ function docRef(path){
  if(/\/ph\/[^/]+$/.test(path)){const id=path.split('/').pop();return{path,set:d=>phSet(id,d),get:()=>phGet(id),delete:async()=>{const {error}=await sb.storage.from('photos').remove([phPath(id)]);if(error)throw errOf(error)}}}
  if(/\/rc\/[^/]+$/.test(path)){const key=path.split('/').pop();return{path,set:d=>rcSet(key,d),get:()=>rcGet(key),delete:()=>sb.storage.from('receipts').remove(['shared',USER.id].map(f=>`${HID}/${f}/${rcName(key)}`))}}
  if(/\/items\/[^/]+$/.test(path)){const id=path.split('/').pop();return{path,set:d=>writeItem(id,d),delete:()=>writeItem(id,null),get:async()=>({exists:cache.items.has(id),data:()=>viewItem(id)})}}
- return{path,set:d=>writeProfile(d),delete:async()=>{},get:async()=>({exists:true,data:()=>merged()}),
+ return{path,set:async d=>{await writeProfile(d);emitProf()},/* emit what was saved (Dec 16): a present added right after Add person landed in Assign, because the app still held the people from before */delete:async()=>{},get:async()=>({exists:true,data:()=>merged()}),
   collection:name=>({path:path+'/'+name,doc:id=>docRef(path+'/'+name+'/'+id),onSnapshot:(cb,err)=>{if(name!=='items')return()=>{};const s={cb,err};subs.items.add(s);fetchItems().then(emitItems,err);live();return()=>subs.items.delete(s)}}),
   onSnapshot:(cb,err)=>{const s={cb,err};subs.prof.add(s);fetchProfile().then(emitProf,err);live();return()=>subs.prof.delete(s)}}}
 const DB={doc:docRef};

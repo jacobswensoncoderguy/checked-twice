@@ -12,7 +12,7 @@ import { buyIt, Prog, willIt } from './Clean'
 import { copyRc, useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked, watchIt, watching, useDrop, linkPage, notePrice, takeLink, sameLink } from './services'
 import { mutate, toast, me, shared, fam, clOf, getS, useApp } from './store'
 import { askText, FX } from './fam.js'
-import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, grpOf, az, ab, rowsFor, PM, TYPES, typeOf, tally, pasteBuy } from './model'
+import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, grpOf, az, ab, rowsFor, PM, TYPES, typeOf, tally, pasteBuy, bdLabel } from './model'
 
 /* The sort is remembered per device (same key as before). Open groups are not: every group starts folded on each visit (Jake, Dec 11). */
 const mem = (key, init) => { let v = init; if (key) try { v = JSON.parse(localStorage.getItem(key)) ?? init } catch (e) { } const subs = new Set()
@@ -43,8 +43,8 @@ function SortBtn() {
     </PopoverContent></Popover>
 }
 
-export const Opener = ({ k, label, children, className }) => { const [o, setO] = useState(!!open[k]); const t = () => { open[k] = !o; setO(!o) }
-  return <div className={className}><button type="button" onClick={t} aria-expanded={o} className="inline-flex min-h-9 min-w-0 max-w-full items-center gap-1 text-sm font-semibold text-pine">{label}<ChevronDown size={16} className={cn('shrink-0 transition-transform', o && 'rotate-180')} /></button>
+export const Opener = ({ k, label, children, className, solid }) => { const [o, setO] = useState(!!open[k]); const t = () => { open[k] = !o; setO(!o) }
+  return <div className={className}><button type="button" onClick={t} aria-expanded={o} className={solid ? 'inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-full bg-pine px-5 text-base font-bold text-bg' : 'inline-flex min-h-9 min-w-0 max-w-full items-center gap-1 text-sm font-semibold text-pine'}>{label}<ChevronDown size={16} className={cn('shrink-0 transition-transform', o && 'rotate-180')} /></button>
     <AnimatePresence initial={false}>{o && <motion.div {...H} className="overflow-hidden"><div className="pb-1 pt-2">{children(() => { open[k] = false; setO(false) })}</div></motion.div>}</AnimatePresence></div> }
 
 /* progress lines (ending in …) and prompts stay plain; anything else is an error with Still stuck? Tell us */
@@ -241,7 +241,7 @@ function AddPrice({ it, photo }) {
       if (!x || typeof x.price !== 'number') setE('No price showed in that screenshot. Type the price in the box below.')
       else { f.elements.price.value = x.price; if (x.store) f.elements.store.value = str(x.store, 80); if (https(x.url)) f.elements.url.value = x.url; setE('Check the price, store and link, then tap Save price.') } }
     catch (x) { setE(say(x, 'read that screenshot') + ' Or type the price in the box below.') } setBusy(false) }
-  return <Opener k={'mp|' + it.id} label="Add a price">{done => <form noValidate className={grid} onSubmit={ev => { ev.preventDefault(); const v = vals(ev.target), price = num(v.price)
+  return <Opener k={'mp|' + it.id} label="Add a price" solid>{done => <form noValidate className={grid} onSubmit={ev => { ev.preventDefault(); const v = vals(ev.target), price = num(v.price)
       const f = ev.target; if (price == null || Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price you found, like 24.99.'); if (v.url && !https(v.url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
       done(); mutate(s => { s.items[it.id].found = { price, store: v.store.slice(0, 80), url: v.url, at: Date.now() } }, 'Price saved') }}>
     <Field label="Price ($)"><Input name="price" inputMode="decimal" defaultValue={F?.price ?? ''} placeholder="0.00" autoComplete="off" /></Field>
@@ -367,7 +367,7 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
     {santa && <p className="mb-1 ml-8 flex items-center gap-1 text-sm font-semibold text-cran"><Gift size={15} aria-hidden="true" />Your Secret Santa person</p>}
     <AnimatePresence initial={false}>{isOpen && <motion.div {...H} className="overflow-hidden">
       {mine ? <><AddForm sec={sec} pm={pm} S={S} mine /><WishTop n={wl.length} />{wl.length > 0 && <p className="my-1 text-sm font-semibold">{wl.length} wish{wl.length === 1 ? '' : 'es'} · {money(wl.reduce((a, r) => a + (r.it.price || 0), 0))}</p>}</> : <>
-        {p && <p className="text-sm text-mute">{p.age && 'Age ' + p.age + ' · '}{p.bd && 'Birthday ' + new Date(2000, +p.bd.slice(-5, -3) - 1, +p.bd.slice(-2)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · '}<span className="vsize">{sizeLine(p) ? 'Sizes: ' + sizeLine(p) : 'No sizes yet'} · </span><button type="button" className="font-semibold text-pine underline" onClick={() => onPerson(p.id)}>Edit</button></p>}
+        {p && <p className="text-sm text-mute">{p.age && 'Age ' + p.age + ' · '}{bdLabel(p.bd) && 'Birthday ' + bdLabel(p.bd) + ' · '}<span className="vsize">{sizeLine(p) ? 'Sizes: ' + sizeLine(p) : 'No sizes yet'} · </span><button type="button" className="font-semibold text-pine underline" onClick={() => onPerson(p.id)}>Edit</button></p>}
         {fam && FX.pnote[sec] && <p className="vnote mt-1 text-sm text-mute">{FX.pnote[sec]}</p>}
         <p className="vtotal my-1 text-sm font-semibold">{sec === '_none' ? 'Not yet assigned: ' + money(got + wb) : `Bought ${money(got)} · To buy ${money(wb)} · Total ${money(got + wb)} (before tax)`}</p>
         {p?.lim != null && <div className="vtotal"><Limit lim={p.lim} got={got} wb={wb} /></div>}{sec !== '_none' && <Prog rows={rows} filt={filt} />}</>}

@@ -14,6 +14,8 @@ const uu = v => typeof v === 'string' && UUIDRE.test(v)
 /* birthday (Dec 11): MM-DD, or YYYY-MM-DD when the year is known */
 export const bdOk = v => typeof v === 'string' && /^(\d{4}-)?(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v)
 /* a birthday's next date on or after today, { days, date, turns }; Feb 29 falls on Feb 28 in other years */
+/* a birthday as "Mar 4": works with or without the year (a year made "Invalid Date" on the person page, Jake Dec 16) */
+export const bdLabel = bd => bdOk(bd) ? new Date(2000, +bd.slice(-5, -3) - 1, +bd.slice(-2)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''
 export function nextBd(bd, now = new Date()) {
   const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), [m, d] = bd.slice(-5).split('-').map(Number), yr = bd.length > 5 ? +bd.slice(0, 4) : 0
   const on = y => { const x = new Date(y, m - 1, d); return x.getMonth() === m - 1 ? x : new Date(y, m, 0) }
