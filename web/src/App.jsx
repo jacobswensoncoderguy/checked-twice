@@ -163,14 +163,14 @@ export default function App() {
       {ready && <SantaBar S={S} myP={myP} ss={x?.ss} list={CT?.listName?.()} />}
       </>}
       {CT && !ro && !myP && (clean ? vw : !filt) && CT.addMe && <AddMe />}
-      {clean ? <Board xs={xs} filt={filt} setFilt={setFilt} pm={pm} myP={myP} ro={ro} onPerson={setPerson} onAddPerson={() => setPerson('')} onShop={() => document.querySelector('.rdpill [data-shop]')?.click()}
+      {clean ? <Board xs={xs} filt={filt} setFilt={setFilt} pm={pm} myP={myP} ro={ro} onPerson={setPerson} onAddPerson={CT?.list?.().bday ? null : () => setPerson('')} onShop={() => document.querySelector('.rdpill [data-shop]')?.click()}
         rem={sid => { const g = gone.filter(it => { const f = vf(it, pm); return sid === '_shared' ? f.length > 1 : sid === '_none' ? !f.length : f.includes(sid) && (sid !== myP || f.length === 1) }); return g.length ? [g.length, <Removed gone={g} pm={pm} />] : null }}
         you={!!CT && !ro && !myP && !!CT.addMe && !vw && !CT.list?.().bday} onYou={onYou} /> : <>
       {!S.people.length && !live(S).length ? <p className={cn(W, 'rounded-xl border border-line bg-card p-4')}>{onHome && !CT ? <><b>Nothing here yet.</b> Tap <b>Add a person</b> to start, or bring over a list you began in Safari or Chrome:<Carry /></> : mode === 'local' && why !== 'chosen' ? <><b>Nothing saved here yet.</b> This list is only on this browser. If you added people before, open Checked Twice in the browser you used then; they're still there. Or tap <b>Add a person</b> to start here.</> : <>Your list is empty. Tap <b>Add a person</b> to add the first person you're shopping for.</>}</p>
         : filt && !shown.length ? <p className={cn(W, 'text-mute')}>No presents match this filter yet. Tap All to see everything.</p>
         : shown.map(s => { const p = pm[s]; let h = null; if (p && s !== myP && new Set(S.people.map(gi)).size > 1 && gi(p) !== lastG) { lastG = gi(p); h = <h2 className={cn(W, 'mb-2 mt-4 block text-lg font-extrabold text-mute')}>{GRPN[GRPS[lastG]]}</h2> }
           return <div key={s}>{h}<Section sec={s} S={S} pm={pm} filt={filt} openSecs={openSecs} setOpen={setOpen} onPerson={setPerson} mine={s === myP} santa={!!ssTo && s === ssTo} /></div> })}
-      <div className={W}><Button variant="ghost" onClick={() => setPerson('')}><Plus size={18} />Add a person</Button></div>
+      {!CT?.list?.().bday && <div className={W}><Button variant="ghost" onClick={() => setPerson('')}><Plus size={18} />Add a person</Button></div>}
       <ReviewBox S={S} secs={secs} myP={myP} openSec={openSec} />
       {fam && FX.notes && <details className={cn(W, 'mb-3 rounded-xl border border-line bg-card px-3 py-2')}><summary className="cursor-pointer font-bold">{FX.notes.t}</summary><ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-sm">{FX.notes.l.map(([b, x]) => <li key={b}><b>{b}.</b> {x}</li>)}</ol></details>}
       <Later S={S} pm={pm} />{gone.length > 0 && <Removed gone={gone} pm={pm} />}
