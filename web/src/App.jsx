@@ -13,14 +13,14 @@ import { SearchBar, Tabs, ReviewBox, dSec, secName } from './Nav'
 import { ShareSheet, A2Banner, solo as onHome, Carry } from './Share'
 import { Wizard, StartTiles, useWiz, maybeWiz, Bday } from './Setup'
 import { jump } from './Nav'
-import { Board, Deck, Every, BuyFlow, AddSheet, BottomBar, ViewBar, WhatShows, SearchScreen, presents, openSheet, openSearch, pageOf, useClean } from './Clean'
+import { Board, Deck, Every, BuyFlow, buyIt, AddSheet, BottomBar, ViewBar, WhatShows, SearchScreen, presents, openSheet, openSearch, pageOf, useClean } from './Clean'
 import { Head, Hero, MoreSheet, SumSheet, SiteShop } from './Home'
 import { useView, on, getView } from './view'
 import { SantaBtn, SantaBar, SantaDlg, useMySanta } from './Santa'
 import { purgeFiles, useAI, checkWatch, sticker } from './services'
 import { Feedback } from './Feedback'
 import { canTell, tell, say, Stuck, badField } from './oops'
-import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank, bdOk, soonBdays, nextBd } from './model'
+import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank, bdOk, soonBdays, nextBd, https } from './model'
 
 const FILTERS = [['', 'All'], ['star', 'Favorites'], ...TAGS]
 /* The totals' explanations (restored Dec 12). The Boys' list has its own, from its receipts. */
@@ -30,6 +30,8 @@ const W = 'mx-auto w-[min(760px,calc(100%-24px))]'
 /* For the site's "I'm going out shopping" search (ct.js): what's left to buy, not your own wishes, favorites first.
    A present each person gets one of is searched once and listed under each person still waiting for it.
    Jake (Dec 14): only what's still to buy, for everyone on All and for that one person on a person's page (ctScope, Clean.jsx) or the person tab tapped in the Detailed look (dSec, Nav.jsx). */
+/* I bought it here on the site's shopping results: Bought it for the first copy still to buy, starting with that store and price. */
+window.ctBuyAt = (id, o) => { const S = getS(), r = allRows(S, PM(S)).find(r => r.it.id === id && !r.it.got[r.key]); if (r) buyIt(r.it, r.key, { store: String(o.store || '').slice(0, 80), price: o.price >= 0 ? o.price : null, url: https(o.url) ? o.url : '' }); else hint('That present is already bought.') }
 window.shopRows = () => { const S = getS(), pm = PM(S), me = myId(S), by = new Map(), ds = getView().v !== 'clean' && dSec(), sc = window.ctScope?.() || (ds ? new Set(rowsFor(S, ds, pm).map(r => r.it.id + '|' + r.key)) : null)
   for (const { it, key } of allRows(S, pm)) { if (it.got[key] || it.d === 'wont' || (me && vf(it, pm).join() === me) || (sc && !sc.has(it.id + '|' + key))) continue
     const f = vf(it, pm), w = key !== '_' ? pm[key].name : f.length ? f.map(id => pm[id].name).join(' + ') : 'Not assigned yet', r = by.get(it.id)
@@ -52,7 +54,7 @@ const SHOP = 'https://jacobswensoncoderguy.github.io/checked-twice/shop.html'
 /* Jake (Dec 12): pick which presents to search, or not. All start ticked, so Go without opening Pick presents searches them all. */
 const SKIP = window.shopSkip = window.shopSkip || new Set()
 function shopUrl(area) { const rows = window.shopRows().filter(r => !SKIP.has(r.id)), cut = (v, n) => typeof v === 'string' ? v.slice(0, n) : ''
-  const r = rows.slice(0, 25).map(x => ({ name: cut(x.name, 140), brand: cut(x.brand, 60), color: cut(x.color, 40), size: cut(x.size, 40), store: cut(x.store, 80), link: cut(x.link, 300), notes: cut(x.notes, 140), price: x.price, star: !!x.star, r: x.r, who: x.who }))
+  const r = rows.slice(0, 25).map(x => ({ id: cut(x.id, 40), name: cut(x.name, 140), brand: cut(x.brand, 60), color: cut(x.color, 40), size: cut(x.size, 40), store: cut(x.store, 80), link: cut(x.link, 300), notes: cut(x.notes, 140), price: x.price, star: !!x.star, r: x.r, who: x.who }))
   return SHOP + '#d=' + encodeURIComponent(JSON.stringify({ a: area, n: rows.length, r })) }
 function ShopGo({ pill }) {
   const [o, setO] = useState(false), [a, setA] = useState(() => { try { return localStorage.getItem('ct.shopArea') || '' } catch (e) { return '' } }), [, tick] = useState(0)

@@ -49,7 +49,7 @@ export const fixI = (id, o) => {
     gone: typeof o.gone === 'number' && o.gone ? o.gone : 0, car: o.car === true, cc: o.cc === true,
     gb: typeof o.gb === 'string' ? o.gb.slice(0, 40) : '', bp: fixBp(o.bp), pv: o.pv === true, hx: Array.isArray(o.hx) ? o.hx.filter(uu).slice(0, 20) : [], mine: o.mine !== false, star: o.star === true,
     ph: typeof o.ph === 'number' && o.ph > 0 ? o.ph : 0, gph: typeof o.gph === 'number' && o.gph > 0 ? o.gph : 0, tags: Array.isArray(o.tags) ? TAGS.filter(t => o.tags.includes(t[0])).map(t => t[0]) : [], found: fixFound(o.found),
-    wt: fixWt(o.wt), lt: typeof o.lt === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.lt) ? o.lt : '', lb: uu(o.lb) ? o.lb : ''
+    wt: fixWt(o.wt), lt: typeof o.lt === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.lt) ? o.lt : '', lb: uu(o.lb) ? o.lb : '', lk: fixLk(o.lk)
   }
 }
 export const fixS = o => { const s = { people: [], tax: null, items: {} }; if (!o || typeof o !== 'object') return s; if (Array.isArray(o.people)) s.people = o.people.map(fixP).filter(Boolean); s.tax = fnum(o.tax); const ss = fixSS(o.ss); if (ss) s.ss = ss; if (o.items && typeof o.items === 'object') for (const id of Object.keys(o.items)) { const it = fixI(id, o.items[id]); if (it) s.items[id] = it } return s }
@@ -61,6 +61,10 @@ export const keysOf = (it, pm) => { const f = vf(it, pm); return f.length > 1 &&
 /* Save for later (Jake, Dec 10-11): lt is the month a present comes back (YYYY-MM). Until then it is off the list and the totals. */
 export const ym = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
 export const away = (it, now = ym()) => !!it.lt && it.lt > now
+/* One person's copy of a Gifts for everyone present saved for later (coordinator, Dec 16): lk[person] is its month; the other copies stay. */
+const MRE = /^\d{4}-(0[1-9]|1[0-2])$/
+function fixLk(o) { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o).slice(0, 30)) if (typeof o[k] === 'string' && MRE.test(o[k])) r[k] = o[k]; return r }
+export const awayK = (it, k, now = ym()) => k !== '_' && (it.lk[k] || '') > now
 export const live = S => { const now = ym(); return Object.values(S.items).filter(it => !it.gone && !away(it, now)).sort((a, b) => a.t - b.t || a.id.localeCompare(b.id)) }
 export const rank = it => it.star ? 0 : it.tags.includes('santa') ? 1 : 2
 export function rowsFor(S, sec, pm) {
@@ -68,10 +72,10 @@ export function rowsFor(S, sec, pm) {
     const f = vf(it, pm)
     if (sec === '_none') { if (!f.length) out.push({ it, key: '_' }) }
     else if (sec === '_shared') { if (f.length > 1 && it.mode !== 'each') out.push({ it, key: '_' }) }
-    else if (f.includes(sec)) { if (f.length === 1) out.push({ it, key: '_' }); else if (it.mode === 'each') out.push({ it, key: sec }) }
+    else if (f.includes(sec)) { if (f.length === 1) out.push({ it, key: '_' }); else if (it.mode === 'each' && !awayK(it, sec)) out.push({ it, key: sec }) }
   } return out.sort((a, b) => rank(a.it) - rank(b.it))
 }
-export const allRows = (S, pm) => live(S).flatMap(it => keysOf(it, pm).map(key => ({ it, key })))
+export const allRows = (S, pm) => live(S).flatMap(it => keysOf(it, pm).filter(key => !awayK(it, key)).map(key => ({ it, key })))
 export const paid = (it, key) => { const g = it.got[key]; return g ? (g.price ?? it.price ?? 0) : 0 }
 /* Won't buy (restored Dec 12) and the Boys' list car switch: a present marked Won't buy, or the car with its switch off, counts nowhere. */
 export const counts = (it, key) => !(it.car && !it.cc) && (!!it.got[key] || it.d !== 'wont')

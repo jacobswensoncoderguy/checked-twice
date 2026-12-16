@@ -27,10 +27,14 @@ async function run(area,rows,call,tick){const list=rows.slice(0,25).map(r=>({...
  if(S.top.length)try{const j=await call({mode:'stores',area,stores:S.top});S.near=j.stores||[];S.cost+=(j.serper||0)*SERPER}catch(e){}
  return S}
 const seller=o=>(o.legit==='marketplace'?` <span class="tag warn">${esc(o.seller&&o.seller!==o.store?'Sold by '+o.seller:'Marketplace seller')}</span>`:'')+(o.warn?' <span class="tag warn">Unusually low, check the shop</span>':'');
-const chip=o=>`<span class="ofr">${slk(o,`<b>${usd(o.price)}</b> ${esc(o.store)}`)}${seller(o)}${o.match==='likely'?' <span class="tag">Color not shown</span>':''}${o.in_stock===false?' <span class="tag warn">Out of stock</span>':o.unchecked?' <span class="tag warn">Couldn\'t check stock</span>':''}</span>`;
+/* I bought it here on each price (coordinator, Dec 16: Shop had no bought choice), the same as Find best price: the site opens Bought it
+   with this store and price; shop.html can't write to the list, so it copies them for the Bought form's Store box. */
+const ibh=(r,o)=>r.id?` <button type="button" class="ibh" data-sb="${esc(r.id)}" data-nm="${esc(r.name)}" data-st="${esc(o.store)}" data-pr="${Number(o.price)}" data-u="${/^https:\/\//.test(o.url||'')?esc(o.url):''}">I bought it here</button>`:'';
+const bind=(root,fn)=>root.addEventListener('click',e=>{const b=e.target.closest('[data-sb]');if(!b)return;const d=b.dataset;fn({id:d.sb,name:d.nm},{store:d.st,price:+d.pr,url:d.u},b)});
+const chip=(o,r)=>`<span class="ofr">${slk(o,`<b>${usd(o.price)}</b> ${esc(o.store)}`)}${seller(o)}${o.match==='likely'?' <span class="tag">Color not shown</span>':''}${o.in_stock===false?' <span class="tag warn">Out of stock</span>':o.unchecked?' <span class="tag warn">Couldn\'t check stock</span>':''}${ibh(r||{},o)}</span>`;
 function line(r){const l=r.loc,w=r.web,b=[];
- if(l)b.push('<span class="ofl">In store:</span> '+slk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':''));
- if(w)b.push('<span class="ofl">Online:</span> '+r.webs.map(chip).join(' '));
+ if(l)b.push('<span class="ofl">In store:</span> '+slk(l,`<b>${esc(l.store)} ${usd(l.price)}</b>`)+(l.in_stock===false?' · Out of stock':'')+ibh(r,l));
+ if(w)b.push('<span class="ofl">Online:</span> '+r.webs.map(o=>chip(o,r)).join(' '));
  if(l&&w&&Math.abs(l.price-w.price)>=0.01)b.push(l.price<w.price?`Store is ${usd(w.price-l.price)} less than online`:`Online is ${usd(l.price-w.price)} less than the store`);
  if(!b.length)b.push(r.offers?'No store or online price found'+(r.price!=null&&r.store?`. Your saved price: ${esc(r.store)} ${usd(r.price)}`:''):"This search didn't finish. Search again to retry it.");
  return `<li>${r.star?'<span aria-label="Favorite">&#9734;</span> ':''}<b>${esc(r.name)}</b><div class="m ofs">${b.join('<br>')}</div></li>`}
@@ -47,5 +51,5 @@ function html(S,MSG,total){const {area,list}=S;
   :anyWeb?`<p>No store near ${esc(area)} shows these presents in stock. Online prices are below.</p>`
   :`<p>No store near ${esc(area)} and no online store showed a price for ${list.length===1?'this present':'these presents'}.</p>`;
  return `${head}${per}<p class="m" style="margin-top:14px">${total>list.length?`Searched the first ${list.length} of ${total} presents, favorites first. `:''}${S.fail?S.fail+' search'+(S.fail===1?'':'es')+' failed. ':''}This search cost ${'$'+S.cost.toFixed(4)}, AI and searches together.</p>`}
-window.CTShop={run,html,usd,slk,esc,SERPER};
+window.CTShop={run,html,bind,usd,slk,esc,SERPER};
 })();

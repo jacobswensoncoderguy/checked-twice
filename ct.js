@@ -279,7 +279,7 @@ async function moveItem(id,toHid,who,fresh){
   const nid='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);map[p.id]=nid;
   add.push({household_id:toHid,id:nid,data:{name:String(p.name).slice(0,40),grp:to.lk==='friends'?'friends':'family',ord:ord++,...(p.sizes?{sizes:p.sizes}:{}),...(/^(\d{4}-)?\d\d-\d\d$/.test(p.bd||'')?{bd:p.bd,bl:p.bl||'y'}:{})}})}
  const got={};for(const k of Object.keys(data.got||{}))got[k==='_'?'_':map[k]||k]=data.got[k];
- const row={household_id:toHid,id,data:{...data,for:(data.for||[]).map(x=>map[x]).filter(Boolean), got,lt:'',lb:'',ph:data.ph||data.gph||0,gph:0}};if(mine)row.is_private=!!pv;
+ const row={household_id:toHid,id,data:{...data,for:(data.for||[]).map(x=>map[x]).filter(Boolean), got,lt:'',lb:'',lk:{},ph:data.ph||data.gph||0,gph:0}};if(mine)row.is_private=!!pv;
  if(add.length){const {error}=await sb.from('people').insert(add);if(error)throw errOf(error)}
  {const {error}=await sb.from('items').upsert(row,{onConflict:'household_id,id'});if(error)throw errOf(error)}
  /* photo and receipts: copied under the other list's folder (best effort) */
@@ -698,7 +698,8 @@ async function shopRun(area){if(SJ)return shopWheel(true);const todo=shopTodo();
   <form class="shu" id="shopF2"><input id="shopA2" maxlength="80" autocomplete="postal-code" aria-label="ZIP code or a place in town" placeholder="ZIP code, or a place in town"><button class="shc">Search another area</button></form>`;
  SJ=null;const w=$('#shopW');if(w)w.hidden=true;
  const c=$('#cth');if(c&&!c.hidden){SRES=html;shopLbl('Shopping results are ready')}else{shopLbl();shopSheet(html)}}
-function shopSheet(h){const s=sheet(h),f=s.querySelector('#shopF2');if(f)f.addEventListener('submit',e=>{e.preventDefault();const v=f.querySelector('input').value.trim();if(v){ls('ct.shopArea',v);$('#cth').hidden=true;shopRun(v)}})}
+/* I bought it here on a result (coordinator, Dec 16): close the results and open Bought it with that store and price. */
+function shopSheet(h){const s=sheet(h),f=s.querySelector('#shopF2');if(!s.dataset.sb){s.dataset.sb=1;CTShop.bind(s,(r,o)=>{if(!s.querySelector('.rs'))return;s.hidden=true;window.ctBuyAt?.(r.id,o)})}if(f)f.addEventListener('submit',e=>{e.preventDefault();const v=f.querySelector('input').value.trim();if(v){ls('ct.shopArea',v);$('#cth').hidden=true;shopRun(v)}})}
 async function activity(){const s=sheet('<h2 id="cthT">Activity</h2><p class="m">Loading…</p>').querySelector('.shp');
  const {data:d,error}=await sb.rpc('activity_report');
  if(error||!d){s.innerHTML=X+'<h2 id="cthT">Activity</h2><p class="err" role="alert">Couldn\'t load activity. Check your connection, then close this and open Activity again.</p>';return}

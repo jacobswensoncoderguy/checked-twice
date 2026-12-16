@@ -268,7 +268,7 @@ div.rdhero{cursor:default}
 .rdbuy{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin-right:8px;border:2px solid var(--line);border-radius:18px;background:var(--wh);cursor:pointer;padding:0}
 .rdbuy.off{border-style:dashed;cursor:default}.rdbuy svg{width:24px;height:16px}
 .rdc.got{background:#A3181F;color:#fff}.rdc.got .cname,.rdc.got .rdpr .ok{color:#fff}.rdc.got .rdpl em{background:rgb(255 255 255/.2)}
-.rdc.got .rdtb{background:rgb(255 255 255/.18)}.rdc.got .rdbuy{background:#E3A82B;border-color:#E3A82B}
+.rdc.got .rdpr .bad{color:#fff;background:rgb(0 0 0/.28);border-radius:999px;padding:1px 7px}.rdc.got .rdtb{background:rgb(255 255 255/.18)}.rdc.got .rdbuy{background:#E3A82B;border-color:#E3A82B}
 .rdc.just{animation:rdwrap 1.2s ease-out 1}
 @keyframes rdwrap{0%,50%{background:var(--wh);color:var(--ink)}100%{background:#A3181F}}
 .rdc.just::before{content:"";position:absolute;inset:-10px;pointer-events:none;background:radial-gradient(circle,#E3A82B 2px,transparent 2.5px) 0 0/18px 16px,radial-gradient(circle,#1E4A38 2px,transparent 2.5px) 9px 8px/22px 18px,radial-gradient(circle,#A3181F 2px,transparent 2.5px) 4px 3px/26px 22px;animation:rdconf .6s ease-out 1 forwards}
