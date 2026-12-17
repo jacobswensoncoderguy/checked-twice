@@ -465,7 +465,8 @@ export function legitOf(c: Cand, own: string[] = []): string {
 /* Reviewer (Dec 17: NB 480's cheapest prices were a size 4.5 and a kids' grade-school listing). A listing for kids is left out unless the
    present is for kids, and a listing whose title names one size is left out unless it's the present's size: its price is for that size only. */
 const KIDS = /\b(kids?'?|youth|toddlers?|infants?|baby|babies|grade[- ]school|pre-?school|boys'?|girls'?|little kids?|big kids?)\b|\((gs|ps|td)\)/i;
-const sizeIn = (t: string) => (String(t).match(/\b(?:size|sz)\.?\s*:?\s*(\d{1,2}(?:\.5)?|[2-4]?x{0,2}[sml]|x{1,3}l)\b/i)?.[1] || "").toLowerCase();
+const sizeIn = (t: string) => { const s = String(t), m = s.match(/\b(?:size|sz|us)\.?\s*:?\s*(\d{1,2}(?:\.5)?|[2-4]?x{0,2}[sml]|x{1,3}l)(?=\s*(?:m|w|d|men'?s|women'?s)?\b)/i)
+  || s.match(/[a-z]\s*\/\s*(\d{1,2}(?:\.5)?)\b(?![./\d])/i); return (m?.[1] || "").toLowerCase(); }; // "Size 12m", "US10", "Wheat / 12" (Dec 17 live data)
 export function fitsPresent(title: string, p: { name: string; brand?: string; size?: string }): boolean {
   if (KIDS.test(title) && !KIDS.test([p.name, p.brand, p.size].join(" ")) && !/^\d{1,2}(\.5)?\s*[yc]$|^y[sml]$/i.test(String(p.size || "").trim())) return false;
   const s = sizeIn(title);
