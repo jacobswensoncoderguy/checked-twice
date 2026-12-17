@@ -430,7 +430,10 @@ export function codeMatches(cands: Cand[], codes: string[], brand: string, name 
   if (!codes.length) return [];
   const an = anchorsOf(brand, name), out: (Cand & { price_n: number; code: string })[] = [];
   for (const c of cands) {
-    const txt = c.title + " " + c.info + " " + c.link, tk = toks(c.title + " " + c.info + " " + decodeURIComponent(c.link.replace(/%(?![0-9a-f]{2})/gi, "")));
+    // A Google Shopping link carries our own search words (q=...BB480LEC), so it says nothing about the listing (reviewer, Dec 17:
+    // "New Balance Men's 480" at $35 for a size 4.5 passed as BB480LEC). Only a store's own link is read.
+    const lk = /(^|\.)google\.[a-z.]+$/i.test(host(c.link)) ? "" : c.link;
+    const txt = c.title + " " + c.info + " " + lk, tk = toks(c.title + " " + c.info + " " + decodeURIComponent(lk.replace(/%(?![0-9a-f]{2})/gi, "")));
     const code = codes.find((x) => tk.has(x));
     if (!code || USED.test(c.title + " " + c.info)) continue;
     if (code.length < 6 && !an.some((w) => squash(txt + " " + c.store).includes(w))) continue;
@@ -949,7 +952,7 @@ Deno.serve(async (req) => {
         console.log(shop.via, "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", web.ok ? web.list.length : "failed " + web.status, "kept", cands.length, "amazon", amazon);
         const codes = codesOf(p.name, p.brand), code = codeMatches(cands, codes, p.brand, p.name);
         // A listing whose title has the brand and every word of the name is the present too: no AI pick needed (Dec 17).
-        const hits = code.length ? code : titleMatches(cands, p.name, p.brand).map((c) => ({ ...c, code: "" }));
+        const hits = code.length ? code : codes.length ? [] : titleMatches(cands, p.name, p.brand).map((c) => ({ ...c, code: "" })); // a model code no title has: the picker decides
         console.log("price codes", codes.join(" "), "code matches", code.length, "title matches", hits.length - code.length);
         if (hits.length) {
           const offers = hits.map((c): Offer => ({ store: c.store, price: c.price_n, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "" }));
