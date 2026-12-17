@@ -411,15 +411,16 @@ export function onePerStore(list: Offer[]) {
 /* Coordinator (Dec 17, NB 480): a known store's listing of the same model whose title names no color ("New Balance Men's 480" at DICK'S)
    shows as "Color not shown", after the exact matches and never as the lowest. Every word of its title must be the brand's, the name's
    or a plain word like men's or shoes, so other lines ("Numeric 480", "Golf 480") stay out; every word of the name (codes aside) must be in it. */
-const PLAIN = new Set("men mens woman women womens unisex adult new shoe sneaker boot the and with".split(" "));
+const PLAIN = new Set("men mens unisex adult new shoe sneaker boot the and with inch".split(" ")); // "Women's" only when the present says so (Dec 17 live: a women's boot came back for 10061)
 const wordsOf = (t: string) => String(t || "").toLowerCase().replace(/'s\b/g, "").split(/[^a-z0-9]+/).filter((w) => w && (w.length > 1 || /\d/.test(w))).map((w) => w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w);
 export function likelyOf(cands: Cand[], p: { name: string; brand?: string; color?: string }, brand: string): (Cand & { price_n: number })[] {
-  const codes = new Set(codesOf(p.name).map((c) => c.toLowerCase())), need = wordsOf(p.name).filter((w) => !codes.has(w)), color = new Set(wordsOf(p.color || ""));
+  const codes = new Set(codesOf(p.name).map((c) => c.toLowerCase())), need = wordsOf(p.name).filter((w) => !codes.has(w) && w !== "inch"), // 6" and 6-Inch are the same
+    color = new Set(wordsOf(p.color || ""));
   const ok = new Set([...need, ...wordsOf(brandOf(brand)), ...PLAIN]);
   if (!need.length || !brandOf(brand)) return [];
   return cands.flatMap((c) => {
     const w = wordsOf(c.title), price_n = priceOfField(c.price);
-    if (c.src !== "shopping" || price_n == null || legitOf(c) !== "authorized" || USED.test(c.title + " " + c.info) || !hasBrand(brand, c.title, c.store)) return [];
+    if (c.src !== "shopping" || price_n == null || (legitOf(c) !== "authorized" && c.store.trim().toLowerCase() !== brandOf(brand).toLowerCase()) || USED.test(c.title + " " + c.info) || !hasBrand(brand, c.title, c.store)) return [];
     return w.every((x) => ok.has(x) && !color.has(x)) && need.every((x) => w.includes(x)) ? [{ ...c, price_n }] : [];
   });
 }
@@ -501,7 +502,7 @@ export const hasBrand = (brand: string, ...texts: string[]) => {
   const ini = ws.length > 1 ? ws.map((w) => w[0]).join("") : "", tw = new Set(texts.join(" ").toLowerCase().split(/[^a-z0-9]+/));
   return t.includes(ws.join("")) || (!!first && t.includes(first)) || (!!long && t.includes(long)) || (ini.length >= 2 && tw.has(ini));
 };
-const AUTH = /amazon|walmart|target|best ?buy|kohl|macy|nordstrom|dick|academy|scheels|rei\b|zappos|foot ?locker|finish ?line|jd sports|champs|dsw|famous footwear|journeys|shoe carnival|old navy|gap|american eagle|carhartt|nike|adidas|new balance|ulta|sephora|costco|sam'?s club|lowe|home depot|ace hardware|cabela|bass pro|lego|apple|best buy|gamestop|barnes/i;
+const AUTH = /amazon|walmart|target|best ?buy|kohl|macy|nordstrom|dick|academy|scheels|rei\b|zappos|foot ?locker|finish ?line|jd sports|champs|dsw|famous footwear|journeys|shoe carnival|old navy|\bgap\b|american eagle|carhartt|nike|adidas|new balance|ulta|sephora|costco|sam'?s club|lowe|home depot|ace hardware|cabela|bass pro|lego|^apple\b|best buy|gamestop|barnes/i;
 // Reviewer (Dec 17: SNIPES and ShopSimon were tagged unknown): more US chains, matched at the start of the store's name. A name that says outlet, sale or discount stays unknown.
 const AUTH2 = new RegExp("^(the )?(" + "snipes|shop ?simon|jcpenney|jcp\\b|belk|dillard|bloomingdale|saks|neiman|nordstrom rack|tj ?maxx|marshalls|ross dress|burlington|hibbett|city gear|shoe palace|dtlr|villa\\b|eastbay|footaction|rack room|off broadway|boot barn|sheplers|zumiez|pacsun|tilly|buckle|urban outfitters|end clothing|ssense|farfetch|revolve|fanatics|lids\\b|big 5|sportsman'?s warehouse|moosejaw|backcountry|\\bevo\\b|sierra|steepandcheap|running warehouse|holabird|road runner|fleet feet|j\\.? ?crew|banana republic|abercrombie|hollister|aerie|h&m|zara|uniqlo|kohls|qvc|hsn|newegg|b&h|adorama|crutchfield|micro ?center|staples|office depot|michaels|hobby lobby|joann|petsmart|petco|chewy|wayfair|overstock|bed bath|meijer|kroger|fred meyer|hy-?vee|bj'?s|walgreens|cvs|dollar general|five below|big lots|rei co-?op|ll ?bean|l\\.l\\.bean|land'?s end|duluth|eddie bauer|orvis|carter'?s|oshkosh|children'?s place|gymboree|disney store|toys ?r ?us|build-a-bear" + ")", "i"), FAKEY = /outlet|sale|discount|cheap|clearance|factory|wholesale|store\d/i;
 export function legitOf(c: Cand, own: string[] = []): string {
