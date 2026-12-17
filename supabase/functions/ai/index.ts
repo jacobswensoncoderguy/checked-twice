@@ -525,14 +525,20 @@ async function oneSearch(p: Prov, q: string, location: string): Promise<Hit> {
 }
 async function shoppingSearch(q: string, mode: "price" | "shop", location = ""): Promise<Hit> {
   const order: Prov[] = mode === "shop" ? ["serpapi", "searchapi"] : ["searchapi", "serpapi"];
-  let r: Hit | null = null, cost = 0;
-  for (const p of order) {
-    r = await oneSearch(p, p === "serpapi" && mode === "shop" ? q + " nearby" : q, location); cost += r.cost;
-    if (r.ok && r.list.length) break;
-    if (r.ok) { console.log(p, "no listings, trying the other"); }
-  }
-  console.log("shopping via", r!.via, r!.ok ? r!.list.length : "failed " + r!.status);
-  return { ...r!, cost };
+  const run = (p: Prov) => oneSearch(p, p === "serpapi" && mode === "shop" ? q + " nearby" : q, location);
+  const good = (h: Hit | null) => !!h && h.ok && h.list.length > 0;
+  // Dec 17 test copy: either service sometimes takes over 30 s. If the first hasn't brought listings in 10 s, the other starts too and
+  // the first one with listings wins. Both count toward the cost.
+  const first = run(order[0]);
+  const early = await Promise.race([first, new Promise<null>((ok) => setTimeout(() => ok(null), 10000))]);
+  if (good(early)) { console.log("shopping via", early!.via, early!.list.length); return early!; }
+  const second = run(order[1]);
+  const r = await new Promise<Hit>((done) => { let left = 2; const take = (h: Hit) => { if (good(h) || --left === 0) done(h); };
+    first.then(take); second.then(take); });
+  const per = async (p: Prov) => { const k = Deno.env.get(PROVIDERS[p].env); const a = k ? await account(p, k) : null; return a ? a.per : 0; };
+  const cost = (await per(order[0])) + (await per(order[1]));
+  console.log("shopping via", r.via, r.ok ? r.list.length : "failed " + r.status, "both tried");
+  return { ...r, cost };
 }
 /* SerpApi's monthly count (Dec 17, coordinator): searches used and the plan's allowance, from SerpApi's free account page. */
 async function serpapiMonth() { const k = Deno.env.get("SERPAPI_KEY"); const a = k ? await account("serpapi", k) : null; return a ? { used: a.used, limit: a.limit } : null; }
