@@ -465,10 +465,9 @@ export function ebayRule(list: Offer[]): Offer[] {
 }
 const stockOf = (t: string) => /out of stock|sold out|unavailable/i.test(t) ? false : /in stock|available/i.test(t) ? true : null;
 
-/* Shopping search (Dec 17, Jake: "Yes confirm they both work"): one function for both buttons.
-   Find best price: SearchApi Google Shopping (found the right product for 13 of 13 in our Dec 17 test), SerpApi if it fails.
-   I'm going out shopping: SerpApi Google Shopping with "nearby" in the words, whose results say "In store, 3 mi" (6 of 13 in the same
-   test; SearchApi has no in-store field), SearchApi if it fails. Results come back in Serper's shape so the rest of the code is unchanged.
+/* Shopping search for Find best price (Dec 17, Jake: "Yes confirm they both work"): SearchApi Google Shopping (the right product for
+   all 7 named presents in the Dec 17 test copy), SerpApi if it is slow or fails. "I'm going out shopping" stays on Serper as live: SerpApi's
+   in-store listings were too few (3 of 13 near Meridian). Results come back in Serper's shape so the rest of the code is unchanged.
    Neither key is ever logged or sent anywhere but its own service. */
 type Hit = { list: Record<string, unknown>[]; credits: number; ok: boolean; status: number; raw: unknown; cost: number; via: string };
 const PROVIDERS = { searchapi: { url: "https://www.searchapi.io/api/v1/search", env: "SEARCHAPI_KEY" }, serpapi: { url: "https://serpapi.com/search.json", env: "SERPAPI_KEY" } } as const;
@@ -482,11 +481,13 @@ export function shopItem(x: Record<string, unknown>): Record<string, unknown> {
     ...(ext ? { extensions: ext } : {}), ...(s(x.tag) ? { tag: s(x.tag) } : {}), ...(s(x.old_price) ? { was: s(x.old_price) } : {}), ...(s(x.durability) ? { condition: s(x.durability) } : {}) };
 }
 // Every listing block either service sends: SerpApi also puts results in inline and in grouped rows ("In stores nearby").
+/* Look-alike stores (Dec 17, coordinator): sellers on throwaway web addresses such as carspa.it.com never show as a price. */
+export const throwaway = (s: string) => /(^|[^a-z0-9-])[a-z0-9-]+\.(?:(?:it|uk|us|eu|br|cn|de|jp|ru|sa|za|gb|hu|no|se|kr|ar|mex|uy|in|co)\.com|(?:uk|us|eu)\.(?:net|org)|top|xyz|icu|cyou|sbs|buzz|bond|cfd)$/i.test(String(s || "").trim());
 export function listOf(j: Record<string, unknown> | null): Record<string, unknown>[] {
   const arr = (v: unknown) => (Array.isArray(v) ? v : []) as Record<string, unknown>[];
   const all = [...arr(j?.shopping_results), ...arr(j?.inline_shopping_results), ...arr(j?.categorized_shopping_results).flatMap((g) => arr(g?.shopping_results))];
   const seen = new Set<string>();
-  return all.map(shopItem).filter((x) => { const k = x.title + "|" + x.source + "|" + x.price; if (!x.title || seen.has(k)) return false; seen.add(k); return true; });
+  return all.map(shopItem).filter((x) => { const k = x.title + "|" + x.source + "|" + x.price; if (!x.title || seen.has(k) || throwaway(String(x.source)) || throwaway(host(String(x.link)))) return false; seen.add(k); return true; });
 }
 /* What a search is billed (Dec 17, coordinator: count only real cost). Each service's own account page, read at most every 10 minutes:
    SearchApi's free 100 and SerpApi's free plan cost nothing. SearchApi with a plan: $40 for 10,000 = $0.004 a search (searchapi.io/pricing,
@@ -523,16 +524,14 @@ async function oneSearch(p: Prov, q: string, location: string): Promise<Hit> {
     return { list, credits: 0, ok: true, status: 200, raw: j, cost: a ? a.per : 0, via: p };
   } catch (e) { console.error(p, "error", String((e as Error)?.name || "")); return { ...none, status: 0 }; } // never the key or the address
 }
-async function shoppingSearch(q: string, mode: "price" | "shop", location = ""): Promise<Hit> {
-  const order: Prov[] = mode === "shop" ? ["serpapi", "searchapi"] : ["searchapi", "serpapi"];
-  const run = (p: Prov) => oneSearch(p, p === "serpapi" && mode === "shop" ? q + " nearby" : q, location);
-  const good = (h: Hit | null) => !!h && h.ok && h.list.length > 0;
-  // Dec 17 test copy: either service sometimes takes over 30 s. If the first hasn't brought listings in 10 s, the other starts too and
+async function shoppingSearch(q: string, location = ""): Promise<Hit> {
+  const order: Prov[] = ["searchapi", "serpapi"], good = (h: Hit | null) => !!h && h.ok && h.list.length > 0;
+  // Dec 17 test copy: either service sometimes takes over 30 s. If SearchApi hasn't brought listings in 10 s, SerpApi starts too and
   // the first one with listings wins. Both count toward the cost.
-  const first = run(order[0]);
+  const first = oneSearch(order[0], q, location);
   const early = await Promise.race([first, new Promise<null>((ok) => setTimeout(() => ok(null), 10000))]);
   if (good(early)) { console.log("shopping via", early!.via, early!.list.length); return early!; }
-  const second = run(order[1]);
+  const second = oneSearch(order[1], q, location);
   const r = await new Promise<Hit>((done) => { let left = 2; const take = (h: Hit) => { if (good(h) || --left === 0) done(h); };
     first.then(take); second.then(take); });
   const per = async (p: Prov) => { const k = Deno.env.get(PROVIDERS[p].env); const a = k ? await account(p, k) : null; return a ? a.per : 0; };
@@ -540,8 +539,6 @@ async function shoppingSearch(q: string, mode: "price" | "shop", location = ""):
   console.log("shopping via", r.via, r.ok ? r.list.length : "failed " + r.status, "both tried");
   return { ...r, cost };
 }
-/* SerpApi's monthly count (Dec 17, coordinator): searches used and the plan's allowance, from SerpApi's free account page. */
-async function serpapiMonth() { const k = Deno.env.get("SERPAPI_KEY"); const a = k ? await account("serpapi", k) : null; return a ? { used: a.used, limit: a.limit } : null; }
 /* Brands people type in a present's name without filling in Brand ("Nike brown long sleeve tee"). */
 const KNOWN_BRAND = /\b(nike|jordan|adidas|new balance|under armour|carhartt|lego|columbia|north face|patagonia|vans|converse|timberland|ugg|crocs|hoka|asics|puma|reebok|levi'?s|ralph lauren|tommy hilfiger|calvin klein|champion|lululemon|skims|apple|samsung|sony|nintendo|xbox|playstation|yeti|stanley|hydro ?flask|owala|american eagle|old navy|hollister|abercrombie|oakley|ray-?ban|fossil|casio|garmin|fitbit|beats|bose|jbl|skullcandy|nerf|hot wheels|barbie|funko|squishmallows?|shein|manfinity|romwe)\b/i;
 export const brandIn = (brand: string, name: string) => brandOf(brand).trim() || (String(name).match(KNOWN_BRAND)?.[0] || "");
@@ -834,9 +831,9 @@ Deno.serve(async (req) => {
         .filter((h) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) && !SHOP_SITES.some((x) => h === x || h.endsWith("." + x)));
       const sites = (l: string[]) => q + " (" + l.map((d) => "site:" + d).join(" OR ") + ")";
       const run = async (path: "shopping" | "search", qq: string, loc = "") => {
-        const go = async () => { const x = path === "shopping" ? await shoppingSearch(qq, "shop", loc) : { ...await serper(path, qq, skey, loc), cost: 0 }; credits += x.credits; t.cost += x.cost; return x; };
-        let r = await go();
-        if (!r.ok && r.status !== 400 && path !== "shopping") r = await go(); // one retry after a timeout or a server error (shopping already tried both services)
+        const go = () => serper(path, qq, skey, loc);
+        let r = await go(); credits += r.credits;
+        if (!r.ok && r.status !== 400) { r = await go(); credits += r.credits; } // one retry after a timeout or a server error
         return r;
       };
       // 2. Google Shopping near the area (its "in store" and "pick up" listings come from each store's own local stock feed),
@@ -848,7 +845,7 @@ Deno.serve(async (req) => {
       // A typed ZIP that Google couldn't place still searches near that ZIP (reviewer, Dec 14).
       // One store-site search, not two (Dec 15): Google Shopping already lists the other stores; the site search is there for Amazon and the brand's own site.
       let [shop, w1] = await Promise.all([run("shopping", loc || !zip ? q : q + " near " + zip, loc), run("search", sites([...SHOP_SITES.slice(0, 6), ...own]))]);
-      if ((!shop.ok || !shop.list.length) && !loc && !zip) shop = await run("shopping", q + " near " + area); // the place couldn't be found: the words name it
+      if (!shop.ok || !shop.list.length) shop = await run("shopping", q + " near " + (zip || area));
       let cands = candidates(shop.list, w1.list, [...SHOP_SITES, ...own], 12);
       const first = cands, sbrand = brandIn(str(f.brand, 60) || str(id?.brand_domain, 60).replace(/\.[a-z.]+$/, ""), str(f.name, 140));
       console.log("shop", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.ok ? w1.list.length : "failed " + w1.status, "kept", cands.length, "loc", !!loc);
@@ -903,7 +900,7 @@ Deno.serve(async (req) => {
       flagLow(offers, (o) => names.has(key(o.store)) || ds.some((d) => host(o.url) === d || host(o.url).endsWith("." + d)));
       await log({ model: MODEL, ...t, kind: "price", serper: credits, via: "shop", ok: exact });
       if (exact && skeyShop) { const { error: we } = await admin.from("price_cache").upsert({ key: skeyShop, result: { label, offers }, created_at: new Date().toISOString() }); if (we) console.error("shop cache write failed", we.message); }
-      return json({ result: { label, offers, ...(exact ? {} : { titles: sim.titles, generic: isGeneric(str(f.name, 140), sbrand) }), cost: Math.round(t.cost * 100000) / 100000, serper: credits, serper_billed: await billed(credits), serpapi_month: await serpapiMonth() } });
+      return json({ result: { label, offers, ...(exact ? {} : { titles: sim.titles, generic: isGeneric(str(f.name, 140), sbrand) }), cost: Math.round(t.cost * 100000) / 100000, serper: credits, serper_billed: await billed(credits) } });
     } catch (e) {
       const fc = failCodeFn(e);
       await log({ model: MODEL, ...t, kind: "price", serper: credits, via: "shop", ok: false });
@@ -947,7 +944,7 @@ Deno.serve(async (req) => {
       if (skey) {
         const q = [p.brand, p.name, p.color].filter(Boolean).join(" ").slice(0, 200);
         const [shop, web] = await Promise.all([
-          shoppingSearch(q, "price", loc),
+          shoppingSearch(q, loc),
           serper("search", q + " (" + BIG_STORES.map((d) => "site:" + d).join(" OR ") + ")", skey),
         ]);
         credits = shop.credits + web.credits; t.cost += shop.cost; via = shop.via;
@@ -1022,7 +1019,7 @@ Deno.serve(async (req) => {
       await log({ model: MODEL, ...t, serper: credits, via, ok: false });
       return json({ error: fc.code }, fc.status);
     }
-    let offers = flagLow(out?.offers || [], (o) => o.legit === "authorized");
+    let offers = flagLow((out?.offers || []).filter((o) => !throwaway(o.store) && !throwaway(host(o.url))), (o) => o.legit === "authorized");
     // Nothing is the exact present (Dec 17): up to 3 close listings labeled similar, and product names to try. Not shared in the cache.
     const sim = offers.length ? null : similarOf(first, p.name, brandIn(brand, p.name));
     if (sim) offers = sim.offers.map(({ c, price }): Offer => ({ store: c.store, price, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "", match: "similar" }));
