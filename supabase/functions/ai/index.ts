@@ -185,8 +185,8 @@ function failCodeFn(e: unknown): { code: string; status: number } {
 // ---- Find best price ------------------------------------------------------------------------------------------
 // Only brand, name and color shape a price check, so one person's notes, size or link can't change what everyone
 // else sees from the shared 7-day cache (Jake, Dec 9).
-const priceFacts = (f: Record<string, unknown>) => ({ name: str(f.name, 140).trim(), brand: str(f.brand, 60).trim(), color: str(f.color, 40).trim() });
-const PRICE_V = "v4";
+const priceFacts = (f: Record<string, unknown>) => ({ name: str(f.name, 140).trim(), brand: str(f.brand, 60).trim(), color: str(f.color, 40).trim(), size: str(f.size, 40).trim() });
+const PRICE_V = "v5";
 const SHOP_CACHE_HOURS = 24; // in-store stock changes daily, so a shop result is shared for a day, not a week
 async function hkey(tag: string, v: unknown) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(v)));
@@ -199,7 +199,7 @@ async function shopKey(f: Record<string, unknown>, area: string) {
 export function priceKey(f: Record<string, unknown>) {
   const p = priceFacts(f), n = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   // PRICE_V: a new matcher gets its own saved results, so ones made by an older matcher stop showing (reviewer, Dec 14).
-  return [PRICE_V, n(p.brand), n(p.name), n(p.color)].join("|");
+  return [PRICE_V, n(p.brand), n(p.name), n(p.color), n(p.size)].join("|");
 }
 // Jake (Dec 9): Amazon, Google Shopping and the other big online stores must be searchable. Google Shopping rarely lists Amazon,
 // so the second search asks Google for these stores' own pages.
@@ -398,7 +398,8 @@ function onePerStore(list: Offer[]) {
 /* Model and style codes (Jake, Dec 14: "New Balance 480 Castlerock (BB480LEC)" came back with no sure match). A present whose name
    holds a code is matched on that code, the standard way stores match products: a result that shows the same code (in its title,
    its text or its link) is that product, and Google Shopping's own price field is its price. No model call is needed for those. */
-const NOT_CODE = /^(\d+X\d+|\d+(OZ|ML|L|IN|FT|MM|CM|LB|LBS|G|KG|GB|TB|MAH|W|V|PC|PCS|PK|PACK|CT|COUNT|MP|HZ|K|P|D|ST|ND|RD|TH|S)|(19|20)\d\d)$/;
+// Reviewer (Dec 17): Timberland's "6-Inch" showed as the model. Measures and counts are never a model.
+const NOT_CODE = /^(\d+X\d+|\d+(OZ|ML|L|IN|INCH|INCHES|FT|FOOT|FEET|YD|YARD|MM|CM|M|LB|LBS|POUND|G|KG|GB|TB|MAH|W|V|PC|PCS|PIECE|PK|PACK|CT|COUNT|MP|HZ|K|P|D|ST|ND|RD|TH|S|QT|GAL|LITER|MONTH|MONTHS|YR|YEAR|YEARS|DAY|PERSON|PLAYER|SPEED|SERIES)|(19|20)\d\d)$/;
 export function codesOf(...texts: string[]): string[] {
   const out = new Set<string>();
   for (const t of texts) for (const w of String(t || "").toUpperCase().split(/[^A-Z0-9-]+/)) {
@@ -450,11 +451,22 @@ export const hasBrand = (brand: string, ...texts: string[]) => {
   return t.includes(ws.join("")) || (!!first && t.includes(first)) || (!!long && t.includes(long)) || (ini.length >= 2 && tw.has(ini));
 };
 const AUTH = /amazon|walmart|target|best ?buy|kohl|macy|nordstrom|dick|academy|scheels|rei\b|zappos|foot ?locker|finish ?line|jd sports|champs|dsw|famous footwear|journeys|shoe carnival|old navy|gap|american eagle|carhartt|nike|adidas|new balance|ulta|sephora|costco|sam'?s club|lowe|home depot|ace hardware|cabela|bass pro|lego|apple|best buy|gamestop|barnes/i;
+// Reviewer (Dec 17: SNIPES and ShopSimon were tagged unknown): more US chains, matched at the start of the store's name. A name that says outlet, sale or discount stays unknown.
+const AUTH2 = new RegExp("^(the )?(" + "snipes|shop ?simon|jcpenney|jcp\\b|belk|dillard|bloomingdale|saks|neiman|nordstrom rack|tj ?maxx|marshalls|ross dress|burlington|hibbett|city gear|shoe palace|dtlr|villa\\b|eastbay|footaction|rack room|off broadway|boot barn|sheplers|zumiez|pacsun|tilly|buckle|urban outfitters|end clothing|ssense|farfetch|revolve|fanatics|lids\\b|big 5|sportsman'?s warehouse|moosejaw|backcountry|\\bevo\\b|sierra|steepandcheap|running warehouse|holabird|road runner|fleet feet|j\\.? ?crew|banana republic|abercrombie|hollister|aerie|h&m|zara|uniqlo|kohls|qvc|hsn|newegg|b&h|adorama|crutchfield|micro ?center|staples|office depot|michaels|hobby lobby|joann|petsmart|petco|chewy|wayfair|overstock|bed bath|meijer|kroger|fred meyer|hy-?vee|bj'?s|walgreens|cvs|dollar general|five below|big lots|rei co-?op|ll ?bean|l\\.l\\.bean|land'?s end|duluth|eddie bauer|orvis|carter'?s|oshkosh|children'?s place|gymboree|disney store|toys ?r ?us|build-a-bear" + ")", "i"), FAKEY = /outlet|sale|discount|cheap|clearance|factory|wholesale|store\d/i;
 export function legitOf(c: Cand, own: string[] = []): string {
   const h = host(c.link), s = c.store + " " + h;
   if (MARKET.test(s) || /^(walmart|amazon|target)\s*[-–]\s*\S/i.test(c.store)) return "marketplace"; // "Walmart - SellerName" is a third-party seller
   if (own.some((d) => d && (h === d || h.endsWith("." + d)))) return "authorized";
-  return AUTH.test(c.store) || BIG_STORES.some((d) => h === d || h.endsWith("." + d)) ? "authorized" : "unknown";
+  return AUTH.test(c.store) || (AUTH2.test(c.store) && !FAKEY.test(c.store)) || BIG_STORES.some((d) => h === d || h.endsWith("." + d)) ? "authorized" : "unknown";
+}
+/* Reviewer (Dec 17: NB 480's cheapest prices were a size 4.5 and a kids' grade-school listing). A listing for kids is left out unless the
+   present is for kids, and a listing whose title names one size is left out unless it's the present's size: its price is for that size only. */
+const KIDS = /\b(kids?'?|youth|toddlers?|infants?|baby|babies|grade[- ]school|pre-?school|boys'?|girls'?|little kids?|big kids?)\b|\((gs|ps|td)\)/i;
+const sizeIn = (t: string) => (String(t).match(/\b(?:size|sz)\.?\s*:?\s*(\d{1,2}(?:\.5)?|[2-4]?x{0,2}[sml]|x{1,3}l)\b/i)?.[1] || "").toLowerCase();
+export function fitsPresent(title: string, p: { name: string; brand?: string; size?: string }): boolean {
+  if (KIDS.test(title) && !KIDS.test([p.name, p.brand, p.size].join(" ")) && !/^\d{1,2}(\.5)?\s*[yc]$|^y[sml]$/i.test(String(p.size || "").trim())) return false;
+  const s = sizeIn(title);
+  return !s || s === String(p.size || "").toLowerCase().replace(/^(?:size|sz)\.?\s*/, "").replace(/^(men'?s|women'?s|us)\s*/, "").trim();
 }
 // Jake (Dec 5): an eBay seller only when it's new and at least 10% cheaper than every other match.
 export function ebayRule(list: Offer[]): Offer[] {
@@ -924,13 +936,13 @@ Deno.serve(async (req) => {
       const skey = Deno.env.get("SERPER_API_KEY") || Deno.env.get("SERPER_KEY") || Deno.env.get("SERPER");
       if (!skey) console.log("price: serper key not set, using Claude search");
       if (skey) {
-        const q = [p.brand, p.name, p.color].filter(Boolean).join(" ").slice(0, 200);
+        const q = [p.brand, p.name, p.color].filter(Boolean).join(" ").slice(0, 200); // no size: it narrows Google Shopping too much
         const [shop, web] = await Promise.all([
           shoppingSearch(q),
           serper("search", q + " (" + BIG_STORES.map((d) => "site:" + d).join(" OR ") + ")", skey),
         ]);
         credits = shop.credits + web.credits; t.cost += shop.cost; via = shop.via;
-        const cands = candidates(shop.list, web.list); first = cands;
+        const cands = candidates(shop.list, web.list).filter((c) => fitsPresent(c.title, p)); first = cands;
         amazon = cands.some((c) => /amazon/i.test(c.store) || host(c.link).endsWith("amazon.com"));
         console.log(shop.via, "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", web.ok ? web.list.length : "failed " + web.status, "kept", cands.length, "amazon", amazon);
         const codes = codesOf(p.name, p.brand), code = codeMatches(cands, codes, p.brand, p.name);
@@ -988,7 +1000,7 @@ Deno.serve(async (req) => {
           const more: Offer[] = (Array.isArray(r.offers) ? r.offers : []).slice(0, 8)
             .map((o: Record<string, unknown>) => ({ store: str(o.store, 60), price: money(o.price) as number, url: str(o.url, 500), seller: str(o.seller, 60), legit: legit(o.legit), in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null, note: str(o.note, 160) }))
             .filter((o: Offer, i: number) => { const t = str(r.offers[i]?.title, 200); // no title given: nothing to check it against
-              return o.price != null && /^https:\/\//i.test(o.url) && seen.has(normUrl(o.url)) && (!t || hasBrand(brand || str(r.brand, 60), t, o.url, o.store)); });
+              return o.price != null && /^https:\/\//i.test(o.url) && seen.has(normUrl(o.url)) && (!t || (hasBrand(brand || str(r.brand, 60), t, o.url, o.store) && fitsPresent(t, p))); });
           amazon = amazon || more.some((o) => /amazon/i.test(o.store));
           out = { label: out?.label || str(r.label, 140), model: out?.model || str(r.model, 60), confidence: out?.offers.length ? out.confidence : conf(r.confidence), note: out?.note || str(r.note, 240),
             offers: onePerStore([...(out?.offers || []), ...more]) };
@@ -1010,7 +1022,7 @@ Deno.serve(async (req) => {
     const result = { label: out?.label || (sim ? named : ""), model: out?.model || "", confidence: sim ? "low" : out?.confidence || "",
       // Reviewer (Dec 17): a note saying nothing was found never sits beside prices.
       note: offers.length && /no (offers|prices?)|could ?n.?t (be )?(confirm|find|verif)/i.test(out?.note || "") ? "" : out?.note || "", offers,
-      ...(sim ? { titles: sim.titles, generic: isGeneric(p.name, brand) } : {}) };
+      ...(sim ? { titles: sim.titles } : {}), ...(isGeneric(p.name, p.brand) ? { generic: true } : {}) }; // Reviewer (Dec 17): the general-name note shows with close matches too
     // Share it for 7 days only when prices came back, so a miss can be tried again.
     if (!sim && offers.length && result.confidence !== "low") {
       const { error: we } = await admin.from("price_cache").upsert({ key: pkey, result, created_at: new Date().toISOString() });
