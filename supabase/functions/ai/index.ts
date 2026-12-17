@@ -994,10 +994,10 @@ Deno.serve(async (req) => {
         // A listing whose title has the brand and every word of the name is the present too: no AI pick needed (Dec 17).
         const hits = code.length ? code : codes.length ? [] : titleMatches(cands, p.name, p.brand).map((c) => ({ ...c, code: "" })); // a model code no title has: the picker decides
         console.log("price codes", codes.join(" "), "code matches", code.length, "title matches", hits.length - code.length);
-        if (hits.length) {
-          const offers = hits.map((c): Offer => ({ store: c.store, price: c.price_n, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "" }));
-          out = { label: named, model: hits[0].code, confidence: "high", note: "", offers: onePerStore(offers) };
-        } else if (cands.length) {
+        const sure = hits.map((c): Offer => ({ store: c.store, price: c.price_n, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "" }));
+        if (sure.length) out = { label: named, model: hits[0].code, confidence: "high", note: "", offers: onePerStore(sure) };
+        // Big stores' Google titles often leave the style code out (NB 480, Dec 17): when only marketplace or unknown sellers carry it, the picker still reads the titles.
+        if (!sure.some((o) => o.legit === "authorized") && cands.length) {
           // deno-lint-ignore no-explicit-any
           const params: any = { model: MODEL, max_tokens: 3000, system: sys(PICK_RULES), output_config: { effort: "low", format: { type: "json_schema", schema: PICK_SCHEMA } },
             messages: [{ role: "user", content: "Product: " + JSON.stringify(p) + "\nResults:\n" + JSON.stringify(cands.filter((c) => c.src === "web" || c.n <= 12)) }] };
@@ -1015,7 +1015,7 @@ Deno.serve(async (req) => {
               offers.push({ store: c.store, price, url: c.link, seller: c.store, legit: legit(o.legit), in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null,
                 note: [str(o.note, 120), c.src === "web" && !c.price ? "price read from the store's search listing; confirm on the page" : ""].filter(Boolean).join("; ") });
             }
-            out = { label: str(r.label, 140), model: str(r.model, 60), confidence: conf(r.confidence), note: str(r.note, 240), offers: onePerStore(offers) };
+            out = out ? { ...out, offers: onePerStore([...offers, ...out.offers]) } : { label: str(r.label, 140), model: str(r.model, 60), confidence: conf(r.confidence), note: str(r.note, 240), offers: onePerStore(offers) };
           }
         }
       }
