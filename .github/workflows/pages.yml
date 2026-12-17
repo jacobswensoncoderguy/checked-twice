@@ -36,6 +36,8 @@ jobs:
           cp -r icons _site/
           sh scripts/mp.sh _site
           touch _site/.nojekyll
+          # Review-only copy of the next price search (Dec 17). Remove with the review folder when it publishes.
+          if [ -d review ]; then cp -r review _site/; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
