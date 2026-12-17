@@ -18,7 +18,7 @@ async function run(area,rows,call,tick){const list=rows.slice(0,25).map(r=>({...
  let i=S.stop?list.length:0;
  const one=async r=>{S.now=r.name;up();
   /* Jake, Dec 14 ("Quarter-zip: Search failed"): a search that drops on the way (a phone's network, a slow reply) is tried twice more before it counts as failed */
-  for(let k=0;k<3;k++){try{const j=await call({mode:'shop',area,loc:S.where.loc||'',zip:S.where.zip||'',facts:{name:r.name,brand:r.brand,color:r.color,size:r.size,store:r.store,link:r.link,notes:r.notes}});r.offers=Array.isArray(j.offers)?j.offers:[];S.cost+=(j.cost||0)+bill(j)*SERPER;r.generic=j.generic===true;break}
+  for(let k=0;k<3;k++){try{const j=await call({mode:'shop',area,loc:S.where.loc||'',zip:S.where.zip||'',facts:{name:r.name,brand:r.brand,color:r.color,size:r.size,store:r.store,link:r.link,notes:r.notes}});r.offers=Array.isArray(j.offers)?j.offers:[];S.cost+=(j.cost||0)+bill(j)*SERPER;r.generic=j.generic===true;if(j.serpapi_month&&j.serpapi_month.limit>0)S.month=j.serpapi_month;break}
   catch(e){r.offers=null;if(STOP.includes(e.code)){S.stop=e.code;i=list.length;break}if(k<2)await new Promise(f=>setTimeout(f,1500*(k+1)))}}
   if(!r.offers)S.fail++;
   S.done++;up()};
@@ -55,6 +55,6 @@ function html(S,MSG,total){const {area,list}=S;
   :!placed?`<p>I couldn't find ${esc(area)} on the map, so stores near you weren't checked. Type a ZIP code below to see what's in stock nearby.${anyWeb?' Online prices are below.':''}</p>`
   :anyWeb?`<p>No store near ${esc(area)} shows these presents in stock. Online prices are below.</p>`
   :`<p>No store near ${esc(area)} and no online store showed a price for ${list.length===1?'this present':'these presents'}.</p>`;
- return `${head}${per}<p class="m" style="margin-top:14px">${total>list.length?`Searched the first ${list.length} of ${total} presents, favorites first. `:''}${S.fail?S.fail+' search'+(S.fail===1?'':'es')+' failed. ':''}This search cost ${'$'+S.cost.toFixed(4)}, counting only what was billed: AI, plus searches past the free allowance.</p>`}
+ return `${head}${per}<p class="m" style="margin-top:14px">${total>list.length?`Searched the first ${list.length} of ${total} presents, favorites first. `:''}${S.fail?S.fail+' search'+(S.fail===1?'':'es')+' failed. ':''}This search cost ${'$'+S.cost.toFixed(4)}, counting only what was billed: AI, plus searches past the free allowance.${S.month?` Nearby searches this month: ${Number(S.month.used)} of ${Number(S.month.limit)}.`:''}</p>`}
 window.CTShop={run,html,bind,usd,slk,esc,SERPER};
 })();

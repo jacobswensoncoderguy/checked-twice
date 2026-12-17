@@ -57,6 +57,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--warn);outline-offse
 <p class="m" style="margin-top:18px">Checked Twice searches the web for this exact item and lists the lowest prices it finds, with whether the seller is the brand, a known store or a marketplace seller. Prices change, so check the store before you buy. Nothing is bought.</p>
 </main>
 <script>
+function nearMe(){const o={};try{const a=(localStorage.getItem('ct.shopArea')||'').trim().slice(0,80);if(a){o.area=a;const n=JSON.parse(localStorage.getItem('ct-near')||'null');if(n)o.near=n}}catch(e){}return o}
 {
 const SB_URL='https://jqnjkipqkijndesrhnxe.supabase.co',SB_KEY='sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -73,7 +74,7 @@ async function run(){
  if(!facts.name){out.innerHTML='<p class="err">No present was given to check. Open this from Find best price on a present.</p>';return}
  out.innerHTML='<span class="spin"></span>Checking prices… this can take up to a minute.';
  let r,j=null;
- try{r=await fetch(SB_URL+'/functions/v1/ai',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({mode:'price',facts})});j=await r.json()}catch(e){}
+ try{r=await fetch(SB_URL+'/functions/v1/ai',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({mode:'price',facts,...nearMe()})});j=await r.json()}catch(e){}
  if(!r||!r.ok||!j||j.error){const c=j&&j.error;out.innerHTML=`<p class="err">${esc(MSG[c]||'The price check didn\'t work. Try again in a minute.')}</p><button type="button" id="again">Try again</button><div class="shops">${shops(title)}</div>`;document.getElementById('again').onclick=run;return}
  const rk=o=>o.warn?3:o.in_stock===false?2:o.unchecked?1:0;
  const x=j.result||{},offers=(Array.isArray(x.offers)?x.offers:[]).filter(o=>o&&https(o.url)&&typeof o.price==='number').slice(0,6).sort((a,b)=>rk(a)-rk(b));
