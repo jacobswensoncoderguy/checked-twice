@@ -572,7 +572,7 @@ export function finishOffers(list: Offer[], brand: string): Offer[] {
     if (RESALE.test(o.store + " " + host(o.url))) o.used = true;
     if (!o.seller || /not (shown|listed|given)|unknown|n\/a/i.test(o.seller)) o.seller = o.store;
   }
-  const rk = (o: Offer) => o.match === "likely" ? 2 : o.unknown ? 1 : 0;
+  const rk = (o: Offer) => (o.match === "likely" ? 2 : 0) + (o.unknown ? 1 : 0); // a known store without the color beats an unknown one
   return flagLow(offers, (o) => o.legit === "authorized").sort((x, y) => rk(x) - rk(y) || x.price - y.price);
 }
 export function listOf(j: Record<string, unknown> | null): Record<string, unknown>[] {

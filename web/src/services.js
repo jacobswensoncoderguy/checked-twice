@@ -211,7 +211,7 @@ export async function bestPrice(id, fresh) {
 /* the store prices to show, cheapest first: what the check found, plus a price you added yourself.
    Run 3: sold-out listings and pages the check couldn't open came out cheapest, so they go after the rest. */
 /* A store we can't vouch for, and a listing that doesn't show the color ("Color not shown"), go after the exact ones and are never saved as the lowest found (reviewer and coordinator, Dec 17). */
-const rank = o => o.warn ? 4 : o.stock === false ? 3 : o.unknown || o.likely ? 2 : o.unchecked ? 1 : 0
+const rank = o => o.warn ? 9 : o.stock === false ? 8 : (o.likely ? 4 : 0) + (o.unknown ? 2 : 0) + (o.unchecked ? 1 : 0) // a known store without the color beats an unknown one (Dec 17)
 // Lowest found: the cheapest checked price; when no page could be checked, the cheapest that isn't sold out (reviewer r38).
 const lowOf = l => l.filter(o => o.stock !== false && !o.warn && !o.unknown && !o.likely && !o.similar).sort((x, y) => rank(x) - rank(y) || x.price - y.price)[0] || null
 export function offers(it) {

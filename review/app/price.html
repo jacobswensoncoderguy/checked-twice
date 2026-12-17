@@ -76,7 +76,7 @@ async function run(){
  try{r=await fetch(SB_URL+'/functions/v1/ai-next',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({mode:'price',facts})});j=await r.json()}catch(e){}
  if(!r||!r.ok||!j||j.error){const c=j&&j.error;out.innerHTML=`<p class="err">${esc(MSG[c]||'The price check didn\'t work. Try again in a minute.')}</p><button type="button" id="again">Try again</button><div class="shops">${shops(title)}</div>`;document.getElementById('again').onclick=run;return}
  /* A store we can't vouch for, and a listing that doesn't show the color ("Color not shown"), go after the exact ones and are never saved as the lowest found (Dec 17). */
- const rk=o=>o.warn?4:o.in_stock===false?3:o.unknown||o.match==='likely'?2:o.unchecked?1:0;
+ const rk=o=>o.warn?9:o.in_stock===false?8:(o.match==='likely'?4:0)+(o.unknown?2:0)+(o.unchecked?1:0); // a known store without the color beats an unknown one (Dec 17)
  const x=j.result||{},offers=(Array.isArray(x.offers)?x.offers:[]).filter(o=>o&&https(o.url)&&typeof o.price==='number').slice(0,6).sort((a,b)=>rk(a)-rk(b)||a.price-b.price);
  /* Same as the site's price card (Dec 12 reviewer): the three cheapest side by side, the rest under Other prices, I bought it here on each.
     A low-confidence search shows its prices as Possible matches and never becomes the lowest found. The cheapest price ever found
