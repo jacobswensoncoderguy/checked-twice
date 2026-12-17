@@ -274,15 +274,17 @@ export async function geocode(area: string, key: string, near: Near | null = nul
     const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
       method: "POST", signal: AbortSignal.timeout(8000),
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.addressComponents,places.location" },
-      body: JSON.stringify({ textQuery: area, regionCode: "US", pageSize: 3,
+      body: JSON.stringify({ textQuery: area, regionCode: "US", pageSize: 5,
         ...(near ? { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 50000 } } } : {}) }),
     });
     if (!r.ok) { console.error("places status", r.status); return undefined; } // never the key
+    // A town's own name wins over a business named after it (Dec 17: "Meridian" with no earlier place found a Meridian in Chicago).
+    const town = area.split(",")[0].trim().toLowerCase(), got: { loc: string; zip: string; near: Near | null }[] = [];
     for (const p of (await r.json())?.places || []) {
       const f = fieldsOf(p.addressComponents);
-      if (f) return { ...f, near: nearOf({ lat: p.location?.latitude, lng: p.location?.longitude }) };
+      if (f) got.push({ ...f, near: nearOf({ lat: p.location?.latitude, lng: p.location?.longitude }) });
     }
-    return null;
+    return got.find((g) => g.loc.toLowerCase().startsWith(town + ",")) || got[0] || null;
   } catch (e) { console.error("places error", String((e as Error)?.name || "")); }
   return undefined;
 }
@@ -514,7 +516,8 @@ async function oneSearch(p: Prov, q: string, location: string): Promise<Hit> {
   for (const [k, v] of Object.entries({ engine: "google_shopping", q, gl: "us", hl: "en", ...(location ? { location } : {}) })) u.searchParams.set(k, v);
   if (p === "serpapi") u.searchParams.set("api_key", key); // SerpApi takes the key only this way
   try {
-    const r = await fetch(u, { headers: p === "searchapi" ? { Authorization: "Bearer " + key } : {}, signal: AbortSignal.timeout(15000) });
+    // Google Shopping through either service can take 15 to 25 seconds (Dec 17 test copy: SearchApi timed out at 15).
+    const r = await fetch(u, { headers: p === "searchapi" ? { Authorization: "Bearer " + key } : {}, signal: AbortSignal.timeout(30000) });
     if (!r.ok) { console.error(p, "status", r.status); return { ...none, status: r.status }; }
     const j = await r.json() as Record<string, unknown>, list = listOf(j), a = await account(p, key);
     return { list, credits: 0, ok: true, status: 200, raw: j, cost: a ? a.per : 0, via: p };
@@ -751,7 +754,7 @@ Deno.serve(async (req) => {
   const placeOf = async (area: string, nearRaw: unknown) => {
     const typed = /^\d{5}$/.test(area) ? area : ""; // a ZIP typed always wins (reviewer, Dec 14)
     // A town doesn't move: the same words near the same point are looked up once a week, not on every Shop (reviewer, Dec 15).
-    const near = nearOf(nearRaw), wk = await hkey("where", [area.toLowerCase(), near && [Math.round(near.lat * 100), Math.round(near.lng * 100)]]), was = await cacheGet(wk, CACHE_HOURS);
+    const near = nearOf(nearRaw), wk = await hkey("where2", [area.toLowerCase(), near && [Math.round(near.lat * 100), Math.round(near.lng * 100)]]), was = await cacheGet(wk, CACHE_HOURS);
     if (was) { const g = was.g as { loc?: string; zip?: string; near?: Near | null } | null; return { loc: g?.loc || "", zip: typed || g?.zip || "", near: g?.near || null, credits: 0, cost: 0, cached: true }; }
     const gkey = Deno.env.get("GOOGLE_PLACES_KEY") || "", g = gkey ? await geocode(area, gkey, near) : undefined;
     if (!g) console.log("where miss", area.length, gkey ? "" : "no key");
@@ -827,7 +830,7 @@ Deno.serve(async (req) => {
       const run = async (path: "shopping" | "search", qq: string, loc = "") => {
         const go = async () => { const x = path === "shopping" ? await shoppingSearch(qq, "shop", loc) : { ...await serper(path, qq, skey, loc), cost: 0 }; credits += x.credits; t.cost += x.cost; return x; };
         let r = await go();
-        if (!r.ok && r.status !== 400) r = await go(); // one retry after a timeout or a server error
+        if (!r.ok && r.status !== 400 && path !== "shopping") r = await go(); // one retry after a timeout or a server error (shopping already tried both services)
         return r;
       };
       // 2. Google Shopping near the area (its "in store" and "pick up" listings come from each store's own local stock feed),
