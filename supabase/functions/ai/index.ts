@@ -186,7 +186,7 @@ function failCodeFn(e: unknown): { code: string; status: number } {
 // Only brand, name and color shape a price check, so one person's notes, size or link can't change what everyone
 // else sees from the shared 7-day cache (Jake, Dec 9).
 const priceFacts = (f: Record<string, unknown>) => ({ name: str(f.name, 140).trim(), brand: str(f.brand, 60).trim(), color: str(f.color, 40).trim(), size: str(f.size, 40).trim() });
-const PRICE_V = "v5";
+const PRICE_V = "v6"; // v6 (Dec 17): AI picks and shopping results with no color in the title are tagged
 const SHOP_CACHE_HOURS = 24; // in-store stock changes daily, so a shop result is shared for a day, not a week
 async function hkey(tag: string, v: unknown) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(v)));
@@ -194,7 +194,7 @@ async function hkey(tag: string, v: unknown) {
 }
 async function shopKey(f: Record<string, unknown>, area: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([factsOf(f), area.toLowerCase()])));
-  return "shop|v1|" + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return "shop|v2|" + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 export function priceKey(f: Record<string, unknown>) {
   const p = priceFacts(f), n = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -423,6 +423,15 @@ export function likelyOf(cands: Cand[], p: { name: string; brand?: string; color
     if (c.src !== "shopping" || price_n == null || (legitOf(c) !== "authorized" && c.store.trim().toLowerCase() !== brandOf(brand).toLowerCase()) || USED.test(c.title + " " + c.info) || !hasBrand(brand, c.title, c.store)) return [];
     return w.every((x) => ok.has(x) && !color.has(x)) && need.every((x) => w.includes(x)) ? [{ ...c, price_n }] : [];
   });
+}
+/* Reviewer (Dec 17: the AI picked DICK'S "New Balance Men's 480" as the Best price for a Grey 480): a listing whose title shows neither the
+   present's color nor its model code is "Color not shown" on every path, so it is never the Best price or the lowest found. */
+const GRAY = (w: string) => w === "gray" ? "grey" : w;
+export function colorHidden(title: string, p: { name: string; color?: string }): boolean {
+  const color = wordsOf(p.color || "").filter((w) => !PLAIN.has(w) && /[a-z]/.test(w)).map(GRAY), w = new Set(wordsOf(title).map(GRAY));
+  if (!color.length || color.some((x) => w.has(x))) return false;
+  const t = squash(title);
+  return !codesOf(p.name).some((c) => t.includes(c.toLowerCase()));
 }
 /* Words the code listings share that the present's own name doesn't have, such as a colorway ("Castlerock Raincloud"): listings with them go to the picker too, wherever they sit. */
 export function colorwayWords(hits: { title: string }[], name: string, brand: string): string[] {
@@ -913,9 +922,14 @@ Deno.serve(async (req) => {
       // One store-site search, not two (Dec 15): Google Shopping already lists the other stores; the site search is there for Amazon and the brand's own site.
       let [shop, w1] = await Promise.all([run("shopping", loc || !zip ? q : q + " near " + zip, loc), run("search", sites([...SHOP_SITES.slice(0, 6), ...own]))]);
       if (!shop.ok || !shop.list.length) shop = await run("shopping", q + " near " + (zip || area));
-      let cands = candidates(shop.list, w1.list, [...SHOP_SITES, ...own], 12);
+      /* Coordinator (Dec 17: shopping showed a Men's 7.5 resale and unknown stores untagged): the same size, kids, eBay, unknown-store and
+         color rules as Find best price, so both give the same pick for the same present. */
+      const pf = { name: str(f.name, 140), brand: str(f.brand, 60), color: str(f.color, 40), size: str(f.size, 40) }, fit = (l: Cand[]) => l.filter((c) => fitsPresent(c.title + " " + c.info, pf));
+      const full = (c: Cand, price: number, in_stock: boolean | null, in_store: boolean): Offer & { in_store: boolean } =>
+        ({ store: c.store, price, url: c.link, seller: c.store, legit: legitOf(c, own), in_stock, note: USED.test(c.title + " " + c.info) ? "used" : "", ...(USED.test(c.title + " " + c.info) ? { used: true } : {}), in_store, ...(colorHidden(c.title, pf) ? { match: "likely" as const } : {}) });
+      let cands = fit(candidates(shop.list, w1.list, [...SHOP_SITES, ...own], 12));
       console.log("shop", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.ok ? w1.list.length : "failed " + w1.status, "kept", cands.length, "loc", !!loc);
-      let label = str(id?.label, 140), offers: { store: string; price: number; url: string; in_stock: boolean | null; in_store: boolean; warn?: boolean }[] = [];
+      let label = str(id?.label, 140), offers: (Offer & { in_store: boolean })[] = [];
       const localOf = (c: Cand) => { const txt = (c.info + " " + c.title).toLowerCase();
         return c.src === "shopping" ? /in[- ]?store(?![- ]?pick)|pick ?up today|in stock (nearby|at)|nearby/.test(txt) : !!(town && txt.includes(town)) || !!(zip && txt.includes(zip)); };
       /* Reviewer (Dec 15): Born in Roma came back with nothing once the second store search was cut. When the first pass picks nothing,
@@ -925,8 +939,7 @@ Deno.serve(async (req) => {
         console.log("shop code matches", hits.length);
         if (hits.length) {
           label = label || str(f.name, 140);
-          offers = hits.filter((c) => legitOf(c, own) !== "marketplace" || !/ebay/i.test(c.store)).map((c) => ({ store: c.store, price: c.price_n, url: c.link, in_stock: stockOf(c.info),
-            in_store: localOf(c) && stockOf(c.info) !== false && !/amazon/i.test(c.store + " " + host(c.link)) }));
+          offers = hits.map((c) => full(c, c.price_n, stockOf(c.info), localOf(c) && stockOf(c.info) !== false && !/amazon/i.test(c.store + " " + host(c.link))));
         } else if (cands.length) {
           const r = await ask(SHOP_RULES, SHOP_SCHEMA, "Product: " + JSON.stringify({ label, query: q, shopper_near: loc || area, ...factsOf(f) }) + "\nResults:\n" + JSON.stringify(cands), 2500);
           if (!r) console.log("shop picks: no answer from the model");
@@ -938,8 +951,7 @@ Deno.serve(async (req) => {
               if (!c || price == null || !priceInText(price, c.price + " " + c.info)) { miss.push(!c ? "no result " + o.n : price == null ? "no price" : "price " + price + " not in " + JSON.stringify(c.price)); continue; }
               // Reviewer (Dec 11): in store only from a Google Shopping listing that says in store or pick up today ("in-store pickup" alone does not count), or a store's own page
               // that names the shopper's town or ZIP (localOf). Never Amazon, which has no stores to walk into.
-              offers.push({ store: c.store, price, url: c.link, in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null,
-                in_store: o.in_store === true && localOf(c) && !/amazon/i.test(c.store + " " + host(c.link)) });
+              offers.push(full(c, price, typeof o.in_stock === "boolean" ? o.in_stock : null, o.in_store === true && localOf(c) && !/amazon/i.test(c.store + " " + host(c.link))));
             }
             // Why a present comes back with no price (Dec 14): how many Haiku picked and why the server dropped them. Prices and result numbers only.
             console.log("shop picks", picks.length, "kept", offers.length, "dropped", miss.slice(0, 4).join(" | "));
@@ -950,16 +962,17 @@ Deno.serve(async (req) => {
         console.log("shop none picked, pass", pass + 1, cands.map((x) => x.n + " " + x.store + " " + x.price + " " + x.title.slice(0, 50)).join(" | ").slice(0, 1800));
         if (pass) break;
         const w2 = await run("search", sites(SHOP_SITES.slice(6)));
-        cands = candidates([], w2.list, [...SHOP_SITES, ...own], 12);
+        cands = fit(candidates([], w2.list, [...SHOP_SITES, ...own], 12));
         console.log("shop second store search", w2.ok ? w2.list.length : "failed " + w2.status, "kept", cands.length);
         if (!cands.length) break;
       }
       const seen = new Set<string>();
-      offers = offers.sort((a, b) => a.price - b.price).filter((o) => { const k = o.store.toLowerCase() + o.in_store; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
       // A store we know (by its site, or by the name Google Shopping gives, whose links go through Google) is vouched for.
       const ds = [...SHOP_SITES, ...own].filter(Boolean), key = (x: string) => x.toLowerCase().replace(/\.com$/, "").replace(/[^a-z0-9]/g, "");
       const names = new Set(ds.flatMap((d) => [key(d), key(storeName(d))]));
-      flagLow(offers, (o) => names.has(key(o.store)) || ds.some((d) => host(o.url) === d || host(o.url).endsWith("." + d)));
+      for (const o of offers) if (o.legit === "unknown" && (names.has(key(o.store)) || ds.some((d) => host(o.url) === d || host(o.url).endsWith("." + d)))) o.legit = "authorized";
+      offers = offers.sort((a, b) => a.price - b.price).filter((o) => { const k = o.store.toLowerCase() + o.in_store; if (seen.has(k)) return false; seen.add(k); return true; });
+      offers = (finishOffers(offers, pf.brand || str(id?.brand_domain, 60).replace(/\.[a-z.]+$/, "")) as (Offer & { in_store: boolean })[]).slice(0, 8);
       await log({ model: MODEL, ...t, kind: "price", serper: credits, via: "shop", ok: offers.length > 0 });
       if (offers.length && skeyShop) { const { error: we } = await admin.from("price_cache").upsert({ key: skeyShop, result: { label, offers }, created_at: new Date().toISOString() }); if (we) console.error("shop cache write failed", we.message); }
       return json({ result: { label, offers, cost: Math.round(t.cost * 100000) / 100000, serper: credits } });
@@ -1071,7 +1084,8 @@ Deno.serve(async (req) => {
         if (r && typeof r === "object") {
           const seen = seenUrls(blocks);
           const more: Offer[] = (Array.isArray(r.offers) ? r.offers : []).slice(0, 8)
-            .map((o: Record<string, unknown>) => ({ store: str(o.store, 60), price: money(o.price) as number, url: str(o.url, 500), seller: str(o.seller, 60), legit: legit(o.legit), in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null, note: str(o.note, 160) }))
+            .map((o: Record<string, unknown>) => ({ store: str(o.store, 60), price: money(o.price) as number, url: str(o.url, 500), seller: str(o.seller, 60), legit: legit(o.legit), in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null, note: str(o.note, 160),
+              ...(str(o.title, 200) && colorHidden(str(o.title, 200), p) ? { match: "likely" as const } : {}) }))
             .filter((o: Offer, i: number) => { const t = str(r.offers[i]?.title, 200); // no title given: nothing to check it against
               return o.price != null && /^https:\/\//i.test(o.url) && seen.has(normUrl(o.url)) && (!t || (hasBrand(brand || str(r.brand, 60), t, o.url, o.store) && fitsPresent(t, p))); });
           amazon = amazon || more.some((o) => /amazon/i.test(o.store));
@@ -1086,7 +1100,8 @@ Deno.serve(async (req) => {
       await log({ model: MODEL, ...t, serper: credits, via, ok: false });
       return json({ error: fc.code }, fc.status);
     }
-    const exact = out?.offers || [], had = new Set(exact.map((o) => o.store.toLowerCase()));
+    const exact = (out?.offers || []).map((o) => { const c = first.find((x) => x.link === o.url); return c && !o.match && colorHidden(c.title, p) ? { ...o, match: "likely" as const } : o; }),
+      had = new Set(exact.map((o) => o.store.toLowerCase()));
     let offers = finishOffers([...exact, ...onePerStore(maybe.filter((o) => !had.has(o.store.toLowerCase()))).slice(0, 3)], brand);
     // Nothing is the exact present (Dec 17): up to 3 close listings labeled similar, and product names to try. Not shared in the cache.
     const sim = offers.length ? null : similarOf(first, p.name, brandIn(brand, p.name));
