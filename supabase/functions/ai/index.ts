@@ -455,7 +455,8 @@ export function codeMatches(cands: Cand[], codes: string[], brand: string, name 
   }
   /* Reviewer (Dec 17: NB 480 lost Journeys, DICK'S and Foot Locker): big stores' Google titles skip the style code ("New Balance Men's 480").
      Google Shopping groups every store's listing of one product under one product id, so a listing in the same group as a listing that
-     shows the code is that product too. With no product id, the same rating and review count (100 or more reviews) marks the group. */
+     shows the code is that product too: the result's product id, or the catalog id in its Google link. The rating isn't used: Google
+     shares one rating across every color of a model. */
   const grp = new Map(out.map((c) => [groupOf(c), c.code])); grp.delete("");
   for (const c of cands) {
     const g = groupOf(c), code = grp.get(g), price_n = priceOfField(c.price);
@@ -465,8 +466,7 @@ export function codeMatches(cands: Cand[], codes: string[], brand: string, name 
   }
   return out;
 }
-const groupOf = (c: Cand) => { if (c.src !== "shopping") return ""; if (c.pid) return "p" + c.pid;
-  const m = c.info.match(/rating ([\d.]+) \((\d+)\)/); return m && +m[2] >= 100 ? "r" + m[1] + "/" + m[2] : ""; };
+export const groupOf = (c: Cand) => c.src !== "shopping" ? "" : (c.link.match(/catalogid:(\d+)/)?.[1] || c.pid || "");
 /* Reviewer (Dec 14): "LEGO Boise State stadium" matched a FOCO set. A picked offer whose own text doesn't name the brand isn't that
    product. The brand is the one the shopper gave, or the one the picker read from the present ("LEGO").
    It counts when the text has the whole brand, its first or longest real word (4+ letters: "adidas" for Adidas Originals), or its
@@ -987,7 +987,7 @@ Deno.serve(async (req) => {
         credits = shop.credits + web.credits; t.cost += shop.cost; via = shop.via;
         const all = candidates(shop.list, web.list), cands = all.filter((c) => fitsPresent(c.title + " " + c.info, p)); first = cands;
         // What each listing said and whether it was kept (titles only, never keys): to check the kids and one-size rule on live data.
-        console.log("price listings", JSON.stringify(all.slice(0, 12).map((c) => [cands.includes(c) ? 1 : 0, c.store, c.price, c.title.slice(0, 80), c.info.slice(0, 120)])));
+        console.log("price listings", JSON.stringify(all.slice(0, 12).map((c) => [cands.includes(c) ? 1 : 0, c.store, c.price, c.title.slice(0, 80), c.info.slice(0, 120), groupOf(c), c.pid || ""])));
         amazon = cands.some((c) => /amazon/i.test(c.store) || host(c.link).endsWith("amazon.com"));
         console.log(shop.via, "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", web.ok ? web.list.length : "failed " + web.status, "kept", cands.length, "amazon", amazon);
         const codes = codesOf(p.name, p.brand), code = codeMatches(cands, codes, p.brand, p.name);
