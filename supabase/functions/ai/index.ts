@@ -390,7 +390,7 @@ function lastJson(text: string) {
   const cand = fence ? fence[1] : text.slice(text.indexOf("{\"label\""), text.lastIndexOf("}") + 1);
   try { return JSON.parse(cand); } catch { return null; }
 }
-type Offer = { store: string; price: number; url: string; seller: string; legit: string; in_stock: boolean | null; note: string; warn?: boolean; match?: "similar"; unknown?: boolean; used?: boolean };
+type Offer = { store: string; price: number; url: string; seller: string; legit: string; in_stock: boolean | null; note: string; warn?: boolean; match?: "similar" | "likely"; unknown?: boolean; used?: boolean };
 /* Reviewer (Dec 14: a $22.50 tumbler from an unknown shop next to $45 to $65 elsewhere had no tag): an offer from a seller we
    can't vouch for at under 60% of the middle price of the others gets "Unusually low, check the shop". */
 export function flagLow<T extends { price: number; warn?: boolean }>(offers: T[], known: (o: T) => boolean): T[] {
@@ -407,6 +407,21 @@ const money = (v: unknown) => (typeof v === "number" && v > 0 && v < 100000 ? Ma
 export function onePerStore(list: Offer[]) {
   const seen = new Set<string>();
   return ebayRule(list.sort((a, b) => a.price - b.price)).filter((o) => { const k = /ebay/i.test(o.store + " " + o.url) ? "ebay" : o.store.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
+}
+/* Coordinator (Dec 17, NB 480): a known store's listing of the same model whose title names no color ("New Balance Men's 480" at DICK'S)
+   shows as "Color not shown", after the exact matches and never as the lowest. Every word of its title must be the brand's, the name's
+   or a plain word like men's or shoes, so other lines ("Numeric 480", "Golf 480") stay out; every word of the name (codes aside) must be in it. */
+const PLAIN = new Set("men mens woman women womens unisex adult new shoe sneaker boot the and with".split(" "));
+const wordsOf = (t: string) => String(t || "").toLowerCase().replace(/'s\b/g, "").split(/[^a-z0-9]+/).filter((w) => w && (w.length > 1 || /\d/.test(w))).map((w) => w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+export function likelyOf(cands: Cand[], p: { name: string; brand?: string; color?: string }, brand: string): (Cand & { price_n: number })[] {
+  const codes = new Set(codesOf(p.name).map((c) => c.toLowerCase())), need = wordsOf(p.name).filter((w) => !codes.has(w)), color = new Set(wordsOf(p.color || ""));
+  const ok = new Set([...need, ...wordsOf(brandOf(brand)), ...PLAIN]);
+  if (!need.length || !brandOf(brand)) return [];
+  return cands.flatMap((c) => {
+    const w = wordsOf(c.title), price_n = priceOfField(c.price);
+    if (c.src !== "shopping" || price_n == null || legitOf(c) !== "authorized" || USED.test(c.title + " " + c.info) || !hasBrand(brand, c.title, c.store)) return [];
+    return w.every((x) => ok.has(x) && !color.has(x)) && need.every((x) => w.includes(x)) ? [{ ...c, price_n }] : [];
+  });
 }
 /* Words the code listings share that the present's own name doesn't have, such as a colorway ("Castlerock Raincloud"): listings with them go to the picker too, wherever they sit. */
 export function colorwayWords(hits: { title: string }[], name: string, brand: string): string[] {
@@ -547,7 +562,8 @@ export function finishOffers(list: Offer[], brand: string): Offer[] {
     if (RESALE.test(o.store + " " + host(o.url))) o.used = true;
     if (!o.seller || /not (shown|listed|given)|unknown|n\/a/i.test(o.seller)) o.seller = o.store;
   }
-  return flagLow(offers, (o) => o.legit === "authorized").sort((x, y) => Number(!!x.unknown) - Number(!!y.unknown) || x.price - y.price);
+  const rk = (o: Offer) => o.match === "likely" ? 2 : o.unknown ? 1 : 0;
+  return flagLow(offers, (o) => o.legit === "authorized").sort((x, y) => rk(x) - rk(y) || x.price - y.price);
 }
 export function listOf(j: Record<string, unknown> | null): Record<string, unknown>[] {
   const arr = (v: unknown) => (Array.isArray(v) ? v : []) as Record<string, unknown>[];
@@ -980,7 +996,7 @@ Deno.serve(async (req) => {
     let credits = 0, via = "serper", amazon = false, brand = p.brand, first: Cand[] = [];
     // A code match is named after the present, not the first result (Timberland 10061 came back named as a women's boot, Dec 14).
     const named = (p.brand && !squash(p.name).includes(squash(brandOf(p.brand))) ? brandOf(p.brand) + " " : "") + p.name;
-    let out: { label: string; model: string; confidence: string; note: string; offers: Offer[] } | null = null;
+    let out: { label: string; model: string; confidence: string; note: string; offers: Offer[] } | null = null, maybe: Offer[] = [];
     try {
       // The secret may have been saved under a slightly different name; the key itself is never logged.
       const skey = Deno.env.get("SERPER_API_KEY") || Deno.env.get("SERPER_KEY") || Deno.env.get("SERPER");
@@ -1027,6 +1043,8 @@ Deno.serve(async (req) => {
             out = out ? { ...out, offers: onePerStore([...offers, ...out.offers]) } : { label: str(r.label, 140), model: str(r.model, 60), confidence: conf(r.confidence), note: str(r.note, 240), offers: onePerStore(offers) };
           }
         }
+        // Known stores' listings of the same model with no color in the title (coordinator, Dec 17): shown after the exact ones, tagged.
+        maybe = likelyOf(cands, p, brand || p.brand).map((c): Offer => ({ store: c.store, price: c.price_n, url: c.link, seller: c.store, legit: "authorized", in_stock: stockOf(c.info), note: "", match: "likely" }));
       }
       // Fewer than 2 offers: one try with Claude's own web search.
       if (!out || out.offers.length < 2) {
@@ -1067,7 +1085,8 @@ Deno.serve(async (req) => {
       await log({ model: MODEL, ...t, serper: credits, via, ok: false });
       return json({ error: fc.code }, fc.status);
     }
-    let offers = finishOffers(out?.offers || [], brand);
+    const exact = out?.offers || [], had = new Set(exact.map((o) => o.store.toLowerCase()));
+    let offers = finishOffers([...exact, ...onePerStore(maybe.filter((o) => !had.has(o.store.toLowerCase()))).slice(0, 3)], brand);
     // Nothing is the exact present (Dec 17): up to 3 close listings labeled similar, and product names to try. Not shared in the cache.
     const sim = offers.length ? null : similarOf(first, p.name, brandIn(brand, p.name));
     if (sim) offers = finishOffers(sim.offers.map(({ c, price }): Offer => ({ store: c.store, price, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "", match: "similar" })), brand);
