@@ -1,6 +1,6 @@
 // Checked Twice "ai" function: reads photos or pasted lists into presents, and checks live prices for Find best price.
 // The prompts are built here, so the function can't be used as a general Claude proxy.
-// Secrets: ANTHROPIC_API_KEY, and SERPER_API_KEY for price checks. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
+// Secrets: ANTHROPIC_API_KEY; SEARCHAPI_KEY, SERPAPI_KEY, SERPER_API_KEY and GOOGLE_PLACES_KEY for price checks and shopping. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -204,7 +204,7 @@ export function priceKey(f: Record<string, unknown>) {
 // Jake (Dec 9): Amazon, Google Shopping and the other big online stores must be searchable. Google Shopping rarely lists Amazon,
 // so the second search asks Google for these stores' own pages.
 const BIG_STORES = ["amazon.com", "walmart.com", "target.com", "bestbuy.com", "kohls.com"];
-type Cand = { n: number; src: "shopping" | "web"; store: string; title: string; price: string; link: string; info: string };
+type Cand = { n: number; src: "shopping" | "web"; store: string; title: string; price: string; link: string; info: string; pid?: string };
 async function serper(path: "shopping" | "search" | "places", q: string, key: string, location = "") {
   try {
     const r = await fetch("https://google.serper.dev/" + path, {
@@ -228,7 +228,7 @@ function candidates(shop: Record<string, unknown>[], web: Record<string, unknown
   for (const s of shop.slice(0, 12)) {
     const link = str(s.link, 600);
     if (!/^https:\/\//i.test(link)) continue;
-    out.push({ n: out.length + 1, src: "shopping", store: str(s.source, 60), title: str(s.title, 160), price: str(s.price, 30), link,
+    out.push({ n: out.length + 1, src: "shopping", store: str(s.source, 60), title: str(s.title, 160), price: str(s.price, 30), link, pid: str(s.productId, 60),
       // Any other words Google gives (delivery, "in store", "pick up today", offers) go along as text.
       info: [str(s.delivery, 80), s.rating ? "rating " + s.rating + (s.ratingCount ? " (" + s.ratingCount + ")" : "") : "",
         ...Object.entries(s).filter(([k, v]) => typeof v === "string" && !/^(title|source|link|price|delivery|imageUrl|thumbnail|productId|offers?Link)$/i.test(k)).map(([k, v]) => k + ": " + str(v as string, 80))].filter(Boolean).join("; ").slice(0, 320) });
@@ -269,6 +269,19 @@ type Near = { lat: number; lng: number };
 const deg = (x: unknown, max: number) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= max;
 export const nearOf = (v: unknown): Near | null => { const n = v as Near; return n && deg(n.lat, 90) && deg(n.lng, 180) ? { lat: n.lat, lng: n.lng } : null; };
 // null: Google answered with no US place (a billed lookup). undefined: Google errored or timed out (not billed, so not charged).
+// The nearest branch of a chain (Dec 17): Google Places Text Search, name and address only (same Pro SKU as below, GPLACE a call).
+async function placesNear(q: string, key: string, near: Near | null) {
+  try {
+    const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST", signal: AbortSignal.timeout(8000),
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.displayName,places.formattedAddress" },
+      body: JSON.stringify({ textQuery: q, regionCode: "US", pageSize: 3, ...(near ? { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 50000 } } } : {}) }),
+    });
+    if (!r.ok) { console.error("places status", r.status); return { list: [] as { name: string; address: string }[], ok: false }; } // never the key
+    const list = ((await r.json())?.places || []).map((p: Record<string, unknown>) => ({ name: str((p.displayName as Record<string, unknown>)?.text, 120), address: str(p.formattedAddress, 160) }));
+    return { list: list as { name: string; address: string }[], ok: true };
+  } catch (e) { console.error("places error", String((e as Error)?.name || "")); return { list: [] as { name: string; address: string }[], ok: false }; }
+}
 export async function geocode(area: string, key: string, near: Near | null = null) {
   try {
     const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
@@ -440,8 +453,20 @@ export function codeMatches(cands: Cand[], codes: string[], brand: string, name 
     const price_n = priceOfField(c.price);
     if (price_n != null) out.push({ ...c, price_n, code });
   }
+  /* Reviewer (Dec 17: NB 480 lost Journeys, DICK'S and Foot Locker): big stores' Google titles skip the style code ("New Balance Men's 480").
+     Google Shopping groups every store's listing of one product under one product id, so a listing in the same group as a listing that
+     shows the code is that product too. With no product id, the same rating and review count (100 or more reviews) marks the group. */
+  const grp = new Map(out.map((c) => [groupOf(c), c.code])); grp.delete("");
+  for (const c of cands) {
+    const g = groupOf(c), code = grp.get(g), price_n = priceOfField(c.price);
+    if (!g || !code || out.some((x) => x.n === c.n) || USED.test(c.title + " " + c.info) || price_n == null) continue;
+    if (brandOf(brand) ? !hasBrand(brand, c.title, c.store) : !an.some((w) => squash(c.title + " " + c.store).includes(w))) continue;
+    out.push({ ...c, price_n, code });
+  }
   return out;
 }
+const groupOf = (c: Cand) => { if (c.src !== "shopping") return ""; if (c.pid) return "p" + c.pid;
+  const m = c.info.match(/rating ([\d.]+) \((\d+)\)/); return m && +m[2] >= 100 ? "r" + m[1] + "/" + m[2] : ""; };
 /* Reviewer (Dec 14): "LEGO Boise State stadium" matched a FOCO set. A picked offer whose own text doesn't name the brand isn't that
    product. The brand is the one the shopper gave, or the one the picker read from the present ("LEGO").
    It counts when the text has the whole brand, its first or longest real word (4+ letters: "adidas" for Adidas Originals), or its
@@ -467,21 +492,25 @@ export function legitOf(c: Cand, own: string[] = []): string {
 const KIDS = /\b(kids?'?|youth|toddlers?|infants?|baby|babies|grade[- ]school|pre-?school|boys'?|girls'?|little kids?|big kids?)\b|\((gs|ps|td)\)/i;
 const sizeIn = (t: string) => { const s = String(t), m = s.match(/\b(?:size|sz|us)\.?\s*:?\s*(\d{1,2}(?:\.5)?|[2-4]?x{0,2}[sml]|x{1,3}l)(?=\s*(?:m|w|d|men'?s|women'?s)?\b)/i)
   || s.match(/[a-z]\s*\/\s*(\d{1,2}(?:\.5)?)\b(?![./\d])/i); return (m?.[1] || "").toLowerCase(); }; // "Size 12m", "US10", "Wheat / 12" (Dec 17 live data)
-export function fitsPresent(title: string, p: { name: string; brand?: string; size?: string }): boolean {
-  if (KIDS.test(title) && !KIDS.test([p.name, p.brand, p.size].join(" ")) && !/^\d{1,2}(\.5)?\s*[yc]$|^y[sml]$/i.test(String(p.size || "").trim())) return false;
+// Reviewer (Dec 17): "Baby Blue" is a color, not a kids listing.
+const BABY_COLOR = /\bbaby[- ]?(blue|pink|yellow|green|purple|powder|lavender|mint)\b/gi;
+export function fitsPresent(title: string, p: { name: string; brand?: string; size?: string; color?: string }): boolean {
+  const col = String(p.color || "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), t = title.replace(BABY_COLOR, "").replace(col ? new RegExp(col, "gi") : /$^/, ""); // the present's own color ("Baby Cactus") is never a kids word
+  if (KIDS.test(t) && !KIDS.test([p.name, p.brand, p.size].join(" ").replace(BABY_COLOR, "")) && !/^\d{1,2}(\.5)?\s*[yc]$|^y[sml]$/i.test(String(p.size || "").trim())) return false;
   const s = sizeIn(title);
-  return !s || s === String(p.size || "").toLowerCase().replace(/^(?:size|sz)\.?\s*/, "").replace(/^(men'?s|women'?s|us)\s*/, "").trim();
+  // Reviewer (Dec 17): "Adult XS" is size XS and "Youth L" is size L.
+  return !s || s === String(p.size || "").toLowerCase().replace(/^(?:size|sz)\.?\s*/, "").replace(/^(men'?s|women'?s|us|adult|youth|big kids?'?|kids?'?)\s*/, "").trim();
 }
 // Jake (Dec 5): an eBay seller only when it's new and at least 10% cheaper than every other match.
 export function ebayRule(list: Offer[]): Offer[] {
-  const other = list.filter((o) => !/ebay/i.test(o.store + " " + o.url)).map((o) => o.price);
-  return list.filter((o) => !/ebay/i.test(o.store + " " + o.url) || !other.length || o.price <= 0.9 * Math.min(...other));
+  const eb = (o: Offer) => /ebay/i.test(o.store + " " + o.url), other = list.filter((o) => !eb(o)).map((o) => o.price);
+  return list.filter((o) => !eb(o) || (!USED.test(o.note || "") && (!other.length || o.price <= 0.9 * Math.min(...other))));
 }
 const stockOf = (t: string) => /out of stock|sold out|unavailable/i.test(t) ? false : /in stock|available/i.test(t) ? true : null;
 
 /* Shopping search for Find best price (Dec 17, Jake: "Yes confirm they both work"): SearchApi Google Shopping (the right product for
-   all 7 named presents in the Dec 17 test copy), SerpApi if it is slow or fails. "I'm going out shopping" stays on Serper as live: SerpApi's
-   in-store listings were too few (3 of 13 near Meridian). Results come back in Serper's shape so the rest of the code is unchanged.
+   all 7 named presents in the Dec 17 test copy), SerpApi if it is slow or fails. "I'm going out shopping" uses SerpApi alone (Jake, Dec 17).
+   Results come back in Serper's shape so the rest of the code is unchanged.
    Neither key is ever logged or sent anywhere but its own service. */
 type Hit = { list: Record<string, unknown>[]; credits: number; ok: boolean; status: number; raw: unknown; cost: number; via: string };
 const PROVIDERS = { searchapi: { url: "https://www.searchapi.io/api/v1/search", env: "SEARCHAPI_KEY" }, serpapi: { url: "https://serpapi.com/search.json", env: "SERPAPI_KEY" } } as const;
@@ -491,6 +520,7 @@ export function shopItem(x: Record<string, unknown>): Record<string, unknown> {
   const s = (v: unknown) => typeof v === "string" ? v : "", ext = Array.isArray(x.extensions) ? x.extensions.filter((e) => typeof e === "string").join(", ") : "";
   const price = s(x.price) || (typeof x.extracted_price === "number" ? "$" + x.extracted_price : "");
   return { title: s(x.title), source: s(x.source) || s(x.seller) || s(x.domain), link: s(x.link) || s(x.product_link), price, delivery: s(x.delivery),
+    ...(s(x.product_id) ? { productId: s(x.product_id) } : {}),
     ...(typeof x.rating === "number" ? { rating: x.rating } : {}), ...(typeof x.reviews === "number" ? { ratingCount: x.reviews } : {}),
     ...(ext ? { extensions: ext } : {}), ...(s(x.tag) ? { tag: s(x.tag) } : {}), ...(s(x.old_price) ? { was: s(x.old_price) } : {}), ...(s(x.durability) ? { condition: s(x.durability) } : {}) };
 }
@@ -502,7 +532,8 @@ export const throwaway = (s: string) => /(^|[^a-z0-9-])[a-z0-9-]+\.(?:(?:it|uk|u
    resale sites are tagged "May be used"; a seller the result doesn't name shows as the store. */
 const RESALE = /ebay|poshmark|mercari|depop|grailed|thredup|offerup/i;
 export function finishOffers(list: Offer[], brand: string): Offer[] {
-  const b = squash(brandOf(brand)), offers = list.filter((o) => !throwaway(o.store) && !throwaway(host(o.url)));
+  // Every path (code match, AI pick, web search, similar, saved) gets the same eBay and unknown-store rules (reviewer, Dec 17).
+  const b = squash(brandOf(brand)), offers = ebayRule(list.filter((o) => !throwaway(o.store) && !throwaway(host(o.url))));
   for (const o of offers) {
     if (o.legit === "unknown" && b.length >= 3 && squash(o.store).startsWith(b)) o.legit = "authorized";
     if (o.legit === "unknown") o.unknown = true;
@@ -538,17 +569,24 @@ async function account(p: Prov, key: string) {
     const a = acctOf(p, await r.json()); if (a) ACCT[p] = a; return a || was || null;
   } catch (e) { console.error(p, "account error", String((e as Error)?.name || "")); return was || null; }
 }
-async function oneSearch(p: Prov, q: string): Promise<Hit> {
+/* One web result in Serper's field names (SerpApi's organic_results): the store-site search of "I'm going out shopping". */
+export function webItem(x: Record<string, unknown>): Record<string, unknown> {
+  const s = (v: unknown) => typeof v === "string" ? v : "", b = ((x.rich_snippet as Record<string, unknown>)?.bottom || {}) as Record<string, unknown>;
+  const d = (b.detected_extensions || {}) as Record<string, unknown>, ext = Array.isArray(b.extensions) ? b.extensions.filter((e) => typeof e === "string").join(", ") : "";
+  return { title: s(x.title), link: s(x.link), snippet: s(x.snippet), ...(typeof d.price === "number" ? { price: d.price } : {}), ...(ext ? { attributes: { details: ext } } : {}) };
+}
+async function oneSearch(p: Prov, q: string, engine: "google_shopping" | "google" = "google_shopping", location = ""): Promise<Hit> {
   const key = Deno.env.get(PROVIDERS[p].env) || "", none = { list: [], credits: 0, ok: false, raw: null, cost: 0, via: p };
   if (!key) return { ...none, status: 0 };
   const u = new URL(PROVIDERS[p].url);
-  for (const [k, v] of Object.entries({ engine: "google_shopping", q, gl: "us", hl: "en" })) u.searchParams.set(k, v);
+  for (const [k, v] of Object.entries({ engine, q, gl: "us", hl: "en", ...(location ? { location } : {}) })) u.searchParams.set(k, v);
   if (p === "serpapi") u.searchParams.set("api_key", key); // SerpApi takes the key only this way
   try {
     // Google Shopping through either service can take 15 to 25 seconds (Dec 17 test copy: SearchApi timed out at 15).
     const r = await fetch(u, { headers: p === "searchapi" ? { Authorization: "Bearer " + key } : {}, signal: AbortSignal.timeout(30000) });
     if (!r.ok) { console.error(p, "status", r.status); return { ...none, status: r.status }; }
-    const j = await r.json() as Record<string, unknown>, list = listOf(j), a = await account(p, key);
+    const j = await r.json() as Record<string, unknown>, a = await account(p, key);
+    const list = engine === "google" ? (Array.isArray(j.organic_results) ? j.organic_results as Record<string, unknown>[] : []).map(webItem) : listOf(j);
     return { list, credits: 0, ok: true, status: 200, raw: j, cost: a ? a.per : 0, via: p };
   } catch (e) { console.error(p, "error", String((e as Error)?.name || "")); return { ...none, status: 0 }; } // never the key or the address
 }
@@ -769,8 +807,8 @@ Deno.serve(async (req) => {
       const { data: ok } = await me.rpc("can_shop");
       if (!ok) return json({ error: "not_granted" }, 403);
     }
-    const skey = Deno.env.get("SERPER_API_KEY") || Deno.env.get("SERPER_KEY") || Deno.env.get("SERPER");
-    if (!skey) return json({ error: "unavailable" }, 503);
+    // Jake (Dec 17): SerpApi for "I'm going out shopping", Google Places for the nearest branch; no Serper.
+    if (mode !== "where" && !Deno.env.get(mode === "stores" ? "GOOGLE_PLACES_KEY" : "SERPAPI_KEY")) return json({ error: "unavailable" }, 503);
     const area = str(body.area, 80).trim();
     if (!area) return json({ error: "failed" }, 400);
     /* Fewer searches (Jake, Dec 15: "we're not wasting searches"): the same present near the same place is shopped once a day and
@@ -790,12 +828,12 @@ Deno.serve(async (req) => {
       const names = (Array.isArray(body.stores) ? body.stores : []).map((x) => str(x, 60).trim()).filter(Boolean).slice(0, 6);
       const sk = await hkey("stores", [names.map((n) => n.toLowerCase()), area.toLowerCase()]), was = await cacheGet(sk, SHOP_CACHE_HOURS);
       if (was) { await log({ model: "", cached: true, kind: "price", via: "stores", ok: true }); return json({ result: { stores: was.stores, cached: true } }); }
-      const got = await Promise.all(names.map((n) => serper("places", n + " near " + area, skey)));
+      const got = await Promise.all(names.map((n) => placesNear(n + " near " + area, Deno.env.get("GOOGLE_PLACES_KEY") || "", nearOf(body?.near))));
       const stores = names.map((n, i) => {
-        const pl = got[i].list.find((x) => str(x.title, 120).toLowerCase().includes(n.toLowerCase().replace(/'s$/, "").split(" ")[0]));
-        return pl ? { store: n, name: str(pl.title, 120), address: str(pl.address, 160) } : { store: n, name: "", address: "" };
+        const pl = got[i].list.find((x) => x.name.toLowerCase().includes(n.toLowerCase().replace(/'s$/, "").split(" ")[0]));
+        return pl ? { store: n, name: pl.name.slice(0, 120), address: pl.address.slice(0, 160) } : { store: n, name: "", address: "" };
       });
-      await log({ model: "", serper: got.reduce((a, g) => a + g.credits, 0), kind: "price", via: "stores", ok: true });
+      await log({ model: "", cost: got.length * GPLACE, kind: "price", via: "stores", ok: true });
       if (got.every((g) => g.ok)) await cachePut(sk, { stores });
       return json({ result: { stores } });
     }
@@ -836,8 +874,9 @@ Deno.serve(async (req) => {
         .filter((h) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) && !SHOP_SITES.some((x) => h === x || h.endsWith("." + x)));
       const sites = (l: string[]) => q + " (" + l.map((d) => "site:" + d).join(" OR ") + ")";
       const run = async (path: "shopping" | "search", qq: string, loc = "") => {
-        let r = await serper(path, qq, skey, loc); credits += r.credits;
-        if (!r.ok && r.status !== 400) { r = await serper(path, qq, skey, loc); credits += r.credits; } // one retry after a timeout or a server error
+        const go = () => oneSearch("serpapi", qq, path === "shopping" ? "google_shopping" : "google", loc);
+        let r = await go(); t.cost += r.cost;
+        if (!r.ok && r.status !== 400) { r = await go(); t.cost += r.cost; } // one retry after a timeout or a server error
         return r;
       };
       // 2. Google Shopping near the area (its "in store" and "pick up" listings come from each store's own local stock feed),
@@ -957,7 +996,7 @@ Deno.serve(async (req) => {
         console.log("price codes", codes.join(" "), "code matches", code.length, "title matches", hits.length - code.length);
         if (hits.length) {
           const offers = hits.map((c): Offer => ({ store: c.store, price: c.price_n, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "" }));
-          out = { label: named, model: hits[0].code, confidence: "high", note: "", offers: onePerStore(ebayRule(offers)) };
+          out = { label: named, model: hits[0].code, confidence: "high", note: "", offers: onePerStore(offers) };
         } else if (cands.length) {
           // deno-lint-ignore no-explicit-any
           const params: any = { model: MODEL, max_tokens: 3000, system: sys(PICK_RULES), output_config: { effort: "low", format: { type: "json_schema", schema: PICK_SCHEMA } },
