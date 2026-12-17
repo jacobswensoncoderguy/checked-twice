@@ -922,7 +922,9 @@ Deno.serve(async (req) => {
       // A result with no sure match is searched again, not handed back (Dec 14: the New Balance BB480LEC kept its "No sure match").
       if (hit?.result && (hit.result as Record<string, unknown>).confidence !== "low") {
         await log({ model: "", cached: true });
-        return json({ result: { ...(hit.result as Record<string, unknown>), cached: true, checked_at: Date.parse(hit.created_at), cost: 0 }, model: MODEL });
+        // Look-alike stores are dropped from saved results too, so ones saved before the filter never show.
+        const r0 = hit.result as Record<string, unknown>, keep = ((r0.offers as Offer[]) || []).filter((o) => !throwaway(o.store) && !throwaway(host(o.url)));
+        return json({ result: { ...r0, offers: keep, cached: true, checked_at: Date.parse(hit.created_at), cost: 0 }, model: MODEL });
       }
     }
     const { data: used, error: ce } = await admin.rpc("price_take", { p_who: (uid || "anon") + T, p_cap: PRICE_PER_DAY, p_global: PRICE_ALL_PER_DAY });
