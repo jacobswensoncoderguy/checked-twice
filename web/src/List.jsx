@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { say, Stuck, badField } from './oops'
 import { motion, AnimatePresence } from 'motion/react'
-import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, Link2, ClipboardList, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag, Gift } from './icons'
+import { ChevronDown, Star, Trash2, ArrowDownWideNarrow, Plus, Info, Receipt, ImagePlus, Camera, Link2, ClipboardList, Search, Pin, Shirt, Footprints, Droplet, Headphones, Dumbbell, Watch, Puzzle, BookOpen, CreditCard, House, Tag, Gift } from './icons'
 import { Button, Switch, Popover, PopoverTrigger, PopoverContent, Field, Input, cn } from './components/ui'
 import { ask, showPic, closeAsk, Pic } from './ask'
 import { Swipe } from './swipe'
@@ -201,9 +201,19 @@ function PriceLine({ it, onBuy }) {
       <OffTags o={x} /><Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>}</Opener>}
     {c && c.note && <p className="text-mute"><span className="mr-1 rounded-full bg-pine/10 px-2 text-xs font-semibold text-pine">Claude checked{c.checked ? ' ' + c.checked : ''}</span>{c.note}</p>}
     <DropWatch it={it} site={site && ai.link} />
-    <div className="flex flex-wrap items-center gap-3">{go}{fam && <AskBtn it={it} />}<AddPrice it={it} photo={ai.photo} /></div>
+    <div className="flex flex-wrap items-center gap-3">{go}<GoogleBtn it={it} /><NearBtn it={it} />{fam && <AskBtn it={it} />}<AddPrice it={it} photo={ai.photo} /></div>
   </div>
 }
+/* Search Google and Search nearby (Jake, Dec 16): free and unlimited, because they open Google in the phone's own browser; no server, no cost.
+   Search nearby opens Google Maps for this present near the place typed for "I'm going out shopping" (near me until one is typed).
+   No Search by photo: present photos are kept inside the list, never at a public address Google could open. */
+const gq = it => { const n = it.name || '', b = it.brand && !n.toLowerCase().includes(it.brand.toLowerCase()) ? it.brand : ''; return [b, n, it.color].filter(Boolean).join(' ') }
+const GoogleBtn = ({ it }) => <a href={'https://www.google.com/search?udm=28&q=' + encodeURIComponent(gq(it))} target="_blank" rel="noopener" data-google
+  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-sm font-semibold text-pine"><Search size={16} />Search Google</a>
+const nearUrl = it => { let a = ''; try { a = localStorage.getItem('ct.shopArea') || '' } catch (e) { }
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(gq(it) + ' near ' + (a.trim() || 'me')) }
+const NearBtn = ({ it }) => <a href={nearUrl(it)} onClick={e => { e.currentTarget.href = nearUrl(it) }} target="_blank" rel="noopener" data-near
+  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-sm font-semibold text-pine"><Pin size={16} />Search nearby</a>
 /* Price-drop watch (Jake, Dec 13). The site re-reads the store page about once a day while the list is open;
    the Claude apps can't open store pages, so Check now opens today's price on the site. */
 function DropWatch({ it, site }) {
