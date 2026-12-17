@@ -752,7 +752,7 @@ let started=false;
 let resetting=false;
 sb.auth.onAuthStateChange((ev,session)=>{
  if(session&&!started&&!resetting&&(ev==='PASSWORD_RECOVERY'||RL.on)){resetting=true;newPwScreen(session);return}
- if(session&&!started&&!resetting){started=true;setTimeout(()=>start(session),0)}
+ if(session&&!started&&!resetting){started=true;setTimeout(()=>OTP.then(()=>sb.auth.getSession()).then(({data})=>start(data.session||session)),0)} // a test link signs in as its own account, even over another sign-in
  else if(!session&&started&&ev==='SIGNED_OUT'){location.reload()}});
 OTP.then(()=>sb.auth.getSession()).then(({data})=>{if(!data.session&&!started&&!resetting)signInScreen(RL.on||RL.bad?'That reset link has run out or was already used. Tap Forgot your password? to get a new one.':'')});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ct]');if(!t)return;e.preventDefault();({hh:household,lists,who:whoSees,act:activity,shop:shopping})[t.dataset.ct]?.()});
