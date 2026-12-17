@@ -204,7 +204,7 @@ export function priceKey(f: Record<string, unknown>) {
 // Jake (Dec 9): Amazon, Google Shopping and the other big online stores must be searchable. Google Shopping rarely lists Amazon,
 // so the second search asks Google for these stores' own pages.
 const BIG_STORES = ["amazon.com", "walmart.com", "target.com", "bestbuy.com", "kohls.com"];
-type Cand = { n: number; src: "shopping" | "web"; store: string; title: string; price: string; link: string; info: string; pid?: string };
+type Cand = { n: number; src: "shopping" | "web"; store: string; title: string; price: string; link: string; info: string };
 async function serper(path: "shopping" | "search" | "places", q: string, key: string, location = "") {
   try {
     const r = await fetch("https://google.serper.dev/" + path, {
@@ -223,12 +223,12 @@ async function serper(path: "shopping" | "search" | "places", q: string, key: st
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const storeName = (h: string) => ({ "amazon.com": "Amazon", "walmart.com": "Walmart", "target.com": "Target", "bestbuy.com": "Best Buy", "kohls.com": "Kohl's", "ebay.com": "eBay",
   "dickssportinggoods.com": "Dick's Sporting Goods", "scheels.com": "Scheels", "macys.com": "Macy's", "nordstrom.com": "Nordstrom", "ulta.com": "Ulta Beauty", "sephora.com": "Sephora", "academy.com": "Academy Sports" } as Record<string, string>)[h] || h;
-function candidates(shop: Record<string, unknown>[], web: Record<string, unknown>[], sites = BIG_STORES, webMax = 10) {
+function candidates(shop: Record<string, unknown>[], web: Record<string, unknown>[], sites = BIG_STORES, webMax = 10, shopMax = 12) {
   const out: Cand[] = [];
-  for (const s of shop.slice(0, 12)) {
+  for (const s of shop.slice(0, shopMax)) {
     const link = str(s.link, 600);
     if (!/^https:\/\//i.test(link)) continue;
-    out.push({ n: out.length + 1, src: "shopping", store: str(s.source, 60), title: str(s.title, 160), price: str(s.price, 30), link, pid: str(s.productId, 60),
+    out.push({ n: out.length + 1, src: "shopping", store: str(s.source, 60), title: str(s.title, 160), price: str(s.price, 30), link,
       // Any other words Google gives (delivery, "in store", "pick up today", offers) go along as text.
       info: [str(s.delivery, 80), s.rating ? "rating " + s.rating + (s.ratingCount ? " (" + s.ratingCount + ")" : "") : "",
         ...Object.entries(s).filter(([k, v]) => typeof v === "string" && !/^(title|source|link|price|delivery|imageUrl|thumbnail|productId|offers?Link)$/i.test(k)).map(([k, v]) => k + ": " + str(v as string, 80))].filter(Boolean).join("; ").slice(0, 320) });
@@ -455,8 +455,8 @@ export function codeMatches(cands: Cand[], codes: string[], brand: string, name 
   }
   /* Reviewer (Dec 17: NB 480 lost Journeys, DICK'S and Foot Locker): big stores' Google titles skip the style code ("New Balance Men's 480").
      Google Shopping groups every store's listing of one product under one product id, so a listing in the same group as a listing that
-     shows the code is that product too: the result's product id, or the catalog id in its Google link. The rating isn't used: Google
-     shares one rating across every color of a model. */
+     shows the code is that product too when Google shows the same product photo (the image id in its Google link). Live data (Dec 17):
+     the product and catalog ids differ for every store, and one rating covers every color of a model, so neither is used. */
   const grp = new Map(out.map((c) => [groupOf(c), c.code])); grp.delete("");
   for (const c of cands) {
     const g = groupOf(c), code = grp.get(g), price_n = priceOfField(c.price);
@@ -466,7 +466,7 @@ export function codeMatches(cands: Cand[], codes: string[], brand: string, name 
   }
   return out;
 }
-export const groupOf = (c: Cand) => c.src !== "shopping" ? "" : (c.link.match(/catalogid:(\d+)/)?.[1] || c.pid || "");
+export const groupOf = (c: Cand) => c.src !== "shopping" ? "" : (c.link.match(/imageDocid:(\d+)/)?.[1] || "");
 /* Reviewer (Dec 14): "LEGO Boise State stadium" matched a FOCO set. A picked offer whose own text doesn't name the brand isn't that
    product. The brand is the one the shopper gave, or the one the picker read from the present ("LEGO").
    It counts when the text has the whole brand, its first or longest real word (4+ letters: "adidas" for Adidas Originals), or its
@@ -520,7 +520,6 @@ export function shopItem(x: Record<string, unknown>): Record<string, unknown> {
   const s = (v: unknown) => typeof v === "string" ? v : "", ext = Array.isArray(x.extensions) ? x.extensions.filter((e) => typeof e === "string").join(", ") : "";
   const price = s(x.price) || (typeof x.extracted_price === "number" ? "$" + x.extracted_price : "");
   return { title: s(x.title), source: s(x.source) || s(x.seller) || s(x.domain), link: s(x.link) || s(x.product_link), price, delivery: s(x.delivery),
-    ...(s(x.product_id) ? { productId: s(x.product_id) } : {}),
     ...(typeof x.rating === "number" ? { rating: x.rating } : {}), ...(typeof x.reviews === "number" ? { ratingCount: x.reviews } : {}),
     ...(ext ? { extensions: ext } : {}), ...(s(x.tag) ? { tag: s(x.tag) } : {}), ...(s(x.old_price) ? { was: s(x.old_price) } : {}), ...(s(x.durability) ? { condition: s(x.durability) } : {}) };
 }
@@ -985,9 +984,10 @@ Deno.serve(async (req) => {
           serper("search", q + " (" + BIG_STORES.map((d) => "site:" + d).join(" OR ") + ")", skey),
         ]);
         credits = shop.credits + web.credits; t.cost += shop.cost; via = shop.via;
-        const all = candidates(shop.list, web.list), cands = all.filter((c) => fitsPresent(c.title + " " + c.info, p)); first = cands;
+        // Every listing (up to 40) is read for the code and the photo; the AI pick gets the first 12 and the store pages (its cost).
+        const all = candidates(shop.list, web.list, BIG_STORES, 10, 40), cands = all.filter((c) => fitsPresent(c.title + " " + c.info, p)); first = cands;
         // What each listing said and whether it was kept (titles only, never keys): to check the kids and one-size rule on live data.
-        console.log("price listings", JSON.stringify(all.slice(0, 12).map((c) => [cands.includes(c) ? 1 : 0, c.store, c.price, c.title.slice(0, 80), c.info.slice(0, 120), groupOf(c), c.pid || ""])));
+        console.log("price listings", JSON.stringify(all.slice(0, 40).map((c) => [cands.includes(c) ? 1 : 0, c.store, c.price, c.title.slice(0, 60), groupOf(c).slice(-6)])));
         amazon = cands.some((c) => /amazon/i.test(c.store) || host(c.link).endsWith("amazon.com"));
         console.log(shop.via, "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", web.ok ? web.list.length : "failed " + web.status, "kept", cands.length, "amazon", amazon);
         const codes = codesOf(p.name, p.brand), code = codeMatches(cands, codes, p.brand, p.name);
@@ -1000,7 +1000,7 @@ Deno.serve(async (req) => {
         } else if (cands.length) {
           // deno-lint-ignore no-explicit-any
           const params: any = { model: MODEL, max_tokens: 3000, system: sys(PICK_RULES), output_config: { effort: "low", format: { type: "json_schema", schema: PICK_SCHEMA } },
-            messages: [{ role: "user", content: "Product: " + JSON.stringify(p) + "\nResults:\n" + JSON.stringify(cands) }] };
+            messages: [{ role: "user", content: "Product: " + JSON.stringify(p) + "\nResults:\n" + JSON.stringify(cands.filter((c) => c.src === "web" || c.n <= 12)) }] };
           const msg = await client.messages.create(params);
           addUsage(t, MODEL, msg.usage as Usage);
           const text = msg.content.filter((c) => c.type === "text").map((c) => (c as Anthropic.TextBlock).text).join("");
