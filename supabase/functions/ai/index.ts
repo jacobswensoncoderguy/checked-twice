@@ -403,10 +403,18 @@ export function flagLow<T extends { price: number; warn?: boolean }>(offers: T[]
 const legit = (v: unknown) => (["authorized", "marketplace", "unknown"].includes(String(v)) ? String(v) : "unknown");
 const conf = (v: unknown) => (["high", "medium", "low"].includes(String(v)) ? String(v) : "");
 const money = (v: unknown) => (typeof v === "number" && v > 0 && v < 100000 ? Math.round(v * 100) / 100 : null);
-function onePerStore(list: Offer[]) {
+// eBay's sellers ("eBay - nitro-kicks") count as one store, and the eBay rule runs before the 5 are taken, so dropped eBay listings never use up the places (NB 480, Dec 17).
+export function onePerStore(list: Offer[]) {
   const seen = new Set<string>();
-  return list.sort((a, b) => a.price - b.price).filter((o) => { const k = o.store.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
+  return ebayRule(list.sort((a, b) => a.price - b.price)).filter((o) => { const k = /ebay/i.test(o.store + " " + o.url) ? "ebay" : o.store.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
 }
+/* Words the code listings share that the present's own name doesn't have, such as a colorway ("Castlerock Raincloud"): listings with them go to the picker too, wherever they sit. */
+export function colorwayWords(hits: { title: string }[], name: string, brand: string): string[] {
+  const own = new Set((name + " " + brand).toLowerCase().split(/[^a-z]+/)), n = new Map<string, number>();
+  for (const h of hits) for (const w of new Set(h.title.toLowerCase().split(/[^a-z]+/))) if (w.length >= 5 && !own.has(w) && !COMMON.test(w)) n.set(w, (n.get(w) || 0) + 1);
+  return [...n].filter(([, c]) => c >= 2).map(([w]) => w);
+}
+const COMMON = /^(balance|shoes?|sneakers?|mens|women|womens|unisex|size|sizes|retro|low|white|black|grey|gray|green|brown|multi|level|authentic|trainers?|lace|laces)$/;
 
 /* Model and style codes (Jake, Dec 14: "New Balance 480 Castlerock (BB480LEC)" came back with no sure match). A present whose name
    holds a code is matched on that code, the standard way stores match products: a result that shows the same code (in its title,
@@ -998,9 +1006,10 @@ Deno.serve(async (req) => {
         if (sure.length) out = { label: named, model: hits[0].code, confidence: "high", note: "", offers: onePerStore(sure) };
         // Big stores' Google titles often leave the style code out (NB 480, Dec 17): when only marketplace or unknown sellers carry it, the picker still reads the titles.
         if (!sure.some((o) => o.legit === "authorized") && cands.length) {
+          const cw = colorwayWords(hits, p.name, p.brand);
           // deno-lint-ignore no-explicit-any
           const params: any = { model: MODEL, max_tokens: 3000, system: sys(PICK_RULES), output_config: { effort: "low", format: { type: "json_schema", schema: PICK_SCHEMA } },
-            messages: [{ role: "user", content: "Product: " + JSON.stringify(p) + "\nResults:\n" + JSON.stringify(cands.filter((c) => c.src === "web" || c.n <= 12)) }] };
+            messages: [{ role: "user", content: "Product: " + JSON.stringify(p) + "\nResults:\n" + JSON.stringify(cands.filter((c) => c.src === "web" || c.n <= 12 || cw.some((w) => c.title.toLowerCase().includes(w))).slice(0, 24)) }] };
           const msg = await client.messages.create(params);
           addUsage(t, MODEL, msg.usage as Usage);
           const text = msg.content.filter((c) => c.type === "text").map((c) => (c as Anthropic.TextBlock).text).join("");
