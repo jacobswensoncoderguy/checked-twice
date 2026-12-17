@@ -201,7 +201,7 @@ function PriceLine({ it, onBuy }) {
       <OffTags o={x} /><Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>}</Opener>}
     {c && c.note && <p className="text-mute"><span className="mr-1 rounded-full bg-pine/10 px-2 text-xs font-semibold text-pine">Claude checked{c.checked ? ' ' + c.checked : ''}</span>{c.note}</p>}
     <DropWatch it={it} site={site && ai.link} />
-    <div className="flex flex-wrap items-center gap-3">{go}<GoogleBtn it={it} /><NearBtn it={it} />{fam && <AskBtn it={it} />}<AddPrice it={it} photo={ai.photo} /></div>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{go}<GoogleBtn it={it} /><NearBtn it={it} />{fam && <AskBtn it={it} />}<AddPrice it={it} photo={ai.photo} /></div>
   </div>
 }
 /* Search Google and Search nearby (Jake, Dec 16): free and unlimited, because they open Google in the phone's own browser; no server, no cost.
