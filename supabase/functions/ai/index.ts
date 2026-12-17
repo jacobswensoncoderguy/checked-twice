@@ -942,7 +942,9 @@ Deno.serve(async (req) => {
           serper("search", q + " (" + BIG_STORES.map((d) => "site:" + d).join(" OR ") + ")", skey),
         ]);
         credits = shop.credits + web.credits; t.cost += shop.cost; via = shop.via;
-        const cands = candidates(shop.list, web.list).filter((c) => fitsPresent(c.title, p)); first = cands;
+        const all = candidates(shop.list, web.list), cands = all.filter((c) => fitsPresent(c.title + " " + c.info, p)); first = cands;
+        // What each listing said and whether it was kept (titles only, never keys): to check the kids and one-size rule on live data.
+        console.log("price listings", JSON.stringify(all.slice(0, 12).map((c) => [cands.includes(c) ? 1 : 0, c.store, c.price, c.title.slice(0, 80), c.info.slice(0, 120)])));
         amazon = cands.some((c) => /amazon/i.test(c.store) || host(c.link).endsWith("amazon.com"));
         console.log(shop.via, "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", web.ok ? web.list.length : "failed " + web.status, "kept", cands.length, "amazon", amazon);
         const codes = codesOf(p.name, p.brand), code = codeMatches(cands, codes, p.brand, p.name);
