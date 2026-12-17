@@ -321,14 +321,12 @@ async function callAI(body,signal){
  let j=null;try{j=await r.json()}catch(e){}
  if(!r.ok||!j||j.error){const c=j&&j.error||'failed';if(c==='sampling_disabled')AI=null;throw Object.assign(new Error(c),{code:c})}
  return j.result}
-function nearMe(){const o={};try{const a=(localStorage.getItem('ct.shopArea')||'').trim().slice(0,80);if(a){o.area=a;const n=JSON.parse(localStorage.getItem('ct-near')||'null');if(n)o.near=n}}catch(e){}return o}
 const SAMPLE={
  limits:async()=>({images:{maxCount:5,mediaTypes:['image/jpeg','image/png','image/webp','image/gif','image/heic','image/heif']}}),
  read:async({text,images,hint,strong,people,forced,def,signal})=>{const imgs=images?await Promise.all([...images].slice(0,5).map(f=>shrinkImg(f,strong===true))):undefined;
   return callAI({mode:'read',text:text||undefined,images:imgs,hint:hint||'',strong:strong===true,people:people||[],forced:forced||'',def:def||''},signal)},
  best:facts=>callAI({mode:'best',facts}),
- /* Find best price searches near the place saved for I'm going out shopping (Dec 17) */
- price:(facts,fresh)=>callAI({mode:'price',facts,fresh:fresh===true,...nearMe()}),
+ price:(facts,fresh)=>callAI({mode:'price',facts,fresh:fresh===true}),
  link:(url,signal)=>callAI({mode:'link',url},signal),
  ideas:(o,signal)=>callAI({mode:'ideas',desc:o.desc,budget:o.budget,age:o.age,have:o.have},signal)};
 async function aiStatus(){try{const r=await fetch(SB_URL+'/functions/v1/ai-next',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({mode:'status'})});const j=await r.json();return !!(j&&j.ok)}catch(e){return false}}

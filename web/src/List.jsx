@@ -172,6 +172,7 @@ const Ibh = ({ i, onBuy }) => <button type="button" onClick={() => onBuy(i)} cla
 const OffLink = ({ o }) => https(o.url) ? <a href={o.url} target="_blank" rel="noopener" className="font-semibold text-pine underline">{o.store || 'Store'}</a> : <span>{o.store || 'Store'}</span>
 /* Who sells it (Jake, Dec 5: flag marketplace sellers), whether the color was shown, and stock. */
 const OffTags = ({ o }) => <>{o.legit === 'marketplace' && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">{o.seller && o.seller !== o.store ? 'Sold by ' + o.seller : 'Marketplace seller'}</span>}
+  {o.unknown && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Unknown store, check before buying</span>}{o.used && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">May be used</span>}
   {o.warn && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Unusually low, check the shop</span>}{o.likely && <span className="rounded-full bg-line px-2 text-xs font-semibold">Color not shown</span>}{o.similar && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Similar item</span>}{o.stock === false && <span className="rounded-full bg-bad/15 px-2 text-xs font-semibold text-bad">Out of stock</span>}{o.unchecked && o.stock !== false && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Couldn't check stock</span>}</>
 const day = t => t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''
 /* Also on a present's own page (Jake, Dec 14), so one present can be price-checked alone. I bought it here logs the purchase there. */
@@ -188,7 +189,7 @@ function PriceLine({ it, onBuy }) {
   /* Jake (Dec 14): a finished search shows green when it found a price and red when it found none. */
   /* A close match (medium confidence) shows gold, not the sure match's green (reviewer, Dec 14). */
   /* An unknown shop flagged unusually low is shown with its flag, never as a green best match (reviewer, Dec 15). */
-  const res = Array.isArray(b?.offers) && !busy ? (side.length ? (sim ? 'similar' : b.conf === 'medium' ? 'close' : side[0].warn ? 'warn' : 'ok') : 'none') : ''
+  const res = Array.isArray(b?.offers) && !busy ? (side.length ? (sim ? 'similar' : b.conf === 'medium' ? 'close' : side[0].warn || side[0].unknown ? 'warn' : 'ok') : 'none') : ''
   return <div data-res={res || undefined} className={cn('mt-1 flex flex-col gap-1 text-sm', res && 'rounded-lg border p-2', res === 'ok' && 'border-pine bg-pine/10', (res === 'close' || res === 'warn' || res === 'similar') && 'border-gold bg-gold/10', res === 'none' && 'border-bad bg-bad/10')}>
     {res === 'close' && <div className="text-xs font-semibold">Close match: check it's the same item</div>}
     {res === 'similar' && <div className="text-xs font-semibold">No exact match. These are similar items.</div>}

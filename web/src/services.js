@@ -210,9 +210,10 @@ export async function bestPrice(id, fresh) {
 }
 /* the store prices to show, cheapest first: what the check found, plus a price you added yourself.
    Run 3: sold-out listings and pages the check couldn't open came out cheapest, so they go after the rest. */
-const rank = o => o.warn ? 3 : o.stock === false ? 2 : o.unchecked ? 1 : 0
+/* A store we can't vouch for goes after the known ones and is never saved as the lowest found (reviewer, Dec 17). */
+const rank = o => o.warn ? 4 : o.stock === false ? 3 : o.unknown ? 2 : o.unchecked ? 1 : 0
 // Lowest found: the cheapest checked price; when no page could be checked, the cheapest that isn't sold out (reviewer r38).
-const lowOf = l => { const ok = l.filter(o => o.stock !== false && !o.warn), c = ok.filter(o => !o.unchecked); return (c.length ? c : ok).reduce((m, o) => !m || o.price < m.price ? o : m, null) }
+const lowOf = l => l.filter(o => o.stock !== false && !o.warn && !o.unknown).sort((x, y) => rank(x) - rank(y) || x.price - y.price)[0] || null
 export function offers(it) {
   const b = it.bp, c = clOf(it.id), o = [...(b?.offers || []).map((x, i) => ({ ...x, i: String(i) })), ...(it.found ? [{ ...it.found, i: 'f' }] : []), ...(c && c.price > 0 && https(c.url) ? [{ store: String(c.store || ''), price: c.price, url: c.url, i: 'c' }] : [])].sort((x, y) => rank(x) - rank(y) || x.price - y.price)
   return { o, unsure: !!(b?.offers && b.conf === 'low' && !it.found && !simOf(b)) }
