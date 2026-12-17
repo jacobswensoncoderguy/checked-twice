@@ -9,7 +9,7 @@ import { EveryoneFields, everyoneOf } from './everyone'
 import { moveIt } from './Move'
 import { pickPhotos, openPaste, openAdd } from './Add'
 import { buyIt, By, Prog, willIt } from './Clean'
-import { copyRc, useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked, watchIt, watching, useDrop, linkPage, notePrice, takeLink, sameLink } from './services'
+import { copyRc, useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked, watchIt, watching, useDrop, linkPage, notePrice, takeLink, sameLink, simOf, tryName } from './services'
 import { mutate, toast, me, shared, fam, clOf, getS, useApp } from './store'
 import { askText, FX } from './fam.js'
 import { TAGS, SORTS, GRPN, money, num, str, https, nid, fixI, vf, paid, sizeLine, whoLabel, nameOf, grouped, grpOf, az, ab, rowsFor, PM, TYPES, typeOf, tally, pasteBuy, bdLabel } from './model'
@@ -172,7 +172,7 @@ const Ibh = ({ i, onBuy }) => <button type="button" onClick={() => onBuy(i)} cla
 const OffLink = ({ o }) => https(o.url) ? <a href={o.url} target="_blank" rel="noopener" className="font-semibold text-pine underline">{o.store || 'Store'}</a> : <span>{o.store || 'Store'}</span>
 /* Who sells it (Jake, Dec 5: flag marketplace sellers), whether the color was shown, and stock. */
 const OffTags = ({ o }) => <>{o.legit === 'marketplace' && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">{o.seller && o.seller !== o.store ? 'Sold by ' + o.seller : 'Marketplace seller'}</span>}
-  {o.warn && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Unusually low, check the shop</span>}{o.likely && <span className="rounded-full bg-line px-2 text-xs font-semibold">Color not shown</span>}{o.stock === false && <span className="rounded-full bg-bad/15 px-2 text-xs font-semibold text-bad">Out of stock</span>}{o.unchecked && o.stock !== false && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Couldn't check stock</span>}</>
+  {o.warn && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Unusually low, check the shop</span>}{o.likely && <span className="rounded-full bg-line px-2 text-xs font-semibold">Color not shown</span>}{o.similar && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Similar item</span>}{o.stock === false && <span className="rounded-full bg-bad/15 px-2 text-xs font-semibold text-bad">Out of stock</span>}{o.unchecked && o.stock !== false && <span className="rounded-full bg-gold/25 px-2 text-xs font-semibold">Couldn't check stock</span>}</>
 const day = t => t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''
 /* Also on a present's own page (Jake, Dec 14), so one present can be price-checked alone. I bought it here logs the purchase there. */
 export const BestLine = ({ it, k }) => <PriceLine it={it} onBuy={i => { const o = offerAt(it, i); buyIt(it, k, o ? { store: str(o.store, 80), price: o.price, url: https(o.url) ? o.url : '' } : null) }} />
@@ -182,15 +182,16 @@ function PriceLine({ it, onBuy }) {
   /* Dec 12 rebuild: the three cheapest prices side by side, each with its store's link; the rest folded away.
      The cheapest price ever found stays on top with its date, even after Check again finds only dearer ones. */
   const { o, unsure } = offers(it), side = unsure ? [] : o.slice(0, 3), rest = unsure ? o : o.slice(3), low = b?.low, lowGone = low && !(o[0] && o[0].price <= low.price)
-  const beat = o[0] && (it.price == null || o[0].price < it.price)
+  const sim = simOf(b), beat = o[0] && !o[0].similar && (it.price == null || o[0].price < it.price)
   const go = site ? (ai.live && ai.on ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => bestPrice(it.id, !!b?.offers)}>{busy ? 'Checking prices…' : 'Find best price'}</Button> : null)
     : <a href={priceLink(it)} target="_blank" rel="noopener" className="inline-flex min-h-9 items-center rounded-lg border border-line px-3 text-sm font-semibold text-pine">Find best price</a>
   /* Jake (Dec 14): a finished search shows green when it found a price and red when it found none. */
   /* A close match (medium confidence) shows gold, not the sure match's green (reviewer, Dec 14). */
   /* An unknown shop flagged unusually low is shown with its flag, never as a green best match (reviewer, Dec 15). */
-  const res = Array.isArray(b?.offers) && !busy ? (side.length ? (b.conf === 'medium' ? 'close' : side[0].warn ? 'warn' : 'ok') : 'none') : ''
-  return <div data-res={res || undefined} className={cn('mt-1 flex flex-col gap-1 text-sm', res && 'rounded-lg border p-2', res === 'ok' && 'border-pine bg-pine/10', (res === 'close' || res === 'warn') && 'border-gold bg-gold/10', res === 'none' && 'border-bad bg-bad/10')}>
+  const res = Array.isArray(b?.offers) && !busy ? (side.length ? (sim ? 'similar' : b.conf === 'medium' ? 'close' : side[0].warn ? 'warn' : 'ok') : 'none') : ''
+  return <div data-res={res || undefined} className={cn('mt-1 flex flex-col gap-1 text-sm', res && 'rounded-lg border p-2', res === 'ok' && 'border-pine bg-pine/10', (res === 'close' || res === 'warn' || res === 'similar') && 'border-gold bg-gold/10', res === 'none' && 'border-bad bg-bad/10')}>
     {res === 'close' && <div className="text-xs font-semibold">Close match: check it's the same item</div>}
+    {res === 'similar' && <div className="text-xs font-semibold">No exact match. These are similar items.</div>}
     {loc && <div onClick={e => e.target.closest('[data-act=buyat]') && onBuy('loc')} dangerouslySetInnerHTML={{ __html: loc }} />}
     {lowGone && <div className="flex flex-wrap items-center gap-2"><span>Lowest found{low.at ? ' ' + day(low.at) : ''}: <b>{money(low.price)}</b> at <OffLink o={low} /></span><OffTags o={low} />{lowGone && <span className="text-xs text-mute">not in the latest check</span>}</div>}
     {side.length > 0 ? <ul className="grid grid-cols-3 gap-1.5">{side.map((x, n) => <li key={x.i} className="flex flex-col items-start gap-1 rounded-lg border border-line px-2 py-1.5">
@@ -199,6 +200,10 @@ function PriceLine({ it, onBuy }) {
     {b && !b.offers && <Opener k={'bpe|' + it.id} label="Earlier store search">{() => <div className="flex flex-wrap gap-x-3 gap-y-1">{shopLinks(b).map(([t, u]) => <a key={t} href={u} target="_blank" rel="noopener" className="font-semibold text-pine underline">{t}</a>)}{b.note && <p className="w-full text-mute">{b.note}</p>}</div>}</Opener>}
     {rest.length > 0 && <Opener k={'bp|' + it.id} label={`${unsure ? 'Possible matches' : 'Other prices'} (${rest.length})`}>{() => <ul className="flex flex-col gap-1.5">{rest.map(x => <li key={x.i} className="flex flex-wrap items-center gap-2"><b>{money(x.price)}</b><OffLink o={x} />
       <OffTags o={x} /><Ibh i={x.i} onBuy={onBuy} /></li>)}</ul>}</Opener>}
+    {/* Dec 17: a name with no brand or model brings back only similar items; the names the search found can be tried instead. */}
+    {b?.offers && !busy && b.generic && <p data-generic className="text-mute">Results will be thin for a general name. Add a brand, like Nike, for exact prices.</p>}
+    {b?.offers && !busy && b.titles?.length > 0 && site && ai.live && ai.on && <div data-titles className="flex flex-col items-start gap-1"><span className="text-xs font-semibold">Try one of these names:</span>
+      {b.titles.map(t => <button key={t} type="button" onClick={() => tryName(it.id, t)} className="min-h-9 rounded-lg border border-line px-2.5 text-left text-sm text-pine underline">{t}</button>)}</div>}
     {c && c.note && <p className="text-mute"><span className="mr-1 rounded-full bg-pine/10 px-2 text-xs font-semibold text-pine">Claude checked{c.checked ? ' ' + c.checked : ''}</span>{c.note}</p>}
     <DropWatch it={it} site={site && ai.link} />
     <div className="flex flex-wrap items-center gap-3">{go}<GoogleBtn it={it} /><NearBtn it={it} />{fam && <AskBtn it={it} />}<AddPrice it={it} photo={ai.photo} /></div>

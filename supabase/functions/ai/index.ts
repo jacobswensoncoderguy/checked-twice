@@ -377,7 +377,7 @@ function lastJson(text: string) {
   const cand = fence ? fence[1] : text.slice(text.indexOf("{\"label\""), text.lastIndexOf("}") + 1);
   try { return JSON.parse(cand); } catch { return null; }
 }
-type Offer = { store: string; price: number; url: string; seller: string; legit: string; in_stock: boolean | null; note: string; warn?: boolean };
+type Offer = { store: string; price: number; url: string; seller: string; legit: string; in_stock: boolean | null; note: string; warn?: boolean; match?: "similar" };
 /* Reviewer (Dec 14: a $22.50 tumbler from an unknown shop next to $45 to $65 elsewhere had no tag): an offer from a seller we
    can't vouch for at under 60% of the middle price of the others gets "Unusually low, check the shop". */
 export function flagLow<T extends { price: number; warn?: boolean }>(offers: T[], known: (o: T) => boolean): T[] {
@@ -462,6 +462,57 @@ export function ebayRule(list: Offer[]): Offer[] {
   return list.filter((o) => !/ebay/i.test(o.store + " " + o.url) || !other.length || o.price <= 0.9 * Math.min(...other));
 }
 const stockOf = (t: string) => /out of stock|sold out|unavailable/i.test(t) ? false : /in stock|available/i.test(t) ? true : null;
+
+/* Shopping search (Dec 17): every price search goes through this one function, so the provider can be swapped in one place. */
+const shoppingSearch = (q: string, key: string, location = "") => serper("shopping", q, key, location);
+/* Brands people type in a present's name without filling in Brand ("Nike brown long sleeve tee"). */
+const KNOWN_BRAND = /\b(nike|jordan|adidas|new balance|under armour|carhartt|lego|columbia|north face|patagonia|vans|converse|timberland|ugg|crocs|hoka|asics|puma|reebok|levi'?s|ralph lauren|tommy hilfiger|calvin klein|champion|lululemon|skims|apple|samsung|sony|nintendo|xbox|playstation|yeti|stanley|hydro ?flask|owala|american eagle|old navy|hollister|abercrombie|oakley|ray-?ban|fossil|casio|garmin|fitbit|beats|bose|jbl|skullcandy|nerf|hot wheels|barbie|funko|squishmallows?|shein|manfinity|romwe)\b/i;
+export const brandIn = (brand: string, name: string) => brandOf(brand).trim() || (String(name).match(KNOWN_BRAND)?.[0] || "");
+// The words that say what the present is: not the brand, a color, a who-it's-for word or a code. Compared by their start ("hoodie" finds "Hooded").
+const keyWords = (name: string, brand: string) => { const b = new Set(brandOf(brand).split(/\s+/).map(squash));
+  return String(name).split(/\s+/).map(squash).filter((w) => w.length >= 3 && !b.has(w) && !NOT_BRAND.test(w) && !codesOf(w).length && !/^(size|sz|xs|sm|md|lg|xl|xxl|youth|adult|pack|set|of)$/.test(w)).map((w) => w.length > 5 ? w.slice(0, 5) : w); };
+const overlap = (title: string, words: string[]) => { const t = squash(title); return words.length ? words.filter((w) => t.includes(w)) .length / words.length : 0; };
+/* A name with no brand and no model code ("brown T-shirt") can only bring back similar items (Dec 17). */
+export const isGeneric = (name: string, brand: string) => !brandIn(brand, name) && !codesOf(name, brand).length;
+/* Skip the AI pick (Dec 17, coordinator: cost): when the present has a brand and a listing's title has that brand and every word that says
+   what the present is, that listing is the present. Sold new, with its own price. */
+export function titleMatches(cands: Cand[], name: string, brand: string): (Cand & { price_n: number })[] {
+  const b = brandIn(brand, name), ws = keyWords(name, b);
+  if (!b || !ws.length) return [];
+  return cands.flatMap((c) => { const price_n = priceOfField(c.price);
+    return price_n != null && hasBrand(b, c.title) && overlap(c.title, ws) === 1 && !USED.test(c.title + " " + c.info) ? [{ ...c, price_n }] : []; });
+}
+/* When nothing is the exact present (Dec 17): up to 3 close listings, labeled similar, instead of "No price found", and up to 5 product
+   titles the shopper can tap to rename the present and search again. Only listings that share at least half the words that say what it is. */
+export function similarOf(cands: Cand[], name: string, brand: string) {
+  const b = brandIn(brand, name), ws = keyWords(name, b);
+  const scored = cands.filter((c) => c.src === "shopping" && !USED.test(c.title + " " + c.info) && priceOfField(c.price) != null)
+    .map((c) => ({ c, s: overlap(c.title, ws) + (b && hasBrand(b, c.title) ? 0.5 : 0) })).filter((x) => x.s >= 0.5).sort((x, y) => y.s - x.s);
+  const seen = new Set<string>(), titles: string[] = [];
+  for (const x of scored) { const t = x.c.title.replace(/\s+/g, " ").trim().slice(0, 100), k = squash(t); if (t && !seen.has(k) && k !== squash(name)) { seen.add(k); titles.push(t); } if (titles.length >= 5) break; }
+  return { offers: scored.slice(0, 3).map((x) => ({ c: x.c, price: priceOfField(x.c.price) as number })), titles };
+}
+/* Billed cost only (Dec 17, coordinator): Google Places Text Search is free for the first 5,000 lookups a month and Serper for the first
+   2,500 credits, so neither is counted until those run out (developers.google.com/maps/billing-and-pricing/pricing; serper.dev, read Dec 9). */
+const PLACES_FREE = 5000, SERPER_FREE = 2500;
+let FREE: { at: number; places: number; serper: number } | null = null;
+// deno-lint-ignore no-explicit-any
+async function freeUse(admin: any) {
+  if (FREE && Date.now() - FREE.at < 600_000) return FREE;
+  const m = new Date(); m.setUTCDate(1); m.setUTCHours(0, 0, 0, 0);
+  const pl = await admin.from("ai_calls").select("id", { count: "exact", head: true }).eq("via", "where").gte("at", m.toISOString()).or("cached.is.null,cached.eq.false");
+  if (pl.error) throw pl.error;
+  let serper = 0; // read 1,000 rows at a time, the most the database hands back at once
+  for (let i = 0; i < 50; i++) { const { data, error } = await admin.from("ai_calls").select("serper").gt("serper", 0).order("id").range(i * 1000, i * 1000 + 999);
+    if (error) throw error; serper += (data || []).reduce((a: number, r: { serper: number }) => a + (r.serper || 0), 0); if ((data || []).length < 1000) break; }
+  FREE = { at: Date.now(), places: pl.count ?? 0, serper };
+  return FREE;
+}
+// Serper credits billed: none while the free 2,500 last. A lookup that fails counts them all, so the cost shown is never too low.
+// deno-lint-ignore no-explicit-any
+let ADMIN: any = null;
+async function placesFree() { try { return !!ADMIN && (await freeUse(ADMIN)).places < PLACES_FREE; } catch { return false; } }
+async function billed(credits: number) { if (!credits || !ADMIN) return credits; try { return (await freeUse(ADMIN)).serper < SERPER_FREE ? 0 : credits; } catch { return credits; } }
 
 
 // ---- Add from a link (Jake, Dec 13: "link-adding" like Giftful) ---------------------------------------------------
@@ -596,6 +647,7 @@ Deno.serve(async (req) => {
   // Who is asking: the signed-in user's token, checked with Supabase Auth.
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  ADMIN = admin;
   const { data: u, error: ue } = token.startsWith("ey") ? await admin.auth.getUser(token) : { data: null, error: true };
   const uid = !ue && u?.user ? u.user.id : null;
   // Price checks, link reads and shopping searches also work without signing in, for the Gift List and the Boys' list (price.html, link.html, shop.html);
@@ -663,7 +715,7 @@ Deno.serve(async (req) => {
       });
       await log({ model: "", serper: got.reduce((a, g) => a + g.credits, 0), kind: "price", via: "stores", ok: true });
       if (got.every((g) => g.ok)) await cachePut(sk, { stores });
-      return json({ result: { stores } });
+      return json({ result: { stores, serper_billed: await billed(got.reduce((a, g) => a + g.credits, 0)) } });
     }
     // The area typed, as a place Google can search near: "Meridian, Idaho, United States" (Serper's location format), found by
     // Google Places Text Search (geocode above), near the last place this device found when it sends one. A typed ZIP always wins.
@@ -675,12 +727,12 @@ Deno.serve(async (req) => {
       const gkey = Deno.env.get("GOOGLE_PLACES_KEY") || "", g = gkey ? await geocode(area, gkey, near) : undefined;
       if (!g) console.log("where miss", area.length, gkey ? "" : "no key");
       if (g !== undefined) await cachePut(wk, { g });
-      return { loc: g?.loc || "", zip: typed || g?.zip || "", near: g?.near || null, credits: 0, cost: g === undefined ? 0 : GPLACE, cached: false };
+      return { loc: g?.loc || "", zip: typed || g?.zip || "", near: g?.near || null, credits: 0, cost: g === undefined || await placesFree() ? 0 : GPLACE, cached: false };
     };
     if (mode === "where") {
       const w = await where();
       await log({ model: "", serper: w.credits, cost: w.cost, kind: "price", via: "where", ok: !!w.loc, ...(w.cached ? { cached: true } : {}) });
-      return json({ result: { loc: w.loc, zip: w.zip, near: w.near, serper: w.credits, cost: w.cost } }); // the app adds every lookup it took to the cost shown
+      return json({ result: { loc: w.loc, zip: w.zip, near: w.near, serper: w.credits, serper_billed: await billed(w.credits), cost: w.cost } }); // the app adds every lookup it took to the cost shown
     }
     if (!str(f.name, 140).trim()) return json({ error: "failed" }, 400);
     const t = tally();
@@ -696,14 +748,17 @@ Deno.serve(async (req) => {
       };
       // 1. The exact product, from everything the present holds: name, brand, color, size, store, link and notes
       //    (Jake, Dec 11: a bare "Quarter-zip" found nothing; its store line says Old Navy Rotation Fleece quarter-zip).
-      const id = await ask(BEST_RULES, BEST_SCHEMA, bestPrompt(f), 1500);
+      // Skipped (Dec 17, cost) when the brand is known and the present has no store, link or notes to read: the search is brand, name and color.
+      const plain = !!brandIn(str(f.brand, 60), str(f.name, 140)) && !str(f.store, 80).trim() && !str(f.link, 500).trim() && !str(f.notes, 400).trim();
+      const id = plain ? null : await ask(BEST_RULES, BEST_SCHEMA, bestPrompt(f), 1500);
       const q = (str(id?.query, 120).trim() || [str(f.brand, 60), str(f.name, 140), str(f.color, 40)].filter(Boolean).join(" ")).slice(0, 120);
       const own = [...new Set([host(str(f.link, 500)), str(id?.brand_domain, 60).toLowerCase().replace(/^www\./, "")])]
         .filter((h) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) && !SHOP_SITES.some((x) => h === x || h.endsWith("." + x)));
       const sites = (l: string[]) => q + " (" + l.map((d) => "site:" + d).join(" OR ") + ")";
       const run = async (path: "shopping" | "search", qq: string, loc = "") => {
-        let r = await serper(path, qq, skey, loc); credits += r.credits;
-        if (!r.ok && r.status !== 400) { r = await serper(path, qq, skey, loc); credits += r.credits; } // one retry after a timeout or a server error
+        const go = () => path === "shopping" ? shoppingSearch(qq, skey, loc) : serper(path, qq, skey, loc);
+        let r = await go(); credits += r.credits;
+        if (!r.ok && r.status !== 400) { r = await go(); credits += r.credits; } // one retry after a timeout or a server error
         return r;
       };
       // 2. Google Shopping near the area (its "in store" and "pick up" listings come from each store's own local stock feed),
@@ -717,18 +772,20 @@ Deno.serve(async (req) => {
       let [shop, w1] = await Promise.all([run("shopping", loc || !zip ? q : q + " near " + zip, loc), run("search", sites([...SHOP_SITES.slice(0, 6), ...own]))]);
       if (!shop.ok || !shop.list.length) shop = await run("shopping", q + " near " + (zip || area));
       let cands = candidates(shop.list, w1.list, [...SHOP_SITES, ...own], 12);
+      const first = cands, sbrand = brandIn(str(f.brand, 60) || str(id?.brand_domain, 60).replace(/\.[a-z.]+$/, ""), str(f.name, 140));
       console.log("shop", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.ok ? w1.list.length : "failed " + w1.status, "kept", cands.length, "loc", !!loc);
-      let label = str(id?.label, 140), offers: { store: string; price: number; url: string; in_stock: boolean | null; in_store: boolean; warn?: boolean }[] = [];
+      let label = str(id?.label, 140), offers: { store: string; price: number; url: string; in_stock: boolean | null; in_store: boolean; warn?: boolean; match?: "similar" }[] = [];
       const localOf = (c: Cand) => { const txt = (c.info + " " + c.title).toLowerCase();
         return c.src === "shopping" ? /in[- ]?store(?![- ]?pick)|pick ?up today|in stock (nearby|at)|nearby/.test(txt) : !!(town && txt.includes(town)) || !!(zip && txt.includes(zip)); };
       /* Reviewer (Dec 15): Born in Roma came back with nothing once the second store search was cut. When the first pass picks nothing,
          the other stores' own pages (Macy's, Nordstrom, Ulta, Sephora...) are searched once more, and only then. */
       for (let pass = 0; pass < 2; pass++) {
         const hits = codeMatches(cands, codesOf(str(f.name, 140), str(f.brand, 60), str(id?.model, 60)), str(f.brand, 60) || str(id?.brand_domain, 60).replace(/\.[a-z.]+$/, ""), str(f.name, 140));
-        console.log("shop code matches", hits.length);
-        if (hits.length) {
+        const named = hits.length ? hits : titleMatches(cands, str(f.name, 140), sbrand).map((c) => ({ ...c, code: "" }));
+        console.log("shop code matches", hits.length, "title matches", named.length - hits.length);
+        if (named.length) {
           label = label || str(f.name, 140);
-          offers = hits.filter((c) => legitOf(c, own) !== "marketplace" || !/ebay/i.test(c.store)).map((c) => ({ store: c.store, price: c.price_n, url: c.link, in_stock: stockOf(c.info),
+          offers = named.filter((c) => legitOf(c, own) !== "marketplace" || !/ebay/i.test(c.store)).map((c) => ({ store: c.store, price: c.price_n, url: c.link, in_stock: stockOf(c.info),
             in_store: localOf(c) && stockOf(c.info) !== false && !/amazon/i.test(c.store + " " + host(c.link)) }));
         } else if (cands.length) {
           const r = await ask(SHOP_RULES, SHOP_SCHEMA, "Product: " + JSON.stringify({ label, query: q, shopper_near: loc || area, ...factsOf(f) }) + "\nResults:\n" + JSON.stringify(cands), 2500);
@@ -757,15 +814,18 @@ Deno.serve(async (req) => {
         console.log("shop second store search", w2.ok ? w2.list.length : "failed " + w2.status, "kept", cands.length);
         if (!cands.length) break;
       }
+      // Nothing is the exact present: up to 3 close listings, labeled similar (Dec 17), and product names to try.
+      const sim = similarOf(first, str(f.name, 140), sbrand), exact = offers.length > 0;
+      if (!exact) offers = sim.offers.map(({ c, price }) => ({ store: c.store, price, url: c.link, in_stock: stockOf(c.info), in_store: localOf(c) && stockOf(c.info) !== false && !/amazon/i.test(c.store), match: "similar" as const }));
       const seen = new Set<string>();
       offers = offers.sort((a, b) => a.price - b.price).filter((o) => { const k = o.store.toLowerCase() + o.in_store; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
       // A store we know (by its site, or by the name Google Shopping gives, whose links go through Google) is vouched for.
       const ds = [...SHOP_SITES, ...own].filter(Boolean), key = (x: string) => x.toLowerCase().replace(/\.com$/, "").replace(/[^a-z0-9]/g, "");
       const names = new Set(ds.flatMap((d) => [key(d), key(storeName(d))]));
       flagLow(offers, (o) => names.has(key(o.store)) || ds.some((d) => host(o.url) === d || host(o.url).endsWith("." + d)));
-      await log({ model: MODEL, ...t, kind: "price", serper: credits, via: "shop", ok: offers.length > 0 });
-      if (offers.length && skeyShop) { const { error: we } = await admin.from("price_cache").upsert({ key: skeyShop, result: { label, offers }, created_at: new Date().toISOString() }); if (we) console.error("shop cache write failed", we.message); }
-      return json({ result: { label, offers, cost: Math.round(t.cost * 100000) / 100000, serper: credits } });
+      await log({ model: MODEL, ...t, kind: "price", serper: credits, via: "shop", ok: exact });
+      if (exact && skeyShop) { const { error: we } = await admin.from("price_cache").upsert({ key: skeyShop, result: { label, offers }, created_at: new Date().toISOString() }); if (we) console.error("shop cache write failed", we.message); }
+      return json({ result: { label, offers, ...(exact ? {} : { titles: sim.titles, generic: isGeneric(str(f.name, 140), sbrand) }), cost: Math.round(t.cost * 100000) / 100000, serper: credits, serper_billed: await billed(credits) } });
     } catch (e) {
       const fc = failCodeFn(e);
       await log({ model: MODEL, ...t, kind: "price", serper: credits, via: "shop", ok: false });
@@ -795,7 +855,7 @@ Deno.serve(async (req) => {
     const left = Math.max(0, PRICE_PER_DAY - (used as number));
 
     const t = tally();
-    let credits = 0, via = "serper", amazon = false, brand = p.brand;
+    let credits = 0, via = "serper", amazon = false, brand = p.brand, first: Cand[] = [];
     // A code match is named after the present, not the first result (Timberland 10061 came back named as a women's boot, Dec 14).
     const named = (p.brand && !squash(p.name).includes(squash(brandOf(p.brand))) ? brandOf(p.brand) + " " : "") + p.name;
     let out: { label: string; model: string; confidence: string; note: string; offers: Offer[] } | null = null;
@@ -806,15 +866,17 @@ Deno.serve(async (req) => {
       if (skey) {
         const q = [p.brand, p.name, p.color].filter(Boolean).join(" ").slice(0, 200);
         const [shop, web] = await Promise.all([
-          serper("shopping", q, skey),
+          shoppingSearch(q, skey),
           serper("search", q + " (" + BIG_STORES.map((d) => "site:" + d).join(" OR ") + ")", skey),
         ]);
         credits = shop.credits + web.credits;
-        const cands = candidates(shop.list, web.list);
+        const cands = candidates(shop.list, web.list); first = cands;
         amazon = cands.some((c) => /amazon/i.test(c.store) || host(c.link).endsWith("amazon.com"));
         console.log("serper", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", web.ok ? web.list.length : "failed " + web.status, "kept", cands.length, "amazon", amazon);
-        const codes = codesOf(p.name, p.brand), hits = codeMatches(cands, codes, p.brand, p.name);
-        console.log("price codes", codes.join(" "), "code matches", hits.length);
+        const codes = codesOf(p.name, p.brand), code = codeMatches(cands, codes, p.brand, p.name);
+        // A listing whose title has the brand and every word of the name is the present too: no AI pick needed (Dec 17).
+        const hits = code.length ? code : titleMatches(cands, p.name, p.brand).map((c) => ({ ...c, code: "" }));
+        console.log("price codes", codes.join(" "), "code matches", code.length, "title matches", hits.length - code.length);
         if (hits.length) {
           const offers = hits.map((c): Offer => ({ store: c.store, price: c.price_n, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "" }));
           out = { label: named, model: hits[0].code, confidence: "high", note: "", offers: onePerStore(ebayRule(offers)) };
@@ -879,16 +941,20 @@ Deno.serve(async (req) => {
       await log({ model: MODEL, ...t, serper: credits, via, ok: false });
       return json({ error: fc.code }, fc.status);
     }
-    const offers = flagLow(out?.offers || [], (o) => o.legit === "authorized");
+    let offers = flagLow(out?.offers || [], (o) => o.legit === "authorized");
+    // Nothing is the exact present (Dec 17): up to 3 close listings labeled similar, and product names to try. Not shared in the cache.
+    const sim = offers.length ? null : similarOf(first, p.name, brandIn(brand, p.name));
+    if (sim) offers = sim.offers.map(({ c, price }): Offer => ({ store: c.store, price, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "", match: "similar" }));
     console.log("price", via, "offers", offers.length, "amazon offer", offers.some((o) => /amazon/i.test(o.store)), "credits", credits, "searches", t.searches, "cost", t.cost.toFixed(5));
-    await log({ model: MODEL, ...t, serper: credits, via, amazon, ok: offers.length > 0 });
-    const result = { label: out?.label || "", model: out?.model || "", confidence: out?.confidence || "", note: out?.note || "", offers };
+    await log({ model: MODEL, ...t, serper: credits, via, amazon, ok: !sim && offers.length > 0 });
+    const result = { label: out?.label || (sim ? named : ""), model: out?.model || "", confidence: sim ? "low" : out?.confidence || "", note: out?.note || "", offers,
+      ...(sim ? { titles: sim.titles, generic: isGeneric(p.name, brand) } : {}) };
     // Share it for 7 days only when prices came back, so a miss can be tried again.
-    if (offers.length && result.confidence !== "low") {
+    if (!sim && offers.length && result.confidence !== "low") {
       const { error: we } = await admin.from("price_cache").upsert({ key: pkey, result, created_at: new Date().toISOString() });
       if (we) console.error("price cache write failed", we.message);
     }
-    return json({ result: { ...result, via, cost: Math.round(t.cost * 100000) / 100000, checked_at: Date.now(), used, left, limit: PRICE_PER_DAY }, model: MODEL });
+    return json({ result: { ...result, via, serper_billed: await billed(credits), cost: Math.round(t.cost * 100000) / 100000, checked_at: Date.now(), used, left, limit: PRICE_PER_DAY }, model: MODEL });
   }
 
   // Reads and "identify this product": daily limits first.
