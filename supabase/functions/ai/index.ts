@@ -707,6 +707,8 @@ const ideasPrompt = (b: Record<string, unknown>) => "About the person: " + JSON.
   (pnum(b.budget) ? "\nBudget per present: up to $" + pnum(b.budget) : "") + (Array.isArray(b.have) && b.have.length ? "\nAlready on their list: " + JSON.stringify(b.have.slice(0, 40).map((x) => str(x, 80))) : "");
 
 Deno.serve(async (req) => {
+  // The test copy "ai-next" keeps its own daily counts (Dec 17: review runs used up the signed-out count live users share).
+  const T = new URL(req.url).pathname.includes("ai-next") ? ":next" : "";
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "failed" }, 405);
   const key = Deno.env.get("ANTHROPIC_API_KEY");
@@ -731,7 +733,7 @@ Deno.serve(async (req) => {
   // Add from a link and the price-drop watch: one page read, no Claude. Works without signing in for the shared pages (link.html), held to a daily count.
   if (mode === "link") {
     // Link reads keep their own count: price_take sums link: rows apart from price checks and shopping (migration 20261213), so they can't use up Find best price.
-    const { data: used, error: ce } = await admin.rpc("price_take", { p_who: "link:" + (uid || "anon"), p_cap: uid ? 60 : LINK_ANON_PER_DAY, p_global: LINK_PER_DAY });
+    const { data: used, error: ce } = await admin.rpc("price_take", { p_who: "link:" + (uid || "anon") + T, p_cap: uid ? 60 : LINK_ANON_PER_DAY, p_global: LINK_PER_DAY });
     if (ce) { console.error("price_take failed", ce.message); return json({ error: "unavailable" }, 500); }
     if (used === -1 || used === -2) return json({ error: "busy_today" }, 429);
     const r = await readLink(str(body.url, 1000).trim());
@@ -786,7 +788,7 @@ Deno.serve(async (req) => {
       const { data: hit } = await admin.from("price_cache").select("result").eq("key", skeyShop).gte("created_at", since).maybeSingle();
       if (hit?.result) { await log({ model: "", cached: true, kind: "price", via: "shop" }); return json({ result: { ...(hit.result as Record<string, unknown>), cost: 0, serper: 0, cached: true } }); }
     }
-    const { data: used, error: ce } = await admin.rpc("price_take", { p_who: "shop:" + (uid || "anon"), p_cap: uid ? 200 : SHOP_ANON_PER_DAY, p_global: PRICE_ALL_PER_DAY });
+    const { data: used, error: ce } = await admin.rpc("price_take", { p_who: "shop:" + (uid || "anon") + T, p_cap: uid ? 200 : SHOP_ANON_PER_DAY, p_global: PRICE_ALL_PER_DAY });
     if (ce) { console.error("price_take failed", ce.message); return json({ error: "unavailable" }, 500); }
     if (used === -1 || used === -2) return json({ error: "busy_today" }, 429);
     if (mode === "stores") {
@@ -923,7 +925,7 @@ Deno.serve(async (req) => {
         return json({ result: { ...(hit.result as Record<string, unknown>), cached: true, checked_at: Date.parse(hit.created_at), cost: 0 }, model: MODEL });
       }
     }
-    const { data: used, error: ce } = await admin.rpc("price_take", { p_who: uid || "anon", p_cap: PRICE_PER_DAY, p_global: PRICE_ALL_PER_DAY });
+    const { data: used, error: ce } = await admin.rpc("price_take", { p_who: (uid || "anon") + T, p_cap: PRICE_PER_DAY, p_global: PRICE_ALL_PER_DAY });
     if (ce) { console.error("price_take failed", ce.message); return json({ error: "unavailable" }, 500); }
     if (used === -1) return json({ error: "price_limit", limit: PRICE_PER_DAY, left: 0 }, 429);
     if (used === -2) return json({ error: "busy_today" }, 429);
