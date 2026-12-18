@@ -518,7 +518,7 @@ function peek(hid){const run=PK.then(async()=>{while(busy.items||busy.prof)await
 /* All <occasion>: one row per list you're on, read only. Tap a row to open that list. */
 async function occView(o){const hs=HH.filter(h=>!h.arch&&h.occ===o);
  const s=sheet(`<h2 id="cthT">All ${esc(o)}</h2><p class="m">Totals only. Each list's people and presents stay on that list. Tap a list to open it.</p><ul class="ctul ctocc"><li><span class="m">Adding up ${hs.length} lists…</span></li></ul>
- <div class="shr"><span></span><span></span><button type="button" class="shc" id="ctOb">Back to your lists</button></div>`);
+ <div class="ctend"><button type="button" class="shc" id="ctOb">Back to your lists</button></div>`);
  s.querySelector('#ctOb').onclick=lists;
  const R=[];for(const h of hs){let t=null;try{const x=await peek(h.id);t=window.ctTally?.(x.prof,x.docs,USER.id)||null}catch(e){}R.push([h,t])}
  const ul=s.querySelector('.ctocc');if(!ul||!ul.isConnected)return;
@@ -531,8 +531,7 @@ async function occView(o){const hs=HH.filter(h=>!h.arch&&h.occ===o);
    Archived lists (Jake, Dec 9: "archive lists for later review") stay readable and can't be changed. Only the owner archives or brings one back. */
 function lists(){const c=cur(),open=HH.filter(h=>!h.arch),arch=HH.filter(h=>h.arch);
  const li=h=>`<li><span>${esc(h.name)} <span class="m">${[{friends:'friends',exchange:'gift exchange'}[h.lk]||'family'].filter(k=>!h.name.toLowerCase().endsWith(k)).concat(h.id===HID?['open now']:[]).join(', ')}</span></span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`;
- const s=sheet(`<h2 id="cthT">Your lists</h2>
- <div class="shr"><span></span><span></span><button type="button" class="shc" id="ctNw">+ New list</button></div><p class="err" id="ctLe" role="alert"></p>
+ const s=sheet(`<div class="cthh"><h2 id="cthT">Your lists</h2><button type="button" class="shc" id="ctNw">+ New list</button></div><p class="err" id="ctLe" role="alert"></p>
  ${open.length?occs(open).map(([o,hs])=>`<h3>${esc(o||'Other lists')}</h3><ul class="ctul">${o&&hs.length>1?`<li class="ctall"><span><b>All ${esc(o)}</b> <span class="m">totals for ${hs.length} lists</span></span><button type="button" class="lnk" data-occ="${esc(o)}">See totals</button></li>`:''}${hs.map(li).join('')}</ul>`).join(''):'<ul class="ctul"><li><span class="m">No open lists.</span></li></ul>'}
  ${arch.length?`<h3>Archived</h3><ul class="ctul">${arch.map(li).join('')}</ul>`:''}
  ${runs()&&!c.arch?`<h3>Rename "${esc(c.name)}"</h3><form id="ctRn" class="ctrow"><input id="ctRnI" maxlength="60" value="${esc(c.name)}" aria-label="List name"><button class="shc" type="submit">Rename</button></form>`:''}
