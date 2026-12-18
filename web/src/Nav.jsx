@@ -62,15 +62,15 @@ export function ReviewBox({ S, secs, myP, openSec }) {
       return secName(s, pm, myP) + ':' + (p && sizeLine(p) ? '\n(' + sizeLine(p) + ')' : '') + '\n' + rs.map(({ it, key }) => { const g = it.got[key], pr = g ? paid(it, key) : it.price
         return '- ' + (g ? '[bought] ' : it.d === 'wont' ? "[won't buy] " : '') + [it.brand, it.name].filter(Boolean).join(' ') + (it.color ? ', ' + it.color : '') + (it.size ? ' size ' + it.size : '') + (pr != null ? ' ' + money(pr) : '') + (it.store ? ' (' + it.store + ')' : '') + (https(it.url) ? ' ' + it.url : '') }).join('\n') }).join('\n\n')
     try { await navigator.clipboard.writeText(s); setMsg('Copied.') } catch (e) { setTxt(s) } }
-  const n = 'px-2 py-1.5 text-right tabular-nums'
+  const n = 'px-1 py-1.5 text-right tabular-nums'
   return <section id="review" className={cn(W, 'mb-3 rounded-2xl border border-line bg-bg p-3')}>
     <h2 className="mb-2 font-display text-xl font-extrabold text-head">Review my list</h2>
-    <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-mute"><th className="py-1.5 pr-2">Who</th><th className={n}>Planned</th><th className={n}>Bought</th><th className={n}>Still to buy</th><th className={n}>Spent</th>{hasLim && <th className={n}>Limit</th>}</tr></thead>
-      <tbody>{rows.map(([s, x, l, over]) => <tr key={s} className="border-t border-line"><td className="py-1.5 pr-2">{secName(s, pm, myP)}</td><td className={n}>{x.will}</td><td className={n}>{x.got}</td><td className={n}>{money(x.plan)}</td><td className={n}>{money(x.spent)}</td>{hasLim && <td className={cn(n, over && 'font-semibold text-cran')}>{l}</td>}</tr>)}
-        <tr className="border-t border-line font-bold"><td className="py-1.5 pr-2">Everyone</td><td className={n}>{t.will}</td><td className={n}>{t.got}</td><td className={n}>{money(t.plan)}</td><td className={n}>{money(t.spent)}</td>{hasLim && <td />}</tr></tbody></table></div>
+    <table className="w-full table-fixed text-sm"><thead><tr className="text-left text-xs text-mute"><th className="w-[34%] py-1.5 pr-1">Who</th><th className={n}>Bought</th><th className={n}>To buy</th><th className={n}>Spent</th>{hasLim && <th className={n}>Limit</th>}</tr></thead>
+      <tbody>{rows.map(([s, x, l, over]) => <tr key={s} className="border-t border-line"><td className="break-words py-1.5 pr-1">{secName(s, pm, myP)}</td><td className={n}>{x.got} of {x.will}</td><td className={n}>{money(x.plan)}</td><td className={n}>{money(x.spent)}</td>{hasLim && <td className={cn(n, over && 'font-semibold text-cran')}>{l}</td>}</tr>)}
+        <tr className="border-t border-line font-bold"><td className="py-1.5 pr-1">Everyone</td><td className={n}>{t.got} of {t.will}</td><td className={n}>{money(t.plan)}</td><td className={n}>{money(t.spent)}</td>{hasLim && <td />}</tr></tbody></table>
     {noPrice.length > 0 && <p className="mt-2 text-sm text-mute">{noPrice.length} present{noPrice.length === 1 ? ' has' : 's have'} no price yet: {noPrice.slice(0, 12).map((r, i) => { const f = vf(r.it, pm), sec = r.key !== '_' ? r.key : f.length === 1 ? f[0] : f.length > 1 ? '_shared' : '_none'
       return <span key={i}>{i ? ', ' : ''}<button type="button" className="text-pine underline" onClick={() => jump(`it-${r.it.id}-${r.key}`, sec, openSec, r)}>{r.it.name}</button></span> })}{noPrice.length > 12 ? '…' : ''}</p>}
-    <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={copy}>Copy list as text</Button><Button variant="ghost" onClick={() => startOver(S)}>Start over</Button><span role="status" className="text-sm text-mute">{msg}</span></div>
+    <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={copy}>Copy list as text</Button><Button variant="ghost" className="text-bad" onClick={() => startOver(S)}>Clear my presents from this list</Button><span role="status" className="text-sm text-mute">{msg}</span></div>
     {txt && <><p className="mt-2 font-bold">Your list as text</p><p className="text-sm text-mute">Copying was blocked. Select all of this and copy it.</p><textarea readOnly value={txt} rows={8} className="w-full rounded-lg border border-line p-2 text-sm" /></>}
   </section>
 }
@@ -78,6 +78,6 @@ export function startOver(S) {
   const all = Object.entries(S.items).filter(([, i]) => !i.gone), CT = shared() ? window.CT : null, ids = all.filter(([id, i]) => CT?.mayClear ? CT.mayClear(id) : i.mine !== false).map(([id]) => id), others = all.length - ids.length
   const nm = CT?.listName?.() || 'this list', n = ids.length, pl = k => k === 1 ? 'present' : 'presents'
   if (!n) return toast(others ? "You haven't added any presents here, so there's nothing of yours to remove. Presents other people added stay." : 'There are no presents to remove.')
-  ask({ title: 'Start over?', body: `This removes the ${n} ${pl(n)} you added to ${nm}.${others ? ` The ${others} ${pl(others)} other people added stay.` : ''} People, sizes and settings stay too. You can bring any of them back from Removed.`, yes: `Remove ${n} ${pl(n)}`, danger: true })
+  ask({ title: 'Clear your presents from this list?', body: `This removes the ${n} ${pl(n)} you added to ${nm}.${others ? ` The ${others} ${pl(others)} other people added stay.` : ''} People, sizes and settings stay too. You can bring any of them back from Removed.`, yes: `Remove ${n} ${pl(n)}`, danger: true })
     .then(ok => { if (ok !== true) return; const t = Date.now(); mutate(x => { for (const id of ids) if (x.items[id] && !x.items[id].gone) { x.items[id].gone = t; x.items[id].gb = me() } }, `Removed ${n} ${pl(n)}. Put any back from Removed.`) })
 }

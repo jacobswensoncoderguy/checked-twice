@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X, ShoppingBag, More, Camera } from './icons'
+import { Plus, Undo2, ChevronDown, Link2, List as ListIcon, Cake, X, ShoppingBag, More, Camera, MessageSquarePlus } from './icons'
 import { useApp, mutate, undoLast, hideToast, shared, me, dropUndo, useLocalOnly, getS, toast as hint, fam, myId } from './store'
 import { BackNote, Later } from './Move'
 import { Button, Dialog, Field, Input, Switch, cn } from './components/ui'
@@ -26,7 +26,6 @@ import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, v
 const FILTERS = [['', 'All'], ['star', 'Favorites'], ...TAGS]
 /* The totals' explanations (restored Dec 12). The Boys' list has its own, from its receipts. */
 const TT = (fam && FX.tips) || { spent: 'Presents ticked as bought, at the price you logged as paid (or the listed price if you logged none).', plan: 'The price of each present still to buy, before tax and shipping.', tax: "To buy plus your sales tax rate, set below. It's an estimate and leaves out shipping.", got: 'Presents bought, out of all presents on the lists.' }
-const TI = 'ml-0.5 size-7 min-h-0 min-w-0 text-white hover:bg-white/15 [&_svg]:size-4'
 const W = 'mx-auto w-[min(760px,calc(100%-24px))]'
 /* For the site's "I'm going out shopping" search (ct.js): what's left to buy, not your own wishes, favorites first.
    A present each person gets one of is searched once and listed under each person still waiting for it.
@@ -129,16 +128,18 @@ export default function App() {
         <div className="hd flex flex-wrap items-center gap-2">
           <img src={logo} alt="" data-logo className="size-[46px] shrink-0 rounded-xl bg-[#faf4ec]" /><div className="min-w-0"><h1 className="text-[28px] font-extrabold leading-tight">{fam ? "Boys' gift checklist" : 'Checked Twice'}</h1><p className="csub text-sm text-white/85">{fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'}</p></div>
           {CT && ready && CT.listName?.() && <button type="button" data-ct="lists" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/15 px-3 text-sm font-semibold"><ListIcon size={16} />{CT.listName()}<ChevronDown size={14} /></button>}
-          <span className="ml-auto" /><button type="button" data-share="app" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold"><Link2 size={17} />Share the app</button>
+<Tip label="How this page works" className="-ml-1 text-white hover:bg-white/15"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.concat(fam ? FX.help : []).map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li><li><button type="button" className="font-semibold text-pine underline" onClick={() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.ctTour?.now() }}>Take the tour</button>: a quick walk through the main buttons.</li></ul></Tip>
+          <span className="ml-auto" /><button type="button" data-share="app" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold"><Link2 size={17} /><span className="max-sm:sr-only">Share the app</span></button>
+          {ready && !wz && !clean && <button type="button" aria-label="Report a problem or suggest an idea" onClick={() => window.ctFb?.()} className="inline-flex size-9 items-center justify-center rounded-full bg-white/15"><MessageSquarePlus size={18} /></button>}
           {ready && !wz && <button type="button" aria-label="More" aria-haspopup="dialog" onClick={() => setMore(true)} className="inline-flex size-9 items-center justify-center rounded-full bg-white/15"><More size={20} /></button>}
-          <Tip label="How this page works" className="text-white hover:bg-white/15"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.concat(fam ? FX.help : []).map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li><li><button type="button" className="font-semibold text-pine underline" onClick={() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.ctTour?.now() }}>Take the tour</button>: a quick walk through the main buttons.</li></ul></Tip>
+
         </div>
         {!window.CT && ready && !wz && <ShopGo />}
         <div className="ctop"><div className="vtotal"><div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          {[['Total potential spend', money(total)], ['Spent', money(t.spent), TT.spent], ['To buy', money(t.plan), TT.plan]].map(([l, v, h]) => <div key={l} className="rounded-xl bg-white/12 px-2 py-2"><div className="flex items-center justify-center text-xs font-semibold uppercase tracking-wide text-white/80">{l}{h && <Tip label={'About ' + l} className={TI}>{h}</Tip>}</div><div className="font-display text-lg font-extrabold tabular-nums">{v}</div></div>)}
+          {[['Total potential spend', money(total)], ['Spent', money(t.spent)], ['To buy', money(t.plan)]].map(([l, v]) => <div key={l} className="rounded-xl bg-white/12 px-2 py-2"><div className="flex items-center justify-center text-xs font-semibold uppercase tracking-wide text-white/80">{l}</div><div className="font-display text-lg font-extrabold tabular-nums">{v}</div></div>)}
         </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/25" aria-hidden="true"><motion.i className="block h-full bg-gold" animate={{ width: (total > 0 ? t.spent / total * 100 : 0) + '%' }} /></div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span className="inline-flex items-center">{t.got} of {t.will} bought<Tip label="About Bought" className={TI}>{TT.got}</Tip></span><span className="inline-flex items-center">To buy with tax {money(t.plan * (1 + rate))}<Tip label="About the tax estimate" className={TI}>{TT.tax}</Tip></span></div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span className="inline-flex items-center">{t.got} of {t.will} bought</span><span className="inline-flex items-center">To buy with tax {money(t.plan * (1 + rate))}</span></div>
         {car && <label className="mt-2 flex items-center gap-2 text-sm font-semibold"><Switch checked={car.cc} onCheckedChange={v => mutate(s => { const x = s.items[car.id]; if (x) x.cc = v }, v ? 'Counting the car' : 'Car left out of the totals')} aria-label={"Count " + carWho + "'s car"} />Count {carWho}'s car ({money(car.price || 0)})</label>}</div>
         <details className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-sm" open={!ready && why === 'slow'}>
           <summary className="cursor-pointer"><b>{w.h}</b>{saveMsg && <span className={cn('ml-2', save !== 'busy' && 'font-semibold text-gold')}>{saveMsg}</span>}</summary>
@@ -188,7 +189,7 @@ export default function App() {
     <WhatShows />{ready && !wz && <MoreSheet open={more} onClose={() => setMore(false)} name={CT?.listName?.() || (fam ? "Boys' gift checklist" : 'Checked Twice')} CT={CT} S={S} ro={ro} clean={clean} how={HOW.concat(fam ? FX.help : [])} secs={secs} myP={myP} openSec={s => { if (clean) jump('sec-' + s, s, openSec); else jump('sec-' + s, s, openSec) }} />}
     {clean && <SumSheet open={sum} onClose={() => setSum(false)} t={t} S={S} TT={TT} car={car} carWho={carWho} w={w} saveMsg={saveMsg} save={save} slow={!ready && why === 'slow'} onLocal={useLocalOnly} />}
     <BuyFlow S={S} /><SantaDlg S={S} myP={myP} /><Ask /><AddDlg /><ShareSheet /><div id="ov" hidden />
-    {ready && <Feedback name={pm[myP]?.name || CT?.memberName?.(CT.uid()) || ''} lift={clean} show={!wz && !(clean && !pg)} />}{/* Clean home: the feedback button sits in the header next to More (Jake, Dec 18: it fell off the end of a long page) */}
+    {ready && <Feedback name={pm[myP]?.name || CT?.memberName?.(CT.uid()) || ''} lift={clean} show={!wz && clean && pg} />}{/* Clean home: the feedback button sits in the header next to More (Jake, Dec 18: it fell off the end of a long page) */}
     <AnimatePresence>{toast && <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} role="status"
       className="ctoast fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-xl bg-ink px-4 py-3 text-bg shadow-xl">
       <span className="flex-1">{toast}{help && canTell() && <> <button type="button" className="font-semibold text-gold underline" onClick={() => { hideToast(); tell(toast) }}>Still stuck? Tell us</button></>}</span>{canUndo && <Button size="sm" variant="ghost" className="shrink-0 whitespace-nowrap border-bg/40 text-bg" onClick={() => { undoLast() }}><Undo2 size={16} />Undo</Button>}</motion.div>}</AnimatePresence>

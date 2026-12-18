@@ -296,6 +296,7 @@ html.vc body{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .rdhow{margin:0;padding:4px 16px 12px 34px;list-style:disc;font-size:14px;color:var(--mute)}.rdhow li{margin:6px 0}
 .rdover{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:0;border-radius:20px;background:var(--wh);box-shadow:var(--sh);color:var(--cran);font:700 17px Inter,system-ui,sans-serif;cursor:pointer}
 .rdover :is(svg,.stk){width:22px;height:22px}
+.rdover{flex-direction:column;gap:2px;margin-top:8px;padding:10px 16px}.rdovt{display:flex;align-items:center;gap:8px}.rdover small{font:500 13px Inter,system-ui,sans-serif;color:var(--mute)}
 .rdsum b{display:block;font:800 32px/1.05 Archivo,Inter,system-ui,sans-serif}.rdsum span{font-size:15px;color:var(--mute)}
 .rdsb2{display:flex;gap:4px;height:14px;margin:0 0 14px}.rdsb2 i{border-radius:7px;background:var(--pine)}.rdsb2 i+i{flex:1;background:var(--gold2)}
 .rdcardw{margin-bottom:12px;padding:4px 16px;border-radius:20px;background:var(--wh);box-shadow:var(--sh)}

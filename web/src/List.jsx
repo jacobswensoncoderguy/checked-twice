@@ -351,7 +351,6 @@ function WishCard({ it, k, pm }) {
 }
 /* Long help (Boys' list on a phone, Dec 12 review) scrolls inside the bubble instead of running off the screen. */
 export const Tip = ({ label, children, className }) => <Popover><PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={label} className={cn('border-0', className)}><Info size={20} /></Button></PopoverTrigger><PopoverContent className="max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain text-sm">{children}</PopoverContent></Popover>
-const SECTIP = { _shared: 'The same present for several people. Pick who gets one: each copy shows on that person\'s list at its price and counts in their total. A present two people share counts once and stays here.', _none: "Presents saved before a person was picked. Tap Pick who it's for on each one and it moves into that person's section and subtotal." }
 async function shareMine() { let ok = false; try { ok = await window.CT.invite() } catch (e) { }
   if (!ok) toast(`${window.CT.owner?.() || 'The list owner'} runs this list, so ask them to invite the people you'd like. Everyone already on it sees your wishes.`) }
 const WishTop = ({ n }) => <div className="my-2 rounded-xl bg-card p-3 text-sm"><p><b>Who can see my wishes:</b> everyone on this list.</p>
@@ -367,23 +366,23 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
   /* totals count every present, whatever filter is on (Dec 9) */
   const { spent: got, plan: wb, will } = tally(all)
   const name = mine ? 'My wishes' : sec === '_shared' ? 'Gifts for everyone' : sec === '_none' ? 'Assign to a person' : p?.name || 'Someone'
-  const cloud = shared(), chip = mine ? p?.name : p ? GRPN[p.grp] + ((cloud || fam) && p.pv ? ' · Only for my eyes' : '') + (cloud && !p.pv && p.hf?.length ? ' · Hidden from ' + (window.CT.memberName?.(p.hf[0]) || 'a member') : '') : ''
+  const cloud = shared(), chip = mine ? p?.name : p ? GRPN[p.grp] + ((cloud || fam) && p.pv ? ' · Only for my eyes' : '') + (cloud && !p.pv && p.hf?.length ? ' · Hidden from ' + (Object.values(pm).find(q => q.member && q.member === p.hf[0])?.name || window.CT.memberName?.(p.hf[0]) || 'a member') : '') : ''
   const draw = (r, D) => <D key={r.it.id + r.key} it={r.it} k={r.key} S={S} pm={pm} sec={sec} />
   return <section id={'sec-' + sec} className={cn('mx-auto mb-3 w-[min(760px,calc(100%-24px))] rounded-2xl border-2 bg-bg p-3 shadow-sm', mine ? 'mine border-gold' : 'border-line')}>
     <div className="flex items-center gap-1">
       <button type="button" onClick={() => setOpen(sec)} data-nav aria-expanded={isOpen} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
         <ChevronDown size={22} className={cn('shrink-0 text-head transition-transform', !isOpen && '-rotate-90')} />
         {p?.pic && <img src={p.pic} alt="" className="ppic size-9 shrink-0 rounded-full shadow" />}
-        <h2 className="truncate text-[22px] font-extrabold text-head">{name}</h2>
-        {chip && <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-mute">{chip}</span>}
-        <span className="ml-auto shrink-0 text-sm font-semibold text-mute">{isOpen ? 'Hide' : `${will} · ${money(got + wb)}`}</span></button>
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2"><h2 className="break-words text-[22px] font-extrabold leading-tight text-head">{name}</h2>
+        {chip && <span className="order-last basis-full"><span className="mt-0.5 inline-block rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-mute">{chip}</span></span>}
+        <span className="text-sm font-semibold text-mute tabular-nums">{isOpen ? 'Hide' : `${will} · ${money(got + wb)}`}</span></span></button>
       {isOpen && rows.length > 1 && !mine && <SortBtn />}
-      {p && !mine ? <Button variant="ghost" size="icon" className="border-0" aria-label={'About ' + p.name} onClick={() => onPerson(p.id)}><Info size={20} /></Button> : SECTIP[sec] && <Tip label={'About ' + name}>{SECTIP[sec]}</Tip>}
+      
     </div>
     {santa && <p className="mb-1 ml-8 flex items-center gap-1 text-sm font-semibold text-cran"><Gift size={15} aria-hidden="true" />{window.CT?.list?.()?.kind === 'exchange' ? 'The person you drew' : 'Your Secret Santa person'}</p>}
     <AnimatePresence initial={false}>{isOpen && <motion.div {...H} className="overflow-hidden">
       {mine ? <><AddForm sec={sec} pm={pm} S={S} mine /><WishTop n={wl.length} />{wl.length > 0 && <p className="my-1 text-sm font-semibold">{wl.length} wish{wl.length === 1 ? '' : 'es'} · {money(wl.reduce((a, r) => a + (r.it.price || 0), 0))}</p>}</> : <>
-        {p && <p className="text-sm text-mute">{p.age && 'Age ' + p.age + ' · '}{bdLabel(p.bd) && 'Birthday ' + bdLabel(p.bd) + ' · '}<span className="vsize">{sizeLine(p) ? 'Sizes: ' + sizeLine(p) : 'No sizes yet'} · </span><button type="button" className="font-semibold text-pine underline" onClick={() => onPerson(p.id)}>Edit</button></p>}
+        {p && <p className="text-sm text-mute">{p.age && 'Age ' + p.age + ' · '}{bdLabel(p.bd) && 'Birthday ' + bdLabel(p.bd) + ' · '}<span className="vsize">{sizeLine(p) ? 'Sizes: ' + sizeLine(p) : 'No sizes yet'} · </span><button type="button" className="font-semibold text-pine underline" aria-label={'Edit ' + p.name} onClick={() => onPerson(p.id)}>Edit</button></p>}
         {fam && FX.pnote[sec] && <p className="vnote mt-1 text-sm text-mute">{FX.pnote[sec]}</p>}
         <p className="vtotal my-1 text-sm font-semibold">{sec === '_none' ? 'Not yet assigned: ' + money(got + wb) : `Bought ${money(got)} · To buy ${money(wb)} · Total ${money(got + wb)} (before tax)`}</p>
         {p?.lim != null && <div className="vtotal"><Limit lim={p.lim} got={got} wb={wb} /></div>}{sec !== '_none' && <Prog rows={rows} filt={filt} />}</>}

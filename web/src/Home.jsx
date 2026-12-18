@@ -64,7 +64,7 @@ export function MoreSheet({ open, onClose, name, CT, S, ro, clean, how, secs, my
       <button type="button" className="rdmi" aria-expanded={hw} onClick={() => setHw(!hw)}><span className="rdmic"><CircleHelp /></span><span>How this page works</span><ChevronDown /></button>
       {hw && <ul className="rdhow">{how.map(h => <li key={h}>{h}</li>)}</ul>}
       <R I={MessageSquarePlus} l="Feedback" on={() => window.ctFb?.()} /></div>
-    {!ro && <button type="button" className="rdover" onClick={() => { onClose(); startOver(S) }}><Undo2 />Start over</button>}
+    {!ro && <button type="button" className="rdover" onClick={() => { onClose(); startOver(S) }}><span className="rdovt"><Undo2 />Clear my presents from this list</span><small>People and settings stay. You can put them back from Removed.</small></button>}
   </Sheet>
   <Sheet open={rv} onClose={() => setRv(false)} label="Review my list" title={<span />} cls="rdrv"><ReviewBox S={S} secs={secs} myP={myP} openSec={s => { setRv(false); openSec(s) }} /></Sheet></>
 }
