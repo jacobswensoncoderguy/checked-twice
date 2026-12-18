@@ -182,7 +182,7 @@ export default function App() {
     <WhatShows />{ready && !wz && <MoreSheet open={more} onClose={() => setMore(false)} name={CT?.listName?.() || (fam ? "Boys' gift checklist" : 'Checked Twice')} CT={CT} S={S} ro={ro} clean={clean} how={HOW.concat(fam ? FX.help : [])} secs={secs} myP={myP} openSec={s => { if (clean) jump('sec-' + s, s, openSec); else jump('sec-' + s, s, openSec) }} />}
     {clean && <SumSheet open={sum} onClose={() => setSum(false)} t={t} S={S} TT={TT} car={car} carWho={carWho} w={w} saveMsg={saveMsg} save={save} slow={!ready && why === 'slow'} onLocal={useLocalOnly} />}
     <BuyFlow S={S} /><SantaDlg S={S} myP={myP} /><Ask /><AddDlg /><ShareSheet /><div id="ov" hidden />
-    {ready && <Feedback name={pm[myP]?.name || CT?.memberName?.(CT.uid()) || ''} lift={clean} show={!wz} />}
+    {ready && <Feedback name={pm[myP]?.name || CT?.memberName?.(CT.uid()) || ''} lift={clean} show={!wz && !(clean && !pg)} />}{/* Clean home: the feedback button sits in the header next to More (Jake, Dec 18: it fell off the end of a long page) */}
     <AnimatePresence>{toast && <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} role="status"
       className="ctoast fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-xl bg-ink px-4 py-3 text-bg shadow-xl">
       <span className="flex-1">{toast}{help && canTell() && <> <button type="button" className="font-semibold text-gold underline" onClick={() => { hideToast(); tell(toast) }}>Still stuck? Tell us</button></>}</span>{canUndo && <Button size="sm" variant="ghost" className="shrink-0 whitespace-nowrap border-bg/40 text-bg" onClick={() => { undoLast() }}><Undo2 size={16} />Undo</Button>}</motion.div>}</AnimatePresence>

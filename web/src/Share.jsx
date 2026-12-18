@@ -6,15 +6,15 @@ import { useApp, listCode, takeCode, toast } from './store'
 
 const M = import.meta.env.MODE, SITE = M !== 'artifact' && M !== 'family'
 export const C = M === 'family' ? { k: 'bgc-a2hs-off', url: 'https://claude.ai/artifact/9B1KJ1czYfj8ncGuroPpeQ', title: 'Our gift checklist', text: 'Our gift checklist for the boys:', note: "Only people invited from the page's Share menu on claude.ai can open this link." }
-  : M === 'artifact' ? { k: 'ct-a2hs-off', url: 'https://claude.ai/artifact/U5JXmYxsM1QJvPvrjLU3Pw', title: 'Checked Twice', text: 'Checked Twice: a Christmas gift list that starts fresh for you. Add the people you shop for and track every present.', note: 'Anyone the page is shared with can open this link and starts their own empty list.' }
-  : { url: location.origin + location.pathname, title: 'Checked Twice', text: 'Checked Twice: a Christmas gift list that starts fresh for you. Add the people you shop for and track every present.', note: 'Anyone with this link can sign in and start their own list. To let someone help with yours, use Household and sharing instead.' }
+  : M === 'artifact' ? { k: 'ct-a2hs-off', url: 'https://claude.ai/artifact/U5JXmYxsM1QJvPvrjLU3Pw', title: 'Checked Twice', text: 'Checked Twice: a gift list that starts fresh for you. Add the people you shop for and track every present, for Christmas and birthdays.', note: 'Anyone the page is shared with can open this link and starts their own empty list.' }
+  : { url: location.origin + location.pathname, title: 'Checked Twice', text: 'Checked Twice: a gift list that starts fresh for you. Add the people you shop for and track every present, for Christmas and birthdays.', note: 'Anyone with this link can sign in and start their own list. To let someone help with yours, use Household and sharing instead.' }
 const ua = navigator.userAgent || '', ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), ios = /iPhone|iPod/.test(ua) || ipad, and = /Android/i.test(ua)
 const crios = /CriOS/.test(ua) || !!window.__gCrWeb, oth = /FxiOS|EdgiOS|OPiOS|GSA\//.test(ua)
 export const solo = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches } catch (e) { return false } })()
 let DP = null, subs = new Set(), ver = 0; const bump = () => { ver++; subs.forEach(f => f()) }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); DP = e; bump() }); addEventListener('appinstalled', () => { DP = null; bump() })
 /* Share the app with new people: the Checked Twice site in all 3 versions, so they start their own lists (Jake, Dec 14) */
-const APP = { url: 'https://jacobswensoncoderguy.github.io/checked-twice/', title: 'Checked Twice', text: 'Checked Twice: a Christmas gift list that starts fresh for you. Add the people you shop for and track every present.', note: 'Anyone with this link can make their own account and start their own lists.' }
+const APP = { url: 'https://jacobswensoncoderguy.github.io/checked-twice/', title: 'Checked Twice', text: 'Checked Twice: a gift list that starts fresh for you. Add the people you shop for and track every present, for Christmas and birthdays.', note: 'Anyone with this link can make their own account and start their own lists.' }
 const canNative = c => { try { return !!(navigator.share && (!navigator.canShare || navigator.canShare({ title: c.title, text: c.text, url: c.url }))) } catch (e) { return false } }
 const native = async c => { try { await navigator.share({ title: c.title, text: c.text, url: c.url }); return 'ok' } catch (e) { return e?.name === 'AbortError' ? 'cancel' : 'fail' } }
 

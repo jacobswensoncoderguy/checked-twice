@@ -189,9 +189,9 @@ html.vc #shopGo{display:none}
 .rdhr{display:flex;align-items:flex-start;gap:10px}.rdhr>div{flex:1}
 .rdhd h1{font:800 32px/1.05 Archivo,Inter,system-ui,sans-serif;color:var(--color-head);letter-spacing:-.01em}
 .rdhd .csub{margin-top:4px;font-size:14px;color:var(--mute)}
-.rdmore,.rdrb,.rdx{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:22px;background:var(--wh);color:var(--ink);box-shadow:var(--sh);cursor:pointer}
+.rdmore,.rdfb,.rdrb,.rdx{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:22px;background:var(--wh);color:var(--ink);box-shadow:var(--sh);cursor:pointer}
 .rdtop{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.rdtop .rdshare{margin-left:auto;padding:0 14px 0 12px}
-.rdmore :is(svg,.stk),.rdrb :is(svg,.stk),.rdx :is(svg,.stk){width:24px;height:24px}
+.rdmore :is(svg,.stk),.rdfb :is(svg,.stk),.rdrb :is(svg,.stk),.rdx :is(svg,.stk){width:24px;height:24px}
 .rdchip{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-top:12px;padding:0 12px 0 8px;border:0;border-radius:20px;background:var(--wh);color:var(--ink);font:600 15px Inter,system-ui,sans-serif;box-shadow:var(--sh);cursor:pointer}
 .rdchip :is(svg,.stk){width:22px;height:22px}.rdchip>:last-child{width:16px;height:16px}
 .rdhero{position:relative;display:flex;width:100%;min-height:172px;margin:16px 0 6px;padding:22px 20px;border:0;border-radius:26px;background:var(--red);color:#fff;text-align:left;overflow:hidden;box-shadow:0 8px 24px rgb(163 24 31/.25);font:inherit;cursor:pointer}

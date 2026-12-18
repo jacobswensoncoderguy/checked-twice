@@ -5,7 +5,7 @@
 <meta name="ct-build" content="2026-12-09.17">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checked Twice</title>
-<meta name="description" content="Checked Twice: a shared Christmas gift checklist for your household.">
+<meta name="description" content="Checked Twice: a shared gift list for Christmas and birthdays.">
 <meta name="apple-mobile-web-app-title" content="Checked Twice">
 <meta name="application-name" content="Checked Twice">
 <meta name="theme-color" content="#a61e22">
@@ -1944,7 +1944,7 @@ render();
 <div class="shr"><button type="button" id="shNative">More&#8230;</button><a id="shSms" href="#">Text</a><a id="shMail" href="#">Email</a></div>
 <div class="shh"><h3>Add Checked Twice to your phone's home screen as an app</h3><p id="shHow"></p></div></div></div>
 <script>{/* Cloud app: adding to the Home Screen is the step-by-step setup in ct.js (Dec 10), so the old banner is gone. */
-const C={"url": location.origin+location.pathname, "title": "Checked Twice", "text": "Checked Twice: a Christmas gift list that starts fresh for you. Add the people you shop for and track every present.", "note": "Anyone with this link can sign in and start their own list. To let someone help with yours, use Household and sharing instead."};
+const C={"url": location.origin+location.pathname, "title": "Checked Twice", "text": "Checked Twice: a gift list that starts fresh for you. Add the people you shop for and track every present, for Christmas and birthdays.", "note": "Anyone with this link can sign in and start their own list. To let someone help with yours, use Household and sharing instead."};
 const sh=document.getElementById('shs'),msg=document.getElementById('shMsg'),ios=/iPhone|iPod|iPad/.test(navigator.userAgent||'')||(/Macintosh/.test(navigator.userAgent||'')&&navigator.maxTouchPoints>1);
 const txt=()=>'To put Checked Twice on your phone like an app, tap <button type="button" class="a2l" data-a2hs>Add to Home Screen</button> for step-by-step help.';
 const body=C.text+' '+C.url,canNative=()=>{try{return !!(navigator.share&&(!navigator.canShare||navigator.canShare({title:C.title,text:C.text,url:C.url})))}catch(e){return false}};
