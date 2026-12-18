@@ -9,10 +9,6 @@ const SB_KEY='sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H';
 const RL=(()=>{const q=new URLSearchParams(location.search+'&'+location.hash.slice(1));let t=0;try{t=+localStorage.getItem('ct-reset')||0}catch(e){}
  const asked=t&&Date.now()-t<36e5;return{on:asked&&q.has('code'),bad:asked&&(q.has('error_code')||q.has('error'))}})();
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
-/* One-time test sign-in links (Dec 17, coordinator): ?token_hash=...&type=email signs in with verifyOtp, since a PKCE app can't read implicit-flow tokens.
-   Only a link with token_hash does this; email sign-in, invites and password resets are unchanged. */
-const OTP=(()=>{const q=new URLSearchParams(location.search),h=q.get('token_hash');if(!h||!/^(email|magiclink)$/.test(q.get('type')||''))return Promise.resolve();
- history.replaceState(null,'',location.pathname);return sb.auth.verifyOtp({token_hash:h,type:'email'}).catch(()=>{})})();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -752,9 +748,9 @@ let started=false;
 let resetting=false;
 sb.auth.onAuthStateChange((ev,session)=>{
  if(session&&!started&&!resetting&&(ev==='PASSWORD_RECOVERY'||RL.on)){resetting=true;newPwScreen(session);return}
- if(session&&!started&&!resetting){started=true;setTimeout(()=>OTP.then(()=>sb.auth.getSession()).then(({data})=>start(data.session||session)),0)} // a test link signs in as its own account, even over another sign-in
+ if(session&&!started&&!resetting){started=true;setTimeout(()=>start(session),0)}
  else if(!session&&started&&ev==='SIGNED_OUT'){location.reload()}});
-OTP.then(()=>sb.auth.getSession()).then(({data})=>{if(!data.session&&!started&&!resetting)signInScreen(RL.on||RL.bad?'That reset link has run out or was already used. Tap Forgot your password? to get a new one.':'')});
+sb.auth.getSession().then(({data})=>{if(!data.session&&!started&&!resetting)signInScreen(RL.on||RL.bad?'That reset link has run out or was already used. Tap Forgot your password? to get a new one.':'')});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ct]');if(!t)return;e.preventDefault();({hh:household,lists,who:whoSees,act:activity,shop:shopping})[t.dataset.ct]?.()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
