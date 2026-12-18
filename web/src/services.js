@@ -202,7 +202,7 @@ export async function bestPrice(id, fresh) {
   const it = getS().items[id]; if (!it || !AI?.price || OFF || BPQ.has(id)) return; BPQ.add(id); bump()
   try {
     const r = await AI.price(facts(it), fresh); priceNote(r); const L = str(r?.label, 140).trim()
-    const b = fixBp({ q: L || [it.brand, it.name].filter(Boolean).join(' '), label: L, model: str(r?.model, 60).trim(), site: '', conf: r?.confidence, note: str(r?.note, 240).trim().replace(/\$\s?\d[\d,.]*/g, '').trim(), at: typeof r?.checked_at === 'number' && r.checked_at > 0 ? r.checked_at : Date.now(), offers: (Array.isArray(r?.offers) ? r.offers : []).map(o => ({ ...o, stock: o?.in_stock, likely: o?.match === 'likely' })) })
+    const b = fixBp({ q: L || [it.brand, it.name].filter(Boolean).join(' '), label: L, model: str(r?.model, 60).trim(), site: '', conf: r?.confidence, note: str(r?.note, 240).trim().replace(/\$\s?\d[\d,.]*/g, '').trim(), at: typeof r?.checked_at === 'number' && r.checked_at > 0 ? r.checked_at : Date.now(), offers: (Array.isArray(r?.offers) ? r.offers : []).map(o => ({ ...o, stock: o?.in_stock, likely: o?.match === 'likely', similar: o?.match === 'similar' })), titles: r?.titles, generic: r?.generic })
     BPQ.delete(id); bump(); if (!b) return toast("No store had that exact item. Add the brand or model under Details, then tap Find best price again.", false, true)
     mutate(s => { const x = s.items[id]; if (!x) return; const was = x.bp?.low || null, now = b.conf === 'low' ? null : lowOf(b.offers || [])
       b.low = now && (!was || now.price < was.price) ? { ...now, at: b.at } : was; x.bp = b }, null, false)
@@ -210,13 +210,18 @@ export async function bestPrice(id, fresh) {
 }
 /* the store prices to show, cheapest first: what the check found, plus a price you added yourself.
    Run 3: sold-out listings and pages the check couldn't open came out cheapest, so they go after the rest. */
-const rank = o => o.warn ? 3 : o.stock === false ? 2 : o.unchecked ? 1 : 0
+/* A store we can't vouch for, and a listing that doesn't show the color ("Color not shown"), go after the exact ones and are never saved as the lowest found (reviewer and coordinator, Dec 17). */
+const rank = o => o.warn ? 9 : o.stock === false ? 8 : (o.likely ? 4 : 0) + (o.unknown ? 2 : 0) + (o.unchecked ? 1 : 0) // a known store without the color beats an unknown one (Dec 17)
 // Lowest found: the cheapest checked price; when no page could be checked, the cheapest that isn't sold out (reviewer r38).
-const lowOf = l => { const ok = l.filter(o => o.stock !== false && !o.warn), c = ok.filter(o => !o.unchecked); return (c.length ? c : ok).reduce((m, o) => !m || o.price < m.price ? o : m, null) }
+const lowOf = l => l.filter(o => o.stock !== false && !o.warn && !o.unknown && !o.likely && !o.similar).sort((x, y) => rank(x) - rank(y) || x.price - y.price)[0] || null
 export function offers(it) {
   const b = it.bp, c = clOf(it.id), o = [...(b?.offers || []).map((x, i) => ({ ...x, i: String(i) })), ...(it.found ? [{ ...it.found, i: 'f' }] : []), ...(c && c.price > 0 && https(c.url) ? [{ store: String(c.store || ''), price: c.price, url: c.url, i: 'c' }] : [])].sort((x, y) => rank(x) - rank(y) || x.price - y.price)
-  return { o, unsure: !!(b?.offers && b.conf === 'low' && !it.found) }
+  return { o, unsure: !!(b?.offers && b.conf === 'low' && !it.found && !simOf(b)) }
 }
+/* Only similar items came back (Dec 17): the present isn't sold under that name, so they show as similar, never as Best. */
+export const simOf = b => !!b?.offers?.length && b.offers.every(o => o.similar)
+/* A product name from the search, tapped: the present takes that name and its prices are checked again. */
+export function tryName(id, t) { const n = str(t, 140).trim(); if (!n) return; mutate(s => { const x = s.items[id]; if (x) x.name = n }, 'Renamed to ' + n); bestPrice(id, true) }
 export function offerAt(it, i) { return i === 'loc' ? window.shopOffer?.(it.id) : i === 'f' ? it.found : i === 'c' ? clOf(it.id) : it.bp?.offers?.[+i] }
 
 /* Ask Claude (Boys' list): sends the present to Claude as a comment on this page; Claude saves the price it finds in 'prices' */

@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Price search live check (test copy)</title>
+<style>body{font:15px/1.4 Inter,system-ui,sans-serif;margin:12px;color:#1b1b1b;background:#FBF7F3}h1{font-size:18px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:6px;vertical-align:top;font-size:13px}th{background:#1E4A38;color:#fff;text-align:left}.in{color:#1E4A38;font-weight:700}.sim{color:#A3181F}textarea,input{width:100%;font:inherit;box-sizing:border-box}button{font:inherit;padding:10px 14px;margin:8px 0;background:#A3181F;color:#fff;border:0;border-radius:8px}</style></head>
+<body><h1>Price search live check: test copy "ai-next"</h1>
+<p>Review only. Calls the test copy of the price function, never the live one. One present per line: name, then optional | brand | color.</p>
+<label>Place <input id="area" value="Meridian"></label>
+<label>Presents<textarea id="list" rows="8"></textarea></label>
+<button id="go">Run Find best price and Going out shopping</button>
+<p id="st"></p><table id="out" hidden><thead><tr><th>Present</th><th>Find best price</th><th>Going out shopping</th></tr></thead><tbody></tbody></table>
+<script>
+const SB_URL='https://jqnjkipqkijndesrhnxe.supabase.co',FN=SB_URL+'/functions/v1/ai-next';
+const SB_KEY='sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function call(b){const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify(b)});const j=await r.json().catch(()=>({error:'unreadable '+r.status}));if(j.error)throw new Error(j.error);return j.result}
+const offs=l=>(l||[]).slice(0,4).map(o=>`<div class="${o.in_store?'in':o.match==='similar'?'sim':''}">$${Number(o.price).toFixed(2)} ${esc(o.store)}${o.in_store?' (in store)':''}${o.match==='similar'?' (similar)':''} <a href="${esc(o.url)}" target="_blank" rel="noopener">link</a></div>`).join('')||'<div>none</div>';
+document.getElementById('go').onclick=async()=>{const area=document.getElementById('area').value.trim(),rows=document.getElementById('list').value.split('\n').map(l=>l.split('|').map(s=>s.trim())).filter(x=>x[0]);
+ const tb=document.querySelector('#out tbody'),st=document.getElementById('st');tb.innerHTML='';document.getElementById('out').hidden=false;
+ let w={loc:'',zip:''};try{w=await call({mode:'where',area});st.textContent='Place: '+(w.loc||'not found')}catch(e){st.textContent='Place lookup failed: '+e.message}
+ let n=0,month=null;
+ for(const [name,brand='',color=''] of rows){const tr=document.createElement('tr');tr.innerHTML=`<td>${esc(name)}${brand?'<br>brand: '+esc(brand):''}</td><td>…</td><td>…</td>`;tb.appendChild(tr);
+  const facts={name,brand,color};
+  const [p,s]=await Promise.allSettled([call({mode:'price',fresh:true,area,facts}),call({mode:'shop',fresh:true,area,loc:w.loc||'',zip:w.zip||'',facts})]);
+  tr.children[1].innerHTML=p.status==='fulfilled'?`<div>via <b>${esc(p.value.via)}</b>, ${esc(p.value.confidence)}</div><div>${esc(p.value.label)}</div>${offs(p.value.offers)}${p.value.generic?'<div>generic name</div>':''}${(p.value.titles||[]).length?'<div>titles: '+p.value.titles.map(esc).join(' / ')+'</div>':''}<div>cost $${p.value.cost}</div>`:'failed: '+esc(p.reason.message);
+  tr.children[2].innerHTML=s.status==='fulfilled'?`<div>${esc(s.value.label)}</div>${offs(s.value.offers)}<div>cost $${s.value.cost}</div>`:'failed: '+esc(s.reason.message);
+  if(s.status==='fulfilled'&&s.value.serpapi_month)month=s.value.serpapi_month;n++;st.textContent=`Place: ${w.loc||'not found'} · done ${n} of ${rows.length}`+(month?` · SerpApi this month: ${month.used} of ${month.limit}`:'')}
+ st.textContent+=' · finished'};
+</script></body></html>
