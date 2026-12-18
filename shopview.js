@@ -47,7 +47,7 @@ function html(S,MSG,total){const {area,list}=S;
  const st=S.top.map(c=>{const m=S.near.find(x=>x.store===c&&x.name);return `<li><b>${esc(c)}</b>: ${S.cnt[c]} present${S.cnt[c]===1?'':'s'}${m?`<br><span class="m">${esc(m.name)}, ${esc(m.address)}</span>`:''}</li>`}).join('');
  const placed=!!(S.where.loc||S.where.zip);
  const head=st?`<h2>Stores to hit</h2><ul>${st}</ul>`
-  :!placed?`<p>I couldn't find ${esc(area)} on the map, so stores near you weren't checked. Type a ZIP code below to see what's in stock nearby.${anyWeb?' Online prices are below.':''}</p>`
+  :!placed?`<p>I couldn't find ${esc(area)} on the map, so stores near you weren't checked. Type a ${window.ctCC&&window.ctCC()==='ca'?'postal code':'ZIP code'} below to see what's in stock nearby.${anyWeb?' Online prices are below.':''}</p>`
   :anyWeb?`<p>No store near ${esc(area)} shows these presents in stock. Online prices are below.</p>`
   :`<p>No store near ${esc(area)} and no online store showed a price for ${list.length===1?'this present':'these presents'}.</p>`;
  return `${head}${per}<p class="m" style="margin-top:14px">${total>list.length?`Searched the first ${list.length} of ${total} presents, favorites first. `:''}${S.fail?S.fail+' search'+(S.fail===1?'':'es')+' failed. ':''}This search cost ${'$'+S.cost.toFixed(4)}, AI and searches together.</p>`}

@@ -14,6 +14,12 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const HK='ct-household',IK='ct-invite';
 let USER=null,HID=null,HH=[],ROLE='manager',AI=null;
+/* Jake (Dec 18): "Add Canada". Price searches and store lookups use the account's country: the one picked at sign-up or in
+   Household, else a guess from the phone's time zone, else the United States. */
+const CA_TZ=/^America\/(Toronto|Montreal|Vancouver|Edmonton|Winnipeg|Regina|Halifax|St_Johns|Moncton|Glace_Bay|Goose_Bay|Whitehorse|Dawson|Dawson_Creek|Yellowknife|Iqaluit|Rankin_Inlet|Cambridge_Bay|Swift_Current|Creston|Fort_Nelson|Atikokan|Blanc-Sablon|Inuvik|Resolute|Nipigon|Thunder_Bay|Rainy_River|Pangnirtung)$/;
+const tzCC=()=>{try{return CA_TZ.test(Intl.DateTimeFormat().resolvedOptions().timeZone||'')?'ca':'us'}catch(e){return 'us'}};
+const CC=window.ctCC=()=>{const c=USER&&USER.user_metadata&&USER.user_metadata.country;return c==='ca'||c==='us'?c:tzCC()};
+const zipW=()=>CC()==='ca'?'postal code':'ZIP code';
 
 /* ---------- invite link: keep the token until sign-in is done ---------- */
 (()=>{const u=new URL(location.href),t=u.searchParams.get('invite');
@@ -30,6 +36,7 @@ function signInScreen(msg,mode){
  const g=gate(`<h1>Checked Twice</h1><p class="m">${inv?'You were invited to help with a gift list. ':''}${up?'Make an account with your email and a password.':'Sign in with your email and password.'}</p>
  <form id="ctE" novalidate><label>Email<input id="ctEm" type="email" inputmode="email" autocomplete="${up?'username':'email'}" required maxlength="200"></label>
  <label>Password<input id="ctPw" type="password" autocomplete="${up?'new-password':'current-password'}" required minlength="8" maxlength="72"></label>
+ ${up?`<label>Country<select id="ctCc"><option value="us"${tzCC()==='us'?' selected':''}>United States</option><option value="ca"${tzCC()==='ca'?' selected':''}>Canada</option></select></label>`:''}
  <button class="btn" type="submit">${up?'Make my account':'Sign in'}</button><p class="err" role="alert" id="ctEr">${esc(msg||'')}</p></form>
  <p class="m">${up?'Already have an account?':'New here?'} <button type="button" class="lnk" id="ctSw">${up?'Sign in':'Make an account'}</button></p>
  ${up?'':'<p class="m"><button type="button" class="lnk" id="ctFg">Forgot your password?</button></p>'}`);
@@ -42,7 +49,7 @@ function signInScreen(msg,mode){
   const b=f.querySelector('button[type=submit]');b.disabled=true;er.textContent='';
   try{localStorage.setItem('ct-email',v)}catch(e){}
   if(up){
-   const {data,error}=await sb.auth.signUp({email:v,password:p});b.disabled=false;
+   const {data,error}=await sb.auth.signUp({email:v,password:p,options:{data:{country:g.querySelector('#ctCc').value==='ca'?'ca':'us'}}});b.disabled=false;
    if(error){const m=error.message||'';if(/registered|exists/i.test(m))return no(em,'That email already has an account. Tap Sign in below, or use another email.');if(/weak|pwned|password/i.test(m))return no(pw,'That password is too easy to guess. Use a longer one with a mix of words and numbers.');er.textContent=/rate|too many/i.test(m)?'Too many tries in a row. Wait a minute, then try again.':oops(error,'make the account');return}
    if(!data.session){er.textContent='Your account was made, but this list still needs email confirmation switched off before you can get in. Ask whoever runs it.';return}
   }else{
@@ -316,7 +323,7 @@ async function shrinkImg(file,big){
  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const u=c.toDataURL('image/jpeg',0.85);return{media_type:'image/jpeg',data:u.slice(u.indexOf(',')+1)}}
 async function callAI(body,signal){
  const {data:s}=await sb.auth.getSession();const tok=s?.session?.access_token;if(!tok)throw Object.assign(new Error('signed out'),{code:'session_expired'});
- let r;try{r=await fetch(SB_URL+'/functions/v1/ai',{method:'POST',signal,headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(body)})}
+ let r;try{r=await fetch(SB_URL+'/functions/v1/ai'+(CC()==='ca'?'?cc=ca':''),{method:'POST',signal,headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(body)})}
  catch(e){throw Object.assign(new Error('network'),{code:e&&e.name==='AbortError'?'cancelled':'unavailable'})}
  let j=null;try{j=await r.json()}catch(e){}
  if(!r.ok||!j||j.error){const c=j&&j.error||'failed';if(c==='sampling_disabled')AI=null;throw Object.assign(new Error(c),{code:c})}
@@ -449,6 +456,7 @@ ${owner&&!hh.bf&&!hh.arch&&run?`<h3>Make this a birthday list</h3><p class="m">T
  <p class="m"><button type="button" class="lnk" data-ct="who">Who sees what</button> · <button type="button" class="lnk" data-ct="lists">Your lists</button>${ADMIN?' · <button type="button" class="lnk" data-ct="act">Activity</button>':''}</p>
  <h3>Reminders</h3><div id="ctPushRow"><p class="m">Checking…</p></div>
  <h3>Account</h3><p class="m">Signed in as ${esc(USER.email||'')}</p>
+ <label class="m">Country for prices and stores <select id="ctCc2">${[['us','United States'],['ca','Canada']].map(([v,l])=>`<option value="${v}"${CC()===v?' selected':''}>${l}</option>`).join('')}</select></label> <span class="m" id="ctCcM" role="status"></span>
  <div class="shr"><button type="button" id="ctOut">Sign out</button></div>
  ${!owner?'<p class="m"><button type="button" class="lnk" id="ctLeave">Leave this list</button></p>':''}`;
 
@@ -482,6 +490,9 @@ ${owner&&!hh.bf&&!hh.arch&&run?`<h3>Make this a birthday list</h3><p class="m">T
   out.querySelector('#ctSh').hidden=!navigator.share;out.querySelector('#ctSh').onclick=()=>navigator.share({title:hh.name,text:msg}).catch(()=>{})};
  s.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this person from the list? They will no longer see it.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',b.dataset.rm);error?bad(error,'remove them'):note('Removed.');household()});
  s.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{await sb.from('invites').delete().eq('id',b.dataset.cancel);household()});
+ s.querySelector('#ctCc2').onchange=async e=>{const v=e.target.value==='ca'?'ca':'us',m=s.querySelector('#ctCcM');m.textContent='Saving…';
+  const {data,error}=await sb.auth.updateUser({data:{country:v}});if(error){m.textContent='Couldn\'t save that. Check your connection and pick it again.';e.target.value=CC();return}
+  if(data&&data.user)USER=data.user;m.textContent='Saved. Prices and stores now search '+(v==='ca'?'Canada':'the United States')+'.'};
  s.querySelector('#ctOut').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(HK)}catch(e){}location.reload()};
  const lv=s.querySelector('#ctLeave');if(lv)lv.onclick=async()=>{if(!confirm('Leave this list? You will need a new invite to come back.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',USER.id);if(error){bad(error,'leave the list');return}try{localStorage.removeItem(HK)}catch(e){}location.reload()}}
 
@@ -687,7 +698,7 @@ function shopTick(){if(!SJ)return;const w=$('#shopW'),k=`${SJ.done} of ${SJ.n}`;
  w.querySelector('#shopWN').textContent=k;w.querySelector('#shopWA').textContent='Shopping near '+SJ.area;
  w.querySelector('#shopWT').textContent=SJ.now?'Checking '+SJ.now:'Finding stores';w.querySelector('#shopArc').setAttribute('stroke-dashoffset',String(276.5*(1-SJ.done/Math.max(1,SJ.n))))}
 function shopping(){if(SJ)return shopWheel(true);if(SRES){const h=SRES;SRES='';shopLbl();return shopSheet(h)}const a=ls('ct.shopArea')||'';
- const s=sheet(`<h2 id="cthT">Where are you shopping?</h2><p class="m">A ZIP code or a place in town.</p><form class="shu" id="shopF"><input id="shopA" maxlength="80" autocomplete="postal-code" placeholder="ZIP code, or a place like The Village Meridian" value="${esc(a)}" required><button class="shc"${shopAll().length?'':' disabled aria-disabled="true"'}>Go</button></form>${shopAll().length?'':`<p class="m" role="status">${esc(shopEmpty())}</p>`}${shopPicker()}${shopLoc()?'<p class="m">Store prices from your last search are marked on your list. <button type="button" class="lnk" id="shopClr">Clear them</button></p>':''}`);
+ const s=sheet(`<h2 id="cthT">Where are you shopping?</h2><p class="m">A ${zipW()} or a place in town.</p><form class="shu" id="shopF"><input id="shopA" maxlength="80" autocomplete="postal-code" placeholder="${CC()==='ca'?'Postal code, or a place in town':'ZIP code, or a place like The Village Meridian'}" value="${esc(a)}" required><button class="shc"${shopAll().length?'':' disabled aria-disabled="true"'}>Go</button></form>${shopAll().length?'':`<p class="m" role="status">${esc(shopEmpty())}</p>`}${shopPicker()}${shopLoc()?'<p class="m">Store prices from your last search are marked on your list. <button type="button" class="lnk" id="shopClr">Clear them</button></p>':''}`);
  shopPickWire(s);s.querySelector('#shopF').addEventListener('submit',e=>{e.preventDefault();const v=s.querySelector('#shopA').value.trim();if(!v)return;if(!shopTodo().length){s.querySelector('#spkE').hidden=false;return}ls('ct.shopArea',v);$('#cth').hidden=true;shopRun(v)});
  const c=s.querySelector('#shopClr');if(c)c.onclick=()=>{ls('ct.shopLoc',null);dispatchEvent(new Event('ct-shop'));$('#cth').hidden=true};
  setTimeout(()=>s.querySelector('#shopA').focus(),50)}
@@ -719,7 +730,7 @@ async function shopRun(area){if(SJ)return shopWheel(true);const todo=shopTodo();
  ls('ct.shopLoc',JSON.stringify({area,at:Date.now(),items}));dispatchEvent(new Event('ct-shop'));
  const nl=Object.keys(items).length;
  const html=`<div class="rs"><h2 id="cthT">Shopping near ${esc(area)}</h2>${nl?`<p>${nl===1?'1 present has a store price near you. It\'s marked on your list.':`${nl} presents have a store price near you. They\'re marked on your list.`}</p>`:''}${CTShop.html(S,SMSG,todo.length)}</div>
-  <form class="shu" id="shopF2"><input id="shopA2" maxlength="80" autocomplete="postal-code" aria-label="ZIP code or a place in town" placeholder="ZIP code, or a place in town"><button class="shc">Search another area</button></form>`;
+  <form class="shu" id="shopF2"><input id="shopA2" maxlength="80" autocomplete="postal-code" aria-label="${zipW()} or a place in town" placeholder="${CC()==='ca'?'Postal code':'ZIP code'}, or a place in town"><button class="shc">Search another area</button></form>`;
  SJ=null;const w=$('#shopW');if(w)w.hidden=true;
  const c=$('#cth');if(c&&!c.hidden){SRES=html;shopLbl('Shopping results are ready')}else{shopLbl();shopSheet(html)}}
 /* I bought it here on a result (coordinator, Dec 16): close the results and open Bought it with that store and price. */

@@ -3,6 +3,12 @@
 // Secrets: ANTHROPIC_API_KEY; SEARCHAPI_KEY, SERPAPI_KEY, SERPER_API_KEY and GOOGLE_PLACES_KEY for price checks and shopping. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { AsyncLocalStorage } from "node:async_hooks";
+// Jake (Dec 18): "Add Canada". The site adds ?cc=ca for a Canadian account; every search, store list, place lookup and saved
+// result in that request then uses Canada. Without it nothing changes for the United States.
+const CTX = new AsyncLocalStorage<"us" | "ca">();
+const CA = () => CTX.getStore() === "ca";
+const ccKey = (k: string) => CA() ? "ca|" + k : k; // Canada's saved results stay apart; US keys are unchanged
 
 // Jake's rules (Dec 8 and 9): every call runs on Haiku. Sonnet runs only when the user taps "Something's wrong? Re-read it"
 // (strong: true); nothing switches to Sonnet on its own.
@@ -190,26 +196,28 @@ const PRICE_V = "v9"; // v8 (Dec 18): eBay only when its own listing says new; /
 const SHOP_CACHE_HOURS = 24; // in-store stock changes daily, so a shop result is shared for a day, not a week
 async function hkey(tag: string, v: unknown) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(v)));
-  return tag + "|v1|" + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return ccKey(tag + "|v1|") + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function shopKey(f: Record<string, unknown>, area: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([factsOf(f), area.toLowerCase()])));
-  return "shop|v5|" + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return ccKey("shop|v5|") + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 export function priceKey(f: Record<string, unknown>) {
   const p = priceFacts(f), n = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   // PRICE_V: a new matcher gets its own saved results, so ones made by an older matcher stop showing (reviewer, Dec 14).
-  return [PRICE_V, n(p.brand), n(p.name), n(p.color), n(p.size)].join("|");
+  return ccKey([PRICE_V, n(p.brand), n(p.name), n(p.color), n(p.size)].join("|"));
 }
 // Jake (Dec 9): Amazon, Google Shopping and the other big online stores must be searchable. Google Shopping rarely lists Amazon,
 // so the second search asks Google for these stores' own pages.
-const BIG_STORES = ["amazon.com", "walmart.com", "target.com", "bestbuy.com", "kohls.com"];
+const BIG_US = ["amazon.com", "walmart.com", "target.com", "bestbuy.com", "kohls.com"];
+const BIG_CA = ["amazon.ca", "walmart.ca", "bestbuy.ca", "canadiantire.ca", "costco.ca"];
+const bigStores = () => CA() ? BIG_CA : BIG_US;
 type Cand = { n: number; src: "shopping" | "web"; store: string; title: string; price: string; link: string; info: string };
 async function serper(path: "shopping" | "search" | "places", q: string, key: string, location = "") {
   try {
     const r = await fetch("https://google.serper.dev/" + path, {
       method: "POST", headers: { "X-API-KEY": key, "Content-Type": "application/json" },
-      body: JSON.stringify({ q, gl: "us", hl: "en", ...(location ? { location } : {}) }), signal: AbortSignal.timeout(12000),
+      body: JSON.stringify({ q, gl: CA() ? "ca" : "us", hl: "en", ...(location ? { location } : {}) }), signal: AbortSignal.timeout(12000),
     });
     if (!r.ok) { console.error("serper", path, "status", r.status); return { list: [] as Record<string, unknown>[], credits: 0, ok: false, status: r.status, raw: null }; }
     const j = await r.json();
@@ -222,8 +230,9 @@ async function serper(path: "shopping" | "search" | "places", q: string, key: st
 }
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const storeName = (h: string) => ({ "amazon.com": "Amazon", "walmart.com": "Walmart", "target.com": "Target", "bestbuy.com": "Best Buy", "kohls.com": "Kohl's", "ebay.com": "eBay",
-  "dickssportinggoods.com": "Dick's Sporting Goods", "scheels.com": "Scheels", "macys.com": "Macy's", "nordstrom.com": "Nordstrom", "ulta.com": "Ulta Beauty", "sephora.com": "Sephora", "academy.com": "Academy Sports" } as Record<string, string>)[h] || h;
-function candidates(shop: Record<string, unknown>[], web: Record<string, unknown>[], sites = BIG_STORES, webMax = 10, shopMax = 12) {
+  "dickssportinggoods.com": "Dick's Sporting Goods", "scheels.com": "Scheels", "macys.com": "Macy's", "nordstrom.com": "Nordstrom", "ulta.com": "Ulta Beauty", "sephora.com": "Sephora", "academy.com": "Academy Sports",
+  "amazon.ca": "Amazon", "walmart.ca": "Walmart", "bestbuy.ca": "Best Buy", "canadiantire.ca": "Canadian Tire", "costco.ca": "Costco", "sportchek.ca": "Sport Chek", "marks.com": "Mark's", "indigo.ca": "Indigo", "toysrus.ca": "Toys R Us", "londondrugs.com": "London Drugs", "simons.ca": "Simons" } as Record<string, string>)[h] || h;
+function candidates(shop: Record<string, unknown>[], web: Record<string, unknown>[], sites = bigStores(), webMax = 10, shopMax = 12) {
   const out: Cand[] = [];
   for (const s of shop.slice(0, shopMax)) {
     const link = str(s.link, 600);
@@ -249,6 +258,8 @@ function candidates(shop: Record<string, unknown>[], web: Record<string, unknown
 // that exact item; an offer counts as in store only when its result text says so (and the server checks the words). Everything
 // else is labeled an online price. "stores" then finds the nearest branch of each chain with an in-store offer.
 // Jake (Dec 11): Amazon and the other top stores, searched directly, not only through Google Shopping.
+const SHOP_CA = ["amazon.ca", "walmart.ca", "canadiantire.ca", "bestbuy.ca", "sportchek.ca", "costco.ca", "marks.com", "indigo.ca", "toysrus.ca", "londondrugs.com", "simons.ca", "sephora.com"];
+const shopSites = () => CA() ? SHOP_CA : SHOP_SITES;
 const SHOP_SITES = ["amazon.com", "walmart.com", "target.com", "kohls.com", "bestbuy.com", "dickssportinggoods.com", "academy.com", "scheels.com", "macys.com", "nordstrom.com", "ulta.com", "sephora.com"];
 /* Where the shopper is (Jake, Dec 14: "Yes, use Google"; it has to work for any store or place). Google Places Text Search gives
    city, state and ZIP as address fields, so nothing is read from page text. Serper's location wants "Meridian, Idaho, United States". */
@@ -258,9 +269,9 @@ const GPLACE = 0.032;
 type Part = { longText?: string; shortText?: string; types?: string[] };
 export function fieldsOf(parts: Part[] | undefined): { loc: string; zip: string } | null {
   const get = (...t: string[]) => { for (const x of t) { const c = (parts || []).find((p) => p.types?.includes(x)); if (c) return c; } };
-  if (get("country")?.shortText !== "US") return null;
+  if (get("country")?.shortText !== (CA() ? "CA" : "US")) return null;
   const city = get("locality", "postal_town", "sublocality", "administrative_area_level_3", "neighborhood")?.longText, state = get("administrative_area_level_1")?.longText;
-  return city && state ? { loc: city + ", " + state + ", United States", zip: (get("postal_code")?.longText || "").slice(0, 5) } : null;
+  return city && state ? { loc: city + ", " + state + (CA() ? ", Canada" : ", United States"), zip: CA() ? (get("postal_code")?.longText || "").toUpperCase() : (get("postal_code")?.longText || "").slice(0, 5) } : null;
 }
 /* near: the last place this device found (reviewer, Dec 14: "Eagle River Shops" came back in Wisconsin). Google prefers results
    within 50 km of it (its locationBias circle, which allows at most 50,000 m) but still finds places farther away. */
@@ -275,7 +286,7 @@ async function placesNear(q: string, key: string, near: Near | null) {
     const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
       method: "POST", signal: AbortSignal.timeout(8000),
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.displayName,places.formattedAddress" },
-      body: JSON.stringify({ textQuery: q, regionCode: "US", pageSize: 3, ...(near ? { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 50000 } } } : {}) }),
+      body: JSON.stringify({ textQuery: q, regionCode: CA() ? "CA" : "US", pageSize: 3, ...(near ? { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 50000 } } } : {}) }),
     });
     if (!r.ok) { console.error("places status", r.status); return { list: [] as { name: string; address: string }[], ok: false }; } // never the key
     const list = ((await r.json())?.places || []).map((p: Record<string, unknown>) => ({ name: str((p.displayName as Record<string, unknown>)?.text, 120), address: str(p.formattedAddress, 160) }));
@@ -287,7 +298,7 @@ export async function geocode(area: string, key: string, near: Near | null = nul
     const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
       method: "POST", signal: AbortSignal.timeout(8000),
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.addressComponents,places.location" },
-      body: JSON.stringify({ textQuery: area, regionCode: "US", pageSize: 3,
+      body: JSON.stringify({ textQuery: area, regionCode: CA() ? "CA" : "US", pageSize: 3,
         ...(near ? { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 50000 } } } : {}) }),
     });
     if (!r.ok) { console.error("places status", r.status); return undefined; } // never the key
@@ -359,7 +370,7 @@ Rules:
 
 // Claude's own web search: the last fallback, only when Serper is missing, fails, or finds fewer than 2 matching offers.
 function claudeSearchPrompt(p: ReturnType<typeof priceFacts>) {
-  return `Find today's lowest prices in the United States for this exact retail product, using web search (at most ${CLAUDE_SEARCHES} searches).
+  return `Find today's lowest prices in ${CA() ? "Canada, in Canadian dollars," : "the United States"} for this exact retail product, using web search (at most ${CLAUDE_SEARCHES} searches).
 Product: ${JSON.stringify(p)}
 Rules:
 - Match the exact item: same brand, model or style number and color when given. Leave out lookalikes, different models, used or refurbished items, and bundles.
@@ -519,14 +530,14 @@ export const hasBrand = (brand: string, ...texts: string[]) => {
   const ini = ws.length > 1 ? ws.map((w) => w[0]).join("") : "", tw = new Set(texts.join(" ").toLowerCase().split(/[^a-z0-9]+/));
   return t.includes(ws.join("")) || (!!first && t.includes(first)) || (!!long && t.includes(long)) || (ini.length >= 2 && tw.has(ini));
 };
-const AUTH = /amazon|walmart|target|best ?buy|kohl|macy|nordstrom|dick|academy|scheels|rei\b|zappos|foot ?locker|finish ?line|jd sports|champs|dsw|famous footwear|journeys|shoe carnival|old navy|\bgap\b|american eagle|carhartt|nike|adidas|new balance|ulta|sephora|costco|sam'?s club|lowe|home depot|ace hardware|cabela|bass pro|lego|^apple\b|best buy|gamestop|barnes/i;
+const AUTH = /canadian tire|sport ?chek|mark'?s\b|indigo|london drugs|simons|toys ?r ?us|staples|giant tiger|hudson|shoppers drug|amazon|walmart|target|best ?buy|kohl|macy|nordstrom|dick|academy|scheels|rei\b|zappos|foot ?locker|finish ?line|jd sports|champs|dsw|famous footwear|journeys|shoe carnival|old navy|\bgap\b|american eagle|carhartt|nike|adidas|new balance|ulta|sephora|costco|sam'?s club|lowe|home depot|ace hardware|cabela|bass pro|lego|^apple\b|best buy|gamestop|barnes/i;
 // Reviewer (Dec 17: SNIPES and ShopSimon were tagged unknown): more US chains, matched at the start of the store's name. A name that says outlet, sale or discount stays unknown.
 const AUTH2 = new RegExp("^(the )?(" + "snipes|shop ?simon|jcpenney|jcp\\b|belk|dillard|bloomingdale|saks|neiman|nordstrom rack|tj ?maxx|marshalls|ross dress|burlington|hibbett|city gear|shoe palace|dtlr|villa\\b|eastbay|footaction|rack room|off broadway|boot barn|sheplers|zumiez|pacsun|tilly|buckle|urban outfitters|end clothing|ssense|farfetch|revolve|fanatics|lids\\b|big 5|sportsman'?s warehouse|moosejaw|backcountry|\\bevo\\b|sierra|steepandcheap|running warehouse|holabird|road runner|fleet feet|j\\.? ?crew|banana republic|abercrombie|hollister|aerie|h&m|zara|uniqlo|kohls|qvc|hsn|newegg|b&h|adorama|crutchfield|micro ?center|staples|office depot|michaels|hobby lobby|joann|petsmart|petco|chewy|wayfair|overstock|bed bath|meijer|kroger|fred meyer|hy-?vee|bj'?s|walgreens|cvs|dollar general|five below|big lots|rei co-?op|ll ?bean|l\\.l\\.bean|land'?s end|duluth|eddie bauer|orvis|carter'?s|oshkosh|children'?s place|gymboree|disney store|toys ?r ?us|build-a-bear" + ")", "i"), FAKEY = /outlet|sale|discount|cheap|clearance|factory|wholesale|store\d/i;
 export function legitOf(c: Cand, own: string[] = []): string {
   const h = host(c.link), s = c.store + " " + h;
   if (MARKET.test(s) || /^(walmart|amazon|target)\s*[-–]\s*\S/i.test(c.store)) return "marketplace"; // "Walmart - SellerName" is a third-party seller
   if (own.some((d) => d && (h === d || h.endsWith("." + d)))) return "authorized";
-  return AUTH.test(c.store) || (AUTH2.test(c.store) && !FAKEY.test(c.store)) || BIG_STORES.some((d) => h === d || h.endsWith("." + d)) ? "authorized" : "unknown";
+  return AUTH.test(c.store) || (AUTH2.test(c.store) && !FAKEY.test(c.store)) || [...BIG_US, ...BIG_CA].some((d) => h === d || h.endsWith("." + d)) ? "authorized" : "unknown";
 }
 /* Reviewer (Dec 17: NB 480's cheapest prices were a size 4.5 and a kids' grade-school listing). A listing for kids is left out unless the
    present is for kids, and a listing whose title names one size is left out unless it's the present's size: its price is for that size only. */
@@ -628,7 +639,7 @@ async function oneSearch(p: Prov, q: string, engine: "google_shopping" | "google
   const key = Deno.env.get(PROVIDERS[p].env) || "", none = { list: [], credits: 0, ok: false, raw: null, cost: 0, via: p };
   if (!key) return { ...none, status: 0 };
   const u = new URL(PROVIDERS[p].url);
-  for (const [k, v] of Object.entries({ engine, q, gl: "us", hl: "en", ...(location ? { location } : {}) })) u.searchParams.set(k, v);
+  for (const [k, v] of Object.entries({ engine, q, gl: CA() ? "ca" : "us", hl: "en", ...(location ? { location } : {}) })) u.searchParams.set(k, v);
   if (p === "serpapi") u.searchParams.set("api_key", key); // SerpApi takes the key only this way
   try {
     // Google Shopping through either service can take 15 to 25 seconds (Dec 17 test copy: SearchApi timed out at 15).
@@ -800,7 +811,8 @@ const IDEAS_RULES = `You suggest Christmas presents for one person in a gift-tra
 const ideasPrompt = (b: Record<string, unknown>) => "About the person: " + JSON.stringify(str(b.desc, 1000)) + (str(b.age, 20) ? "\nAge: " + str(b.age, 20) : "") +
   (pnum(b.budget) ? "\nBudget per present: up to $" + pnum(b.budget) : "") + (Array.isArray(b.have) && b.have.length ? "\nAlready on their list: " + JSON.stringify(b.have.slice(0, 40).map((x) => str(x, 80))) : "");
 
-Deno.serve(async (req) => {
+Deno.serve((req) => CTX.run(new URL(req.url).searchParams.get("cc") === "ca" ? "ca" : "us", () => handle(req)));
+async function handle(req: Request): Promise<Response> {
   // The test copy "ai-next" keeps its own daily counts (Dec 17: review runs used up the signed-out count live users share).
   const T = new URL(req.url).pathname.includes("ai-next") ? ":next" : "";
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -889,7 +901,7 @@ Deno.serve(async (req) => {
     // The area typed, as a place Google can search near: "Meridian, Idaho, United States" (Serper's location format), found by
     // Google Places Text Search (geocode above), near the last place this device found when it sends one. A typed ZIP always wins.
     const where = async () => {
-      const typed = /^\d{5}$/.test(area) ? area : ""; // a ZIP typed always wins (reviewer, Dec 14)
+      const typed = /^\d{5}$/.test(area) || (CA() && /^[a-z]\d[a-z] ?\d[a-z]\d$/i.test(area)) ? area.toUpperCase() : ""; // a ZIP typed always wins (reviewer, Dec 14)
       // A town doesn't move: the same words near the same point are looked up once a week, not on every Shop (reviewer, Dec 15).
       const near = nearOf(body?.near), wk = await hkey("where", [area.toLowerCase(), near && [Math.round(near.lat * 100), Math.round(near.lng * 100)]]), was = await cacheGet(wk, CACHE_HOURS);
       if (was) { const g = was.g as { loc?: string; zip?: string; near?: Near | null } | null; return { loc: g?.loc || "", zip: typed || g?.zip || "", near: g?.near || null, credits: 0, cost: 0, cached: true }; }
@@ -920,7 +932,7 @@ Deno.serve(async (req) => {
       const id = await ask(BEST_RULES, BEST_SCHEMA, bestPrompt(f), 1500);
       const q = (str(id?.query, 120).trim() || [str(f.brand, 60), str(f.name, 140), str(f.color, 40)].filter(Boolean).join(" ")).slice(0, 120);
       const own = [...new Set([host(str(f.link, 500)), str(id?.brand_domain, 60).toLowerCase().replace(/^www\./, "")])]
-        .filter((h) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) && !SHOP_SITES.some((x) => h === x || h.endsWith("." + x)));
+        .filter((h) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) && !shopSites().some((x) => h === x || h.endsWith("." + x)));
       const sites = (l: string[]) => q + " (" + l.map((d) => "site:" + d).join(" OR ") + ")";
       const run = async (path: "shopping" | "search", qq: string, loc = "") => {
         const go = () => oneSearch("serpapi", qq, path === "shopping" ? "google_shopping" : "google", loc);
@@ -936,7 +948,7 @@ Deno.serve(async (req) => {
       const town = loc.split(",")[0].trim().toLowerCase();
       // A typed ZIP that Google couldn't place still searches near that ZIP (reviewer, Dec 14).
       // One store-site search, not two (Dec 15): Google Shopping already lists the other stores; the site search is there for Amazon and the brand's own site.
-      let [shop, w1] = await Promise.all([run("shopping", loc || !zip ? q : q + " near " + zip, loc), run("search", sites([...SHOP_SITES.slice(0, 6), ...own]))]);
+      let [shop, w1] = await Promise.all([run("shopping", loc || !zip ? q : q + " near " + zip, loc), run("search", sites([...shopSites().slice(0, 6), ...own]))]);
       if (!shop.ok || !shop.list.length) shop = await run("shopping", q + " near " + (zip || area));
       /* Coordinator (Dec 17: shopping showed a Men's 7.5 resale and unknown stores untagged): the same size, kids, eBay, unknown-store and
          color rules as Find best price, so both give the same pick for the same present. */
@@ -945,7 +957,7 @@ Deno.serve(async (req) => {
         fit = (l: Cand[]) => l.filter((c) => fitsPresent(c.title + " " + c.info, pf) && (!RESALE.test(c.store + " " + host(c.link)) || (NEWW.test(c.title + " " + c.info) && !USED.test(c.title + " " + c.info))));
       const full = (c: Cand, price: number, in_stock: boolean | null, in_store: boolean): Offer & { in_store: boolean } =>
         ({ store: c.store, price, url: c.link, seller: c.store, legit: legitOf(c, own), in_stock, ...(isNew(c) ? { cond_new: true } : {}), note: USED.test(c.title + " " + c.info) ? "used" : NEWW.test(c.title + " " + c.info) ? "new" : "", ...(USED.test(c.title + " " + c.info) ? { used: true } : {}), in_store, ...(colorHidden(c.title, pf, many) ? { match: "likely" as const } : {}) });
-      let cands = fit(candidates(shop.list, w1.list, [...SHOP_SITES, ...own], 12));
+      let cands = fit(candidates(shop.list, w1.list, [...shopSites(), ...own], 12));
       let many = manyColors(cands.map((c) => c.title));
       console.log("shop", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.ok ? w1.list.length : "failed " + w1.status, "kept", cands.length, "loc", !!loc);
       let label = str(id?.label, 140), offers: (Offer & { in_store: boolean })[] = [];
@@ -980,8 +992,8 @@ Deno.serve(async (req) => {
         // Why nothing was picked (reviewer, Dec 15): each result's store, price and the start of its title.
         console.log("shop none picked, pass", pass + 1, cands.map((x) => x.n + " " + x.store + " " + x.price + " " + x.title.slice(0, 50)).join(" | ").slice(0, 1800));
         if (pass) break;
-        const w2 = await run("search", sites(SHOP_SITES.slice(6)));
-        cands = fit(candidates([], w2.list, [...SHOP_SITES, ...own], 12)); many = many || manyColors(cands.map((c) => c.title));
+        const w2 = await run("search", sites(shopSites().slice(6)));
+        cands = fit(candidates([], w2.list, [...shopSites(), ...own], 12)); many = many || manyColors(cands.map((c) => c.title));
         console.log("shop second store search", w2.ok ? w2.list.length : "failed " + w2.status, "kept", cands.length);
         if (!cands.length) break;
       }
@@ -994,7 +1006,7 @@ Deno.serve(async (req) => {
       console.log("shop online from Find best price", !!(pr?.offers?.length && pr.confidence !== "low"));
       const seen = new Set<string>();
       // A store we know (by its site, or by the name Google Shopping gives, whose links go through Google) is vouched for.
-      const ds = [...SHOP_SITES, ...own].filter(Boolean), key = (x: string) => x.toLowerCase().replace(/\.com$/, "").replace(/[^a-z0-9]/g, "");
+      const ds = [...shopSites(), ...own].filter(Boolean), key = (x: string) => x.toLowerCase().replace(/\.(com|ca)$/, "").replace(/[^a-z0-9]/g, "");
       const names = new Set(ds.flatMap((d) => [key(d), key(storeName(d))]));
       for (const o of offers) if (o.legit === "unknown" && (names.has(key(o.store)) || ds.some((d) => host(o.url) === d || host(o.url).endsWith("." + d)))) o.legit = "authorized";
       offers = offers.sort((a, b) => a.price - b.price).filter((o) => { const k = o.store.toLowerCase() + o.in_store; if (seen.has(k)) return false; seen.add(k); return true; });
@@ -1045,11 +1057,11 @@ Deno.serve(async (req) => {
         const q = [p.brand, p.name, p.color].filter(Boolean).join(" ").slice(0, 200); // no size: it narrows Google Shopping too much
         const [shop, web] = await Promise.all([
           shoppingSearch(q),
-          serper("search", q + " (" + BIG_STORES.map((d) => "site:" + d).join(" OR ") + ")", skey),
+          serper("search", q + " (" + bigStores().map((d) => "site:" + d).join(" OR ") + ")", skey),
         ]);
         credits = shop.credits + web.credits; t.cost += shop.cost; via = shop.via;
         // Every listing (up to 40) is read for the code and the photo; the AI pick gets the first 12 and the store pages (its cost).
-        const all = candidates(shop.list, web.list, BIG_STORES, 10, 40), cands = all.filter((c) => fitsPresent(c.title + " " + c.info, p)); first = cands;
+        const all = candidates(shop.list, web.list, bigStores(), 10, 40), cands = all.filter((c) => fitsPresent(c.title + " " + c.info, p)); first = cands;
         // What each listing said and whether it was kept (titles only, never keys): to check the kids and one-size rule on live data.
         console.log("price listings", JSON.stringify(all.slice(0, 40).map((c) => [cands.includes(c) ? 1 : 0, c.store, c.price, c.title.slice(0, 60), groupOf(c).slice(-6)])));
         amazon = cands.some((c) => /amazon/i.test(c.store) || host(c.link).endsWith("amazon.com"));
@@ -1097,7 +1109,7 @@ Deno.serve(async (req) => {
         for (let i = 0; i < 3 && Date.now() < until - 5_000; i++) {
           // deno-lint-ignore no-explicit-any
           const params: any = { model: MODEL, max_tokens: 4000, messages, output_config: { effort: "low" },
-            tools: [{ type: "web_search_20260318", name: "web_search", max_uses: CLAUDE_SEARCHES, user_location: { type: "approximate", country: "US" } }] };
+            tools: [{ type: "web_search_20260318", name: "web_search", max_uses: CLAUDE_SEARCHES, user_location: { type: "approximate", country: CA() ? "CA" : "US" } }] };
           // The web search gets 60 seconds in all, so the whole check stays inside the function's time limit (a 546 at 106 s, Dec 14).
           try { msg = await client.messages.stream(params, { timeout: until - Date.now() }).finalMessage(); } catch (e) { if (!/timeout|timed out/i.test(String((e as Error)?.name) + " " + String((e as Error)?.message))) throw e; console.log("web search stopped at 60 s"); msg = null; break; }
           addUsage(t, MODEL, msg.usage as Usage);
@@ -1190,4 +1202,4 @@ Deno.serve(async (req) => {
     await log({ model, ...t, ok: false });
     return json({ error: fc.code }, fc.status);
   }
-});
+}
