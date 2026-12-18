@@ -186,7 +186,7 @@ function failCodeFn(e: unknown): { code: string; status: number } {
 // Only brand, name and color shape a price check, so one person's notes, size or link can't change what everyone
 // else sees from the shared 7-day cache (Jake, Dec 9).
 const priceFacts = (f: Record<string, unknown>) => ({ name: str(f.name, 140).trim(), brand: str(f.brand, 60).trim(), color: str(f.color, 40).trim(), size: str(f.size, 40).trim() });
-const PRICE_V = "v7"; // v6 (Dec 17): AI picks and shopping results with no color in the title are tagged
+const PRICE_V = "v8"; // v8 (Dec 18): eBay only when its own listing says new; // v6 (Dec 17): AI picks and shopping results with no color in the title are tagged
 const SHOP_CACHE_HOURS = 24; // in-store stock changes daily, so a shop result is shared for a day, not a week
 async function hkey(tag: string, v: unknown) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(v)));
@@ -194,7 +194,7 @@ async function hkey(tag: string, v: unknown) {
 }
 async function shopKey(f: Record<string, unknown>, area: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([factsOf(f), area.toLowerCase()])));
-  return "shop|v3|" + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return "shop|v4|" + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 export function priceKey(f: Record<string, unknown>) {
   const p = priceFacts(f), n = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -390,7 +390,7 @@ function lastJson(text: string) {
   const cand = fence ? fence[1] : text.slice(text.indexOf("{\"label\""), text.lastIndexOf("}") + 1);
   try { return JSON.parse(cand); } catch { return null; }
 }
-type Offer = { store: string; price: number; url: string; seller: string; legit: string; in_stock: boolean | null; note: string; warn?: boolean; match?: "similar" | "likely"; unknown?: boolean; used?: boolean };
+type Offer = { store: string; price: number; url: string; seller: string; legit: string; in_stock: boolean | null; note: string; warn?: boolean; match?: "similar" | "likely"; unknown?: boolean; used?: boolean; cond_new?: boolean };
 /* Reviewer (Dec 14: a $22.50 tumbler from an unknown shop next to $45 to $65 elsewhere had no tag): an offer from a seller we
    can't vouch for at under 60% of the middle price of the others gets "Unusually low, check the shop". */
 export function flagLow<T extends { price: number; warn?: boolean }>(offers: T[], known: (o: T) => boolean): T[] {
@@ -572,13 +572,15 @@ export const throwaway = (s: string) => /(^|[^a-z0-9-])[a-z0-9-]+\.(?:(?:it|uk|u
    resale sites are tagged "May be used"; a seller the result doesn't name shows as the store. */
 const RESALE = /ebay|poshmark|mercari|depop|grailed|thredup|offerup/i;
 const NEWW = /\bbrand[- ]new\b|\bnew (with|in) (tags|box)\b|\bnwt\b|\bnib\b|\b(condition|durability): new\b|\bnew condition\b/i;
+/* Reviewer (Dec 18, round 5): a resale listing (eBay and the like) shows only when its own title or condition text says new; the AI's note never counts.
+   Otherwise it is left out, untagged. */
+export const isNew = (c: { title: string; info?: string }) => NEWW.test(c.title + " " + (c.info || "")) && !USED.test(c.title + " " + (c.info || ""));
 export function finishOffers(list: Offer[], brand: string): Offer[] {
   // Every path (code match, AI pick, web search, similar, saved) gets the same eBay and unknown-store rules (reviewer, Dec 17).
-  const b = squash(brandOf(brand)), offers = ebayRule(list.filter((o) => !throwaway(o.store) && !throwaway(host(o.url))));
+  const b = squash(brandOf(brand)), offers = ebayRule(list.filter((o) => !throwaway(o.store) && !throwaway(host(o.url)) && (!RESALE.test(o.store + " " + host(o.url)) || o.cond_new === true)));
   for (const o of offers) {
     if (o.legit === "unknown" && b.length >= 3 && squash(o.store).startsWith(b)) o.legit = "authorized";
     if (o.legit === "unknown") o.unknown = true;
-    if (RESALE.test(o.store + " " + host(o.url)) && !/\bnew\b/i.test(o.note || "")) o.used = true;
     if (!o.seller || /not (shown|listed|given)|unknown|n\/a/i.test(o.seller)) o.seller = o.store;
   }
   const rk = (o: Offer) => (o.match === "likely" ? 2 : 0) + (o.unknown ? 1 : 0); // a known store without the color beats an unknown one
@@ -937,7 +939,7 @@ Deno.serve(async (req) => {
         // Reviewer (Dec 18): resale sellers (eBay and the like) only when the listing says it is new.
         fit = (l: Cand[]) => l.filter((c) => fitsPresent(c.title + " " + c.info, pf) && (!RESALE.test(c.store + " " + host(c.link)) || (NEWW.test(c.title + " " + c.info) && !USED.test(c.title + " " + c.info))));
       const full = (c: Cand, price: number, in_stock: boolean | null, in_store: boolean): Offer & { in_store: boolean } =>
-        ({ store: c.store, price, url: c.link, seller: c.store, legit: legitOf(c, own), in_stock, note: USED.test(c.title + " " + c.info) ? "used" : NEWW.test(c.title + " " + c.info) ? "new" : "", ...(USED.test(c.title + " " + c.info) ? { used: true } : {}), in_store, ...(colorHidden(c.title, pf, many) ? { match: "likely" as const } : {}) });
+        ({ store: c.store, price, url: c.link, seller: c.store, legit: legitOf(c, own), in_stock, ...(isNew(c) ? { cond_new: true } : {}), note: USED.test(c.title + " " + c.info) ? "used" : NEWW.test(c.title + " " + c.info) ? "new" : "", ...(USED.test(c.title + " " + c.info) ? { used: true } : {}), in_store, ...(colorHidden(c.title, pf, many) ? { match: "likely" as const } : {}) });
       let cands = fit(candidates(shop.list, w1.list, [...SHOP_SITES, ...own], 12));
       let many = manyColors(cands.map((c) => c.title));
       console.log("shop", "shopping", shop.ok ? shop.list.length : "failed " + shop.status, "web", w1.ok ? w1.list.length : "failed " + w1.status, "kept", cands.length, "loc", !!loc);
@@ -1051,7 +1053,7 @@ Deno.serve(async (req) => {
         // A listing whose title has the brand and every word of the name is the present too: no AI pick needed (Dec 17).
         const hits = code.length ? code : codes.length ? [] : titleMatches(cands, p.name, p.brand).map((c) => ({ ...c, code: "" })); // a model code no title has: the picker decides
         console.log("price codes", codes.join(" "), "code matches", code.length, "title matches", hits.length - code.length);
-        const sure = hits.map((c): Offer => ({ store: c.store, price: c.price_n, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "" }));
+        const sure = hits.map((c): Offer => ({ store: c.store, price: c.price_n, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "", ...(isNew(c) ? { cond_new: true } : {}) }));
         if (sure.length) out = { label: named, model: hits[0].code, confidence: "high", note: "", offers: onePerStore(sure) };
         // Big stores' Google titles often leave the style code out (NB 480, Dec 17): when only marketplace or unknown sellers carry it, the picker still reads the titles.
         if (!sure.some((o) => o.legit === "authorized") && cands.length) {
@@ -1070,14 +1072,14 @@ Deno.serve(async (req) => {
             for (const o of (Array.isArray(r.offers) ? r.offers : []) as Record<string, unknown>[]) {
               const c = cands.find((x) => x.n === o.n), price = money(o.price);
               if (!c || price == null || !priceInText(price, c.price + " " + c.info) || !hasBrand(brand, c.title, c.info, c.link)) continue;
-              offers.push({ store: c.store, price, url: c.link, seller: c.store, legit: legit(o.legit), in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null,
+              offers.push({ store: c.store, price, url: c.link, seller: c.store, legit: legit(o.legit), in_stock: typeof o.in_stock === "boolean" ? o.in_stock : null, ...(isNew(c) ? { cond_new: true } : {}),
                 note: [str(o.note, 120), c.src === "web" && !c.price ? "price read from the store's search listing; confirm on the page" : ""].filter(Boolean).join("; ") });
             }
             out = out ? { ...out, offers: onePerStore([...offers, ...out.offers]) } : { label: str(r.label, 140), model: str(r.model, 60), confidence: conf(r.confidence), note: str(r.note, 240), offers: onePerStore(offers) };
           }
         }
         // Known stores' listings of the same model with no color in the title (coordinator, Dec 17): shown after the exact ones, tagged.
-        maybe = likelyOf(cands, p, brand || p.brand).map((c): Offer => ({ store: c.store, price: c.price_n, url: c.link, seller: c.store, legit: "authorized", in_stock: stockOf(c.info), note: "", match: "likely" }));
+        maybe = likelyOf(cands, p, brand || p.brand).map((c): Offer => ({ store: c.store, price: c.price_n, url: c.link, seller: c.store, legit: "authorized", in_stock: stockOf(c.info), note: "", match: "likely", ...(isNew(c) ? { cond_new: true } : {}) }));
       }
       // Fewer than 2 offers: one try with Claude's own web search.
       if (!out || out.offers.length < 2) {
@@ -1124,7 +1126,7 @@ Deno.serve(async (req) => {
     let offers = finishOffers([...exact, ...onePerStore(maybe.filter((o) => !had.has(o.store.toLowerCase()))).slice(0, 3)], brand);
     // Nothing is the exact present (Dec 17): up to 3 close listings labeled similar, and product names to try. Not shared in the cache.
     const sim = offers.length ? null : similarOf(first, p.name, brandIn(brand, p.name));
-    if (sim) offers = finishOffers(sim.offers.map(({ c, price }): Offer => ({ store: c.store, price, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "", match: "similar" })), brand);
+    if (sim) offers = finishOffers(sim.offers.map(({ c, price }): Offer => ({ store: c.store, price, url: c.link, seller: c.store, legit: legitOf(c), in_stock: stockOf(c.info), note: "", match: "similar", ...(isNew(c) ? { cond_new: true } : {}) })), brand);
     console.log("price", via, "offers", offers.length, "amazon offer", offers.some((o) => /amazon/i.test(o.store)), "credits", credits, "searches", t.searches, "cost", t.cost.toFixed(5));
     await log({ model: MODEL, ...t, serper: credits, via, amazon, ok: !sim && offers.length > 0 });
     const result = { label: out?.label || (sim ? named : ""), model: out?.model || "", confidence: sim ? "low" : out?.confidence || "",
