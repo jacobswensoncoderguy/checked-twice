@@ -4,3 +4,5 @@
 .ctn .lnk{color:#F3C969;font-weight:600;text-decoration:underline}
 .shc[disabled]{opacity:.5;cursor:default}
 :root[data-look=girl]{--cran:#C2185B;--head:light-dark(#C2185B,#f59ac0);--pine:light-dark(#6A3D9A,#c3a3e6);--gold:#B07CD8;--line:light-dark(#efd9e6,#3a2c35)}:root[data-look=boy]{--cran:#1F4E8C;--head:light-dark(#1F4E8C,#9cc0f0);--pine:light-dark(#1E5E46,#6cc29e);--gold:#3FA27A;--line:light-dark(#d9e2ec,#2a3038)}
+
+.ctocc li{display:block;padding:0}.ctocr{display:block;width:100%;text-align:left;padding:8px 0;background:none;border:0;color:inherit;font:inherit;cursor:pointer}.ctoc1{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-weight:600}.ctoc1>span:first-child{min-width:0;overflow-wrap:anywhere}.ctoc1>span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}.ctoc2{display:flex;flex-wrap:wrap;column-gap:6px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}.ctoc2>span{white-space:nowrap}.ctoct .ctocr{cursor:default;font-weight:700}.ctoct .ctoc1{font-weight:800}.ctall b{font-weight:700}

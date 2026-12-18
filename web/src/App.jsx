@@ -21,6 +21,7 @@ import { useEx, ExBar } from './Exchange'
 import { purgeFiles, useAI, checkWatch, sticker } from './services'
 import { Feedback } from './Feedback'
 import { canTell, tell, say, Stuck, badField } from './oops'
+import { fixS, fixI } from './model'
 import { TAGS, GRPS, GRPN, PM, allRows, live, tally, rowsFor, money, num, nid, vf, whoLabel, gi, rank, bdOk, soonBdays, nextBd, https } from './model'
 
 const FILTERS = [['', 'All'], ['star', 'Favorites'], ...TAGS]
@@ -31,6 +32,10 @@ const W = 'mx-auto w-[min(760px,calc(100%-24px))]'
    A present each person gets one of is searched once and listed under each person still waiting for it.
    Jake (Dec 14): only what's still to buy, for everyone on All and for that one person on a person's page (ctScope, Clean.jsx) or the person tab tapped in the Detailed look (dSec, Nav.jsx). */
 /* I bought it here on the site's shopping results: Bought it for the first copy still to buy, starting with that store and price. */
+/* Groups under one occasion (Jake, Dec 18): one group's totals, worked out the way that group's own header works them out, your own wishes left out. ct.js loads only lists you are on. */
+window.ctTally = (prof, docs, uid) => { const S = fixS(prof); S.items = {}; for (const d of docs) { const it = fixI(d.id, d.v); if (it) S.items[d.id] = it }
+  const pm = PM(S), mine = uid && S.people.find(p => p.member === uid)?.id, t = tally(allRows(S, pm).filter(r => !(mine && vf(r.it, pm).join() === mine)))
+  return { ...t, sp: money(t.spent), pl: money(t.plan), m: money } }
 window.ctBuyAt = (id, o) => { const S = getS(), r = allRows(S, PM(S)).find(r => r.it.id === id && !r.it.got[r.key]); if (r) buyIt(r.it, r.key, { store: String(o.store || '').slice(0, 80), price: o.price >= 0 ? o.price : null, url: https(o.url) ? o.url : '' }); else hint('That present is already bought.') }
 window.shopRows = () => { const S = getS(), pm = PM(S), me = myId(S), by = new Map(), ds = getView().v !== 'clean' && dSec(), sc = window.ctScope?.() || (ds ? new Set(rowsFor(S, ds, pm).map(r => r.it.id + '|' + r.key)) : null)
   for (const { it, key } of allRows(S, pm)) { if (it.got[key] || it.d === 'wont' || (me && vf(it, pm).join() === me) || (sc && !sc.has(it.id + '|' + key))) continue

@@ -100,10 +100,12 @@ function newPwScreen(session){
 
 /* ---------- households ---------- */
 async function loadHouseholds(){
- const {data,error}=await sb.from('household_members').select('household_id,role,kind,households(name,kind,archived,bday_for,look)').eq('user_id',USER.id);
+ const {data,error}=await sb.from('household_members').select('household_id,role,kind,households(name,kind,archived,bday_for,look,occasion,created_at)').eq('user_id',USER.id);
  if(error)throw error;
  /* a birthday list is hidden from its birthday person by the server (Dec 16), so it comes back with no list: leave it out */
- HH=(data||[]).filter(r=>r.households).map(r=>({id:r.household_id,role:r.role,me:r.kind||'parent',lk:r.households.kind||'family',arch:!!r.households.archived,name:r.households.name||'Gift list',bf:r.households.bday_for||'',look:r.households.look||''}));return HH}
+ HH=(data||[]).filter(r=>r.households).map(r=>({id:r.household_id,role:r.role,me:r.kind||'parent',lk:r.households.kind||'family',arch:!!r.households.archived,name:r.households.name||'Gift list',bf:r.households.bday_for||'',look:r.households.look||'',occ:occOf(r.households)}));return HH}
+/* The occasion a list belongs to (Jake, Dec 18: groups under one occasion). One set by whoever runs the list, else Christmas of the year it was made (one made after Christmas counts toward the next); a birthday list has none until one is set. */
+function occOf(h){if(h.occasion)return h.occasion;if(h.bday_for)return'';const d=new Date(h.created_at||Date.now());return'Christmas '+(d.getFullYear()+(d.getMonth()===11&&d.getDate()>25?1:0))}
 const cur=()=>HH.find(h=>h.id===HID)||{name:'Gift list',me:'parent',lk:'family',arch:false};
 /* Runs the list (invites, settings): a Parent on a Family list, the organizer on a Friends or gift exchange list. The server checks the same. */
 const runs=()=>{const h=cur();return h.lk==='family'?h.me==='parent':ROLE==='owner'};
@@ -154,7 +156,7 @@ function hideMap(hf,hs){const o={};for(const u of [...(hf||[]),...locked(hs)])o[
 /* Key order differs between what was sent and what the database hands back, so compare with sorted keys. */
 const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v);
 const pdata=({id,pv,hf,hs,by,...r},i)=>({...r,ord:i});
-async function writeProfile(d){
+async function writeProfile(d){await PK;
  const people=Array.isArray(d?.people)?d.people:[],was=new Map(cache.people.filter(shown).map(p=>[p.id,p]));
  busy.prof++;
  try{
@@ -211,7 +213,7 @@ const viewIds=()=>[...cache.items.keys()].filter(id=>!(id.startsWith(WP)&&cache.
 /* True when nothing the page shows changed on the wish itself (empty and missing count as the same). */
 const blank=v=>v==null||v===''||v===0||v===false||(Array.isArray(v)?!v.length:typeof v==='object'&&!Object.keys(v).length);
 const sameWish=(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].every(k=>['id','pv','mine','hx','hs','kid','cb','ab','got','d','star','tags','bp'].includes(k)||(blank(a[k])&&blank(b[k]))||canon(a[k])===canon(b[k]));
-async function writeItem(id,d){
+async function writeItem(id,d){await PK;
  busy.items++;
  try{
   if(d===null){const ids=cache.items.has(WP+id)?[id,WP+id]:[id],was=cache.items.get(id),{data:gone,error}=await sb.from('items').delete().eq('household_id',HID).in('id',ids).select('id');if(error)throw errOf(error);
@@ -501,18 +503,45 @@ ${owner&&!hh.bf&&!hh.arch&&run?`<h3>Make this a birthday list</h3><p class="m">T
  s.querySelector('#ctOut').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(HK)}catch(e){}location.reload()};
  const lv=s.querySelector('#ctLeave');if(lv)lv.onclick=async()=>{if(!confirm('Leave this list? You will need a new invite to come back.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',USER.id);if(error){bad(error,'leave the list');return}try{localStorage.removeItem(HK)}catch(e){}location.reload()}}
 
+/* Open lists by occasion, in the order they came, lists with no occasion last. */
+const occs=hs=>{const m=new Map();for(const h of hs){const o=h.occ||'';if(!m.has(o))m.set(o,[]);m.get(o).push(h)}return [...m].sort((a,b)=>(!a[0])-(!b[0]))};
+/* Another list's people and presents, read the way they'd load if it were open, then put back (Jake, Dec 18: All Christmas 2026).
+   Only lists you're on: the server shows nothing else. Saves wait (PK) until this list is back, so nothing lands on the wrong list. */
+let PK=Promise.resolve();
+function peek(hid){const run=PK.then(async()=>{while(busy.items||busy.prof)await new Promise(r=>setTimeout(r,100));
+  const sv={HID,ROLE,K:KIDS,c:{...cache}};busy.items++;busy.prof++;
+  try{HID=hid;ROLE=HH.find(h=>h.id===hid)?.role||ROLE;await fetchProfile();await fetchItems();
+   return{prof:merged(),docs:viewIds().map(id=>({id,v:JSON.parse(JSON.stringify(viewItem(id)))}))}}
+  finally{HID=sv.HID;ROLE=sv.ROLE;KIDS=sv.K;Object.assign(cache,sv.c);busy.items--;busy.prof--;
+   const h=cur();if(h.bf&&h.look)document.documentElement.dataset.look=h.look;else delete document.documentElement.dataset.look}});
+ PK=run.then(()=>{},()=>{});return run}
+/* All <occasion>: one row per list you're on, read only. Tap a row to open that list. */
+async function occView(o){const hs=HH.filter(h=>!h.arch&&h.occ===o);
+ const s=sheet(`<h2 id="cthT">All ${esc(o)}</h2><p class="m">Totals only. Each list's people and presents stay on that list. Tap a list to open it.</p><ul class="ctul ctocc"><li><span class="m">Adding up ${hs.length} lists…</span></li></ul>
+ <div class="shr"><span></span><span></span><button type="button" class="shc" id="ctOb">Back to your lists</button></div>`);
+ s.querySelector('#ctOb').onclick=lists;
+ const R=[];for(const h of hs){let t=null;try{const x=await peek(h.id);t=window.ctTally?.(x.prof,x.docs,USER.id)||null}catch(e){}R.push([h,t])}
+ const ul=s.querySelector('.ctocc');if(!ul||!ul.isConnected)return;
+ const ok=R.filter(r=>r[1]),m=ok[0]?.[1].m||(n=>'$'+n.toFixed(2)),sum=k=>ok.reduce((a,r)=>a+r[1][k],0);
+ const row=(n,t,id)=>`<li${id?'':' class="ctoct"'}>${id?`<button type="button" class="ctocr" data-sw="${esc(id)}">`:'<div class="ctocr">'}<span class="ctoc1"><span>${esc(n)}</span><span>${t?m(t.spent)+' spent':''}</span></span><span class="ctoc2">${t?`<span>${t.got} of ${t.will} bought</span> <span>· ${m(t.plan)} to buy</span>`:'<span>Couldn\'t add this list up just now.</span>'}</span>${id?'</button>':'</div>'}</li>`;
+ ul.innerHTML=R.map(([h,t])=>row(h.name,t,h.id)).join('')+(ok.length>1?row('All lists',{spent:sum('spent'),plan:sum('plan'),got:sum('got'),will:sum('will')}):'');
+ ul.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{try{localStorage.setItem(HK,b.dataset.sw)}catch(e){}location.reload()})}
+
 /* Lists: each has its own members, invites, people and presents. An invite opens only its own list.
    Archived lists (Jake, Dec 9: "archive lists for later review") stay readable and can't be changed. Only the owner archives or brings one back. */
 function lists(){const c=cur(),open=HH.filter(h=>!h.arch),arch=HH.filter(h=>h.arch);
  const li=h=>`<li><span>${esc(h.name)} <span class="m">${[{friends:'friends',exchange:'gift exchange'}[h.lk]||'family'].filter(k=>!h.name.toLowerCase().endsWith(k)).concat(h.id===HID?['open now']:[]).join(', ')}</span></span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`;
  const s=sheet(`<h2 id="cthT">Your lists</h2>
  <div class="shr"><span></span><span></span><button type="button" class="shc" id="ctNw">+ New list</button></div><p class="err" id="ctLe" role="alert"></p>
- <ul class="ctul">${open.map(li).join('')||'<li><span class="m">No open lists.</span></li>'}</ul>
+ ${open.length?occs(open).map(([o,hs])=>`<h3>${esc(o||'Other lists')}</h3><ul class="ctul">${o&&hs.length>1?`<li class="ctall"><span><b>All ${esc(o)}</b> <span class="m">totals for ${hs.length} lists</span></span><button type="button" class="lnk" data-occ="${esc(o)}">See totals</button></li>`:''}${hs.map(li).join('')}</ul>`).join(''):'<ul class="ctul"><li><span class="m">No open lists.</span></li></ul>'}
  ${arch.length?`<h3>Archived</h3><ul class="ctul">${arch.map(li).join('')}</ul>`:''}
  ${runs()&&!c.arch?`<h3>Rename "${esc(c.name)}"</h3><form id="ctRn" class="ctrow"><input id="ctRnI" maxlength="60" value="${esc(c.name)}" aria-label="List name"><button class="shc" type="submit">Rename</button></form>`:''}
+ ${runs()&&!c.arch?`<h3>Occasion for "${esc(c.name)}"</h3><p class="m">Lists with the same occasion show their totals together under All. Each list keeps its own people and presents.</p><form id="ctOc" class="ctrow"><input id="ctOcI" maxlength="60" value="${esc(c.occ||'')}" placeholder="Christmas 2026, a birthday" list="ctOcL" aria-label="Occasion"><datalist id="ctOcL">${[...new Set([...HH.map(h=>h.occ).filter(Boolean),'Christmas '+new Date().getFullYear()])].map(o=>`<option value="${esc(o)}">`).join('')}</datalist><button class="shc" type="submit">Save</button></form>`:''}
  ${ROLE==='owner'?`<h3>${c.arch?'Bring this list back':'Archive this list'}</h3><p class="m">${c.arch?'Everyone on it can make changes again.':'Keeps everything for later review, for everyone on it. Nothing can be changed until you bring it back, and it doesn\'t count toward your 10 open lists.'}</p><div class="shr"><span></span><span></span><button type="button" class="shc" id="ctAr">${c.arch?'Bring it back':'Archive it'}</button></div>`:''}
  `);
  s.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{try{localStorage.setItem(HK,b.dataset.sw)}catch(e){}location.reload()});
+ s.querySelectorAll('[data-occ]').forEach(b=>b.onclick=()=>occView(b.dataset.occ));
+ const oc=s.querySelector('#ctOc');if(oc)oc.onsubmit=async e=>{e.preventDefault();const v=s.querySelector('#ctOcI').value.trim().slice(0,60)||null;const {error}=await sb.from('households').update({occasion:v}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent=oops(error,'save the occasion');return}await loadHouseholds();note('Saved.');lists()};
  const rn=s.querySelector('#ctRn');if(rn)rn.onsubmit=async e=>{e.preventDefault();const n=s.querySelector('#ctRnI').value.trim().slice(0,60);if(!n)return;const {error}=await sb.from('households').update({name:n}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent=oops(error,'rename it');return}c.name=n;note('Renamed.');lists();emitProf()};
  const ar=s.querySelector('#ctAr');if(ar)ar.onclick=async()=>{if(!c.arch&&!confirm(`Archive "${c.name}"? Everyone on it can still look at it, but no one can change it until you bring it back.`))return;
   const {error}=await sb.from('households').update({archived:!c.arch}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent=oops(error,'change that');return}location.reload()};
