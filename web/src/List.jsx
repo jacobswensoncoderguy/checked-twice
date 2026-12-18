@@ -380,7 +380,7 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
       {isOpen && rows.length > 1 && !mine && <SortBtn />}
       {p && !mine ? <Button variant="ghost" size="icon" className="border-0" aria-label={'About ' + p.name} onClick={() => onPerson(p.id)}><Info size={20} /></Button> : SECTIP[sec] && <Tip label={'About ' + name}>{SECTIP[sec]}</Tip>}
     </div>
-    {santa && <p className="mb-1 ml-8 flex items-center gap-1 text-sm font-semibold text-cran"><Gift size={15} aria-hidden="true" />Your Secret Santa person</p>}
+    {santa && <p className="mb-1 ml-8 flex items-center gap-1 text-sm font-semibold text-cran"><Gift size={15} aria-hidden="true" />{window.CT?.list?.()?.kind === 'exchange' ? 'The person you drew' : 'Your Secret Santa person'}</p>}
     <AnimatePresence initial={false}>{isOpen && <motion.div {...H} className="overflow-hidden">
       {mine ? <><AddForm sec={sec} pm={pm} S={S} mine /><WishTop n={wl.length} />{wl.length > 0 && <p className="my-1 text-sm font-semibold">{wl.length} wish{wl.length === 1 ? '' : 'es'} · {money(wl.reduce((a, r) => a + (r.it.price || 0), 0))}</p>}</> : <>
         {p && <p className="text-sm text-mute">{p.age && 'Age ' + p.age + ' · '}{bdLabel(p.bd) && 'Birthday ' + bdLabel(p.bd) + ' · '}<span className="vsize">{sizeLine(p) ? 'Sizes: ' + sizeLine(p) : 'No sizes yet'} · </span><button type="button" className="font-semibold text-pine underline" onClick={() => onPerson(p.id)}>Edit</button></p>}

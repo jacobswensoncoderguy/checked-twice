@@ -59,7 +59,7 @@ export function MoreSheet({ open, onClose, name, CT, S, ro, clean, how, secs, my
     <div className="rdgrp-m"><R I={Eye} l="What shows" on={openWS} />{CT?.listName?.() && <R I={Lists} l="Lists" d={{ 'data-ct': 'lists' }} />}{/* Share list shares the list: on the site that's inviting someone in (Household and sharing); the page link elsewhere */}<R I={Share} l="Share list" d={CT ? { 'data-ct': 'hh' } : { 'data-share': '' }} /></div>
     <div className="rdgrp-m">{clean && <R I={Lists} l="Every present" on={openEvery} />}<R I={ClipboardList} l="Review my list" on={() => setRv(true)} />
       {CT && <><R I={Users} l="Household and sharing" d={{ 'data-ct': 'hh' }} /><R I={Eye} l="Who sees what" d={{ 'data-ct': 'who' }} /></>}
-      <SantaBtn S={S} ro={ro} row={go => <R I={Santa} l="Secret Santa" on={go} />} /></div>
+      <SantaBtn S={S} ro={ro} row={go => <R I={window.CT?.list?.()?.kind === 'exchange' ? HeroGift : Santa} l={window.CT?.list?.()?.kind === 'exchange' ? 'Draw names' : 'Secret Santa'} on={go} />} /></div>
     <div className="rdgrp-m"><R I={House} l="Add to Home Screen" d={{ 'data-a2hs': '' }} /><R I={Flag} l="Take the tour" on={() => window.ctTour?.now()} />
       <button type="button" className="rdmi" aria-expanded={hw} onClick={() => setHw(!hw)}><span className="rdmic"><CircleHelp /></span><span>How this page works</span><ChevronDown /></button>
       {hw && <ul className="rdhow">{how.map(h => <li key={h}>{h}</li>)}</ul>}

@@ -15,7 +15,9 @@ const site = () => shared() && !!window.CT?.ss
 /* the site's draw as last read: undefined = not read or not available yet (before the server part is on), null = none */
 let srv, ver = 0, dlg = null; const subs = new Set(), emit = () => { ver++; subs.forEach(f => f()) }
 const useVer = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => ver)
-const refresh = async () => { if (!site()) return; try { srv = await window.CT.ss.state() } catch (e) { srv = undefined } emit() }
+const refresh = async () => { if (!site()) return; try { srv = await window.CT.ss.state() } catch (e) { srv = undefined } emit(); dispatchEvent(new Event('ct-ss')) }
+/* a gift exchange list (Dec 18) uses plain words: no Secret Santa */
+const xl = () => window.CT?.list?.()?.kind === 'exchange', SS = () => xl() ? 'Draw names' : 'Secret Santa draw'
 /* The label "You're Secret Santa for" on a section shows only after a right code on this phone, and only until the page
    reloads or someone opens the draw, so passing the phone around never shows one person's match to the next (reviewer, Dec 11). */
 let mt = null, hold = false
@@ -59,25 +61,25 @@ const act = {
 export function SantaBtn({ S, ro, row }) { const d = useDraw(S); useEffect(() => { refresh() }, [])
   if (ro || d === undefined || !runs()) return null
   if (row) return row(() => openSS('setup'))
-  return <button type="button" onClick={() => openSS('setup')} className="min-h-9 rounded-full border border-white/40 px-3 font-semibold">Secret Santa draw</button> }
+  return <button type="button" onClick={() => openSS('setup')} className="min-h-9 rounded-full border border-white/40 px-3 font-semibold">{SS()}</button> }
 
 /* the line on the page while a draw is on (and, on the site, when the list was set up for Secret Santa but nobody has started it) */
 export function SantaBar({ S, myP, ss, list }) { const d = useDraw(S); useEffect(() => { refresh() }, [list])
   if (d === undefined) return null
   if (!d) return ss && runs() ? <div className={cn(W, 'mb-3 flex items-center gap-3 rounded-xl border border-line bg-card p-3')}>
-    <Gift size={20} className="shrink-0 text-cran" aria-hidden="true" /><span className="flex-1">Secret Santa: nobody has drawn names yet.</span>
+    <Gift size={20} className="shrink-0 text-cran" aria-hidden="true" /><span className="flex-1">{xl() ? 'Nobody has drawn names yet.' : 'Secret Santa: nobody has drawn names yet.'}</span>
     <Button size="sm" onClick={() => openSS('setup')}>Start the draw</Button></div> : null
   const all = d.drawn.length >= d.ids.length, mine = site() && d.drawn.includes(myP), back = d.drawn.some(id => mayFor(S, id))
   return <div className={cn(W, 'mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-gold/60 bg-card p-3')}>
     <Gift size={20} className="shrink-0 text-cran" aria-hidden="true" />
-    <span className="min-w-40 flex-1"><b>Secret Santa draw</b> · {all ? 'everyone has drawn' : `${d.drawn.length} of ${d.ids.length} have drawn`}</span>
+    <span className="min-w-40 flex-1"><b>{SS()}</b> · {all ? 'everyone has drawn' : `${d.drawn.length} of ${d.ids.length} have drawn`}</span>
     <Button size="sm" onClick={() => openSS('draw')}>{mine || all ? 'See my name' : back ? 'Draw or see my name' : 'Draw a name'}</Button></div> }
 
 export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setSt] = useState({}), still = useReducedMotion()
   const close = () => { dlg = null; setSt({}); emit() }, err = m => setSt(s => ({ ...s, busy: false, err: m }))
   const people = S.people.filter(p => !p.pv), pick = st.pick || people.map(p => p.id)
   const start = async () => { setSt(s => ({ ...s, busy: true })); try { await act.start(pick); await refresh(); dlg = 'draw'; setSt({}) } catch (e) { err(say(e, 'start the draw')) } }
-  const stop = async () => { if (!await ask({ title: 'End the Secret Santa draw?', body: 'Everyone\'s drawn names are cleared, and nobody can see them again.', yes: 'End the draw', danger: true })) return
+  const stop = async () => { if (!await ask({ title: xl() ? 'End the draw?' : 'End the Secret Santa draw?', body: 'Everyone\'s drawn names are cleared, and nobody can see them again.', yes: 'End the draw', danger: true })) return
     try { await act.stop(); await refresh(); close() } catch (e) { err(say(e, 'end the draw')) } }
   const draw = async (id, code) => { setSt(s => ({ ...s, busy: true, who: id, err: '' })); hold = true; try { const to = await act.draw(id, code); refresh()
       const keep = () => { hold = false; mt = { id, to }; emit() }
@@ -89,7 +91,7 @@ export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setS
   const fixed = site() && d?.ids.includes(myP) ? myP : ''
   useEffect(() => { if (dlg === 'draw' && fixed && !st.ask && !st.to) setSt(s => ({ ...s, ask: fixed })) }, [dlg, fixed, st.ask, st.to])
   const open = !!dlg && d !== undefined, coding = st.ask && !st.to, again = coding && d?.drawn.includes(st.ask)
-  return <Dialog open={open} onOpenChange={o => !o && close()} title={dlg === 'setup' ? 'Secret Santa draw' : st.to ? (st.spin ? 'Drawing a name…' : "You're Secret Santa for") : coding ? nm(S, d, st.ask) + (again ? ', type your code' : ', pick a code') : 'Draw a name'}>
+  return <Dialog open={open} onOpenChange={o => !o && close()} title={dlg === 'setup' ? SS() : st.to ? (st.spin ? 'Drawing a name…' : xl() ? "You're buying for" : "You're Secret Santa for") : coding ? nm(S, d, st.ask) + (again ? ', type your code' : ', pick a code') : 'Draw a name'}>
     {dlg === 'setup' && (d ? <div className="flex flex-col gap-3"><p>{d.drawn.length} of {d.ids.length} have drawn: {d.ids.map(id => nm(S, d, id)).join(', ')}.</p>
         <div className="flex flex-wrap gap-2"><Button onClick={() => openSS('draw')}>Draw a name</Button><Button variant="ghost" onClick={stop}>End this draw</Button></div></div>
       : <div className="flex flex-col gap-3"><p className="text-mute">Pick who's in it. Each person then draws one name. Nobody draws themselves, and {site() ? 'nobody can see who drew whom, you included.' : 'the names are saved with this list, so it works on the honor system: each person taps only their own name.'}</p>
@@ -106,7 +108,7 @@ export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setS
       : <div className="flex flex-col gap-2"><p className="text-mute">Who are you? Tap your own name.{site() ? '' : ' Keep to your own: anyone could tap someone else\'s.'}</p>
         {d.ids.filter(id => mayFor(S, id)).map(id => <Button key={id} variant="ghost" disabled={st.busy} className="justify-between" onClick={() => setSt({ ask: id })}><span>{nm(S, d, id)}</span><span className="text-sm font-normal text-mute">{d.drawn.includes(id) ? 'Drawn, see it with your code' : 'Draw'}</span></Button>)}
         <p className="text-sm text-mute">{site() && d.ids.some(id => !mayFor(S, id)) ? 'People with their own account draw on their own phone. ' : ''}If your name says Drawn and you didn't draw, ask whoever runs the list to start the draw again.</p></div>)}
-    {dlg === 'draw' && !d && <p>There's no Secret Santa draw on this list right now.</p>}
+    {dlg === 'draw' && !d && <p>There's no {xl() ? 'draw' : 'Secret Santa draw'} on this list right now.</p>}
     <Stuck msg={st.err} className="mt-2" />
   </Dialog> }
 
@@ -115,5 +117,5 @@ function Reveal({ S, d, st, done }) { const names = d.ids.filter(i => i !== st.w
   useEffect(() => { if (!st.spin) return; const t = setInterval(() => setI(n => n + 1), 90); return () => clearInterval(t) }, [st.spin])
   return <div className="flex flex-col items-center gap-4 text-center">
     <div aria-live={st.spin ? 'off' : 'polite'} className={cn('grid min-h-24 w-full place-items-center rounded-2xl border-2 px-4 font-display text-3xl font-extrabold', st.spin ? 'border-line text-mute' : 'border-gold bg-act text-head')}>{st.spin ? names[i % names.length] : nm(S, d, st.to)}</div>
-    {!st.spin && <><p className="text-mute">{nm(S, d, st.who)}, keep it secret. You can see it again anytime from the Secret Santa line on the page, with your code.</p><Button onClick={done} autoFocus>Done</Button></>}
+    {!st.spin && <><p className="text-mute">{nm(S, d, st.who)}, keep it secret. {xl() ? 'Their wishes now show on your list.' : 'You can see it again anytime from the Secret Santa line on the page, with your code.'}</p><Button onClick={done} autoFocus>Done</Button></>}
   </div> }

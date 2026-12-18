@@ -105,8 +105,8 @@ async function loadHouseholds(){
  /* a birthday list is hidden from its birthday person by the server (Dec 16), so it comes back with no list: leave it out */
  HH=(data||[]).filter(r=>r.households).map(r=>({id:r.household_id,role:r.role,me:r.kind||'parent',lk:r.households.kind||'family',arch:!!r.households.archived,name:r.households.name||'Gift list',bf:r.households.bday_for||'',look:r.households.look||''}));return HH}
 const cur=()=>HH.find(h=>h.id===HID)||{name:'Gift list',me:'parent',lk:'family',arch:false};
-/* Runs the list (invites, settings): a Parent on a Family list, the organizer on a Friends list. The server checks the same. */
-const runs=()=>{const h=cur();return h.lk==='friends'?ROLE==='owner':h.me==='parent'};
+/* Runs the list (invites, settings): a Parent on a Family list, the organizer on a Friends or gift exchange list. The server checks the same. */
+const runs=()=>{const h=cur();return h.lk==='family'?h.me==='parent':ROLE==='owner'};
 async function pickHousehold(){
  const inv=pendingInvite();let joined=null,invErr='';
  if(inv){const {data,error}=await sb.rpc('accept_invite',{p_token:inv});clearInvite();
@@ -141,7 +141,7 @@ async function fetchProfile(){
  /* Names the people rows don't show: for a Child, or anyone on a Friends list, everyone else; for everyone, their own
     entry (My wishes, Dec 9). Names only (list_names: no sizes, notes or presents), and they can't be changed from here. */
  cache.names=[];const hx=cur();{const {data}=await sb.rpc('list_names',{p_household:HID});
-  const have=new Set(cache.people.map(p=>p.id));cache.names=(data||[]).filter(n=>!have.has(n.id)).map(n=>({id:n.id,name:n.name,grp:hx.lk==='friends'?'friends':'family',...(n.me?{member:USER.id}:{}),...(n.me&&n.pic?{pic:n.pic}:{})}))}
+  const have=new Set(cache.people.map(p=>p.id));cache.names=(data||[]).filter(n=>!have.has(n.id)).map(n=>({id:n.id,name:n.name,grp:hx.lk==='family'?'family':'friends',...(n.me?{member:USER.id}:{}),...(n.me&&n.pic?{pic:n.pic}:{})}))}
  return merged()}
 /* a birthday list shows only the birthday person (Jake, Dec 16): everyone else's rows stay, for the names on the presents they add, but are not shown or saved over */
 const shown=p=>!cur()?.bf||p.id===cur().bf;
@@ -290,7 +290,7 @@ async function moveItem(id,toHid,who,fresh){
  for(const p of (Array.isArray(who)?who:[])){if(!p||!p.id||!p.name)continue;const hit=(tp||[]).find(r=>key(r.data?.name)===key(p.name));
   if(hit){map[p.id]=hit.id;continue}
   const nid='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);map[p.id]=nid;
-  add.push({household_id:toHid,id:nid,data:{name:String(p.name).slice(0,40),grp:to.lk==='friends'?'friends':'family',ord:ord++,...(p.sizes?{sizes:p.sizes}:{}),...(/^(\d{4}-)?\d\d-\d\d$/.test(p.bd||'')?{bd:p.bd,bl:p.bl||'y'}:{})}})}
+  add.push({household_id:toHid,id:nid,data:{name:String(p.name).slice(0,40),grp:to.lk==='family'?'family':'friends',ord:ord++,...(p.sizes?{sizes:p.sizes}:{}),...(/^(\d{4}-)?\d\d-\d\d$/.test(p.bd||'')?{bd:p.bd,bl:p.bl||'y'}:{})}})}
  const got={};for(const k of Object.keys(data.got||{}))got[k==='_'?'_':map[k]||k]=data.got[k];
  const row={household_id:toHid,id,data:{...data,for:(data.for||[]).map(x=>map[x]).filter(Boolean), got,lt:'',lb:'',lk:{},ph:data.ph||data.gph||0,gph:0}};if(mine)row.is_private=!!pv;
  if(add.length){const {error}=await sb.from('people').insert(add);if(error)throw errOf(error)}
@@ -348,7 +348,7 @@ function contact(v){v=String(v||'').trim();if(!v)return{email:null,phone:null,ok
  if(v.includes('@')){const e=v.toLowerCase();return{email:e,phone:null,ok:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)}}
  const ph=(v.startsWith('+')?'+':'')+v.replace(/\D/g,'');return{email:null,phone:ph,ok:/^\+?[0-9]{7,15}$/.test(ph)}}
 const ios=()=>/iPhone|iPad|Macintosh/.test(navigator.userAgent);
-const invMsg=(name,link)=>`Join our list "${name}" on Checked Twice. Open this link and make an account with your email and a password: ${link}`;
+const invMsg=(name,link,ex)=>`Join our list "${name}" on Checked Twice.${ex?' It\'s a gift exchange: add your wishes, then draw a name. You only see the wishes of the person you drew.':''} Open this link and make an account with your email and a password: ${link}`;
 
 /* ---------- set up a new list (Jake, Dec 9): Family or Friends, its name, who's on it,
    an optional gift exchange, then one invite per person. Nothing is sent from here: each
@@ -364,8 +364,8 @@ function setupList(first,bl){return new Promise(done=>{
  /* + New list from Move (Dec 11): the people the present is for start on the new list, and the present moves there once it's made */
  if(bl&&bl.mv){const me=cache.people.find(p=>p.member===USER.id)?.name||'';W.me=me;W.rows=(bl.who||[]).filter(p=>p&&p.name&&p.name!==me).map(p=>({name:p.name.slice(0,40),to:'',k:'child',bd:p.bd||''}));if(!W.rows.length)W.rows=[{name:'',to:'',k:'child'}]}
  const s=sheet('',first);
- const draw=()=>{const fam=W.lk!=='friends',who=r=>esc(r.name||'this person');let h=`<p class="m">Step ${W.st} of 4</p>`;
-  if(W.st===1)h+=`<h2 id="cthT">${first?'Welcome to Checked Twice. ':''}Who's this list for?</h2><div class="wopts"><button type="button" class="tile" data-k="family"><b>A family</b><span>Parents and children. Parents see every present. Children see everyone's wishes and only the presents they add.</span></button><button type="button" class="tile" data-k="friends"><b>A group of friends</b><span>Everyone is equal, with no parents or children. You each see everyone's wishes and only the presents you add.</span></button></div>`;
+ const draw=()=>{const fam=W.lk==='family',xl=W.lk==='exchange',who=r=>esc(r.name||'this person');let h=`<p class="m">Step ${W.st} of 4</p>`;
+  if(W.st===1)h+=`<h2 id="cthT">${first?'Welcome to Checked Twice. ':''}Who's this list for?</h2><div class="wopts"><button type="button" class="tile" data-k="family"><b>A family</b><span>Parents and children. Parents see every present. Children see everyone's wishes and only the presents they add.</span></button><button type="button" class="tile" data-k="friends"><b>A group of friends</b><span>Everyone is equal, with no parents or children. You each see everyone's wishes and only the presents you add.</span></button><button type="button" class="tile" data-k="exchange"><b>A gift exchange</b><span>Everyone adds their wishes, then draws one name. You only see the wishes of the person you drew, and nobody sees who drew whom.</span></button></div>`;
   if(W.st===2)h+=`<h2 id="cthT">Name this list</h2><form id="stF" class="ctrow"><input id="stN" data-s="name" maxlength="60" value="${esc(W.name)}" placeholder="e.g. Xmas 2026, New Year 2026, Anniversary 2027" aria-label="List name" autocomplete="off"></form>${W.rows[0]?.bday?`<p class="m">Colors for this birthday list</p><div class="ctrow" role="group" aria-label="Colors">${[['girl','Girl: pinks and purples'],['boy','Boy: blues and greens']].map(([v,t])=>`<button type="button" class="lnk" data-s="look" data-v="${v}" aria-pressed="${W.look===v}">${t}</button>`).join('')}</div>`:''}`;
   const bd=W.rows[0]?.bday;
   if(W.st===3&&bd)h+=`<h2 id="cthT">Who's it for?</h2><p class="m">One list for the birthday person. Invite people from Household and sharing once it's made: they don't get their own rows, and each present they add shows their name.</p>
@@ -374,7 +374,9 @@ function setupList(first,bl){return new Promise(done=>{
    <div class="strow"><input data-s="me" maxlength="40" value="${esc(W.me)}" placeholder="Your name" aria-label="Your name" autocomplete="given-name"><span class="m">You, ${fam?'Parent':'owner'}</span></div>
    ${W.rows.map((r,i)=>`<div class="strow" data-i="${i}"><input data-s="rn" maxlength="40" value="${esc(r.name)}" placeholder="Name" aria-label="Name" autocomplete="off">${r.bday?`<span class="m">Birthday person: this list stays hidden from them, so they get no invite.</span>`:`<input data-s="to" maxlength="200" value="${esc(r.to)}" placeholder="Mobile or email" aria-label="Mobile number or email for ${who(r)}" autocomplete="off">`}${fam?`<select data-s="k" aria-label="Role for ${who(r)}"><option value="child"${r.k==='child'?' selected':''}>Child (sees only their own)</option><option value="parent"${r.k==='parent'?' selected':''}>Parent (sees everything)</option></select>`:''}${bdSel(r,who(r))}<button type="button" class="lnk" data-s="rm" aria-label="Remove ${who(r)}">Remove</button></div>`).join('')}
    <p><button type="button" class="lnk" data-s="add">+ Add another person</button></p>`;
-  if(W.st===4)h+=`<h2 id="cthT">Gift exchange (optional)</h2><p class="m">Everyone on the list sees these. Skip this if you're not doing one.</p>
+  if(W.st===4&&xl)h+=`<h2 id="cthT">Budget and date (optional)</h2><p class="m">Everyone on the list sees these. Once everyone is on, tap Draw names on the list.</p>
+   <div class="ctrow"><input data-s="budget" inputmode="decimal" maxlength="8" value="${esc(W.ex.budget)}" placeholder="Budget per gift ($)" aria-label="Budget per gift in dollars"><input data-s="date" type="date" value="${esc(W.ex.date)}" aria-label="Exchange date"></div>`;
+  else if(W.st===4)h+=`<h2 id="cthT">Gift exchange (optional)</h2><p class="m">Everyone on the list sees these. Skip this if you're not doing one.</p>
    <label class="stck"><input type="checkbox" data-s="ss"${W.ex.ss?' checked':''}> Secret Santa</label><label class="stck"><input type="checkbox" data-s="we"${W.ex.we?' checked':''}> White Elephant</label>
    <div class="ctrow"><input data-s="budget" inputmode="decimal" maxlength="8" value="${esc(W.ex.budget)}" placeholder="Budget per gift ($)" aria-label="Budget per gift in dollars"><input data-s="date" type="date" value="${esc(W.ex.date)}" aria-label="Exchange date"></div>`;
   h+=`<p class="err" id="stE" role="alert"></p><div class="shr">${W.st>1?'<button type="button" data-s="back">Back</button>':first?'':'<button type="button" data-cthx>Cancel</button>'}<span></span>${W.st>1?`<button type="button" class="shc" data-s="next">${W.st===4?'Make the list':'Next'}</button>`:''}</div>`;
@@ -407,7 +409,7 @@ function setupList(first,bl){return new Promise(done=>{
  async function make(){const b=s.querySelector('[data-s=next]');b.disabled=true;err('Making your list…');
   const {data:hid,error}=await sb.rpc('create_household',{p_name:W.name,p_kind:W.lk});
   if(error){b.disabled=false;err(/open lists|10/i.test(error.message||'')?'You have 10 open lists. Archive one you are done with, in Lists, then start this one.':oops(error,'make the list'));return}
-  const grp=W.lk==='friends'?'friends':'family',id=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  const grp=W.lk==='family'?'family':'friends',id=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   const rows=W.rows.filter(r=>r.name.trim()).map(r=>({...r,pid:id()}));
   const pe=await sb.from('people').insert([...(W.rows[0]?.bday?[]:[{household_id:hid,id:id(),data:{name:W.me.trim().slice(0,40),grp,member:USER.id,ord:0}}]),...rows.map((r,i)=>({household_id:hid,id:r.pid,data:{name:r.name.trim().slice(0,40),grp,ord:i+1,...(/^(\d{4}-)?\d\d-\d\d$/.test(r.bd||'')?{bd:r.bd,bl:'y'}:{})}}))]);
   const bud=parseFloat(String(W.ex.budget).replace(/[^0-9.]/g,'')),ex=W.ex.ss||W.ex.we||bud>0||W.ex.date?{ss:!!W.ex.ss,we:!!W.ex.we,budget:bud>0?Math.round(bud*100)/100:null,date:/^\d{4}-\d{2}-\d{2}$/.test(W.ex.date)?W.ex.date:null}:null;
@@ -417,16 +419,16 @@ function setupList(first,bl){return new Promise(done=>{
   const inv=rows.filter(r=>!r.bday).map(r=>({r,c:contact(r.to),link:''}));
   const mk=async x=>{if(x.link)return x.link;const {data,error}=await sb.from('invites').insert({household_id:hid,email:x.c.email,phone:x.c.phone,role:'manager',kind:W.lk==='family'?x.r.k:'parent',person_id:x.r.pid,created_by:USER.id}).select('token').single();if(error)throw error;return x.link=shareUrl()+'?invite='+data.token};
   try{localStorage.setItem(HK,hid)}catch(e){}
-  sendInvites(s,W.name,inv,[(pe.error||xe)?'Some details didn\'t save. Check the people and settings once the list opens.':'',mvBad].filter(Boolean).join(' '),()=>{s.dataset.lock='';s.hidden=true;done(hid);location.reload()},mk)}
+  sendInvites(s,W.name,inv,[(pe.error||xe)?'Some details didn\'t save. Check the people and settings once the list opens.':'',mvBad].filter(Boolean).join(' '),()=>{s.dataset.lock='';s.hidden=true;done(hid);location.reload()},mk,W.lk==='exchange')}
  draw()})}
 /* One row per person: Text, Email and Share open the phone's own apps with the message filled in. */
-function sendInvites(s,name,inv,warn,fin,mk){
+function sendInvites(s,name,inv,warn,fin,mk,ex){
  s.querySelector('.shp').innerHTML=`<h2 id="cthT">Send each person their invite</h2><p class="m">Tap Text, Email or Share for each person who'll use the list. Their link is made when you tap, works once and ends in 14 days. A link made with an email works only for that email. Skip anyone who won't use it, like a child without a phone: you can invite them later from Household and sharing.</p>
  <ul class="ctul">${inv.map((x,i)=>`<li><span>${esc(x.r.name)} <span class="m" data-st="${i}"></span></span><span class="strow">${x.c.phone?`<button type="button" class="lnk" data-sv="sms" data-i="${i}">Text</button>`:''}${x.c.email?`<button type="button" class="lnk" data-sv="mail" data-i="${i}">Email</button>`:''}<button type="button" class="lnk" data-sv="sh" data-i="${i}">${navigator.share?'Share':'Copy link'}</button></span></li>`).join('')||'<li><span class="m">No one else yet. Invite people any time from Household and sharing.</span></li>'}</ul>
  ${warn?`<p class="err">${esc(warn)}</p>`:''}<div class="shr"><span></span><span></span><button type="button" class="shc" id="stDone">Open the list</button></div>`;
  s.querySelectorAll('[data-sv]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.i,x=inv[i],st=s.querySelector(`[data-st="${i}"]`),had=!!x.link;
   b.disabled=true;try{await mk(x)}catch(e){b.disabled=false;st.textContent='';bad(e,'make the invite');return}b.disabled=false;st.textContent='link made';
-  const m=invMsg(name,x.link),v=b.dataset.sv;
+  const m=invMsg(name,x.link,ex),v=b.dataset.sv;
   if(v==='sms'){location.href=`sms:${x.c.phone}${ios()?'&':'?'}body=${encodeURIComponent(m)}`;return}
   if(v==='mail'){location.href=`mailto:${x.c.email}?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(m)}`;return}
   if(navigator.share){try{await navigator.share({title:name,text:m})}catch(e){if(e&&e.name==='NotAllowedError'&&!had)b.textContent='Tap again to share'}return}
@@ -435,7 +437,7 @@ function sendInvites(s,name,inv,warn,fin,mk){
 async function household(){
  const s=sheet('<h2 id="cthT">Household</h2><p class="m">Loading…</p>');
  const [m,inv]=await Promise.all([sb.from('household_members').select('user_id,role,display_name,kind').eq('household_id',HID),sb.from('invites').select('id,email,phone,expires_at,accepted_at').eq('household_id',HID).is('accepted_at',null)]);
- const hh=cur(),owner=ROLE==='owner',people=merged().people,fam=hh.lk!=='friends',run=runs()&&!hh.arch;
+ const hh=cur(),owner=ROLE==='owner',people=merged().people,fam=hh.lk==='family',run=runs()&&!hh.arch;
  const kindOf=r=>!fam?(r.role==='owner'?'owner':'co-manager'):owner&&r.role!=='owner'?`<select class="ctvs" data-mk="${esc(r.user_id)}" aria-label="Role for ${esc(r.display_name||'this member')}"><option value="parent"${r.kind!=='child'?' selected':''}>Parent (sees everything)</option><option value="child"${r.kind==='child'?' selected':''}>Child (sees only their own)</option></select>`:(r.role==='owner'?'owner, Parent':r.kind==='child'?'Child':'Parent');
  const lk=uid=>{const p=people.find(x=>x.member===uid);return p?' <span class="m">is '+esc(p.name)+' on this list</span>':''};
  const mem=(m.data||[]).map(r=>`<li><span>${esc(r.display_name||'Someone')}${r.user_id===USER.id?' (you)':lk(r.user_id)} <span class="m">${kindOf(r)}</span></span>${owner&&r.user_id!==USER.id?`<button type="button" class="lnk" data-rm="${esc(r.user_id)}">Remove</button>`:''}</li>`).join('');
@@ -444,7 +446,7 @@ async function household(){
  s.querySelector('.shp').innerHTML=`<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button>
  <h2 id="cthT">${esc(hh.name)}</h2>
  ${hh.arch?'<p class="m"><b>This list is archived.</b> Everything stays as it was, and nothing can be changed. Its owner can bring it back from Your lists.</p>':''}
- <h3>List type: ${fam?'Family':'Friends'}</h3><p class="m">${fam?'For parents and children. Parents see every present, except what another parent hid from them. Children see everyone\'s wishes and only the presents they add.':'For friends or grown-ups. Everyone is equal, with no parents or children: you each see everyone\'s wishes and only the presents you add. The owner runs the list.'} No one ever sees the presents other people add for them.</p>
+ <h3>List type: ${fam?'Family':hh.lk==='exchange'?'Gift exchange':'Friends'}</h3><p class="m">${hh.lk==='exchange'?'Everyone adds their wishes, then draws one name. You only see the wishes of the person you drew, and nobody sees who drew whom. The owner runs the list and sees everyone\'s wishes, never who drew whom or who bought what.':fam?'For parents and children. Parents see every present, except what another parent hid from them. Children see everyone\'s wishes and only the presents they add.':'For friends or grown-ups. Everyone is equal, with no parents or children: you each see everyone\'s wishes and only the presents you add. The owner runs the list.'} No one ever sees the presents other people add for them.</p>
  ${owner&&fam&&!hh.arch?`<p class="m">Is this really a group of friends or grown-ups? Switch it so everyone is equal and no one sees the presents other people add.</p><div class="shr"><span></span><span></span><button type="button" id="ctKind">Switch to a Friends list</button></div>`:''}
  ${owner&&!fam&&!hh.arch?'<p class="m">To have parents and children instead, start a new Family list from Your lists.</p>':''}
  ${hh.bf?`<h3>Birthday list</h3><p class="m">${esc(people.find(p=>p.id===hh.bf)?.name||'The birthday person')} can't see this list, even if invited.</p>${run&&!hh.arch?`<div class="ctrow" role="group" aria-label="Colors">${[['girl','Girl: pinks and purples'],['boy','Boy: blues and greens']].map(([v,t])=>`<button type="button" class="lnk" data-look="${v}" aria-pressed="${hh.look===v}">${t}</button>`).join('')}</div>`:''}${owner&&!hh.arch?`<form id="ctBe" class="ctrow"><input id="ctBeE" type="email" inputmode="email" maxlength="200" placeholder="${hh.bu?'Their email (optional)':'Their email is saved. Type a new one to change it'}" aria-label="Birthday person's email, to keep them out"><button class="shc" type="submit">Save</button></form><p class="m">Their email keeps them out even if they get a link.</p>`:''}`:''}
@@ -482,7 +484,7 @@ ${owner&&!hh.bf&&!hh.arch&&run?`<h3>Make this a birthday list</h3><p class="m">T
   if(ph&&!/^\+?[0-9]{7,15}$/.test(ph)){out.innerHTML='<p class="err">That mobile number doesn\'t look right.</p>';return}
   const {data,error}=await sb.from('invites').insert({household_id:HID,email:em||null,phone:ph||null,role:'manager',kind:s.querySelector('#ctIvK')?.value||'parent',created_by:USER.id}).select('token').single();
   if(error){out.innerHTML='<p class="err" role="alert"></p>';out.firstChild.textContent=oops(error,'make the invite');return}
-  const link=shareUrl()+'?invite='+data.token,msg=invMsg(hh.name,link);
+  const link=shareUrl()+'?invite='+data.token,msg=invMsg(hh.name,link,hh.lk==='exchange');
   out.innerHTML=`<div class="shu"><input readonly value="${esc(link)}" aria-label="Invite link"><button type="button" class="shc" id="ctCp">Copy</button></div>
   <div class="shr"><button type="button" id="ctSh">More…</button><a href="sms:${esc(ph)}${ios()?'&':'?'}body=${encodeURIComponent(msg)}">Text</a><a href="mailto:${esc(em)}?subject=${encodeURIComponent(hh.name)}&body=${encodeURIComponent(msg)}">Email</a></div>
   <p class="m">The link works once and ends in 14 days.${em?' Only '+esc(em)+' can use it.':' Anyone who has it can join, so send it only to the person you mean.'}</p>`;
@@ -499,7 +501,7 @@ ${owner&&!hh.bf&&!hh.arch&&run?`<h3>Make this a birthday list</h3><p class="m">T
 /* Lists: each has its own members, invites, people and presents. An invite opens only its own list.
    Archived lists (Jake, Dec 9: "archive lists for later review") stay readable and can't be changed. Only the owner archives or brings one back. */
 function lists(){const c=cur(),open=HH.filter(h=>!h.arch),arch=HH.filter(h=>h.arch);
- const li=h=>`<li><span>${esc(h.name)} <span class="m">${[h.lk==='friends'?'friends':'family'].filter(k=>!h.name.toLowerCase().endsWith(k)).concat(h.id===HID?['open now']:[]).join(', ')}</span></span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`;
+ const li=h=>`<li><span>${esc(h.name)} <span class="m">${[{friends:'friends',exchange:'gift exchange'}[h.lk]||'family'].filter(k=>!h.name.toLowerCase().endsWith(k)).concat(h.id===HID?['open now']:[]).join(', ')}</span></span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`;
  const s=sheet(`<h2 id="cthT">Your lists</h2>
  <div class="shr"><span></span><span></span><button type="button" class="shc" id="ctNw">+ New list</button></div><p class="err" id="ctLe" role="alert"></p>
  <ul class="ctul">${open.map(li).join('')||'<li><span class="m">No open lists.</span></li>'}</ul>
@@ -563,6 +565,7 @@ window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,
  exchange:()=>{const x=cache.ex;return x&&typeof x==='object'?{ss:x.ss===true,we:x.we===true,budget:typeof x.budget==='number'&&x.budget>0?x.budget:null,date:typeof x.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:null}:null},
  kid:()=>{const h=cur();return h.lk==='family'&&h.me==='child'},
  /* Secret Santa draw (Dec 11): the server keeps who drew whom; this only asks for the state and your own name. */
+ exState:()=>rpcOf('ex_state',{p_household:HID}),
  ss:{state:()=>rpcOf('ss_state',{p_household:HID}),start:ids=>rpcOf('ss_start',{p_household:HID,p_people:ids}),stop:()=>rpcOf('ss_stop',{p_household:HID}),draw:(pid,code)=>rpcOf('ss_draw',{p_household:HID,p_person:pid,p_code:code||null})},
  /* Start over may remove: presents you added, plus, for the list's owner, early presents saved before creators were recorded. */
  mayClear:id=>cache.mine.has(id)||(ROLE==='owner'&&!!cache.nobody?.has(id)),
@@ -570,14 +573,14 @@ window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,
  uid:()=>USER?.id||'',
  where:()=>{const hh=cur(),n=hh.name||'your list';
   if(hh.arch)return{h:'Archived list: '+n,m:'Kept for review. Nothing on it can be changed. Its owner can bring it back from Your lists.'};
-  return{h:(hh.lk==='friends'?'Friends list: ':'Family list: ')+n,m:hh.lk==='friends'?'Saved online. Everyone on this list is equal: you each see everyone\'s wishes and only the presents you add.':hh.me==='child'?'Saved online. You see everyone\'s wishes and the presents you add. Parents on this list see your presents too.':'Saved online, so it\'s on any device you sign in on. Parents see everything on this list, except anything another parent hid from them or marked Only for my eyes, and presents other people add for them.'}},
+  return{h:({friends:'Friends list: ',exchange:'Gift exchange: '}[hh.lk]||'Family list: ')+n,m:hh.lk==='exchange'?'Saved online. You only see your own wishes and the wishes of the person you drew. Nobody sees who drew whom.':hh.lk==='friends'?'Saved online. Everyone on this list is equal: you each see everyone\'s wishes and only the presents you add.':hh.me==='child'?'Saved online. You see everyone\'s wishes and the presents you add. Parents on this list see your presents too.':'Saved online, so it\'s on any device you sign in on. Parents see everything on this list, except anything another parent hid from them or marked Only for my eyes, and presents other people add for them.'}},
  list:()=>{const h=cur();return{kind:h.lk,me:h.me,archived:h.arch,runs:runs(),bday:h.bf||'',look:h.look||''}},
  /* Feedback bubble (Dec 11): add one row; nobody can read the table from the page. */
  feedback:async f=>{const {error}=await sb.from('feedback').insert({household:HID||null,name:f.name||null,kind:f.kind,body:f.body,page:f.page,version:f.version,shot:f.shot||null});if(error)throw errOf(error)},
  /* My wishes (Dec 9): add the entry linked to this account when the list has none, and invite people to the list. */
  addMe:async name=>{const n=String(name||'').trim().slice(0,40);if(!n)throw Object.assign(new Error('name'),{code:'failed'});
   const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-  const {error}=await sb.from('people').insert({household_id:HID,id,data:{name:n,grp:cur().lk==='friends'?'friends':'family',member:USER.id,ord:999}});if(error)throw errOf(error);
+  const {error}=await sb.from('people').insert({household_id:HID,id,data:{name:n,grp:cur().lk==='family'?'family':'friends',member:USER.id,ord:999}});if(error)throw errOf(error);
   await fetchProfile();emitProf();return id},
  invite:async()=>{if(!runs()||cur().arch)return false;await household();const i=document.querySelector('#ctIvP');if(i){i.scrollIntoView({block:'center'});i.focus()}return true},
  owner:()=>{const o=MEM.find(m=>m.role==='owner');return o?memberName(o.id):''}};

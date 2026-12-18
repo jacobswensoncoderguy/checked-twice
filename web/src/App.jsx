@@ -17,6 +17,7 @@ import { Board, Deck, Every, BuyFlow, buyIt, AddSheet, BottomBar, ViewBar, WhatS
 import { Head, Hero, MoreSheet, SumSheet, SiteShop } from './Home'
 import { useView, on, getView } from './view'
 import { SantaBtn, SantaBar, SantaDlg, useMySanta } from './Santa'
+import { useEx, ExBar } from './Exchange'
 import { purgeFiles, useAI, checkWatch, sticker } from './services'
 import { Feedback } from './Feedback'
 import { canTell, tell, say, Stuck, badField } from './oops'
@@ -81,7 +82,7 @@ export default function App() {
   const { S, ready, mode, why, save, toast, canUndo, help } = useApp(), pm = PM(S), [, tick] = useState(0), ai = useAI()
   const [filt, setFilt] = useState(''), [openSecs, setOpenSecs] = useState({}), [person, setPerson] = useState(null)
   const wz = useWiz(), myP = myId(S), CT = mode === 'cloud' ? window.CT : null, V = useView(), clean = V.v === 'clean'
-  const ssTo = useMySanta(S, myP)
+  const ssTo = useMySanta(S, myP), ex = useEx(S)
   const [vw, setVw] = useState(false), [more, setMore] = useState(false), [sum, setSum] = useState(false)
   useEffect(() => { if (!(ready && ai.link)) return // price-drop watch: soon after opening, then hourly and on return; each present is read at most once a day
     const go = () => document.visibilityState === 'visible' && checkWatch(), t = setTimeout(go, 3000), h = setInterval(go, 3600e3)
@@ -96,6 +97,10 @@ export default function App() {
   const car = fam ? live(S).find(it => it.car) : null, carWho = car ? car.for.map(id => pm[id]?.name).filter(Boolean).join(' and ') || 'the' : ''
   const secs = S.people.filter(p => p.id !== myP).map((p, i) => [gi(p), i, p.id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2])
   if (myP) secs.unshift(myP); for (const k of ['_shared', '_none']) if (rowsFor(S, k, pm).length) secs.push(k)
+  /* a gift exchange shows only you and the person you drew (the server sends nothing else) */
+  /* members of a gift exchange see only themselves and the person they drew; whoever runs it (the server sends them a count) sees everyone */
+  const exLim = !!ex && ex.total == null, pmV = exLim ? Object.fromEntries(Object.entries(pm).filter(([k]) => k === myP || k === ex.match)) : pm
+  if (ex) secs.splice(0, secs.length, ...new Set([myP, ...(exLim ? [ex.match] : Object.keys(pm))].filter(k => k && pm[k])))
   const shown = filt ? secs.filter(s => s === myP || rowsFor(S, s, pm).some(r => filt === 'star' ? r.it.star : r.it.tags.includes(filt))) : secs
   const gone = Object.values(S.items).filter(it => it.gone).sort((a, b) => b.gone - a.gone)
   const anyT = live(S).some(it => it.star || it.tags.length), ro = !!CT?.list?.()?.archived, bd = !!CT?.list?.()?.bday /* birthday list: one person only, no adding people or own wish lists (Dec 16) */
@@ -105,7 +110,7 @@ export default function App() {
   const x = CT?.exchange?.(), xk = [x?.ss && 'Secret Santa', x?.we && 'White Elephant'].filter(Boolean)
   const xs = clean && ready ? presents(S, pm, secs, myP, filt, ro) : []
   /* Figma 03: the For row always ends with All (Shared) when there are two or more people to share a present */
-  const adders = ro ? [] : [...secs, ...(secs.includes('_shared') || S.people.filter(p => p.id !== myP).length < 2 ? [] : ['_shared'])].map((s, i) => ({ id: s, i })).filter(x => x.id !== '_none').map(({ id, i }) => ({ id, n: id === myP ? 'Me' : id === '_shared' ? 'Everyone' : pm[id]?.name || 'Someone', pp: 'pp' + i % 6, mine: id === myP }))
+  const adders = ro ? [] : [...secs, ...(ex || secs.includes('_shared') || S.people.filter(p => p.id !== myP).length < 2 ? [] : ['_shared'])].map((s, i) => ({ id: s, i })).filter(x => x.id !== '_none').map(({ id, i }) => ({ id, n: id === myP ? 'Me' : id === '_shared' ? 'Everyone' : pm[id]?.name || 'Someone', pp: 'pp' + i % 6, mine: id === myP }))
   const onYou = () => { if (myP) return openSheet(myP); setVw(true); setTimeout(() => { const b = document.getElementById('addme'); b?.scrollIntoView({ block: 'center' }); b?.querySelector('button')?.click() }, 60) }
   /* An archived list can be looked through: person rows, back and open/close still work; every other control in the page stays off */
   const mainRef = useRef(null)
@@ -159,18 +164,19 @@ export default function App() {
       {!ro && <>{!CT?.list?.().bday && <BdayAsk S={S} myP={myP} CT={CT} />}<BdayNote S={S} openSec={openSec} /><BackNote S={S} /></>}
       {!ro && !clean && <StartTiles onReview={() => jump('review', null, openSec)} />}
       {ro && <p className={cn(W, 'mb-3 rounded-xl border border-gold bg-gold/10 p-3')}><b>This list is archived.</b> You can look through it, but nothing can be changed. Its owner can bring it back from Your lists.</p>}
-      {x && (xk.length || x.budget || x.date) && <p className={cn(W, 'mb-3 rounded-xl bg-card p-3')}><b>Gift exchange{xk.length ? ': ' + xk.join(' and ') : ''}</b>{x.budget ? ` · ${money(x.budget)} per gift` : ''}{x.date ? ' · ' + new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''}</p>}
-      {ready && <SantaBar S={S} myP={myP} ss={x?.ss} list={CT?.listName?.()} />}
+      {ex && ready && <ExBar st={ex} pm={pm} x={x} />}
+      {x && !ex && (xk.length || x.budget || x.date) && <p className={cn(W, 'mb-3 rounded-xl bg-card p-3')}><b>Gift exchange{xk.length ? ': ' + xk.join(' and ') : ''}</b>{x.budget ? ` · ${money(x.budget)} per gift` : ''}{x.date ? ' · ' + new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''}</p>}
+      {ready && <SantaBar S={S} myP={myP} ss={x?.ss || !!ex} list={CT?.listName?.()} />}
       </>}
       {CT && !ro && !bd && !myP && (clean ? vw : !filt) && CT.addMe && <AddMe />}
-      {clean ? <Board xs={xs} filt={filt} setFilt={setFilt} pm={pm} myP={myP} ro={ro} onPerson={setPerson} onAddPerson={bd ? null : () => setPerson('')} onShop={() => document.querySelector('.rdpill [data-shop]')?.click()}
+      {clean ? <Board xs={xs} filt={filt} setFilt={setFilt} pm={pmV} myP={myP} ro={ro} onPerson={setPerson} onAddPerson={bd || exLim ? null : () => setPerson('')} onShop={() => document.querySelector('.rdpill [data-shop]')?.click()}
         rem={sid => { const g = gone.filter(it => { const f = vf(it, pm); return sid === '_shared' ? f.length > 1 : sid === '_none' ? !f.length : f.includes(sid) && (sid !== myP || f.length === 1) }); return g.length ? [g.length, <Removed gone={g} pm={pm} />] : null }}
         you={!!CT && !ro && !myP && !!CT.addMe && !vw && !CT.list?.().bday} onYou={onYou} /> : <>
       {!S.people.length && !live(S).length ? <p className={cn(W, 'rounded-xl border border-line bg-card p-4')}>{onHome && !CT ? <><b>Nothing here yet.</b> Tap <b>Add a person</b> to start, or bring over a list you began in Safari or Chrome:<Carry /></> : mode === 'local' && why !== 'chosen' ? <><b>Nothing saved here yet.</b> This list is only on this browser. If you added people before, open Checked Twice in the browser you used then; they're still there. Or tap <b>Add a person</b> to start here.</> : <>Your list is empty. Tap <b>Add a person</b> to add the first person you're shopping for.</>}</p>
         : filt && !shown.length ? <p className={cn(W, 'text-mute')}>No presents match this filter yet. Tap All to see everything.</p>
         : shown.map(s => { const p = pm[s]; let h = null; if (p && s !== myP && new Set(S.people.map(gi)).size > 1 && gi(p) !== lastG) { lastG = gi(p); h = <h2 className={cn(W, 'mb-2 mt-4 block text-lg font-extrabold text-mute')}>{GRPN[GRPS[lastG]]}</h2> }
           return <div key={s}>{h}<Section sec={s} S={S} pm={pm} filt={filt} openSecs={openSecs} setOpen={setOpen} onPerson={setPerson} mine={s === myP} santa={!!ssTo && s === ssTo} /></div> })}
-      {!bd && <div className={W}><Button variant="ghost" onClick={() => setPerson('')}><Plus size={18} />Add a person</Button></div>}
+      {!bd && !exLim && <div className={W}><Button variant="ghost" onClick={() => setPerson('')}><Plus size={18} />Add a person</Button></div>}
       <ReviewBox S={S} secs={secs} myP={myP} openSec={openSec} />
       {fam && FX.notes && <details className={cn(W, 'mb-3 rounded-xl border border-line bg-card px-3 py-2')}><summary className="cursor-pointer font-bold">{FX.notes.t}</summary><ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-sm">{FX.notes.l.map(([b, x]) => <li key={b}><b>{b}.</b> {x}</li>)}</ol></details>}
       <Later S={S} pm={pm} />{gone.length > 0 && <Removed gone={gone} pm={pm} />}
