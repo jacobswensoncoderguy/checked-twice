@@ -366,9 +366,9 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
   /* totals count every present, whatever filter is on (Dec 9) */
   const { spent: got, plan: wb, will } = tally(all)
   const name = mine ? 'My wishes' : sec === '_shared' ? 'Gifts for everyone' : sec === '_none' ? 'Assign to a person' : p?.name || 'Someone'
-  const cloud = shared(), chip = mine ? p?.name : p ? GRPN[p.grp] + ((cloud || fam) && p.pv ? ' · Only for my eyes' : '') + (cloud && !p.pv && p.hf?.length ? ' · Hidden from ' + (Object.values(pm).find(q => q.member && q.member === p.hf[0])?.name || window.CT.memberName?.(p.hf[0]) || 'a member') : '') : ''
+  const cloud = shared(), chip = mine ? p?.name : p ? GRPN[p.grp] + ((cloud || fam) && p.pv ? ' · Only for my eyes' : '') + (cloud && !p.pv && p.hf?.length ? ' · Hidden from ' + (window.CT?.memberName?.(p.hf[0]) || 'a member') : '') : ''
   const draw = (r, D) => <D key={r.it.id + r.key} it={r.it} k={r.key} S={S} pm={pm} sec={sec} />
-  return <section id={'sec-' + sec} className={cn('mx-auto mb-3 w-[min(760px,calc(100%-24px))] rounded-2xl border-2 bg-bg p-3 shadow-sm', mine ? 'mine border-gold' : 'border-line')}>
+  return <section id={'sec-' + sec} className={cn('mx-auto mb-3 w-[min(760px,calc(100%-24px))] rounded-2xl border-2 bg-bg px-3 py-2 shadow-sm', mine ? 'mine border-gold' : 'border-line')}>
     <div className="flex items-center gap-1">
       <button type="button" onClick={() => setOpen(sec)} data-nav aria-expanded={isOpen} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
         <ChevronDown size={22} className={cn('shrink-0 text-head transition-transform', !isOpen && '-rotate-90')} />

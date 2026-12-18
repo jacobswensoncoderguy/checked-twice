@@ -182,7 +182,10 @@ async function loadMembers(){
  MEM=(m.data||[]).filter(r=>r.user_id!==USER.id).map(r=>({id:r.user_id,email:String(r.display_name||''),role:r.role,phones:ph[r.user_id]||[]}));
  return MEM}
 /* A short name for a member: the person linked to them on this list, or the start of their email. */
-function memberName(uid){const p=cache.people.find(x=>x.member===uid);if(p)return p.name;const m=MEM.find(x=>x.id===uid);return m?(m.email.split('@')[0]||'a member'):'a member'}
+/* A member's name for people to read, never a raw username (Jake, Dec 18): their own person on the list, else the person whose name starts their email (kimlee -> Kim), else the first word of the email, capitalized (jane.doe -> Jane). */
+function memberName(uid){const p=cache.people.find(x=>x.member===uid);if(p)return p.name;const m=MEM.find(x=>x.id===uid);if(!m)return'a member';const u=m.email.split('@')[0].toLowerCase(),k=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');
+ const q=cache.people.filter(x=>!x.member&&k(x.name).length>=3&&u.replace(/[^a-z]/g,'').startsWith(k(x.name))).sort((a,b)=>k(b.name).length-k(a.name).length)[0];if(q)return q.name;
+ const w=u.split(/[._\-+0-9]+/).filter(Boolean);return w[0]?w[0][0].toUpperCase()+w[0].slice(1):'a member'}
 
 /* ---------- data: items ---------- */
 /* Bought and won't buy on someone else's wish (Dec 9: any member's, not only a child's) go on a copy (id "w~" + the

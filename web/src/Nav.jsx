@@ -51,10 +51,13 @@ export function Tabs({ S, secs, myP, openSec, onPerson, empty, ro, bd, need }) {
     {!empty && <a href="#review" className={a} onClick={e => { e.preventDefault(); jump('review', null, openSec) }}>Review</a>}</nav>
 }
 
+const RvRow = ({ who, x, l, over, b }) => <li data-who={who} data-will={x.will} className={cn('border-t border-line py-2', b && 'font-bold')}>
+  <div className="flex items-baseline justify-between gap-3"><span className={cn('min-w-0 break-words', !b && 'font-semibold')}>{who}</span><span className="shrink-0 whitespace-nowrap tabular-nums">{money(x.spent)} spent</span></div>
+  <p className="flex flex-wrap gap-x-1.5 text-xs font-normal text-mute tabular-nums"><span className="whitespace-nowrap">{x.got} of {x.will} bought</span><span className="whitespace-nowrap">· {money(x.plan)} to buy</span>{l && <span className={cn('whitespace-nowrap', over && 'font-semibold text-cran')}>· {l}</span>}</p></li>
 export function ReviewBox({ S, secs, myP, openSec }) {
   const pm = PM(S), [msg, setMsg] = useState(''), [txt, setTxt] = useState('')
   if (!live(S).length && !S.people.length) return null
-  const solo = it => vf(it, pm).join() === myP, hasLim = S.people.some(p => p.lim != null)
+  const solo = it => vf(it, pm).join() === myP
   const rows = secs.map(s => { const r = rowsFor(S, s, pm).filter(r => s !== myP || !solo(r.it)); if (s === myP && !r.length) return null; const x = tally(r), p = pm[s], t = x.spent + x.plan
     return [s, x, p && p.lim != null ? (t > p.lim ? money(t - p.lim) + ' over' : money(p.lim - t) + ' left') : '', p && p.lim != null && t > p.lim] }).filter(Boolean)
   const all = allRows(S, pm).filter(r => !solo(r.it)), t = tally(all), noPrice = all.filter(r => !r.it.got[r.key] && r.it.price == null)
@@ -62,12 +65,11 @@ export function ReviewBox({ S, secs, myP, openSec }) {
       return secName(s, pm, myP) + ':' + (p && sizeLine(p) ? '\n(' + sizeLine(p) + ')' : '') + '\n' + rs.map(({ it, key }) => { const g = it.got[key], pr = g ? paid(it, key) : it.price
         return '- ' + (g ? '[bought] ' : it.d === 'wont' ? "[won't buy] " : '') + [it.brand, it.name].filter(Boolean).join(' ') + (it.color ? ', ' + it.color : '') + (it.size ? ' size ' + it.size : '') + (pr != null ? ' ' + money(pr) : '') + (it.store ? ' (' + it.store + ')' : '') + (https(it.url) ? ' ' + it.url : '') }).join('\n') }).join('\n\n')
     try { await navigator.clipboard.writeText(s); setMsg('Copied.') } catch (e) { setTxt(s) } }
-  const n = 'px-1 py-1.5 text-right tabular-nums'
   return <section id="review" className={cn(W, 'mb-3 rounded-2xl border border-line bg-bg p-3')}>
     <h2 className="mb-2 font-display text-xl font-extrabold text-head">Review my list</h2>
-    <table className="w-full table-fixed text-sm"><thead><tr className="text-left text-xs text-mute"><th className="w-[34%] py-1.5 pr-1">Who</th><th className={n}>Bought</th><th className={n}>To buy</th><th className={n}>Spent</th>{hasLim && <th className={n}>Limit</th>}</tr></thead>
-      <tbody>{rows.map(([s, x, l, over]) => <tr key={s} className="border-t border-line"><td className="break-words py-1.5 pr-1">{secName(s, pm, myP)}</td><td className={n}>{x.got} of {x.will}</td><td className={n}>{money(x.plan)}</td><td className={n}>{money(x.spent)}</td>{hasLim && <td className={cn(n, over && 'font-semibold text-cran')}>{l}</td>}</tr>)}
-        <tr className="border-t border-line font-bold"><td className="py-1.5 pr-1">Everyone</td><td className={n}>{t.got} of {t.will}</td><td className={n}>{money(t.plan)}</td><td className={n}>{money(t.spent)}</td>{hasLim && <td />}</tr></tbody></table>
+    {/* One row per person (Jake, Dec 18: the 5-column table wrapped numbers on a phone): name and spent, then a small line of the rest. */}
+    <ul className="text-sm">{rows.map(([s, x, l, over]) => <RvRow key={s} who={secName(s, pm, myP)} x={x} l={l} over={over} />)}
+      <RvRow who="Everyone" x={t} b /></ul>
     {noPrice.length > 0 && <p className="mt-2 text-sm text-mute">{noPrice.length} present{noPrice.length === 1 ? ' has' : 's have'} no price yet: {noPrice.slice(0, 12).map((r, i) => { const f = vf(r.it, pm), sec = r.key !== '_' ? r.key : f.length === 1 ? f[0] : f.length > 1 ? '_shared' : '_none'
       return <span key={i}>{i ? ', ' : ''}<button type="button" className="text-pine underline" onClick={() => jump(`it-${r.it.id}-${r.key}`, sec, openSec, r)}>{r.it.name}</button></span> })}{noPrice.length > 12 ? '…' : ''}</p>}
     <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={copy}>Copy list as text</Button><Button variant="ghost" className="text-bad" onClick={() => startOver(S)}>Clear my presents from this list</Button><span role="status" className="text-sm text-mute">{msg}</span></div>
