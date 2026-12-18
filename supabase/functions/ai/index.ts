@@ -186,7 +186,7 @@ function failCodeFn(e: unknown): { code: string; status: number } {
 // Only brand, name and color shape a price check, so one person's notes, size or link can't change what everyone
 // else sees from the shared 7-day cache (Jake, Dec 9).
 const priceFacts = (f: Record<string, unknown>) => ({ name: str(f.name, 140).trim(), brand: str(f.brand, 60).trim(), color: str(f.color, 40).trim(), size: str(f.size, 40).trim() });
-const PRICE_V = "v8"; // v8 (Dec 18): eBay only when its own listing says new; // v6 (Dec 17): AI picks and shopping results with no color in the title are tagged
+const PRICE_V = "v9"; // v8 (Dec 18): eBay only when its own listing says new; // v6 (Dec 17): AI picks and shopping results with no color in the title are tagged
 const SHOP_CACHE_HOURS = 24; // in-store stock changes daily, so a shop result is shared for a day, not a week
 async function hkey(tag: string, v: unknown) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(v)));
@@ -194,7 +194,7 @@ async function hkey(tag: string, v: unknown) {
 }
 async function shopKey(f: Record<string, unknown>, area: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([factsOf(f), area.toLowerCase()])));
-  return "shop|v4|" + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return "shop|v5|" + [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 export function priceKey(f: Record<string, unknown>) {
   const p = priceFacts(f), n = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -570,15 +570,20 @@ export const throwaway = (s: string) => /(^|[^a-z0-9-])[a-z0-9-]+\.(?:(?:it|uk|u
 /* Reviewer (Dec 17: trendxparc.com at $80 topped DICK'S at $99.99 untagged): a store we can't vouch for is never the best price.
    The brand's own store counts as known. Unknown stores go after the known ones, tagged "Unknown store, check before buying";
    resale sites are tagged "May be used"; a seller the result doesn't name shows as the store. */
-const RESALE = /ebay|poshmark|mercari|depop|grailed|thredup|offerup/i;
+// Reviewer (Dec 18): Novelship was NB 480's Best; sneaker resale sites follow the same new-only rule as eBay.
+const RESALE = /ebay|poshmark|mercari|depop|grailed|thredup|offerup|novelship|stockx|\bgoat\b|flight ?club|stadium ?goods|kixify|vestiaire|therealreal|swappa|back ?market/i;
 const NEWW = /\bbrand[- ]new\b|\bnew (with|in) (tags|box)\b|\bnwt\b|\bnib\b|\b(condition|durability): new\b|\bnew condition\b/i;
 /* Reviewer (Dec 18, round 5): a resale listing (eBay and the like) shows only when its own title or condition text says new; the AI's note never counts.
    Otherwise it is left out, untagged. */
 export const isNew = (c: { title: string; info?: string }) => NEWW.test(c.title + " " + (c.info || "")) && !USED.test(c.title + " " + (c.info || ""));
+/* Reviewer (Dec 18): a Google Shopping link with raw spaces ("q=New Balance 480") was dropped by the page's link check, so DICK'S showed
+   in Shopping but not Find best price. Every link goes out with spaces, quotes and angle brackets encoded; an encoded link stays as it is. */
+export const cleanUrl = (u: string) => String(u || "").trim().replace(/[\s"'<>]/g, (c) => encodeURIComponent(c));
 export function finishOffers(list: Offer[], brand: string): Offer[] {
   // Every path (code match, AI pick, web search, similar, saved) gets the same eBay and unknown-store rules (reviewer, Dec 17).
   const b = squash(brandOf(brand)), offers = ebayRule(list.filter((o) => !throwaway(o.store) && !throwaway(host(o.url)) && (!RESALE.test(o.store + " " + host(o.url)) || o.cond_new === true)));
   for (const o of offers) {
+    o.url = cleanUrl(o.url);
     if (o.legit === "unknown" && b.length >= 3 && squash(o.store).startsWith(b)) o.legit = "authorized";
     if (o.legit === "unknown") o.unknown = true;
     if (!o.seller || /not (shown|listed|given)|unknown|n\/a/i.test(o.seller)) o.seller = o.store;
