@@ -460,7 +460,7 @@ ${owner&&!hh.bf&&!hh.arch&&run?`<h3>Make this a birthday list</h3><p class="m">T
  ${run?`<h3>Invite someone</h3><p class="m">They open the link and make an account with their email and a password. ${hh.bf?'On a birthday list each invite is for one email, so no one else can use it.':'Adding their mobile number or email helps the app tell you when someone you add to the list is them.'}</p>
  <form id="ctIv" class="ctrow" style="flex-wrap:wrap"><input id="ctIvP" type="tel" inputmode="tel" maxlength="20" placeholder="Their mobile number (optional)" aria-label="Their mobile number" autocomplete="off"><input id="ctIvE" type="email" inputmode="email" maxlength="200" placeholder="Their email${hh.bf?'':' (optional)'}" aria-label="Their email"${hh.bf?' required':''}>${fam?'<select id="ctIvK" aria-label="Their role"><option value="parent">Parent (sees everything)</option><option value="child">Child (sees only their own)</option></select>':''}<button class="shc" type="submit">Make invite link</button></form>
  <div id="ctIvOut"></div>`:''}
- <p class="m"><button type="button" class="lnk" data-ct="who">Who sees what</button> · <button type="button" class="lnk" data-ct="lists">Your lists</button>${ADMIN?' · <button type="button" class="lnk" data-ct="act">Activity</button>':''}</p>
+ <p class="m"><button type="button" class="lnk" data-ct="who">Who sees what</button> · <button type="button" class="lnk" data-ct="lists">Your lists</button>${ADMIN?' · <button type="button" class="lnk" data-ct="act">Usage</button>':''}</p>
  <h3>Reminders</h3><div id="ctPushRow"><p class="m">Checking…</p></div>
  <h3>Account</h3><p class="m">Signed in as ${esc(USER.email||'')}</p>
  <label class="m">Country for prices and stores <select id="ctCc2">${[['us','United States'],['ca','Canada']].map(([v,l])=>`<option value="${v}"${CC()===v?' selected':''}>${l}</option>`).join('')}</select></label> <span class="m" id="ctCcM" role="status"></span>
@@ -610,7 +610,7 @@ async function setVis(pid,v){
 /* ---------- public surface for the page ---------- */
 let ok;const ready=new Promise(r=>ok=r);
 const rpcOf=async(n,a)=>{const {data,error}=await sb.rpc(n,a);if(error)throw errOf(error);return data};
-window.CT={ready,household,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,memberName,
+window.CT={ready,household,admin:()=>ADMIN,me:()=>USER&&USER.id,members:loadMembers,mem:()=>MEM,memberName,
  othersOf:pid=>locked(cache.people.find(p=>p.id===pid)?.hs),
  hidChanged:async()=>{await fetchItems();emitItems()},
  /* Dec 9 (Jake): where a photo of what was bought goes. Someone else's wish keeps it on the wish's copy, which the wisher never gets,
@@ -797,16 +797,26 @@ async function shopRun(area){if(SJ)return shopWheel(true);const todo=shopTodo();
  const c=$('#cth');if(c&&!c.hidden){SRES=html;shopLbl('Shopping results are ready')}else{shopLbl();shopSheet(html)}}
 /* I bought it here on a result (coordinator, Dec 16): close the results and open Bought it with that store and price. */
 function shopSheet(h){const s=sheet(h),f=s.querySelector('#shopF2');if(!s.dataset.sb){s.dataset.sb=1;CTShop.bind(s,(r,o)=>{if(!s.querySelector('.rs'))return;s.hidden=true;window.ctBuyAt?.(r.id,o)})}if(f)f.addEventListener('submit',e=>{e.preventDefault();const v=f.querySelector('input').value.trim();if(v){ls('ct.shopArea',v);$('#cth').hidden=true;shopRun(v)}})}
-async function activity(){const s=sheet('<h2 id="cthT">Activity</h2><p class="m">Loading…</p>').querySelector('.shp');
+/* Usage (Jake, Dec 19: "Build the usage page"). Owner only: the server refuses anyone else (activity_report checks app_admins).
+   One row per person and per list. The app doesn't record who tapped bought, so bought means presents marked bought on that list, by anyone. */
+async function activity(){const hd=`<div class="lph"><button type="button" class="lpbk" data-cthx aria-label="Back">${ico('back')}</button></div><h2 id="cthT" class="lpttl">Usage</h2>`;
+ const s=sheet(hd+'<p class="lpsub">Loading…</p>',false,true).querySelector('.shp');
  const {data:d,error}=await sb.rpc('activity_report');
- if(error||!d){s.innerHTML=X+'<h2 id="cthT">Activity</h2><p class="err" role="alert">Couldn\'t load activity. Check your connection, then close this and open Activity again.</p>';return}
- const day=t=>t?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):'never',when=t=>t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'never',usd=n=>'$'+Number(n||0).toFixed(2),pl=(n,w)=>n+' '+w+(n===1?'':'s');
- const tile=(v,l)=>`<div style="background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;padding:10px"><div style="font:800 22px Archivo,sans-serif">${v}</div><div class="m">${l}</div></div>`;
- s.innerHTML=`${X}<h2 id="cthT">Activity</h2><p class="m">Only you can see this page. No list names or presents, just counts.</p>
- <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0">${tile(d.signups,'sign-ups')}${tile(d.new_day+' / '+d.new_week,'new in 24 hours / 7 days')}${tile(d.active_week,'signed in this week')}${tile(usd(d.ai_cost),'AI cost to date, '+usd(d.ai_cost_week)+' this week')}</div>
- <ul class="ctul">${(d.people||[]).map(p=>`<li style="display:block"><b>${esc(p.email||'No email')}</b><br><span class="m">Joined ${day(p.joined)} · last in ${when(p.last_in)} · last change ${when(p.last_change)}</span><br><span class="m">${pl(p.presents,'present')} added · on ${pl(p.lists,'list')} · ${pl(p.ai_calls,'AI call')}, ${usd(p.ai_cost)}</span></li>`).join('')}</ul>
- ${Number(d.ai_cost_anon)>0?`<p class="m">People not signed in, or since removed: ${usd(d.ai_cost_anon)} of AI cost.</p>`:''}
- <h3>Reminders</h3><p class="m">Sends this phone the reminder you would get now, if reminders are on for it.</p><div class="shr"><span></span><span></span><button type="button" id="ctPt">Send test reminder</button></div>`;
+ if(error||!d){s.innerHTML=hd+'<p class="err" role="alert">Couldn\'t load usage. Check your connection, then go back and open Usage again.</p>';return}
+ const day=t=>t?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):'never',usd=n=>'$'+Number(n||0).toFixed(2),pl=(n,w)=>n+' '+(n===1?w:{person:'people',search:'searches'}[w]||w+'s');
+ const who=p=>p.name||p.email||'No email',T=(d.people||[]).filter(p=>p.test).length;
+ const tile=(v,l)=>`<div class="ustile"><b>${v}</b><span>${l}</span></div>`;
+ const person=p=>`<li class="lpr usr${p.test?' ust':''}"><div class="lpt"><b>${esc(who(p))}${p.test?' <i>test</i>':''}</b><span>Joined ${day(p.joined)} · ${p.last_in?'last in '+day(p.last_in):'never signed in'}${p.last_change?' · last change '+day(p.last_change):''}</span><span>${pl(p.presents,'present')} added · ${p.bought} bought on their lists · on ${pl(p.lists,'list')}</span>${p.ai_calls?`<span>${pl(p.ai_calls,'search')}, ${usd(p.ai_cost)}</span>`:''}</div></li>`;
+ const list=l=>`<li class="lpr usr${l.test?' ust':''}"><div class="lpt"><b>${esc(l.name||'Gift list')}${l.archived?' <i>put away</i>':''}${l.test?' <i>test</i>':''}</b><span>Owner ${esc(l.owner||'unknown')} · ${pl(l.members,'person')}</span><span>${pl(l.presents,'present')} · ${l.bought} bought${l.last_change?' · last change '+day(l.last_change):''}</span></div></li>`;
+ s.innerHTML=`${hd}<p class="lpsub">Only you can see this page.</p>
+ <div class="usg">${tile(d.signups-(d.tests||0),'accounts')}${tile(d.active_week,'signed in this week')}${tile(d.empty,'haven\'t added anything')}${tile(usd(d.ai_cost),'search cost, '+usd(d.ai_cost_week)+' this week')}</div>
+ ${T?`<label class="ustog"><input type="checkbox" id="ctUt"> Show ${pl(T,'test account')}</label>`:''}
+ <h3 class="lpg">People</h3><ul class="lpc us" id="ctUp">${(d.people||[]).map(person).join('')}</ul>
+ <p class="lpnote">Bought counts presents marked bought on lists they own, by anyone. The app doesn't record who tapped bought.</p>
+ <h3 class="lpg">Lists</h3><ul class="lpc us">${(d.lists||[]).map(list).join('')}</ul>
+ ${Number(d.ai_cost_anon)>0?`<p class="lpnote">People not signed in, or since removed: ${usd(d.ai_cost_anon)} of search cost.</p>`:''}
+ <h3 class="lpg">Reminders</h3><p class="lpnote">Sends this phone the reminder you would get now, if reminders are on for it.</p><div class="ctend"><button type="button" class="shc" id="ctPt">Send test reminder</button></div>`;
+ const ut=s.querySelector('#ctUt');if(ut)ut.onchange=()=>s.classList.toggle('usall',ut.checked);s.classList.remove('usall');
  s.querySelector('#ctPt').onclick=async e=>{e.target.disabled=true;const r=await pushFn({action:'test'}).catch(()=>({}));e.target.disabled=false;
   note(r.sent?'Sent. It should show on this phone in a moment.':r.none?'Turn reminders on for this phone first, in Household, then try again.':r.gone?'This phone stopped accepting reminders. Turn them on again in Household.':'Couldn\'t send it. Check your connection, then try again.')}}
 
