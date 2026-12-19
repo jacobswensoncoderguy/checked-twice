@@ -345,8 +345,8 @@ async function aiStatus(){try{const r=await fetch(SB_URL+'/functions/v1/ai',{met
 
 /* ---------- household panel ---------- */
 const shareUrl=()=>location.origin+location.pathname;
-function sheet(html,lock){let s=$('#cth');if(!s){s=document.createElement('div');s.id='cth';s.className='shs';s.addEventListener('click',e=>{if(!s.dataset.lock&&(e.target===s||e.target.closest('[data-cthx]')))s.hidden=true});document.body.append(s)}
- s.dataset.lock=lock?'1':'';s.innerHTML=`<div class="shp" role="dialog" aria-modal="true" aria-labelledby="cthT">${lock?'':'<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button>'}${html}</div>`;s.hidden=false;return s}
+function sheet(html,lock,pg){let s=$('#cth');if(!s){s=document.createElement('div');s.id='cth';s.addEventListener('click',e=>{if(!s.dataset.lock&&(e.target===s||e.target.closest('[data-cthx]')))s.hidden=true});document.body.append(s)}
+ s.className='shs'+(pg?' pg':'');s.dataset.lock=lock?'1':'';s.innerHTML=`<div class="shp" role="dialog" aria-modal="true" aria-labelledby="cthT">${lock||pg?'':'<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button>'}${html}</div>`;s.scrollTop=0;s.firstChild.scrollTop=0;s.hidden=false;return s}
 const X='<button type="button" class="shx" data-cthx aria-label="Close">&#10005;</button>';
 /* A mobile number or an email, typed in one box. */
 function contact(v){v=String(v||'').trim();if(!v)return{email:null,phone:null,ok:true};
@@ -503,8 +503,6 @@ ${owner&&!hh.bf&&!hh.arch&&run?`<h3>Make this a birthday list</h3><p class="m">T
  s.querySelector('#ctOut').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(HK)}catch(e){}location.reload()};
  const lv=s.querySelector('#ctLeave');if(lv)lv.onclick=async()=>{if(!confirm('Leave this list? You will need a new invite to come back.'))return;const {error}=await sb.from('household_members').delete().eq('household_id',HID).eq('user_id',USER.id);if(error){bad(error,'leave the list');return}try{localStorage.removeItem(HK)}catch(e){}location.reload()}}
 
-/* Open lists by occasion, in the order they came, lists with no occasion last. */
-const occs=hs=>{const m=new Map();for(const h of hs){const o=h.occ||'';if(!m.has(o))m.set(o,[]);m.get(o).push(h)}return [...m].sort((a,b)=>(!a[0])-(!b[0]))};
 /* Another list's people and presents, read the way they'd load if it were open, then put back (Jake, Dec 18: All Christmas 2026).
    Only lists you're on: the server shows nothing else. Saves wait (PK) until this list is back, so nothing lands on the wrong list. */
 let PK=Promise.resolve();
@@ -517,35 +515,64 @@ function peek(hid){const run=PK.then(async()=>{while(busy.items||busy.prof)await
  PK=run.then(()=>{},()=>{});return run}
 /* All <occasion>: one row per list you're on, read only. Tap a row to open that list. */
 async function occView(o){const hs=HH.filter(h=>!h.arch&&h.occ===o);
- const s=sheet(`<h2 id="cthT">All ${esc(o)}</h2><p class="m">Totals only. Each list's people and presents stay on that list. Tap a list to open it.</p><ul class="ctul ctocc"><li><span class="m">Adding up ${hs.length} lists…</span></li></ul>
- <div class="ctend"><button type="button" class="shc" id="ctOb">Back to your lists</button></div>`);
+ const s=sheet(`<div class="lph"><button type="button" class="lpbk" id="ctOb" aria-label="Back to your lists">${ico('back')}</button></div><h2 id="cthT" class="lpttl">All ${esc(o)}</h2><p class="lpsub">Totals only. Each list's people and presents stay on that list. Tap a list to open it.</p><ul class="lpc ctocc"><li class="lpr"><span class="m">Adding up ${hs.length} lists…</span></li></ul>`,false,true);
  s.querySelector('#ctOb').onclick=lists;
  const R=[];for(const h of hs){let t=null;try{const x=await peek(h.id);t=window.ctTally?.(x.prof,x.docs,USER.id)||null}catch(e){}R.push([h,t])}
  const ul=s.querySelector('.ctocc');if(!ul||!ul.isConnected)return;
  const ok=R.filter(r=>r[1]),m=ok[0]?.[1].m||(n=>'$'+n.toFixed(2)),sum=k=>ok.reduce((a,r)=>a+r[1][k],0);
  const row=(n,t,id)=>`<li${id?'':' class="ctoct"'}>${id?`<button type="button" class="ctocr" data-sw="${esc(id)}">`:'<div class="ctocr">'}<span class="ctoc1"><span>${esc(n)}</span><span>${t?m(t.spent)+' spent':''}</span></span><span class="ctoc2">${t?`<span>${t.got} of ${t.will} bought</span> <span>· ${m(t.plan)} to buy</span>`:'<span>Couldn\'t add this list up just now.</span>'}</span>${id?'</button>':'</div>'}</li>`;
  ul.innerHTML=R.map(([h,t])=>row(h.name,t,h.id)).join('')+(ok.length>1?row('All lists',{spent:sum('spent'),plan:sum('plan'),got:sum('got'),will:sum('will')}):'');
- ul.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{try{localStorage.setItem(HK,b.dataset.sw)}catch(e){}location.reload()})}
+ ul.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>goList(b.dataset.sw))}
 
 /* Lists: each has its own members, invites, people and presents. An invite opens only its own list.
    Archived lists (Jake, Dec 9: "archive lists for later review") stay readable and can't be changed. Only the owner archives or brings one back. */
-function lists(){const c=cur(),open=HH.filter(h=>!h.arch),arch=HH.filter(h=>h.arch);
- const li=h=>`<li><span>${esc(h.name)}<span class="m">${[{friends:'Friends',exchange:'Gift exchange'}[h.lk]||'Family'].filter(k=>!h.name.toLowerCase().endsWith(k.toLowerCase())).concat(h.id===HID?['Open now']:[]).map(k=>' · '+k).join('')}</span></span>${h.id===HID?'':`<button type="button" class="lnk" data-sw="${esc(h.id)}">Open</button>`}</li>`;
- const s=sheet(`<div class="cthh"><h2 id="cthT">Your lists</h2><button type="button" class="shc" id="ctNw">+ New list</button></div><p class="err" id="ctLe" role="alert"></p>
- ${open.length?occs(open).map(([o,hs])=>`<h3>${esc(o||'Other lists')}</h3><ul class="ctul">${o&&hs.length>1?`<li class="ctall"><span><b>All ${esc(o)}</b> <span class="m">totals for ${hs.length} lists</span></span><button type="button" class="lnk" data-occ="${esc(o)}">See totals</button></li>`:''}${hs.map(li).join('')}</ul>`).join(''):'<ul class="ctul"><li><span class="m">No open lists.</span></li></ul>'}
- ${arch.length?`<h3>Archived</h3><ul class="ctul">${arch.map(li).join('')}</ul>`:''}
- ${runs()&&!c.arch?`<h3>List name</h3><form id="ctRn" class="ctrow"><input id="ctRnI" maxlength="60" value="${esc(c.name)}" aria-label="List name"><button class="shc" type="submit">Save</button></form>`:''}
- ${runs()&&!c.arch?`<h3>What's it for?</h3><form id="ctOc" class="ctrow"><select id="ctOcS" aria-label="What's it for?">${(()=>{const os=[...new Set([...HH.map(h=>h.occ).filter(Boolean),'Christmas '+new Date().getFullYear(),'Birthday'])];return os.map(o=>`<option${o===c.occ?' selected':''}>${esc(o)}</option>`).join('')+`<option value="">Something else</option>`})()}</select><button class="shc" type="submit">Save</button></form><input id="ctOcI" class="ctocin" maxlength="60" placeholder="Like Grandma's 80th" aria-label="What else is it for?" hidden><p class="m">Lists for the same occasion add up together under All.</p>`:''}
- ${ROLE==='owner'?`<h3>${c.arch?'Bring this list back':'Put this list away'}</h3><p class="m">${c.arch?'Everyone on it can make changes again.':'Everyone can still see it, but nothing can change until you bring it back. It won\'t count toward your 10 open lists.'}</p><div class="shr"><span></span><span></span><button type="button" class="shc" id="ctAr">${c.arch?'Bring it back':'Archive'}</button></div>`:''}
- `);
- s.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{try{localStorage.setItem(HK,b.dataset.sw)}catch(e){}location.reload()});
+/* Your lists, a full page (Jake, Dec 18, picked option 1 of 4): lists by occasion, the All totals at the top of each, a pencil for a list's settings, lists put away at the bottom. */
+const ico=n=>`<span class="lpi" aria-hidden="true">${window.ctSvg?.(n)||''}</span>`;
+const KN={friends:'Friends',exchange:'Gift exchange'},kindOf=h=>KN[h.lk]||'Family';
+const icoOf=h=>h.bf?'cake':h.lk==='exchange'?'gift':h.lk==='friends'?'friends':/christmas/i.test(h.occ)?'tree':'lists';
+const runsH=h=>h.lk==='family'?h.me==='parent':h.role==='owner';
+const goList=id=>{try{localStorage.setItem(HK,id)}catch(e){}location.reload()};
+function lists(){const open=HH.filter(h=>!h.arch),arch=HH.filter(h=>h.arch);
+ const g=new Map();for(const h of open){const k=h.occ||(h.bf?'Birthdays':'Other lists');if(!g.has(k))g.set(k,{o:h.occ,hs:[]});g.get(k).hs.push(h)}
+ const grp=[...g].sort((a,b)=>(!a[1].o)-(!b[1].o));
+ const row=h=>`<li class="lpr${h.arch?' lpaw':''}"><button type="button" class="lpm" data-sw="${esc(h.id)}" aria-label="${esc('Open '+h.name)}">${ico(icoOf(h))}<span class="lpt"><b>${esc(h.name)}</b><span>${kindOf(h)}${h.arch?' · put away':''}</span></span></button>${h.id===HID&&!h.arch?'<span class="lpnow">Open now</span>':''}${h.arch?(h.role==='owner'?`<button type="button" class="lpbb" data-back="${esc(h.id)}">Bring back</button>`:''):runsH(h)||h.role==='owner'?`<button type="button" class="lped" data-ed="${esc(h.id)}" aria-label="${esc('Change '+h.name)}">${ico('pencil')}</button>`:''}</li>`;
+ const s=sheet(`<div class="lph"><button type="button" class="lpbk" data-cthx aria-label="Back">${ico('back')}</button></div>
+ <div class="lptop"><h2 id="cthT">Your lists</h2><button type="button" class="lpnew" id="ctNw"><svg class="lpi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>New list</button></div><p class="lpsub">${open.length} of 10 open lists</p><p class="err" id="ctLe" role="alert"></p>
+ ${grp.map(([k,{o,hs}])=>`<h3 class="lpg">${ico(/birthday/i.test(k)?'cake':/christmas/i.test(k)?'tree':'gift')}${esc(k)}</h3><ul class="lpc">${o&&hs.length>1?`<li class="lpr lpall"><button type="button" class="lpm" data-occ="${esc(o)}">${ico('receipt')}<span class="lpt"><b>All ${esc(o)}</b><span data-tot="${esc(o)}">${hs.length} lists</span></span>${ico('right')}</button></li>`:''}${hs.map(row).join('')}</ul>`).join('')||'<p class="m">No open lists.</p>'}
+ ${arch.length?`<h3 class="lpg">${ico('lock')}Put away</h3><ul class="lpc">${arch.map(row).join('')}</ul>`:''}`,false,true);
+ s.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>goList(b.dataset.sw));
+ s.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>listSet(b.dataset.ed));
  s.querySelectorAll('[data-occ]').forEach(b=>b.onclick=()=>occView(b.dataset.occ));
- const oc=s.querySelector('#ctOc'),os=s.querySelector('#ctOcS'),oi=s.querySelector('#ctOcI');if(os)os.onchange=()=>{oi.hidden=!!os.value;if(!os.value)oi.focus()};
- if(oc)oc.onsubmit=async e=>{e.preventDefault();const v=(os.value||oi.value).trim().slice(0,60)||null;if(!v){oi.hidden=false;oi.focus();return}const {error}=await sb.from('households').update({occasion:v}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent=oops(error,'save the occasion');return}await loadHouseholds();note('Saved.');lists()};
- const rn=s.querySelector('#ctRn');if(rn)rn.onsubmit=async e=>{e.preventDefault();const n=s.querySelector('#ctRnI').value.trim().slice(0,60);if(!n)return;const {error}=await sb.from('households').update({name:n}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent=oops(error,'rename it');return}c.name=n;note('Renamed.');lists();emitProf()};
- const ar=s.querySelector('#ctAr');if(ar)ar.onclick=async()=>{if(!c.arch&&!confirm(`Archive "${c.name}"? Everyone on it can still look at it, but no one can change it until you bring it back.`))return;
-  const {error}=await sb.from('households').update({archived:!c.arch}).eq('id',HID);if(error){s.querySelector('#ctLe').textContent=oops(error,'change that');return}location.reload()};
- s.querySelector('#ctNw').onclick=()=>{if(open.length>=10){s.querySelector('#ctLe').textContent='You have 10 open lists. Archive one to start another.';return}setupList(false)}}
+ s.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>archive(HH.find(h=>h.id===b.dataset.back),s.querySelector('#ctLe')));
+ s.querySelector('#ctNw').onclick=()=>{if(open.length>=10){s.querySelector('#ctLe').textContent='You have 10 open lists. Put one away to start another.';return}setupList(false)};
+ /* the All rows' totals fill in once each list is added up */
+ (async()=>{for(const [k,{o,hs}] of grp){if(!o||hs.length<2)continue;const t=await occTot(hs);const el=s.querySelector(`[data-tot="${CSS.escape(o)}"]`);if(el&&el.isConnected&&t)el.textContent=`${hs.length} lists · ${t.m(t.spent)} spent · ${t.will-t.got} to buy`}})().catch(()=>{})}
+async function occTot(hs){const R=[];for(const h of hs){try{const x=await peek(h.id);const t=window.ctTally?.(x.prof,x.docs,USER.id);if(t)R.push(t)}catch(e){}}
+ if(!R.length)return null;const sum=k=>R.reduce((a,t)=>a+t[k],0);return{m:R[0].m,spent:sum('spent'),plan:sum('plan'),got:sum('got'),will:sum('will')}}
+async function archive(h,err){if(!h)return;if(!h.arch&&!confirm(`Put "${h.name}" away? Everyone on it can still see it, but nothing can change until you bring it back.`))return;
+ const {error}=await sb.from('households').update({archived:!h.arch}).eq('id',h.id);if(error){if(err)err.textContent=oops(error,'change that');return}
+ if(h.id===HID)location.reload();else{await loadHouseholds();lists()}}
+/* One list's settings: name, kind, what it's for, put away. Whoever runs the list changes the first three (the server checks the same); the owner puts it away. */
+function listSet(id){const h=HH.find(x=>x.id===id);if(!h)return lists();const mine=h.id===HID,can=runsH(h)&&!h.arch,own=h.role==='owner';
+ const os=[...new Set([...HH.map(x=>x.occ).filter(Boolean),'Christmas '+new Date().getFullYear(),'Birthday'])],other=!!h.occ&&!os.includes(h.occ);
+ const kindTap=mine&&own&&h.lk==='family'&&!h.bf&&!h.arch;
+ const s=sheet(`<div class="lph"><button type="button" class="lpbk" id="ctLb" aria-label="Back to your lists">${ico('back')}</button></div>
+ <h2 id="cthT" class="lpttl">${esc(h.name)}</h2><p class="lpsub">${kindOf(h)} list${mine?' · open now':''}${h.arch?' · put away':''}</p><p class="err" id="ctLe" role="alert"></p>
+ <ul class="lpc"><li class="lpr"><button type="button" class="lpm lpkv" id="ctNm"${can?'':' disabled'}><span>List name</span><span>${esc(h.name)}</span>${can?ico('right'):''}</button></li>
+ <li class="lpr lped2" id="ctNmF" hidden><form class="ctrow lpf"><input id="ctRnI" maxlength="60" value="${esc(h.name)}" aria-label="List name"><button class="shc" type="submit">Save</button></form></li>
+ <li class="lpr"><button type="button" class="lpm lpkv" id="ctKd"${kindTap?'':' disabled'}><span>Kind</span><span>${kindOf(h)}</span>${kindTap?ico('right'):''}</button></li></ul>
+ ${can?`<h3 class="lpq">What's it for?</h3><ul class="lpc" id="ctOcS">${os.map(o=>`<li class="lpr"><button type="button" class="lpm lpop" data-o="${esc(o)}" aria-pressed="${o===h.occ}"><span>${esc(o)}</span>${o===h.occ?ico('check'):''}</button></li>`).join('')}<li class="lpr"><button type="button" class="lpm lpop" data-o="" aria-pressed="${other}"><span>${other?esc(h.occ):'Something else'}</span>${other?ico('check'):''}</button></li>
+ <li class="lpr lped2" id="ctOcF" hidden><form class="ctrow lpf"><input id="ctOcI" maxlength="60" placeholder="Like Grandma's 80th" aria-label="What else is it for?" value="${other?esc(h.occ):''}"><button class="shc" type="submit">Save</button></form></li></ul>
+ ${h.occ?`<p class="lpnote">These add up together under All ${esc(h.occ)}.</p>`:''}`:''}
+ ${own?`<ul class="lpc lpaway"><li class="lpr"><button type="button" class="lpm" id="ctAr">${ico('lock')}<span>${h.arch?'Bring this list back':'Put this list away'}</span></button></li></ul><p class="lpnote">${h.arch?'Everyone on it can make changes again.':'Everyone can still see it. Nothing can change until you bring it back.'}</p>`:''}`,false,true);
+ const err=s.querySelector('#ctLe'),save=async(ch,what)=>{const {error}=await sb.from('households').update(ch).eq('id',h.id);if(error){err.textContent=oops(error,what);return false}await loadHouseholds();if(mine)emitProf();note('Saved.');listSet(h.id);return true};
+ s.querySelector('#ctLb').onclick=lists;
+ s.querySelector('#ctNm').onclick=()=>{const f=s.querySelector('#ctNmF');f.hidden=!f.hidden;if(!f.hidden)s.querySelector('#ctRnI').focus()};
+ const nf=s.querySelector('#ctNmF form');nf.onsubmit=e=>{e.preventDefault();const n=s.querySelector('#ctRnI').value.trim().slice(0,60);if(n)save({name:n},'rename it')};
+ s.querySelector('#ctKd').onclick=()=>{if(kindTap)household()};
+ s.querySelectorAll('.lpop').forEach(b=>b.onclick=()=>{if(b.dataset.o){if(b.dataset.o!==h.occ)save({occasion:b.dataset.o},'save what it\'s for');return}const f=s.querySelector('#ctOcF');f.hidden=false;s.querySelector('#ctOcI').focus()});
+ const of=s.querySelector('#ctOcF form');if(of)of.onsubmit=e=>{e.preventDefault();const v=s.querySelector('#ctOcI').value.trim().slice(0,60);if(v)save({occasion:v},'save what it\'s for')};
+ const ar=s.querySelector('#ctAr');if(ar)ar.onclick=()=>archive(h,err)}
 
 /* Who sees what on this list, from this account's view. Hides other members set from you never reach this device. */
 async function whoSees(){const s=sheet('<h2 id="cthT">Who sees what</h2><p class="m">Loading…</p>');await loadMembers();await fetchProfile();
