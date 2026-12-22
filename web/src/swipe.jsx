@@ -11,9 +11,9 @@ export function Swipe({ name, onWont, className, children }) {
     if (!p.on) { if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { s.current = null; return } if (Math.abs(dx) < 12) return; p.on = true; try { e.currentTarget.setPointerCapture(e.pointerId) } catch { } }
     setX(Math.max(-W, Math.min(0, p.b + dx))) }
   const up = () => { const p = s.current; s.current = null; if (!p?.on) return; lastSwipe.current = Date.now(); setX(v => v < -W / 2 ? -W : 0) }
-  const wont = () => { setX(0); ask({ title: 'Move ' + name + " to Won't buy?", body: 'You can bring it back any time with Will buy after all.', yes: "Won't buy" }).then(ok => ok && onWont()) }
+  const wont = () => { setX(0); ask({ title: 'Move ' + name + " to Still considering?", body: 'You can bring it back any time with Will buy after all.', yes: 'Still considering' }).then(ok => ok && onWont()) }
   return <div className={'swp' + (x ? ' on' : '') + (className ? ' ' + className : '')}>
-    <button type="button" className="swb" tabIndex={x ? 0 : -1} aria-hidden={!x} onClick={wont}>Won't buy</button>
+    <button type="button" className="swb" tabIndex={x ? 0 : -1} aria-hidden={!x} onClick={wont}>Still considering</button>
     <div className="swr" style={x ? { transform: `translateX(${x}px)` } : undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       onClickCapture={e => { if (x || Date.now() - lastSwipe.current < 350) { e.stopPropagation(); e.preventDefault(); if (x && Date.now() - lastSwipe.current > 350) setX(0) } }}>{children}</div>
   </div>

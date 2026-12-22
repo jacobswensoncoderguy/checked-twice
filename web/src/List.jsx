@@ -277,7 +277,7 @@ export function Card({ it, k, S, pm, sec }) {
     <Thumb it={it} />
     <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span><By it={it} /></h3>
       <span className="vprice shrink-0 pt-0.5 font-bold tabular-nums">{it.price != null ? money(it.price) : <span className="font-normal text-mute">no price</span>}</span></div>
-    <div className="mt-1 flex flex-wrap items-center gap-1"><CatChip it={it} k={k} sec={sec} S={S} /><Tags it={it} />{it.pv && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}{wont && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Won't buy</span>}</div>
+    <div className="mt-1 flex flex-wrap items-center gap-1"><CatChip it={it} k={k} sec={sec} S={S} /><Tags it={it} />{it.pv && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}{wont && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Still considering</span>}</div>
     {wont ? <Button size="sm" variant="ghost" className="mt-1" onClick={() => willIt(it, true)}>Will buy after all</Button> : <Switch label="Bought" checked={false} onCheckedChange={() => buyIt(it, k)} aria-label={'Bought: ' + it.name} className="mt-1" />}
     {!wont && <div className="-mr-8"><BestLine it={it} k={k} /></div>}
     <Opener k={'fs|' + it.id + '|' + k} label={<span><span className={f.length ? 'vwho' : 'text-bad'}>{f.length ? 'For ' + whoLabel(f, it.mode, pm) : "Pick who it's for"}</span><span className="vsize"> · {it.size ? 'Size ' + it.size : 'Add size'}</span></span>}>{() => <div className="flex flex-col gap-2">
@@ -287,7 +287,7 @@ export function Card({ it, k, S, pm, sec }) {
     <Opener k={'more|' + it.id + '|' + k} label="Details" className="-mr-[34px]">{done => <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold"><PhotoCtl it={it} add />{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink text-pine underline">Open link</a>}
         {!ai.on && <a className="vlink text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}<MoveB it={it} k={k} />
-        {!wont && <button type="button" className="font-semibold text-ink underline" onClick={() => willIt(it, false)}>Won't buy</button>}</div>
+        {!wont && <button type="button" className="font-semibold text-ink underline" onClick={() => willIt(it, false)}>Still considering</button>}</div>
       <EditForm it={it} done={done} /></div>}</Opener>
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
   </motion.div>
@@ -390,7 +390,7 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
         {mine ? az(rows).map(r => draw(r, solo(r.it) ? WishCard : r.it.got[r.key] ? Mini : Card)) : <>
           {todo.length > 0 && <div className="vtodo rounded-xl border border-line bg-todo p-2"><h3 className="mb-1 font-sans text-[15px] font-extrabold text-head">Haven't Bought Yet <span className="text-sm font-semibold text-mute">{todo.length}</span></h3>
             {grouped(todo, m).map(([g, rs]) => g ? <Fold key={g} hl id={sec + '|' + m + '|' + g} label={<span className="inline-flex items-center gap-1.5">{CI[g] && <Ico c={g} size={16} />}{g}</span>} n={rs.length} className="mb-1">{rs.map(r => draw(r, Card))}</Fold> : rs.map(r => draw(r, Card)))}</div>}
-          {nb.length > 0 && <Fold id={sec + '|nb'} label="Not buying" n={nb.length} className="vnb mt-2 border-t border-line pt-2">{az(nb).map(r => draw(r, Card))}</Fold>}
+          {nb.length > 0 && <Fold id={sec + '|nb'} label="Still considering" n={nb.length} className="vnb mt-2 border-t border-line pt-2">{az(nb).map(r => draw(r, Card))}</Fold>}
           {done.length > 0 && <Fold id={sec + '|done'} label="Completed purchases" n={done.length} className="vgot mt-2 border-t border-line pt-2">{az(done).map(r => draw(r, Mini))}</Fold>}</>}
         {rows.length < all.length && <p className="text-sm text-mute">Showing {rows.length} of {all.length}. The totals count all of them.</p>}
         {!all.length && !mine && <p className="text-mute">No presents yet.</p>}

@@ -9,7 +9,7 @@ import { Ask } from './ask'
 import logo from './logo'
 import { Section, Tip, Opener } from './List'
 import { AddDlg, openAdd } from './Add'
-import { MailSheet, MailNote } from './Mail'
+import { MailPage, MailAlerts } from './Mail'
 import { SearchBar, Tabs, ReviewBox, dSec, secName } from './Nav'
 import { ShareSheet, A2Banner, solo as onHome, Carry } from './Share'
 import { Wizard, StartTiles, useWiz, maybeWiz, Bday } from './Setup'
@@ -127,7 +127,7 @@ export default function App() {
   let lastG = -1
   return <>
     {pg ? null : clean ? <Head title={fam ? "Boys' gift checklist" : 'Checked Twice'} tag={fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'} CT={CT && ready ? CT : null} onMore={() => setMore(true)}>
-      {ready && !wz && <Hero t={t} mt={on(V, 'total')} price={on(V, 'price')} onSum={() => setSum(true)} />}</Head> :
+      {ready && !wz && CT?.mail && <MailAlerts />}{ready && !wz && <Hero t={t} mt={on(V, 'total')} price={on(V, 'price')} onSum={() => setSum(true)} />}</Head> :
     <header className="bg-cran pb-4 pt-5 text-white">
       <div className={W}>
         {ready && !wz && <ViewBar />}
@@ -168,7 +168,7 @@ export default function App() {
     </>}
     <main id="main" ref={mainRef} data-page={pg || undefined} data-busy={!ready || !!wz || undefined} className="pt-4">
       {!pg && <>
-      {!ro && <>{!CT?.list?.().bday && <BdayAsk S={S} myP={myP} CT={CT} />}<BdayNote S={S} openSec={openSec} /><BackNote S={S} /></>}{CT?.mail && ready && !wz && <MailNote />}
+      {!ro && <>{!CT?.list?.().bday && <BdayAsk S={S} myP={myP} CT={CT} />}<BdayNote S={S} openSec={openSec} /><BackNote S={S} /></>}
       {!ro && !clean && <StartTiles onReview={() => jump('review', null, openSec)} />}
       {ro && <p className={cn(W, 'mb-3 rounded-xl border border-gold bg-gold/10 p-3')}><b>This list is archived.</b> You can look through it, but nothing can be changed. Its owner can bring it back from Your lists.</p>}
       {ex && ready && <ExBar st={ex} pm={pm} x={x} />}
@@ -194,7 +194,7 @@ export default function App() {
     <PersonDlg pid={person} S={S} close={() => setPerson(null)} />
     <WhatShows />{ready && !wz && <MoreSheet open={more} onClose={() => setMore(false)} name={CT?.listName?.() || (fam ? "Boys' gift checklist" : 'Checked Twice')} CT={CT} S={S} ro={ro} clean={clean} how={HOW.concat(fam ? FX.help : [])} secs={secs} myP={myP} openSec={s => { if (clean) jump('sec-' + s, s, openSec); else jump('sec-' + s, s, openSec) }} />}
     {clean && <SumSheet open={sum} onClose={() => setSum(false)} t={t} S={S} TT={TT} car={car} carWho={carWho} w={w} saveMsg={saveMsg} save={save} slow={!ready && why === 'slow'} onLocal={useLocalOnly} />}
-    <BuyFlow S={S} /><SantaDlg S={S} myP={myP} /><Ask /><AddDlg />{CT?.mail && ready && <MailSheet />}<ShareSheet /><div id="ov" hidden />
+    <BuyFlow S={S} /><SantaDlg S={S} myP={myP} /><Ask /><AddDlg />{CT?.mail && ready && <MailPage />}<ShareSheet /><div id="ov" hidden />
     {ready && <Feedback name={pm[myP]?.name || CT?.memberName?.(CT.uid()) || ''} lift={clean} show={!wz && clean && pg} />}{/* Clean home: the feedback button sits in the header next to More (Jake, Dec 18: it fell off the end of a long page) */}
     <AnimatePresence>{toast && <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} role="status"
       className="ctoast fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-xl bg-ink px-4 py-3 text-bg shadow-xl">

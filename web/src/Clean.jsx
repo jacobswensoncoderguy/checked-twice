@@ -3,12 +3,12 @@
    Every present, the Bought interview, one + to add, and the bottom bar. Same rules and records as Detailed. */
 import { badField, Stuck } from './oops'
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
-import { X, ChevronLeft, ChevronRight, ChevronDown, Camera, Gift, Star, Check, Search, Plus, Link2, PenLine, Images, SlidersHorizontal, Users, Shirt, Pants, Shoe, Tag, Cake, Lock, More, Tree, Santa, Elephant, Heart, ShoppingBag, Receipt, PROD } from './icons'
+import { X, Hourglass, Trash2, ChevronLeft, ChevronRight, ChevronDown, Camera, Gift, Star, Check, Search, Plus, Link2, PenLine, Images, SlidersHorizontal, Users, Shirt, Pants, Shoe, Tag, Cake, Lock, More, Tree, Santa, Elephant, Heart, ShoppingBag, Receipt, PROD } from './icons'
 import { Dialog, Button, cn } from './components/ui'
 import { ask } from './ask'
-import { mutate, undoLast, toast, getS, shared, useApp } from './store'
+import { mutate, undoLast, toast, getS, shared, useApp, dropUndo } from './store'
 import { moveIt } from './Move'
-import { usePhoto, phOf, canPhoto, addPhoto, dropPhoto, useAI } from './services'
+import { usePhoto, phOf, canPhoto, addPhoto, dropPhoto, useAI, purgeFiles } from './services'
 import { pickPhotos, openAdd } from './Add'
 import { BestLine, editIt } from './List'
 import { Swipe } from './swipe'
@@ -53,9 +53,23 @@ let buyRes = null
 export const buyIt = (it, k, pre) => new Promise(res => { buyRes?.(false); buyRes = res; set({ buy: { id: it.id, k, pre: pre || null, step: 1 } }) })
 const endBuy = v => { const r = buyRes; buyRes = null; set({ buy: null }); r?.(v) }
 /* Will buy or Won't buy (restored Dec 12): a present you've decided against stays on the list, dimmed under Not buying, and counts in no total. */
-export const willIt = (it, will) => mutate(s => { const x = s.items[it.id]; if (x) x.d = will ? 'will' : 'wont' }, (will ? 'Back on the list: ' : "Won't buy: ") + it.name)
+export const willIt = (it, will) => mutate(s => { const x = s.items[it.id]; if (x) x.d = will ? 'will' : 'wont' }, (will ? 'Back on the list: ' : 'Still considering: ') + it.name)
+/* Still considering (Jake, Dec 22; Figma pick option 3): tap a present and its choices open under it: Move back, Keep thinking
+   about it, or Delete for good, which asks first and can't be undone. */
+const forGood = x => { const id = x.it.id; if (!shared()) purgeFiles([id]); mutate(s => { delete s.items[id] }, 'Deleted for good: ' + x.name, false); dropUndo([id]) }
+function Considering({ a }) {
+  const [op, setOp] = useState(''), [del, setDel] = useState('')
+  const row = (I, t, on, red) => <button type="button" onClick={on} className={cn('flex min-h-11 w-full items-center gap-3 border-t border-line text-left font-semibold', red ? 'text-cran' : 'text-pine')}><I size={20} />{t}</button>
+  return <div className="flex flex-col gap-2">{a.map(x => del === x.k
+    ? <div key={x.k} role="alertdialog" aria-label={'Delete ' + x.name + ' for good?'} className="flex gap-3 rounded-2xl border-2 border-cran bg-cran/10 p-3">
+      <Trash2 size={24} className="shrink-0" /><div className="min-w-0"><b className="block">Delete {x.name} for good?</b><span className="text-sm text-mute">This can't be undone.</span>
+        <div className="mt-2 flex gap-2"><button type="button" onClick={() => { setDel(''); forGood(x) }} className="min-h-11 rounded-xl bg-cran px-4 font-semibold text-white">Delete for good</button><button type="button" onClick={() => setDel('')} className="min-h-11 rounded-xl bg-card px-4 font-semibold">Cancel</button></div></div></div>
+    : <div key={x.k} className={cn('rounded-2xl bg-card', op === x.k && 'ring-2 ring-pine')}>
+      <button type="button" aria-expanded={op === x.k} onClick={() => setOp(op === x.k ? '' : x.k)} className="flex w-full items-center gap-3 p-3 text-left"><Thumb x={x} /><span className="min-w-0"><b className="block">{x.name}</b>{typeof x.it.price === 'number' && x.it.price > 0 && <span className="text-sm text-mute">{money(x.it.price)}</span>}</span></button>
+      {op === x.k && <div className="mx-3">{row(Plus, "Move back to Haven't Bought Yet", () => { setOp(''); willIt(x.it, true) })}{row(Hourglass, 'Keep thinking about it', () => setOp(''))}{row(Trash2, 'Delete for good', () => { setOp(''); setDel(x.k) }, true)}</div>}</div>)}</div>
+}
 /* the circle on a row (Jake, Dec 16): a quick Bought or Won't buy, with no price, store or photo steps; Undo on the message. Bought it on the present page keeps its steps. */
-const quickIt = x => ask({ title: x.name, body: 'Mark it bought, or not buying it?', yes: 'Bought', alt: "Won't buy", pair: true }).then(v => {
+const quickIt = x => ask({ title: x.name, body: 'Mark it bought, or still considering it?', yes: 'Bought', alt: 'Still considering', pair: true }).then(v => {
   if (v === true) { justBought(x.it.id, x.key); mutate(s => { const i = s.items[x.it.id]; if (i && !i.got[x.key]) i.got[x.key] = { price: i.price ?? null, store: i.store || '', what: '', at: Date.now(), rc: false } }, 'Moved to ' + doneName()) }
   else if (v === 'alt') willIt(x.it, false) })
 const unbuyIt = (it, k, nm) => ask({ title: "Move back to Haven't Bought Yet?", body: nm + " leaves Bought and goes back under Haven't Bought Yet.", yes: 'Move back' })
@@ -64,7 +78,7 @@ const tagIt = (it, m) => mutate(s => { const x = s.items[it.id]; if (!x) return;
 
 const Marks = ({ x }) => x.tg.length ? <span className="cmk">{MKS.filter(m => x.tg.includes(m[0])).map(([k, l]) => k === 'star' ? <i key={k} className="m-star"><Star /><span className="csr">{l}</span></i> : <i key={k} className={'m-' + k}>{l}</i>)}</span> : null
 function Tile({ x, fil }) {
-  const P = useView(), src = usePhoto(on(P, 'photo') ? phOf(x.it) : null), nc = x.got && !counts(x.it, x.key), st = x.got ? (nc ? 'Bought, not counted' : 'Bought') : x.wish ? 'Your wish' : x.wont ? "Won't buy" : '', nm = !src, c = useC()
+  const P = useView(), src = usePhoto(on(P, 'photo') ? phOf(x.it) : null), nc = x.got && !counts(x.it, x.key), st = x.got ? (nc ? 'Bought, not counted' : 'Bought') : x.wish ? 'Your wish' : x.wont ? 'Still considering' : '', nm = !src, c = useC()
   const open = () => set({ cur: x.k }), who = fil ? null : <span className="cwho">{x.sec}</span>
   return <div id={'ck-' + x.k} className={cn('ctile', x.pp, nm && 'nm', x.got && 'got', x.wont && 'vwont', c.glow === x.k && 'glow')}>
     <div className="cph"><span className="cpo" aria-hidden="true" onClick={open}>{src ? <img alt="" src={src} /> : <Draw it={x.it} />}</span>{x.got && <Wrap see={!!src} />}{!x.got && st && !nm && <span className="cbad">{st}</span>}</div>
@@ -98,7 +112,7 @@ export const By = ({ it }) => it.ab ? <span className="rdab"><span className="sr
 function Card({ x, fil }) {
   const c = useC(), P = useView(), tm = useRef(0), open = () => set({ cur: x.k })
   const p0 = useRef(null), press = { onPointerDown: e => { p0.current = [e.clientX, e.clientY]; clearTimeout(tm.current); tm.current = setTimeout(() => { tm.current = -1; open() }, 550) }, onPointerMove: e => { const a = p0.current; if (a && Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 10) clearTimeout(tm.current) }, onPointerUp: () => clearTimeout(tm.current), onPointerLeave: () => clearTimeout(tm.current), onContextMenu: e => e.preventDefault() }
-  const st = x.got ? 'Bought' : x.wish ? 'Your wish' : x.wont ? "Won't buy" : '', nc = x.got && !counts(x.it, x.key)
+  const st = x.got ? 'Bought' : x.wish ? 'Your wish' : x.wont ? 'Still considering' : '', nc = x.got && !counts(x.it, x.key)
   const circle = x.buy ? () => quickIt(x) : x.unbuy ? () => unbuyIt(x.it, x.key, x.name) : x.will ? () => willIt(x.it, true) : null
   return <div id={'ck-' + x.k} className={cn('rdc', x.pp, x.got && 'got', JUST.has(jk(x)) && 'just', x.wont && 'vwont', c.glow === x.k && 'glow')}>
     <button type="button" className="cname" onClick={() => tm.current !== -1 && open()} {...press}>
@@ -106,7 +120,7 @@ function Card({ x, fil }) {
       <span className="rdct"><span className="cn">{x.it.name}</span><By it={x.it} />{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}{x.got && x.store && <span className="rdnt vstore">{x.store}</span>}{!fil && <span className="rdnt rdwho">{x.sec}</span>/* in search, who it's for gets its own line (reviewer, Dec 16) */}{/* labels live on the present page only, in its Labels dropdown (Jake, Dec 16) */}
         <span className="csr">{st ? ', ' + st : ''}{nc ? ', not counted' : ''}</span></span>
       <span className="rdpr"><b className="vprice">{x.price || (x.got || x.wish ? '' : '$?')}</b>{x.got ? null : x.sm ? <small className="ok">Best price <Check /></small> : !x.price && x.buy ? <small className="bad">Add price</small> : null}{nc && <small className="bad">Not counted</small>}</span></button>
-    {circle ? <button type="button" className="rdbuy" aria-label={(x.buy ? 'Bought or not buying: ' : x.unbuy ? 'Not bought yet: ' : 'Will buy after all: ') + x.name} onClick={circle}>{x.got ? <Bow /> : x.will ? <Plus /> : null}</button>
+    {circle ? <button type="button" className="rdbuy" aria-label={(x.buy ? 'Bought or still considering: ' : x.unbuy ? 'Not bought yet: ' : 'Will buy after all: ') + x.name} onClick={circle}>{x.got ? <Bow /> : x.will ? <Plus /> : null}</button>
       : <span className="rdbuy off" aria-hidden="true">{x.got && <Bow />}</span>}
   </div>
 }
@@ -155,7 +169,7 @@ export function Board({ xs, filt, setFilt, you, onYou, pm, myP, onPerson, onAddP
       {chips.length > 0 && <div className="rdsz">{chips.map(([I, v], i) => <span key={i}><I />{v}</span>)}</div>}</div>
     <div className="rdact">{onShop && !me && left > 0 && <button type="button" onClick={onShop}><ShoppingBag />Shop</button>}{!ro && <button type="button" className="pri" onClick={() => openSheet(fil)}><Plus />Add</button>}</div>{flp}
     {tb.length > 0 && <Fold id="ck-tb" k="tb" cls="rdtb4" label={me ? 'My wishes' : "Haven't Bought Yet"} n={tb.length} strip={strip(tb)}>{cats.size > 1 ? [...cats.entries()].map(([k, a]) => <div key={k}><p className="rdcat"><Draw it={a[0].it} />{k}</p>{list(a)}</div>) : list(tb)}</Fold>}
-    {nbl.length > 0 && <Fold k="nb" label="Not buying" n={nbl.length} strip={strip(nbl)}>{list(nbl)}</Fold>}
+    {nbl.length > 0 && <Fold k="nb" label={<><Hourglass />Still considering</>} n={nbl.length} strip={strip(nbl)}>{ro ? list(nbl) : <Considering a={nbl} />}</Fold>}
     {og && got.length > 0 && <Fold k="wr" cls="rdgot" label={<><Bow />Bought</>} n={got.filter(x => counts(x.it, x.key)).length} strip={strip(got)}>{list(got)}</Fold>}
     {got.length > 0 && !og && <p className="cline">{got.length} bought, hidden. Turn on Bought presents in What shows to see them.</p>}
     {rm && <Fold k="rm" label="Removed" n={rm[0]}>{rm[1]}</Fold>}
@@ -197,7 +211,7 @@ export function Deck() {
     if (a !== 'later' && gone()) return
     if (a === 'later') { if (nx) set({ cur: nx.k }); else step(1); return setMsg(null) }
     if (a === 'buy') { if (await buyIt(x.it, x.key)) { setMsg('Wrapped: ' + x.name); if (nx) set({ cur: nx.k }) } return }
-    if (a === 'wont' || a === 'will') { willIt(x.it, a === 'will'); setMsg((a === 'will' ? 'Back on the list: ' : "Won't buy: ") + x.name); if (a === 'wont' && nx) set({ cur: nx.k }); return }
+    if (a === 'wont' || a === 'will') { willIt(x.it, a === 'will'); setMsg((a === 'will' ? 'Back on the list: ' : 'Still considering: ') + x.name); if (a === 'wont' && nx) set({ cur: nx.k }); return }
     if (a === 'unbuy') { if (await unbuyIt(x.it, x.key, x.name)) setMsg(x.name + " is back under Haven't Bought Yet") } }
   const ln = [x.sub && <p key="s" className="cdl">{x.sub}</p>, x.size && <p key="z" className="cdl vsize">Size {x.size}</p>,
     x.store && <p key="t" className="cdl vstore">{x.url ? <a className="vlink-a" href={x.url} target="_blank" rel="noopener">{x.store}</a> : x.store}</p>, x.note && <p key="n" className="cdl vnote">{x.note}</p>]
@@ -219,7 +233,7 @@ export function Deck() {
       {x.wish ? <p className="cdl wide">Your wish. Everyone else on the list can buy it; you won't see when they do.</p>
         : x.got ? (x.unbuy ? <button type="button" className="wide" onClick={() => act('unbuy')}>Not bought yet</button> : <p className="cdl wide">Bought.</p>)
         : x.will ? <button type="button" className="wide" data-ca="will" onClick={() => act('will')}>Will buy after all</button>
-        : x.buy ? <><button type="button" data-ca="buy" onClick={() => act('buy')}>Bought it</button><button type="button" onClick={() => act('later')}>Skip</button><button type="button" data-ca="wont" onClick={() => act('wont')}>Won't buy</button></> : null}</div>
+        : x.buy ? <><button type="button" data-ca="buy" onClick={() => act('buy')}>Bought it</button><button type="button" onClick={() => act('later')}>Skip</button><button type="button" data-ca="wont" onClick={() => act('wont')}>Still considering</button></> : null}</div>
   </div>
 }
 
@@ -312,7 +326,7 @@ export function AddSheet({ adders, S, myP, onPerson, onYou }) {
 
 /* Search (Figma 05): a box with Cancel, filter chips, then matching presents and people. A chip narrows what's shown;
    tap a present to open its card, a person to open their page. */
-const SCH = [...MKS.map(([k, l]) => [k, l, x => x.tg.includes(k)]), ['got', 'Bought', x => x.got], ['left', "Haven't bought", x => !x.got && !x.wont && !x.wish], ['wont', 'Not buying', x => x.wont], ['np', 'No price', x => !x.price]]
+const SCH = [...MKS.map(([k, l]) => [k, l, x => x.tg.includes(k)]), ['got', 'Bought', x => x.got], ['left', "Haven't bought", x => !x.got && !x.wont && !x.wish], ['wont', 'Still considering', x => x.wont], ['np', 'No price', x => !x.price]]
 export const openSearch = () => set({ sr: true })
 export function SearchScreen({ xs, pm, myP }) {
   const c = useC(), [q, setQ] = useState(''), [ch, setCh] = useState([]), ref = useRef(null)

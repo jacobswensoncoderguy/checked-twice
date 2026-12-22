@@ -10,7 +10,7 @@ import { mutate, toast as hint } from './store'
 import { VSwitch, openWS, openEvery } from './Clean'
 import { SantaBtn } from './Santa'
 import { ReviewBox, startOver } from './Nav'
-import { openMail } from './Mail'
+import { openMail, MailTag, MailBulb } from './Mail'
 
 export function Sheet({ open, onClose, label, title, children, cls }) {
   const ref = useRef(null)
@@ -33,7 +33,7 @@ export function Hero({ t, mt, price, onSum }) {
 
 export function Head({ title, tag, CT, onMore, children }) {
   return <header className="rdhd"><div className="mx-auto w-[min(760px,calc(100%-24px))]">
-    <div className="hd rdhr"><div className="min-w-0"><h1>{title}</h1><p className="csub">{tag}</p></div><button type="button" className="rdfb" aria-label="Report a problem or suggest an idea" onClick={() => window.ctFb?.()}><MessageSquarePlus /></button><button type="button" className="rdmore" aria-label="More" aria-haspopup="dialog" onClick={onMore}><More /></button></div>
+    <div className="hd rdhr"><div className="min-w-0"><h1>{title}</h1><p className="csub">{CT?.mail ? <MailTag tag={tag} /> : tag}</p></div>{CT?.mail && <MailBulb />}<button type="button" className="rdfb" aria-label="Report a problem or suggest an idea" onClick={() => window.ctFb?.()}><MessageSquarePlus /></button><button type="button" className="rdmore" aria-label="More" aria-haspopup="dialog" onClick={onMore}><More /></button></div>
     <div className="rdtop">{CT?.listName?.() && <button type="button" data-ct="lists" className="rdchip" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'}>{CT.list?.().bday ? <Cake /> : <Tree />}{CT.listName()}<ChevronDown /></button>}
       {/* Share the app with new people, on the home screen (Jake, Dec 14) */}<button type="button" data-share="app" className="rdchip rdshare"><Share />Share the app</button></div>
     {children}</div></header>

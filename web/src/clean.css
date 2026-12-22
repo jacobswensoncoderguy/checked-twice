@@ -188,6 +188,7 @@ html.vc #shopGo{display:none}
 .rdhd{padding:18px 0 4px;color:var(--ink)}
 .rdhr{display:flex;align-items:flex-start;gap:10px}.rdhr>div{flex:1}
 .rdhd h1{font:800 32px/1.05 Archivo,Inter,system-ui,sans-serif;color:var(--color-head);letter-spacing:-.01em}
+.rdhr:has([aria-label="Tip: connect Gmail"]) h1{font-size:min(32px,calc((100vw - 190px)/7.4));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rdhd .csub{margin-top:4px;font-size:14px;color:var(--mute)}
 .rdmore,.rdfb,.rdrb,.rdx{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:22px;background:var(--wh);color:var(--ink);box-shadow:var(--sh);cursor:pointer}
 .rdtop{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.rdtop .rdshare{margin-left:auto;padding:0 14px 0 12px}
@@ -370,7 +371,7 @@ main[data-page]{padding-top:0}main[data-page] .rdph{padding-top:calc(16px + env(
 .cdph>.cdnp :is(svg,.stk){width:auto;height:min(58%,220px);aspect-ratio:1/1;max-width:60%}
 /* swipe a present left for Won't buy (Dec 16) */
 .swp{position:relative;border-radius:20px}.swp.on{overflow:hidden}.swp.rounded-xl{border-radius:.75rem}
-.swb{position:absolute;top:0;right:0;bottom:0;width:104px;border:0;background:var(--cran,#a61e22);color:#fff;font:700 14px Inter,system-ui,sans-serif;visibility:hidden}
+.swb{position:absolute;top:0;right:0;bottom:0;width:104px;padding:0 8px;line-height:1.15;border:0;background:var(--cran,#a61e22);color:#fff;font:700 14px Inter,system-ui,sans-serif;visibility:hidden}
 .swp.on .swb{visibility:visible}
 .swr{position:relative;touch-action:pan-y;transition:transform .18s ease}
 /* the present page's text runs the full width (Jake, Dec 16), not balanced to half */

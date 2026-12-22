@@ -33,8 +33,8 @@ export function parseText(txt, S) {
     else if (m && !bullet && !/^(size|price|store|link|note|color|colour)$/i.test(m[1]) && m[1].split(' ').length <= 2 && /,/.test(m[2])) { who = clean(m[1]); if (!known.includes(who) && !found.includes(who)) found.push(who); body = m[2] }
     if (!bullet && generic(body) && !/\$/.test(body)) continue
     const parts = body !== l && /,/.test(body) && body.split(',').every(p => p.trim().split(/\s+/).length <= 6) ? body.split(',') : [body]
-    for (let p of parts) { p = p.trim(); let bought = false; const bm = p.match(/^\[(bought|won't buy)\]\s*/i); if (bm) { bought = /bought/i.test(bm[1]); p = p.slice(bm[0].length) }
-      const bw = /(^|[\s(\-–,;])(?:already\s+)?(?:bought|purchased)(?=$|[\s),.;!])\)?/i; if (bw.test(p)) { bought = true; p = p.replace(bw, '$1') } p = p.replace(/^(?:\[(?:bought|won't buy)\]\s*)+/i, ''); if (!p) continue
+    for (let p of parts) { p = p.trim(); let bought = false; const bm = p.match(/^\[(bought|won't buy|still considering)\]\s*/i); if (bm) { bought = /bought/i.test(bm[1]); p = p.slice(bm[0].length) }
+      const bw = /(^|[\s(\-–,;])(?:already\s+)?(?:bought|purchased)(?=$|[\s),.;!])\)?/i; if (bw.test(p)) { bought = true; p = p.replace(bw, '$1') } p = p.replace(/^(?:\[(?:bought|won't buy|still considering)\]\s*)+/i, ''); if (!p) continue
       const url = (p.match(/https:\/\/\S+/) || [''])[0]; p = p.replace(/https?:\/\/\S+/g, '')
       const pm = p.match(/\$\s?(\d[\d,]*(?:\.\d{1,2})?)/), price = pm ? num(pm[1]) : null; p = p.replace(/\$\s?\d[\d,]*(?:\.\d{1,2})?/g, '')
       const sm = p.match(/\bsize\s*[:\-]?\s*([\w./]+)/i), size = sm ? sm[1] : ''; if (sm) p = p.replace(sm[0], '')
@@ -100,7 +100,7 @@ function Paste({ a }) {
 /* the site saves a new present to the list first; its photo can go on once the list has it (up to 6 seconds) */
 /* a present just added on a shared list reaches it a moment later; its photo waits for it (Jake, Dec 16: the photo didn't carry over) */
 const whenSaved = async id => { for (let n = 0; n < 30 && !canPhoto(id); n++) await new Promise(r => setTimeout(r, 200)) }
-const photoWhenSaved = (id, f, n = 30) => canPhoto(id) ? addPhoto(id, f, true) : n > 0 && setTimeout(() => photoWhenSaved(id, f, n - 1), 200)
+export const photoWhenSaved = (id, f, n = 30) => canPhoto(id) ? addPhoto(id, f, true) : n > 0 && setTimeout(() => photoWhenSaved(id, f, n - 1), 200)
 function FromLink({ a }) {
   const ai = useAI(), [t, setT] = useState(''), [def, setDef] = useState(a.sec.startsWith('_') && a.sec !== '_shared' ? '' : a.sec)
   const u = (t.match(/https:\/\/\S+/) || [''])[0], back = takeLink(t)

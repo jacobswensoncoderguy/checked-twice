@@ -65,11 +65,17 @@ begin
             coalesce(p_arg->>'status', 'ordered'), left(coalesce(p_arg->>'eta', ''), 40), nullif(p_arg->>'at', '')::timestamptz, coalesce(p_arg->'items', '[]'::jsonb),
             case when p_arg->>'status' = 'delivered' then coalesce(nullif(p_arg->>'at', '')::timestamptz, now()) end)
     on conflict (user_id, order_key) do update set status = excluded.status, eta = coalesce(nullif(excluded.eta, ''), public.mail_finds.eta),
-      items = case when public.mail_finds.state = 'new' and jsonb_array_length(excluded.items) > 0 then excluded.items else public.mail_finds.items end,
+      items = case when public.mail_finds.state = 'new' and jsonb_array_length(excluded.items) > 0
+        and not exists (select 1 from jsonb_array_elements(public.mail_finds.items) e where e ? 'item') then excluded.items else public.mail_finds.items end,
       delivered_at = coalesce(public.mail_finds.delivered_at, excluded.delivered_at),
       updated_at = now()
     returning jsonb_build_object('id', id, 'new', xmax = 0) into r;
     return r;
+  elsif p_do = 'box' then
+    -- where the bought item is in its email picture (kept so the picture is read once)
+    update public.mail_finds set items = jsonb_set(items, array[p_arg->>'i'], (items->((p_arg->>'i')::int)) || jsonb_build_object('box', p_arg->'box'))
+    where id = (p_arg->>'id')::uuid and user_id = u and (p_arg->>'i')::int between 0 and jsonb_array_length(items) - 1;
+    return null;
   end if;
   return null;
 end; $$;

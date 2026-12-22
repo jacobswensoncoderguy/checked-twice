@@ -63,7 +63,7 @@ export function ReviewBox({ S, secs, myP, openSec }) {
   const all = allRows(S, pm).filter(r => !solo(r.it)), t = tally(all), noPrice = all.filter(r => !r.it.got[r.key] && r.it.price == null)
   const copy = async () => { const s = secs.map(s => { const rs = rowsFor(S, s, pm), p = pm[s]
       return secName(s, pm, myP) + ':' + (p && sizeLine(p) ? '\n(' + sizeLine(p) + ')' : '') + '\n' + rs.map(({ it, key }) => { const g = it.got[key], pr = g ? paid(it, key) : it.price
-        return '- ' + (g ? '[bought] ' : it.d === 'wont' ? "[won't buy] " : '') + [it.brand, it.name].filter(Boolean).join(' ') + (it.color ? ', ' + it.color : '') + (it.size ? ' size ' + it.size : '') + (pr != null ? ' ' + money(pr) : '') + (it.store ? ' (' + it.store + ')' : '') + (https(it.url) ? ' ' + it.url : '') }).join('\n') }).join('\n\n')
+        return '- ' + (g ? '[bought] ' : it.d === 'wont' ? '[still considering] ' : '') + [it.brand, it.name].filter(Boolean).join(' ') + (it.color ? ', ' + it.color : '') + (it.size ? ' size ' + it.size : '') + (pr != null ? ' ' + money(pr) : '') + (it.store ? ' (' + it.store + ')' : '') + (https(it.url) ? ' ' + it.url : '') }).join('\n') }).join('\n\n')
     try { await navigator.clipboard.writeText(s); setMsg('Copied.') } catch (e) { setTxt(s) } }
   return <section id="review" className={cn(W, 'mb-3 rounded-2xl border border-line bg-bg p-3')}>
     <h2 className="mb-2 font-display text-xl font-extrabold text-head">Review my list</h2>
