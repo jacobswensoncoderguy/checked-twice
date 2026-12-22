@@ -67,14 +67,15 @@ export function usePhoto(q) {
   }, [k])
   return src
 }
-export async function addPhoto(id, file, inStep) { // inStep: part of a bigger step (buying, matching photos) whose own Undo covers it
+export async function addPhoto(id, file, inStep, quiet) { // quiet: no messages (an email picture saved with a present; the home banner says what happened)
+  // inStep: part of a bigger step (buying, matching photos) whose own Undo covers it
   if (!getS().items[id]) return; const pid = phSpot(id)
   if (!pid) return toast('Only the person who marked this present bought can add its photo.')
-  toast('Saving photo…')
+  if (!quiet) toast('Saving photo…')
   try {
     const d = await shrink(file), P = cloud(pid), d0 = await getPh(pid).catch(() => '')
     if (P) await P.collection('ph').doc(pid).set({ img: d, at: Date.now() }); else local.set(PK(pid), d)
-    const v = Date.now(); PHC.set(pid + ':' + v, d); if (mutate(s => { if (s.items[id]) s.items[id][pid === id ? 'ph' : 'gph'] = v }, 'Photo saved', !inStep) && !inStep) { addUndo(() => putPh(pid, d0)); fromPhoto(id, file, lastUndo()) }
+    const v = Date.now(); PHC.set(pid + ':' + v, d); if (mutate(s => { if (s.items[id]) s.items[id][pid === id ? 'ph' : 'gph'] = v }, quiet ? '' : 'Photo saved', !inStep) && !inStep) { addUndo(() => putPh(pid, d0)); fromPhoto(id, file, lastUndo()) }
   } catch (x) { x && x.code === 'refused' ? toast('Only the person who marked this present bought can add its photo. Ask them to add it.') : oopsToast(x, 'save that photo') }
 }
 /* Jake (Dec 14): a photo that shows the product's details (a store page, a tag, an order) fills in the present's price, color, size, model and store.

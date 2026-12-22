@@ -100,7 +100,7 @@ function Paste({ a }) {
 /* the site saves a new present to the list first; its photo can go on once the list has it (up to 6 seconds) */
 /* a present just added on a shared list reaches it a moment later; its photo waits for it (Jake, Dec 16: the photo didn't carry over) */
 const whenSaved = async id => { for (let n = 0; n < 30 && !canPhoto(id); n++) await new Promise(r => setTimeout(r, 200)) }
-export const photoWhenSaved = (id, f, n = 30) => canPhoto(id) ? addPhoto(id, f, true) : n > 0 && setTimeout(() => photoWhenSaved(id, f, n - 1), 200)
+export const photoWhenSaved = (id, f, n = 30, quiet) => canPhoto(id) ? addPhoto(id, f, true, quiet) : n > 0 && setTimeout(() => photoWhenSaved(id, f, n - 1, quiet), 200)
 function FromLink({ a }) {
   const ai = useAI(), [t, setT] = useState(''), [def, setDef] = useState(a.sec.startsWith('_') && a.sec !== '_shared' ? '' : a.sec)
   const u = (t.match(/https:\/\/\S+/) || [''])[0], back = takeLink(t)

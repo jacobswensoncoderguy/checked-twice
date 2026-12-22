@@ -60,7 +60,7 @@ function apply(row) {
       if (!it) return; it.got._ = { ...g, what: '' }; s.items[id] = it; verb = 'added' }
   }, null, true)
   if (!id || !verb) return ''
-  if (row.pf && !hadPh) photoWhenSaved(id, row.pf) // a photo the person set is never replaced
+  if (row.pf && !hadPh) photoWhenSaved(id, row.pf, 30, true) // a photo the person set is never replaced
   if (row.mref) api()?.link(row.mref.f, row.mref.i, id).catch(() => {})
   const nm = getS().items[id]?.name || row.name
   alert({ k: 'bought', t: verb === 'updated' ? nm + ' was updated from your email' : nm + ' moved to Bought', at: Date.now() })
@@ -129,7 +129,7 @@ function Answer({ o, back }) {
     const row = { name: x.name, brand: x.brand, color: x.color, size: x.size, price: x.price, store: f.store, person: a.person, present: a.present || '', mref: { f: f.id, i } }
     if (a.list === cur) { const d = x.img ? await picOf(f.id, i) : ''; const id = apply({ ...row, pf: blobOf(d), mref: null }); done(id || 'saved', cur) }
     else { try { localStorage.setItem(NEXT, JSON.stringify(JSON.parse(localStorage.getItem(NEXT) || '[]').concat([{ ...row, hid: a.list, ...(x.img ? { mimg: { f: f.id, i } } : {}) }]))) } catch (e) { }
-      done('pending', a.list); alert({ k: 'later', t: x.name + ' goes on ' + nm(a.list) + ' when you open it', at: Date.now(), hid: a.list }) } }
+      done('pending', a.list); alert({ k: 'later', t: 'Open ' + nm(a.list) + ' to add ' + x.name, at: Date.now(), hid: a.list }) } }
   const sub = [f.store, f.status === 'delivered' ? (f.at ? when(f.at).split(' at ')[0] : '') : f.eta ? 'Arrives ' + f.eta : ''].filter(Boolean).join(' · ')
   return <div className="flex flex-col gap-4">
     <button type="button" aria-label="Back" onClick={back} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
@@ -183,11 +183,12 @@ export function MailPage() {
     {m.loaded && !m.accounts.length ? <NotConnected close={close} /> : m.ans ? <Answer key={m.ans.f.id + m.ans.i} o={m.ans} back={() => set({ ans: null })} /> : <>
       <button type="button" aria-label="Back" onClick={close} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
       <h2 className="text-[32px] font-extrabold leading-tight">Email updates</h2>
-      {m.accounts.map(a => <div key={a.id} className="flex items-center gap-3 rounded-2xl bg-card p-3">
+      {m.accounts.map(a => <div key={a.id} className="flex items-start gap-3 rounded-2xl bg-card p-3">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gold/25"><Mail size={28} /></span>
-        <span className="min-w-0 flex-1"><b className="block truncate">{a.address}</b><span className="text-sm text-mute">{a.last_check ? 'Checked ' + clock(a.last_check) : 'Not checked yet'}</span>
-          {a.error && <span className="block text-sm font-semibold text-bad">{ERR[a.error] || ERR.failed}</span>}</span>
-        <button type="button" disabled={busy} onClick={check} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-line px-3 text-sm font-semibold text-pine"><Refresh size={15} />{busy ? 'Checking…' : 'Check now'}</button></div>)}
+        <span className="min-w-0 flex-1"><b className="block [overflow-wrap:anywhere]">{a.address.split('@')[0]}@<wbr />{a.address.split('@').slice(1).join('@')}</b>
+          <span className="mt-1 flex items-center gap-2"><span className="flex-1 text-sm text-mute">{a.last_check ? 'Checked ' + clock(a.last_check) : 'Not checked yet'}</span>
+            <button type="button" disabled={busy} onClick={check} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-line px-3 text-sm font-semibold text-pine"><Refresh size={15} />{busy ? 'Checking…' : 'Check now'}</button></span>
+          {a.error && <span className="block text-sm font-semibold text-bad">{ERR[a.error] || ERR.failed}</span>}</span></div>)}
       {err && <p role="status" className="text-sm text-mute">{err}</p>}
       {w.length > 0 ? <><h3 className="text-lg font-bold">{w.length === 1 ? '1 order to answer' : w.length + ' orders to answer'}</h3>
         {w.map(o => <button key={o.f.id + ':' + o.i} type="button" onClick={() => set({ ans: o })} className="flex items-center gap-3 rounded-2xl bg-card p-3 text-left">
@@ -210,16 +211,20 @@ export function MailTag({ tag }) {
 
 /* ---------- 4. Alerts on home: dark green banners with a bell (Jake's pick, option 4); tap X to clear ---------- */
 export function MailAlerts() {
-  const m = useM(), w = waiting().length, [, tick] = useState(0)
+  const m = useM(), w = waiting().length, [, tick] = useState(0), [all, setAll] = useState(false)
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(t) }, [])
   const ago = t => Date.now() - t < 120000 ? 'Just now' : clock(t)
   const card = (k, t, sub, on, x) => <div key={k} className="flex items-center gap-3 rounded-full bg-pine py-2 pl-2 pr-1 text-white">
     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white"><Bell size={26} /></span>
     <button type="button" onClick={on} className="min-w-0 flex-1 text-left"><b className="block text-sm leading-snug">{t}</b>{sub && <span className="text-xs text-white/70">{sub}</span>}</button>
     {x ? <button type="button" aria-label="Close" onClick={x} className="flex size-11 shrink-0 items-center justify-center"><X size={20} /></button> : <span className="w-3" />}</div>
-  if (!w && !m.alerts.length) return null
-  return <div className="mb-3 flex flex-col gap-2" role="region" aria-label="Email alerts">
-    {w > 0 && card('w', w === 1 ? '1 order from your email to answer' : w + ' orders from your email to answer', 'Tap to answer', openMail)}
-    {m.alerts.slice(0, 3).map((a, n) => card(n + a.t, a.t, a.k === 'delivered' ? when(a.at) : ago(a.at), a.hid ? () => api().go(a.hid) : openMail, () => set({ alerts: M.alerts.filter(y => y !== a) })))}
+  const cards = [...(w > 0 ? [card('w', w === 1 ? '1 order from your email to answer' : w + ' orders from your email to answer', 'Tap to answer', openMail)] : []),
+    ...m.alerts.map((a, n) => card(n + a.t, a.t, a.k === 'delivered' ? when(a.at) : a.k === 'later' ? 'Tap to open it' : ago(a.at), a.hid ? () => api().go(a.hid) : openMail, () => set({ alerts: M.alerts.filter(y => y !== a) })))]
+  if (!cards.length) return null
+  /* two at most, so the summary card stays in view on a phone; the rest fold under "N more" */
+  const more = cards.length - 2
+  return <div className="mb-3 mt-3 flex flex-col gap-2" role="region" aria-label="Email alerts">
+    {all || more <= 0 ? cards : cards.slice(0, 2)}
+    {more > 0 && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="flex min-h-9 items-center gap-1 self-end text-sm font-semibold text-pine">{all ? 'Show fewer' : more + ' more'}<ChevronDown size={16} className={cn('transition', all && 'rotate-180')} /></button>}
   </div>
 }
