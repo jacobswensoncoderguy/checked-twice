@@ -48,7 +48,7 @@ const cleanAI = r => { const P = v => { const n = num(v); return typeof n === 'n
     items: r.items.map(x => ({ person: str(x?.person, 40).trim(), name: str(x?.name, 140).trim(), brand: str(x?.brand, 60).trim(), color: str(x?.color, 40).trim(), price: P(x?.price), store: str(x?.store, 80).trim(), url: https(x?.url) ? str(x.url, 500) : '', size: str(x?.size, 40).trim(), note: str(x?.note, 300).trim(), bought: x?.bought === true, unsure: !!x?.unsure })).filter(x => x.name) } }
 
 /* ---------- Check before adding: duplicates, who each is for, new people, sizes ---------- */
-function toReview(res, def, src, extra) {
+export function toReview(res, def, src, extra) {
   const S = getS(), pm = PM(S), known = S.people
   const keyOf = n => { if (!n) return ''; const c = n.replace(/(?:'s|’s)$/i, '').trim(), p = known.find(x => x.name.toLowerCase() === c.toLowerCase()); return p ? p.id : 'new:' + c }
   const news = [], forced = def && pm[def] ? def : '', fixed = def === '_shared' || def === '_none' ? def : ''
@@ -182,7 +182,7 @@ function Review({ a }) {
   const sel = 'min-h-9 rounded-lg border border-line bg-bg px-2 text-sm'
   return <div className="flex flex-col gap-3">
     {a.src === 'fallback' && <p className="text-sm"><b>Claude didn't read this list.</b> {a.why} The basic reader went through it line by line instead, so check each present before you add them.</p>}
-    <p>{a.src === 'link' ? 'From the store page:' : a.src === 'text' || a.src === 'fallback' ? 'Found' : 'Claude found'} {rows.length} present{rows.length === 1 ? '' : 's'}. Fix anything that's wrong, and pick who each present is for. A present can't be saved until it has someone.{unsure ? <> <b>{unsure} marked "check"</b> had words or numbers that were hard to read.</> : ''}{dups ? ` ${dups} match${dups === 1 ? 'es' : ''} something already on your list.` : ''}</p>
+    <p>{a.src === 'link' ? 'From the store page:' : a.src === 'mail' ? 'From your email:' : a.src === 'text' || a.src === 'fallback' ? 'Found' : 'Claude found'} {rows.length} present{rows.length === 1 ? '' : 's'}. Fix anything that's wrong, and pick who each present is for. A present can't be saved until it has someone.{unsure ? <> <b>{unsure} marked "check"</b> had words or numbers that were hard to read.</> : ''}{dups ? ` ${dups} match${dups === 1 ? 'es' : ''} something already on your list.` : ''}</p>
     {news.length > 0 && <p className="text-sm text-mute">New people that will be added if you keep them: {news.join(', ')}.</p>}
     {rows.map((r, i) => { const dup = r.dupId || r.batch, nf = need(r); return <div key={i} className={cn('flex flex-col gap-2 rounded-xl border border-line bg-card p-3', r.act === 'skip' && 'opacity-55')}>
       <div className="flex items-center gap-2">{!dup && <input type="checkbox" className="size-5" checked={r.act !== 'skip'} onChange={e => upd(i, { act: e.target.checked ? 'add' : 'skip' })} aria-label={'Include present ' + (i + 1)} />}

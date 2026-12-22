@@ -2,7 +2,7 @@
    the ... menu that holds what used to sit across the top, and the Summary sheet with the totals, tax and save status.
    Every button here runs the same thing it ran before; only where it sits changed. */
 import { useState, useEffect, useRef } from 'react'
-import { BarChart3, X, More, Tree, Cake, ChevronDown, ChevronRight, Eye, List as Lists, Share, ClipboardList, Users, Santa, House, Flag, MessageSquarePlus, Undo2, CircleHelp, ShoppingBag, HeroGift } from './icons'
+import { BarChart3, X, More, Tree, Cake, ChevronDown, ChevronRight, Eye, List as Lists, Share, ClipboardList, Users, Santa, House, Flag, MessageSquarePlus, Undo2, CircleHelp, ShoppingBag, HeroGift, Mail } from './icons'
 import { cn, Switch } from './components/ui'
 import { Tip } from './List'
 import { money, num } from './model'
@@ -10,6 +10,7 @@ import { mutate, toast as hint } from './store'
 import { VSwitch, openWS, openEvery } from './Clean'
 import { SantaBtn } from './Santa'
 import { ReviewBox, startOver } from './Nav'
+import { openMail } from './Mail'
 
 export function Sheet({ open, onClose, label, title, children, cls }) {
   const ref = useRef(null)
@@ -58,7 +59,7 @@ export function MoreSheet({ open, onClose, name, CT, S, ro, clean, how, secs, my
     <VSwitch />
     <div className="rdgrp-m"><R I={Eye} l="What shows" on={openWS} />{CT?.listName?.() && <R I={Lists} l="Lists" d={{ 'data-ct': 'lists' }} />}{/* Share list shares the list: on the site that's inviting someone in (Household and sharing); the page link elsewhere */}<R I={Share} l="Share list" d={CT ? { 'data-ct': 'hh' } : { 'data-share': '' }} /></div>
     <div className="rdgrp-m">{clean && <R I={Lists} l="Every present" on={openEvery} />}<R I={ClipboardList} l="Review my list" on={() => setRv(true)} />
-      {CT && <><R I={Users} l="Household and sharing" d={{ 'data-ct': 'hh' }} /><R I={Eye} l="Who sees what" d={{ 'data-ct': 'who' }} /></>}
+      {CT && <><R I={Users} l="Household and sharing" d={{ 'data-ct': 'hh' }} /><R I={Eye} l="Who sees what" d={{ 'data-ct': 'who' }} />{CT.mail && <R I={Mail} l="Email updates" on={openMail} />}</>}
       <SantaBtn S={S} ro={ro} row={go => <R I={window.CT?.list?.()?.kind === 'exchange' ? HeroGift : Santa} l={window.CT?.list?.()?.kind === 'exchange' ? 'Draw names' : 'Secret Santa'} on={go} />} /></div>
     <div className="rdgrp-m"><R I={House} l="Add to Home Screen" d={{ 'data-a2hs': '' }} /><R I={Flag} l="Take the tour" on={() => window.ctTour?.now()} />
       <button type="button" className="rdmi" aria-expanded={hw} onClick={() => setHw(!hw)}><span className="rdmic"><CircleHelp /></span><span>How this page works</span><ChevronDown /></button>

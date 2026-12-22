@@ -619,6 +619,10 @@ window.CT={ready,household,admin:()=>ADMIN,me:()=>USER&&USER.id,members:loadMemb
  listName:()=>cur().name||'',
  otherLists:()=>HH.filter(h=>!h.arch&&h.id!==HID).map(h=>({id:h.id,name:h.name||'Gift list'})),
  moveItem,
+ /* Email updates (Jake, Dec 22): connected addresses and orders found in them, the people on any of your lists, and the mail function. */
+ mail:{list:()=>rpcOf('mail_list'),remove:id=>rpcOf('mail_remove',{p_id:id}),set:(id,st)=>rpcOf('mail_find_set',{p_id:id,p_state:st}),call:mailFn,
+  hid:()=>HID,lists:()=>HH.filter(h=>!h.arch).map(h=>({id:h.id,name:h.name||'Gift list'})),go:goList,
+  people:async hid=>{const {data,error}=await sb.from('people').select('id,data').eq('household_id',hid);if(error)throw errOf(error);return(data||[]).map(r=>({id:r.id,name:String(r.data?.name||'')})).filter(p=>p.name)}},
  newList:bl=>{if(HH.filter(h=>!h.arch).length>=10)return 'You have 10 open lists. Archive one to start another.';setupList(false,bl);return ''},
  /* Dec 9 review: the gift exchange setup saves (Secret Santa, White Elephant, budget, date), for the page to show. */
  exchange:()=>{const x=cache.ex;return x&&typeof x==='object'?{ss:x.ss===true,we:x.we===true,budget:typeof x.budget==='number'&&x.budget>0?x.budget:null,date:typeof x.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:null}:null},
@@ -653,6 +657,8 @@ window.claude={use:async k=>{await ready;
    iPhones show them only once Checked Twice is on the Home Screen. Texts carry names and counts, never present names. */
 const pushOK=()=>'serviceWorker' in navigator&&typeof PushManager!=='undefined'&&typeof Notification!=='undefined';
 const pushSub=async()=>pushOK()?(await navigator.serviceWorker.ready).pushManager.getSubscription():null;
+async function mailFn(body){const {data:s}=await sb.auth.getSession();const tok=s?.session?.access_token;if(!tok)return{error:'sign_in'};
+ try{const r=await fetch(SB_URL+'/functions/v1/mail',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(body)});return await r.json()}catch(e){return{error:'offline'}}}
 async function pushFn(body){const {data:s}=await sb.auth.getSession();const tok=s?.session?.access_token||SB_KEY;
  const r=await fetch(SB_URL+'/functions/v1/push',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(body)});return r.json().catch(()=>({}))}
 async function pushOn(){const fail='Couldn\'t turn reminders on. Check your connection, close the app all the way, open it again, then tap Turn on reminders in Household.';
