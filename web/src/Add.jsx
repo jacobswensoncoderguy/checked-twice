@@ -60,8 +60,8 @@ export function toReview(res, def, src, extra) {
     let hit = L.find(it => whoOk(it) && (same(norm(it.name), n) || same(norm([it.brand, it.name].join(' ')), nb))), maybe = false
     if (!hit) { hit = L.find(it => whoOk(it) && like(norm([it.brand, it.name].join(' ')), nb)); maybe = !!hit }
     const hk = hit ? (ks => ks.includes(k) ? k : ks[0])(keysOf(hit, pm)) : ''
-    const r = { ...x, for: fixed === '_shared' ? S.people.map(p => p.id) : k ? [k] : [], mode: fixed === '_shared' && S.people.length > 1 ? 'each' : 'shared', dupId: hit?.id || '', dupKey: hk, dupName: hit?.name || '', dupBought: !!(hit && hit.got[hk]), dupMaybe: maybe, dupNoFor: !!(hit && !vf(hit, pm).length) }
-    if (seen.has(sig)) { r.act = 'skip'; r.batch = true } else r.act = hit ? (maybe ? 'add' : r.dupBought ? 'skip' : r.bought ? 'mark' : 'skip') : 'add'; seen.add(sig); return r })
+    const r = { ...x, for: fixed === '_shared' ? S.people.map(p => p.id) : k ? [k] : [], mode: fixed === '_shared' && S.people.length > 1 ? 'each' : 'shared', dupId: hit?.id || '', dupKey: hk, dupName: hit?.name || '', dupBought: !!(hit && hit.got[hk]), dupMaybe: maybe, dupNoFor: !!(hit && !vf(hit, pm).length), dupPh: !!(hit && phOf(hit)) }
+    if (seen.has(sig)) { r.act = 'skip'; r.batch = true } else r.act = hit ? (maybe ? 'add' : r.dupBought ? (src === 'mail' ? 'update' : 'skip') : r.bought ? 'mark' : 'skip') : 'add'; seen.add(sig); return r })
   if (!rows.length) return src === 'photo' ? 'No presents found in that picture. Try a clearer or closer one.' : 'No presents found. Put one present on each line.'
   set({ k: 'review', src, rows, news, sizes: res.people.filter(p => p.sizes.shirt || p.sizes.pants || p.sizes.shoe).map(p => ({ ...p, who: keyOf(p.name), on: true })), ...extra })
 }
@@ -152,8 +152,8 @@ function Review({ a }) {
   const S = getS(), [rows, setRows] = useState(a.rows), [news, setNews] = useState(a.news), [sz, setSz] = useState(a.sizes), [e, setE] = useState(''), [np, setNp] = useState(null)
   const upd = (i, p) => setRows(rs => rs.map((r, j) => j === i ? { ...r, ...p } : r))
   const opts = [...S.people.map(p => ({ v: p.id, l: p.name })), ...news.map(n => ({ v: 'new:' + n, l: 'New: ' + n }))]
-  const ad = rows.filter(r => r.act === 'add').length, mk = rows.filter(r => r.act === 'mark').length, nd = rows.filter(need).length
-  const label = nd ? `Pick who ${nd === 1 ? 'it' : 'each one'} is for first (${nd} left)` : [ad ? `Add ${ad} present${ad === 1 ? '' : 's'}` : '', mk ? `${ad ? 'mark' : 'Mark'} ${mk} bought` : ''].filter(Boolean).join(' and ') || 'Nothing to add'
+  const ad = rows.filter(r => r.act === 'add').length, mk = rows.filter(r => r.act === 'mark').length, ud = rows.filter(r => r.act === 'update').length, nd = rows.filter(need).length
+  const label = nd ? `Pick who ${nd === 1 ? 'it' : 'each one'} is for first (${nd} left)` : [ad ? `Add ${ad} present${ad === 1 ? '' : 's'}` : '', mk ? `${ad ? 'mark' : 'Mark'} ${mk} bought` : '', ud ? `${ad || mk ? 'update' : 'Update'} ${ud}` : ''].filter(Boolean).join(' and ') || 'Nothing to add'
   const unsure = rows.filter(r => r.unsure).length, dups = rows.filter(r => r.dupId || r.batch).length
   const addNew = i => { const nm = (np?.v || '').trim().replace(/(?:'s|’s)$/i, '').slice(0, 40); if (!nm) return
     const ex = S.people.find(p => p.name.toLowerCase() === nm.toLowerCase()), v = ex ? ex.id : 'new:' + (news.find(n => n.toLowerCase() === nm.toLowerCase()) || nm)
@@ -163,7 +163,7 @@ function Review({ a }) {
     const go = rows.filter(r => r.act !== 'skip' && String(r.name).trim())
     for (const r of go) { const p = num(r.price); if (Number.isNaN(p)) return setE('Fix the price on "' + r.name + '".'); if (r.url && !https(r.url)) return setE('The link on "' + r.name + '" must start with https://'); r.p = p }
     if (!go.length) return setE('Nothing to add: everything is set to Skip.')
-    const adds = go.filter(r => r.act === 'add'), marks = go.filter(r => r.act === 'mark'), made = []
+    const adds = go.filter(r => r.act === 'add'), marks = go.filter(r => r.act === 'mark'), ups = go.filter(r => r.act === 'update'), made = []
     mutate(s => { const map = {}, pid = w => { if (!w) return null; if (!w.startsWith('new:')) return s.people.some(p => p.id === w) ? w : null; if (map[w]) return map[w]
         const nm = w.slice(4, 44), ex = s.people.find(p => p.name.toLowerCase() === nm.toLowerCase()); if (ex) return map[w] = ex.id
         const id = nid('p'); s.people.push({ id, name: nm, age: '', note: '', grp: 'family', sizes: { shirt: '', pants: '', shoe: '', other: '' } }); return map[w] = id }
@@ -175,9 +175,16 @@ function Review({ a }) {
       for (const r of marks) { const it = s.items[r.dupId]; if (!it) continue; const nm = String(r.name).trim(), dk = r.dupKey || '_'
         it.got[dk] = { price: r.p ?? it.price, store: String(r.store || '').trim().slice(0, 80) || it.store, what: nm && norm(nm) !== norm(it.name) ? nm.slice(0, 140) : '', at: Date.now(), rc: false }
         if (!it.for.some(x => s.people.some(p => p.id === x)) && r.for.length) { const f = [...new Set(r.for.map(pid).filter(Boolean))]; it.for = s.people.map(p => p.id).filter(x => f.includes(x)); it.mode = 'shared'; if (dk !== '_') { it.got._ = it.got[dk]; delete it.got[dk] } } }
+      /* Update it with the email's details (Dec 22): a present already bought gets the order's price, store, size and color; its own name stays */
+      for (const r of ups) { const it = s.items[r.dupId]; if (!it) continue; const dk = r.dupKey && it.got[r.dupKey] ? r.dupKey : Object.keys(it.got)[0]; if (!dk) continue
+        it.got[dk] = { ...it.got[dk], price: r.p ?? it.got[dk].price, store: String(r.store || '').trim().slice(0, 80) || it.got[dk].store }
+        if (!it.size && r.size) it.size = String(r.size).trim().slice(0, 40); if (!it.color && r.color) it.color = String(r.color).trim().slice(0, 40) }
       for (const z of sz.filter(z => z.on)) { const p = s.people.find(x => x.id === pid(z.who || 'new:' + z.name)); if (p) for (const k of ['shirt', 'pants', 'shoe']) if (z.sizes[k]) p.sizes[k] = z.sizes[k] } },
-      (wizAdded(adds.length + marks.length), [adds.length ? `Added ${adds.length} present${adds.length === 1 ? '' : 's'}` : '', marks.length ? `marked ${marks.length} bought` : ''].filter(Boolean).join(', ').replace(/^m/, 'M')))
+      (wizAdded(adds.length + marks.length), [adds.length ? `Added ${adds.length} present${adds.length === 1 ? '' : 's'}` : '', marks.length ? `marked ${marks.length} bought` : '', ups.length ? `updated ${ups.length}` : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase())))
     for (const [id, r] of made) if (r.pf) photoWhenSaved(id, r.pf) // the store's picture from Add from a link
+    for (const r of [...marks, ...ups]) if (r.pf && r.dupId && (!r.dupPh || r.swapPic)) photoWhenSaved(r.dupId, r.pf) // the order email's picture (Dec 22): never over a photo unless picked
+    /* which present each order item became, so a later delivery email can say so */
+    for (const [id, r] of [...made, ...[...marks, ...ups].map(r => [r.dupId, r])]) if (r.mref) window.CT?.mail?.link?.(r.mref.f, r.mref.i, id).catch(() => {})
     close() }
   const sel = 'min-h-9 rounded-lg border border-line bg-bg px-2 text-sm'
   return <div className="flex flex-col gap-3">
@@ -188,7 +195,7 @@ function Review({ a }) {
       <div className="flex items-center gap-2">{!dup && <input type="checkbox" className="size-5" checked={r.act !== 'skip'} onChange={e => upd(i, { act: e.target.checked ? 'add' : 'skip' })} aria-label={'Include present ' + (i + 1)} />}
         <Input value={r.name} onChange={e => upd(i, { name: e.target.value })} aria-label="Present" className="font-semibold" />{r.unsure && <span className="rounded-full bg-gold/25 px-2 text-xs font-bold">check</span>}</div>
       {dup && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="rounded-full bg-line/60 px-2 py-0.5">{r.batch ? 'Repeated in this batch' : (r.dupMaybe ? 'Might be the same as ' : '') + (r.dupBought ? (r.dupMaybe ? 'one already bought: ' : 'Already bought: ') : (r.dupMaybe ? 'one on your list: ' : 'On your list: ')) + r.dupName}</span>
-        <select className={sel} value={r.act} onChange={e => upd(i, { act: e.target.value })} aria-label="What to do with this match">{r.dupId && !r.dupBought && <option value="mark">Mark it bought at this price</option>}<option value="skip">Skip</option><option value="add">Add anyway</option></select></div>}
+        <select className={sel} value={r.act} onChange={e => upd(i, { act: e.target.value })} aria-label="What to do with this match">{r.dupId && !r.dupBought && <option value="mark">Mark it bought at this price</option>}{r.dupId && r.dupBought && a.src === 'mail' && <option value="update">Update it with the email's details</option>}<option value="skip">Skip</option><option value="add">Add anyway</option></select></div>}
       <div className="grid grid-cols-2 gap-2 text-sm">{[['brand', 'Brand or model'], ['color', 'Color'], ['size', 'Size'], ['price', 'Price ($)'], ['store', 'Store'], ['url', 'Link']].map(([f, l]) =>
         <label key={f} className={cn('flex flex-col gap-0.5', (f === 'store' || f === 'url') && 'col-span-2')}>{l}<Input value={r[f] ?? ''} inputMode={f === 'price' ? 'decimal' : undefined} placeholder={f === 'url' ? 'https://' : f === 'price' ? '0.00' : ''} onChange={e => upd(i, { [f]: e.target.value })} className="min-h-9" /></label>)}</div>
       <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg text-sm', nf && 'bg-bad/10 p-2')}><b>{nf ? 'Who is this for?' : 'For:'}</b>
@@ -198,7 +205,8 @@ function Review({ a }) {
           : <Button variant="link" size="sm" onClick={() => setNp({ i, v: '' })}>+ Add someone</Button>}
         {r.for.length > 1 && <span className="inline-flex gap-2">{[['shared', 'Shared'], ['each', 'Each gets one']].map(([v, l]) => <label key={v} className="inline-flex items-center gap-1"><input type="radio" checked={(r.mode === 'each') === (v === 'each')} onChange={() => upd(i, { mode: v })} />{l}</label>)}</span>}
         <label className="ml-auto inline-flex items-center gap-1"><input type="checkbox" checked={r.bought} onChange={e => upd(i, { bought: e.target.checked })} />Bought</label></div>
-      {r.pu && <div className="flex items-center gap-2 text-sm text-mute"><img src={r.pu} alt="" className="size-14 rounded-lg object-cover" />This picture is saved as its photo.</div>}
+      {r.pu && r.act !== 'skip' && ((r.act === 'mark' || r.act === 'update') && r.dupPh ? <label className="flex items-center gap-2 text-sm"><img src={r.pu} alt="" className="size-14 rounded-lg object-cover" /><input type="checkbox" checked={!!r.swapPic} onChange={e => upd(i, { swapPic: e.target.checked })} />It already has a photo. Use this picture instead</label>
+        : <div className="flex items-center gap-2 text-sm text-mute"><img src={r.pu} alt="" className="size-14 rounded-lg object-cover" />This picture is saved as its photo.</div>)}
       {r.note && <p className="text-sm text-mute">{r.note}</p>}</div> })}
     {sz.length > 0 && <div className="text-sm"><p className="text-mute">Sizes found:</p>{sz.map((p, i) => <label key={i} className="flex items-center gap-2"><input type="checkbox" checked={p.on} onChange={e => setSz(z => z.map((x, j) => j === i ? { ...x, on: e.target.checked } : x))} />Save for {p.name}: {[p.sizes.shirt && 'shirt ' + p.sizes.shirt, p.sizes.pants && 'pants ' + p.sizes.pants, p.sizes.shoe && 'shoe ' + p.sizes.shoe].filter(Boolean).join(', ')}</label>)}</div>}
     <div className="flex flex-wrap items-center gap-2"><Button disabled={!!nd} onClick={save}>{label}</Button>
