@@ -4,7 +4,8 @@
 // who each is for; each order then waits in the app. Nothing on a list changes until the person answers and taps Confirm.
 // actions: "start" (sign-in page link), GET ?code&state (sign-in comes back), "check" (Check email now),
 //          "run" (the 30-minute database job, x-cron token).
-// Secrets: ANTHROPIC_API_KEY (already set), GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET (Jake's Google Cloud project).
+// Secrets: ANTHROPIC_API_KEY (already set) and GOOGLE_OAUTH_CLIENT_SECRET (Jake's Google Cloud project). The client ID is public
+// (it shows in Google's sign-in address), so it lives here; a GOOGLE_OAUTH_CLIENT_ID secret, if set, wins.
 // Sign-in tokens live in Vault (public.mail_admin); they are never logged or sent to the model.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -19,7 +20,8 @@ const NOT = /\b(newsletter|% off|sale ends|deal|deals|coupon|abandoned|left in y
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
-const env = (k: string) => Deno.env.get(k) || "";
+const PUBLIC: Record<string, string> = { GOOGLE_OAUTH_CLIENT_ID: "214065346331-omh4li2dknod7l44idsoobd2skcrgtjb.apps.googleusercontent.com" };
+const env = (k: string) => Deno.env.get(k) || PUBLIC[k] || "";
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 const admin = async (p_do: string, p_arg: Record<string, unknown> = {}) => {
   const { data, error } = await db.rpc("mail_admin", { p_do, p_arg });
