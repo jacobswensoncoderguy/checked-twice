@@ -285,7 +285,7 @@ export function Card({ it, k, S, pm, sec }) {
       <ForPick it={it} k={k} S={S} pm={pm} /></div>}</Opener>
     {/* Details is the edit form plus one row of actions; brand, store and notes show once, in their fields (Jake, Dec 11) */}
     <Opener k={'more|' + it.id + '|' + k} label="Details" className="-mr-[34px]">{done => <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold"><PhotoCtl it={it} add />{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink text-pine underline">Open link</a>}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap text-[12px] font-semibold"><PhotoCtl it={it} add />{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink text-pine underline">Open link</a>}
         {!ai.on && <a className="vlink text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}<MoveB it={it} k={k} />
         {!wont && <button type="button" className="font-semibold text-ink underline" onClick={() => willIt(it, false)}>Still considering</button>}</div>
       <EditForm it={it} done={done} /></div>}</Opener>
