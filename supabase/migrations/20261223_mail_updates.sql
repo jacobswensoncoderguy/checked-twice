@@ -158,7 +158,7 @@ grant execute on function public.mail_admin(text, jsonb) to service_role;
 select cron.unschedule('mail-check') where exists (select 1 from cron.job where jobname = 'mail-check');
 select cron.schedule('mail-check', '*/30 * * * *', $job$
   select net.http_post(
-    url := 'https://jqnjkipqkijndesrhnxe.supabase.co/functions/v1/mail-check',
+    url := 'https://jqnjkipqkijndesrhnxe.supabase.co/functions/v1/mail',
     headers := jsonb_build_object('content-type', 'application/json', 'x-cron', (select v from private.app_settings where k = 'push_cron')),
     body := '{"action":"run"}'::jsonb)
 $job$);
