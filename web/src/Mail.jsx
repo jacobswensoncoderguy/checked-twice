@@ -175,7 +175,7 @@ function PersonSheet({ hid, me, entry, names, close, done }) {
   useEffect(() => { if (entry) setHide(entry.hides || []) }, [entry])
   const n = nm.trim(), whose = me ? 'your' : n ? n + "'s" : 'their', tg = u => setHide(h => h.includes(u) ? h.filter(x => x !== u) : [...h, u])
   /* Someone who uses the list and goes by this name would otherwise see their own presents (reviewer, Dec 23), so their switch starts off. */
-  const first = t => norm(t).split(' ')[0] || '', same = me || !mem ? [] : mem.filter(m => first(m.name).length >= 2 && first(m.name) === first(n)).map(m => m.id), [auto, setAuto] = useState([])
+  const first = t => norm(t).split(' ')[0] || '', same = me || !mem ? [] : mem.filter(m => { const f = first(n).replace(/[^a-z]/g, ''); return f.length >= 2 && (first(m.name) === f || (f.length >= 3 && (m.em || '').startsWith(f))) }).map(m => m.id), [auto, setAuto] = useState([])
   useEffect(() => { if (me) return; setHide(h => [...new Set([...h.filter(x => !auto.includes(x) || same.includes(x)), ...same])]); setAuto(same) }, [same.join()])
   const go = async () => { if (!entry && !n) return setErr(me ? 'Type your name.' : 'Type their name.')
     if (!entry && names.some(x => x.trim().toLowerCase() === n.toLowerCase())) return setErr('That name is already on this list. Pick them above, or add a last initial.')

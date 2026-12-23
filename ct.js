@@ -628,10 +628,10 @@ window.CT={ready,household,admin:()=>ADMIN,me:()=>USER&&USER.id,members:loadMemb
   /* Add a person from an order (Jake, Dec 23): a list's other members, your own entry and who it's hidden from, a new person with
      the members hidden from them and whether they see their own list, and who can see your own entry. Same rules as everywhere. */
   members:async hid=>{const {data,error}=await sb.from('household_members').select('user_id,display_name').eq('household_id',hid);if(error)throw errOf(error);
-   const rows=(data||[]).filter(r=>r.user_id!==USER.id);if(hid===HID)return rows.map(r=>({id:r.user_id,name:memberName(r.user_id)}));
-   /* another list: the name they go by there, or here; never their sign-in name (Jake, Dec 18) */
-   const pp=((await sb.from('people').select('data').eq('household_id',hid)).data||[]).map(r=>({name:String(r.data?.name||''),member:r.data?.member||''})).filter(p=>p.name);let n=0;
-   return rows.map(r=>({id:r.user_id,name:pp.find(p=>p.member===r.user_id)?.name||cache.people.find(p=>p.member===r.user_id)?.name||nameByEmail(pp,r.display_name)||(r.display_name&&!/@/.test(r.display_name)?r.display_name:'')||('A member'+(++n>1?' '+n:''))}))},
+   /* the name they go by on that list, or on this one; never a name built from their sign-in email (Jake, Dec 18). em is only for matching a typed name. */
+   const pp=hid===HID?cache.people.map(p=>({name:p.name,member:p.member||''})):((await sb.from('people').select('data').eq('household_id',hid)).data||[]).map(r=>({name:String(r.data?.name||''),member:r.data?.member||''})).filter(p=>p.name);let n=0;
+   return(data||[]).filter(r=>r.user_id!==USER.id).map(r=>{const d=String(r.display_name||'');return{id:r.user_id,em:d.split('@')[0].toLowerCase().replace(/[^a-z]/g,''),
+    name:pp.find(p=>p.member===r.user_id)?.name||cache.people.find(p=>p.member===r.user_id)?.name||nameByEmail(pp,d)||(d&&!/@/.test(d)?d:'')||('A member'+(++n>1?' '+n:''))}})},
   me:async hid=>{const {data,error}=await sb.rpc('list_names',{p_household:hid});if(error)throw errOf(error);const m=(data||[]).find(n=>n.me);if(!m)return null;
    const h=await rpcOf('my_entry_hides',{p_household:hid});return{id:m.id,name:String(m.name||''),hides:h||[]}},
   addPerson:async(hid,p)=>{const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),n=String(p.name||'').trim().slice(0,40);if(!n)throw Object.assign(new Error('name'),{code:'failed'});
