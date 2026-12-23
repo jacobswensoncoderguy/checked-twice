@@ -185,7 +185,7 @@ async function loadMembers(){
  return MEM}
 /* A short name for a member: the person linked to them on this list, or the start of their email. */
 /* A member's name for people to read, never a raw username (Jake, Dec 18): their own person on the list, else the person whose name starts their email (kimlee -> Kim), else the first word of the email, capitalized (jane.doe -> Jane). */
-const emailName=e=>{const w=String(e||'').split('@')[0].toLowerCase().split(/[._\-+0-9]+/).filter(Boolean);return w[0]?w[0][0].toUpperCase()+w[0].slice(1):'A member'};
+const nameByEmail=(pp,e)=>{const u=String(e||'').split('@')[0].toLowerCase().replace(/[^a-z]/g,''),k=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');return pp.filter(x=>!x.member&&k(x.name).length>=3&&u.startsWith(k(x.name))).sort((a,b)=>k(b.name).length-k(a.name).length)[0]?.name||''};
 function memberName(uid){const p=cache.people.find(x=>x.member===uid);if(p)return p.name;const m=MEM.find(x=>x.id===uid);if(!m)return'a member';const u=m.email.split('@')[0].toLowerCase(),k=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');
  const q=cache.people.filter(x=>!x.member&&k(x.name).length>=3&&u.replace(/[^a-z]/g,'').startsWith(k(x.name))).sort((a,b)=>k(b.name).length-k(a.name).length)[0];if(q)return q.name;
  const w=u.split(/[._\-+0-9]+/).filter(Boolean);return w[0]?w[0][0].toUpperCase()+w[0].slice(1):'a member'}
@@ -628,7 +628,10 @@ window.CT={ready,household,admin:()=>ADMIN,me:()=>USER&&USER.id,members:loadMemb
   /* Add a person from an order (Jake, Dec 23): a list's other members, your own entry and who it's hidden from, a new person with
      the members hidden from them and whether they see their own list, and who can see your own entry. Same rules as everywhere. */
   members:async hid=>{const {data,error}=await sb.from('household_members').select('user_id,display_name').eq('household_id',hid);if(error)throw errOf(error);
-   return(data||[]).filter(r=>r.user_id!==USER.id).map(r=>({id:r.user_id,name:hid===HID?memberName(r.user_id):emailName(r.display_name)}))},
+   const rows=(data||[]).filter(r=>r.user_id!==USER.id);if(hid===HID)return rows.map(r=>({id:r.user_id,name:memberName(r.user_id)}));
+   /* another list: the name they go by there, or here; never their sign-in name (Jake, Dec 18) */
+   const pp=((await sb.from('people').select('data').eq('household_id',hid)).data||[]).map(r=>({name:String(r.data?.name||''),member:r.data?.member||''})).filter(p=>p.name);let n=0;
+   return rows.map(r=>({id:r.user_id,name:pp.find(p=>p.member===r.user_id)?.name||cache.people.find(p=>p.member===r.user_id)?.name||nameByEmail(pp,r.display_name)||(r.display_name&&!/@/.test(r.display_name)?r.display_name:'')||('A member'+(++n>1?' '+n:''))}))},
   me:async hid=>{const {data,error}=await sb.rpc('list_names',{p_household:hid});if(error)throw errOf(error);const m=(data||[]).find(n=>n.me);if(!m)return null;
    const h=await rpcOf('my_entry_hides',{p_household:hid});return{id:m.id,name:String(m.name||''),hides:h||[]}},
   addPerson:async(hid,p)=>{const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),n=String(p.name||'').trim().slice(0,40);if(!n)throw Object.assign(new Error('name'),{code:'failed'});

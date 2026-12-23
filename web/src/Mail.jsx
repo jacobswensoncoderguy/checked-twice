@@ -174,6 +174,9 @@ function PersonSheet({ hid, me, entry, names, close, done }) {
   useEffect(() => { api().members(hid).then(setMem, () => setMem([])) }, [hid])
   useEffect(() => { if (entry) setHide(entry.hides || []) }, [entry])
   const n = nm.trim(), whose = me ? 'your' : n ? n + "'s" : 'their', tg = u => setHide(h => h.includes(u) ? h.filter(x => x !== u) : [...h, u])
+  /* Someone who uses the list and goes by this name would otherwise see their own presents (reviewer, Dec 23), so their switch starts off. */
+  const first = t => norm(t).split(' ')[0] || '', same = me || !mem ? [] : mem.filter(m => first(m.name).length >= 2 && first(m.name) === first(n)).map(m => m.id), [auto, setAuto] = useState([])
+  useEffect(() => { if (me) return; setHide(h => [...new Set([...h.filter(x => !auto.includes(x) || same.includes(x)), ...same])]); setAuto(same) }, [same.join()])
   const go = async () => { if (!entry && !n) return setErr(me ? 'Type your name.' : 'Type their name.')
     if (!entry && names.some(x => x.trim().toLowerCase() === n.toLowerCase())) return setErr('That name is already on this list. Pick them above, or add a last initial.')
     setBusy(true); setErr('')
@@ -190,6 +193,7 @@ function PersonSheet({ hid, me, entry, names, close, done }) {
         {mem === null ? <p className="text-sm text-mute">Loading…</p> : mem.map(m => <div key={m.id} className="flex min-h-11 items-center justify-between gap-3"><span className="min-w-0 truncate">{m.name}</span><Switch on={!hide.includes(m.id)} label={m.name} onClick={() => tg(m.id)} /></div>)}
         {mem && !mem.length && <p className="text-sm text-mute">Nobody else uses this list yet.</p>}
       </div>
+      {same.some(u => hide.includes(u)) && <p className="mt-1 text-sm text-mute">{mem.filter(m => same.includes(m.id)).map(m => m.name).join(' and ')} uses this list, so their switch starts off to keep their presents a surprise.</p>}
       {!me && <div className="mt-2 border-t border-line pt-3"><div className="flex min-h-11 items-center justify-between gap-3"><b>{n || 'They'} can see their own list</b><Switch on={own} label="Can see their own list" onClick={() => setOwn(!own)} /></div>
         <p className="text-sm text-mute">Off keeps their presents a surprise.</p></div>}
       {me && <p className="mt-2 text-sm text-mute">You always see what you add. Presents other people add for you stay a surprise.</p>}
