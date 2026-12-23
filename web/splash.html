@@ -11,6 +11,9 @@
 #ctsp.done .seal{animation:ctsp-st .3s cubic-bezier(.3,1.4,.6,1) forwards}#ctsp.done svg,#ctsp.done .r,#ctsp.done .pp,#ctsp.done .rod.b{animation-delay:0s!important;animation-duration:.12s!important}
 #ctsp p{margin:0;font-weight:600;font-size:16px;color:#9CC7AE}#ctsp p.ok{display:none;color:#E3A82B}#ctsp.done p{display:none}#ctsp.done p.ok{display:block}
 @keyframes ctsp-un{to{clip-path:inset(0)}}@keyframes ctsp-rod{to{transform:none}}@keyframes ctsp-in{to{opacity:1}}@keyframes ctsp-tk{0%{opacity:1}to{stroke-dashoffset:0;opacity:1}}@keyframes ctsp-st{to{transform:rotate(-12deg) scale(1);opacity:1}}
+#ctsp .scan{display:none;margin:-18px 0 0;max-width:min(340px,92vw);text-align:center;font-size:15px;line-height:1.4;font-weight:500;color:#DDEBE2}
+#ctsp.slow .scan{display:block}#ctsp.done .scan{visibility:hidden}#ctsp .scan span{display:block;overflow:hidden}#ctsp .scan i{display:block;font-style:normal;transform:translateY(105%);animation:ctsp-sc .45s ease-out forwards}
+@keyframes ctsp-sc{to{transform:none}}
 #ctsp.wait *{animation-play-state:paused!important}
 @media (prefers-reduced-motion:reduce){#ctsp:not(.slow) *{animation:none!important;transition:none!important}#ctsp:not(.slow) .pp{clip-path:none}#ctsp:not(.slow) .rod.b{transform:none}#ctsp:not(.slow) .r{opacity:1}#ctsp:not(.slow) svg{stroke-dashoffset:0;opacity:1}#ctsp.done:not(.slow) .seal{transform:rotate(-12deg);opacity:1}#ctsp:not(.slow){transition:none}}
 </style><h1>Checked Twice</h1><div class="sc"><div class="rod"></div><div class="pp">
@@ -19,14 +22,15 @@
 <div class="r" style="animation-delay:.46s"><svg class="g" viewBox="0 0 24 24" style="animation-delay:.8s"><path d="M4 12.5l5 5 11-11"/></svg><b>Grandma</b><svg class="k" viewBox="0 0 24 24" style="animation-delay:1.3s"><path d="M4 12.5l5 5 11-11"/></svg></div>
 <div class="r" style="animation-delay:.54s"><svg class="g" viewBox="0 0 24 24" style="animation-delay:.9s"><path d="M4 12.5l5 5 11-11"/></svg><b>Grandpa</b><svg class="k" viewBox="0 0 24 24" style="animation-delay:1.4s"><path d="M4 12.5l5 5 11-11"/></svg></div>
 <div class="r" style="animation-delay:.62s"><svg class="g" viewBox="0 0 24 24" style="animation-delay:1s"><path d="M4 12.5l5 5 11-11"/></svg><b>Friends</b><svg class="k" viewBox="0 0 24 24" style="animation-delay:1.5s"><path d="M4 12.5l5 5 11-11"/></svg></div>
-</div><div class="rod b"></div><div class="seal">Checked<br>twice</div></div><p>Checking your lists twice&hellip;</p><p class="ok">All set</p>
+</div><div class="rod b"></div><div class="seal">Checked<br>twice</div></div><p>Checking your lists twice&hellip;</p><p class="ok">All set</p><div class="scan"><span><i style="animation-delay:.3s">Scanning through your emails</i></span><span><i style="animation-delay:.6s">for new possible gift purchases and deliveries</i></span></div>
 <script>(function(){var s=document.getElementById('ctsp'),t0=Date.now(),gone=0,play=0,slow=0;try{slow=localStorage.getItem('ct-mailon')==='1'}catch(e){}
 /* Jake (Dec 22, Figma loading option 3): the opening screen while the list loads. When it's ready the seal stamps and it fades;
    it takes taps only while it shows (none once it fades), and it goes at once for the sign-in screen, a slow load, or after 10 seconds.
    With Gmail connected (Jake, Dec 23) it waits rolled up while the app loads, then plays in full: the scroll rolls down and each
    name is ticked twice over about 4 seconds, then the seal stamps and the app shows. Played after loading, so a busy phone
-   can't skip it. */
-if(slow)s.classList.add('slow','wait');
+   can't skip it. Under it, two lines roll up: "Scanning through your emails for new possible gift purchases and deliveries"
+   (Jake, Dec 23); the app checks Gmail as it opens (Mail.jsx onOpen). */
+if(slow){s.classList.add('slow','wait');s.setAttribute('aria-label','Scanning through your emails for new possible gift purchases and deliveries')}
 function full(){play=Date.now();var r=s.querySelectorAll('.r'),g=s.querySelectorAll('.g'),k=s.querySelectorAll('.k'),d=function(e,t,l){e.style.animationDelay=t+'s';e.style.animationDuration=l+'s'};
  d(s.querySelector('.pp'),.1,.6);d(s.querySelector('.rod.b'),.1,.6);
  for(var i=0;i<r.length;i++){d(r[i],.5+i*.12,.25);d(g[i],1.3+i*.22,.25);d(k[i],2.5+i*.22,.25)}
