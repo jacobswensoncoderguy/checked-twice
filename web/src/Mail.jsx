@@ -5,7 +5,7 @@
    details updated if it's already bought, or added as a new bought present. A picture from the email becomes the photo of
    a present that has none; a photo the person set is never replaced. */
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Bell, Bulb, Mail, Gear, ChevronDown, ChevronLeft, Plus, Refresh, Gift, X, PROD, HeroGift, Receipt, ClipboardList } from './icons'
+import { Bell, Bulb, Lightbulb as Sparkle, Mail, Gear, ChevronDown, ChevronLeft, Plus, Refresh, Gift, X, PROD, HeroGift, Receipt, ClipboardList } from './icons'
 import { Button, cn } from './components/ui'
 import { getS, mutate } from './store'
 import { live, fixI, nid, typeOf, money as $ } from './model'
@@ -181,13 +181,13 @@ const Row = ({ on, children, onClick, last }) => <button type="button" role="opt
 function finish(o, item, hid) { const { f, i } = o; api().link(f.id, i, item, hid).catch(() => {}); const left = f.items.filter((y, j) => j !== i && !y.item).length
   set({ finds: M.finds.map(g => g.id === f.id ? { ...g, items: g.items.map((y, j) => j === i ? { ...y, item } : y) } : g), ans: null })
   if (!left) api().set(f.id, 'done').catch(() => {}) }
-async function saveAnswer(o, list, person, present) { const { f, x, i } = o, cur = api().hid()
-  const row = { name: x.name, vague: isVague(x), brand: x.brand, color: x.color, size: x.size, price: x.price, store: f.store, person, present: present || '', mref: { f: f.id, i } }
+async function saveAnswer(o, list, person, present, name) { const { f, x, i } = o, cur = api().hid(), typed = (name || '').trim()
+  const row = { name: typed || x.name, vague: typed ? vagueName(typed) : isVague(x), brand: x.brand, color: x.color, size: x.size, price: x.price, store: f.store, person, present: present || '', mref: { f: f.id, i } }
   if (list === cur) { const d = x.img ? await picOf(f.id, i) : ''; const id = apply({ ...row, pf: blobOf(d), mref: null })
     if (id && x.img && !d) setTimeout(async () => { const it = getS().items[id], d2 = it && !phOf(it) ? await picOf(f.id, i) : ''; if (d2) photoWhenSaved(id, blobOf(d2), 30, true) }, 3000) // one more try; the next open tries again
     return finish(o, id || 'saved', cur) }
   try { localStorage.setItem(NEXT, JSON.stringify(JSON.parse(localStorage.getItem(NEXT) || '[]').concat([{ ...row, hid: list, ...(x.img ? { mimg: { f: f.id, i } } : {}) }]))) } catch (e) { }
-  finish(o, 'pending', list); alert({ k: 'later', t: 'Open ' + (api().lists().find(l => l.id === list)?.name || 'that list') + ' to add ' + x.name, at: Date.now(), hid: list }) }
+  finish(o, 'pending', list); alert({ k: 'later', t: 'Open ' + (api().lists().find(l => l.id === list)?.name || 'that list') + ' to add ' + row.name, at: Date.now(), hid: list }) }
 
 /* ---------- 2b. An order whose email names only a kind of thing, like Amazon's "Shoes" (Jake's pick, figma-amazon option 1):
    pick the present from your lists. The present keeps its own name unless the email's says more. ---------- */
@@ -264,11 +264,28 @@ function PersonSheet({ hid, me, entry, names, close, done }) {
     </div></div>
 }
 
+/* "Arrives Dec 23", but an email that already says "Arriving tomorrow" is shown as it is */
+const arrives = eta => /^(arriv|deliver|out for|expected|due|by )/i.test(eta) ? eta : 'Arrives ' + eta
+/* A vague email name ("Automotive item"): the store's short name for the line above the box, and an example of a real name */
+const shopOf = s => (String(s || '').match(/\(([^)]+)\)\s*$/) || [])[1] || s || 'The email'
+const EXAMPLE = { automotive: 'Phone car mount', shoe: 'Nike Air Force 1', shoes: 'Nike Air Force 1', sneakers: 'Nike Air Force 1', toy: 'LEGO Star Wars X-Wing', toys: 'LEGO Star Wars X-Wing',
+  headphones: 'Sony wireless headphones', electronics: 'Sony wireless headphones', book: 'The Wild Robot', books: 'The Wild Robot', game: 'Mario Kart 8', games: 'Mario Kart 8' }
+const exampleOf = n => { for (const w of norm(n).split(' ')) if (EXAMPLE[w]) return EXAMPLE[w]; return 'Fleece hoodie, size M' }
+/* Jake's pick (present name option 2): when the email gives only a kind of thing, a gold box asks what was bought */
+function NameBox({ x, store, name, setName, keep, setKeep }) {
+  if (keep) return <p className="-mt-1 text-sm text-mute">Keeping "{x.name}". <button type="button" onClick={() => setKeep(false)} className="font-semibold text-pine underline">Change name</button></p>
+  return <div className="flex flex-col gap-3 rounded-2xl bg-gold/25 p-4">
+    <div className="flex items-start gap-3"><Sparkle size={26} className="mt-0.5 shrink-0" /><div className="min-w-0"><b className="block">What did you buy?</b>
+      <span className="text-sm">{shopOf(store)} only called it "{x.name}".</span></div></div>
+    <input value={name} onChange={e => setName(e.target.value)} aria-label="What did you buy?" maxLength={140} placeholder={'For example: ' + exampleOf(x.name)}
+      className="min-h-12 w-full rounded-xl border-2 border-pine bg-bg px-3 text-base" />
+    <button type="button" onClick={() => { setName(''); setKeep(true) }} className="self-start text-sm font-semibold text-pine">Keep "{x.name}"</button></div>
+}
 function Answer({ o, back }) {
   const { f, x, i } = o, cur = api().hid(), lists = api().lists(), S = getS()
   const [a, setA] = useState(() => ({ list: x.list || (lists.length === 1 ? lists[0].id : cur), person: x.person, present: o.form ? '' : x.present })), [op, setOp] = useState(''), [ppl, setPpl] = useState({}), [prs, setPrs] = useState({}), [busy, setBusy] = useState(false)
   useEffect(() => { if (a.list && a.list !== cur && !ppl[a.list]) { api().people(a.list).then(p => setPpl(o => ({ ...o, [a.list]: p }))).catch(() => {}); api().presents(a.list).then(p => setPrs(o => ({ ...o, [a.list]: p }))).catch(() => {}) } }, [a.list])
-  const [me, setMe] = useState({}), [extra, setExtra] = useState([]), [sheet, setSheet] = useState(null), uid = window.CT?.me?.()
+  const [me, setMe] = useState({}), [extra, setExtra] = useState([]), [sheet, setSheet] = useState(null), uid = window.CT?.me?.(), [name, setName] = useState(''), [keep, setKeep] = useState(false)
   useEffect(() => { if (a.list && !(a.list in me)) api().me(a.list).then(e => setMe(m => ({ ...m, [a.list]: e })), () => setMe(m => ({ ...m, [a.list]: null }))) }, [a.list])
   const mine0 = me[a.list], base = a.list === cur ? S.people.map(p => ({ id: p.id, name: p.name, member: p.member })) : ppl[a.list] || []
   const people = [...base, ...extra.filter(e => e.list === a.list && !base.some(p => p.id === e.id))].filter(p => p.id !== mine0?.id && !(uid && p.member === uid))
@@ -277,8 +294,8 @@ function Answer({ o, back }) {
   const mine = allP.filter(p => !a.person || p.for.includes(a.person) || !p.for.length).sort((p, q) => p.bought - q.bought).slice(0, 12)
   const nm = id => id && mine0?.id === id ? 'Me (' + mine0.name + ')' : [...lists, ...people, ...allP].find(r => r.id === id)?.name || ''
   const tog = k => setOp(op === k ? '' : k)
-  const save = async () => { if (!a.list || !a.person) return; setBusy(true); await saveAnswer(o, a.list, a.person, a.present) }
-  const sub = [f.store, f.status === 'delivered' ? (f.at ? when(f.at).split(' at ')[0] : '') : f.eta ? 'Arrives ' + f.eta : ''].filter(Boolean).join(' · ')
+  const save = async () => { if (!a.list || !a.person) return; setBusy(true); await saveAnswer(o, a.list, a.person, a.present, !a.present && !keep ? name : '') }
+  const sub = [f.store, f.status === 'delivered' ? (f.at ? when(f.at).split(' at ')[0] : '') : f.eta ? arrives(f.eta) : ''].filter(Boolean).join(' · ')
   return <div className="flex flex-col gap-4">
     <button type="button" aria-label="Back" onClick={back} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
     <h2 className="text-[32px] font-extrabold leading-tight">Answer an order</h2>
@@ -292,6 +309,7 @@ function Answer({ o, back }) {
       close={() => setSheet(null)} done={(id, name) => { if (sheet.me) setMe(m => ({ ...m, [a.list]: { id, name, hides: m[a.list]?.hides || [] } })); picked(id, name, a.list) }} />}
     {a.person && <Pick label="Which present is it?" value={a.present ? nm(a.present) : 'A new present'} open={op === 'x'} onToggle={() => tog('x')} rows={<>{mine.map(p => <Row key={p.id} on={a.present === p.id} onClick={() => { setA({ ...a, present: p.id }); setOp('') }}><span className="min-w-0 flex-1 truncate">{p.name}</span>{p.bought && <span className="rounded-full bg-pine px-2 py-0.5 text-xs font-semibold text-white">Bought</span>}</Row>)}
       <Row last on={!a.present} onClick={() => { setA({ ...a, present: '' }); setOp('') }}><Plus size={18} className="text-pine" /><span className="font-semibold text-pine">Add as a new present</span></Row></>} />}
+    {a.person && !a.present && isVague(x) && <NameBox x={x} store={f.store} name={name} setName={setName} keep={keep} setKeep={setKeep} />}
     <Button disabled={busy || !a.list || !a.person} onClick={save} className="min-h-12 rounded-2xl text-base">{!a.person ? 'Pick who it is for' : 'Save'}</Button>
     <button type="button" onClick={() => finish(o, '-', cur)} className="min-h-11 text-mute">Not a present</button>
   </div>
@@ -347,7 +365,7 @@ export function MailPage() {
       {w.length > 0 ? <><h3 className="text-lg font-bold">{w.length === 1 ? '1 order to answer' : w.length + ' orders to answer'}</h3>
         {w.map(o => <button key={o.f.id + ':' + o.i} type="button" onClick={() => set({ ans: o })} className="flex items-center gap-3 rounded-2xl bg-card p-3 text-left">
           <Pic f={o.f} i={o.i} x={o.x} /><span className="min-w-0 flex-1"><b className="block">{o.x.name}</b>
-            <span className="block text-sm text-mute">{[o.f.store, o.f.status === 'delivered' ? (o.f.at ? when(o.f.at).split(' at ')[0] : '') : o.f.eta ? 'Arrives ' + o.f.eta : ''].filter(Boolean).join(' · ')}</span>
+            <span className="block text-sm text-mute">{[o.f.store, o.f.status === 'delivered' ? (o.f.at ? when(o.f.at).split(' at ')[0] : '') : o.f.eta ? arrives(o.f.eta) : ''].filter(Boolean).join(' · ')}</span>
             <span className="mt-1 flex items-center"><span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', PILL[o.f.status] || PILL.ordered)}>{STATUS[o.f.status] || 'Ordered'}</span><span className="ml-auto font-semibold text-pine">Answer</span></span></span></button>)}</>
         : m.loaded && <p className="text-mute">No orders to answer. New ones show up here by themselves.</p>}
       <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex items-center gap-1 self-start text-sm text-mute">Gmail settings<ChevronDown size={16} className={cn('transition', more && 'rotate-180')} /></button>
