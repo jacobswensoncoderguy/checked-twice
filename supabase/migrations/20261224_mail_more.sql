@@ -115,5 +115,23 @@ $$;
 revoke all on function public.mail_news_seen(uuid) from public, anon;
 grant execute on function public.mail_news_seen(uuid) to authenticated;
 
+-- The offer to connect Gmail counts app opens per account, on every device (Jake: after 10 logins, then every 10 up to 30).
+create table if not exists private.mail_prefs (user_id uuid primary key references auth.users(id) on delete cascade, opens int not null default 0, never boolean not null default false);
+create or replace function public.mail_open() returns jsonb
+language sql security definer set search_path = '' as $$
+  insert into private.mail_prefs(user_id, opens) values ((select auth.uid()), 1)
+  on conflict (user_id) do update set opens = private.mail_prefs.opens + 1
+  returning jsonb_build_object('n', opens, 'never', never);
+$$;
+create or replace function public.mail_never() returns void
+language sql security definer set search_path = '' as $$
+  insert into private.mail_prefs(user_id, never) values ((select auth.uid()), true)
+  on conflict (user_id) do update set never = true;
+$$;
+revoke all on function public.mail_open() from public, anon;
+grant execute on function public.mail_open() to authenticated;
+revoke all on function public.mail_never() from public, anon;
+grant execute on function public.mail_never() to authenticated;
+
 -- One fresh read of the last 3 weeks, so orders already waiting get real names and pictures.
 update private.mail_links set since = now() - interval '21 days', next_check = now();

@@ -9,7 +9,7 @@ import { Ask } from './ask'
 import logo from './logo'
 import { Section, Tip, Opener } from './List'
 import { AddDlg, openAdd } from './Add'
-import { MailPage, MailAlerts } from './Mail'
+import { MailPage, MailAlerts, MailTag, MailBulb } from './Mail'
 import { SearchBar, Tabs, ReviewBox, dSec, secName } from './Nav'
 import { ShareSheet, A2Banner, solo as onHome, Carry } from './Share'
 import { Wizard, StartTiles, useWiz, maybeWiz, Bday } from './Setup'
@@ -132,14 +132,15 @@ export default function App() {
       <div className={W}>
         {ready && !wz && <ViewBar />}
         <div className="hd flex flex-wrap items-center gap-2">
-          <img src={logo} alt="" data-logo className="size-[46px] shrink-0 rounded-xl bg-[#faf4ec]" /><div className="min-w-0"><h1 className="text-[28px] font-extrabold leading-tight">{fam ? "Boys' gift checklist" : 'Checked Twice'}</h1><p className="csub text-sm text-white/85">{fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'}</p></div>
+          <img src={logo} alt="" data-logo className="size-[46px] shrink-0 rounded-xl bg-[#faf4ec]" /><div className="min-w-0"><h1 className="text-[28px] font-extrabold leading-tight">{fam ? "Boys' gift checklist" : 'Checked Twice'}</h1><p className="csub text-sm text-white/85">{CT?.mail && ready && !wz ? <MailTag cls="text-white" tag={fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'} /> : fam ? 'Every gift, every kid, one list.' : 'Every gift, everyone, one list.'}</p></div>
           {CT && ready && CT.listName?.() && <button type="button" data-ct="lists" aria-label={'Lists. Open now: ' + CT.listName() + '. Switch list, rename it or start a new one.'} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/15 px-3 text-sm font-semibold"><ListIcon size={16} />{CT.listName()}<ChevronDown size={14} /></button>}
 <Tip label="How this page works" className="-ml-1 text-white hover:bg-white/15"><ul className="flex list-disc flex-col gap-1.5 pl-4">{HOW.concat(fam ? FX.help : []).map(h => <li key={h}>{h}</li>)}<li><button type="button" data-a2hs className="font-semibold text-pine underline">Add to your Home Screen</button>: how to put this page on your phone like an app.</li><li><button type="button" className="font-semibold text-pine underline" onClick={() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.ctTour?.now() }}>Take the tour</button>: a quick walk through the main buttons.</li></ul></Tip>
-          <span className="ml-auto" /><button type="button" data-share="app" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold"><Link2 size={17} /><span className="max-sm:sr-only">Share the app</span></button>
+          <span className="ml-auto" />{CT?.mail && ready && !wz && <MailBulb cls="inline-flex size-9 items-center justify-center rounded-full bg-white/15" />}<button type="button" data-share="app" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold"><Link2 size={17} /><span className="max-sm:sr-only">Share the app</span></button>
           {ready && !wz && !clean && <button type="button" aria-label="Report a problem or suggest an idea" onClick={() => window.ctFb?.()} className="inline-flex size-9 items-center justify-center rounded-full bg-white/15"><MessageSquarePlus size={18} /></button>}
           {ready && !wz && <button type="button" aria-label="More" aria-haspopup="dialog" onClick={() => setMore(true)} className="inline-flex size-9 items-center justify-center rounded-full bg-white/15"><More size={20} /></button>}
 
         </div>
+        {CT?.mail && ready && !wz && <MailAlerts onRed />}
         {!window.CT && ready && !wz && <ShopGo />}
         <div className="ctop"><div className="vtotal"><div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {[['Total potential spend', money(total)], ['Spent', money(t.spent)], ['To buy', money(t.plan)]].map(([l, v]) => <div key={l} className="rounded-xl bg-white/12 px-2 py-2"><div className="flex items-center justify-center text-xs font-semibold uppercase tracking-wide text-white/80">{l}</div><div className="font-display text-lg font-extrabold tabular-nums">{v}</div></div>)}

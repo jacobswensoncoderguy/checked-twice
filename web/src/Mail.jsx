@@ -12,6 +12,7 @@ import { live, fixI, nid } from './model'
 import { phOf } from './services'
 import { norm, photoWhenSaved } from './Add'
 import { drawOf } from './Clean'
+import { ask } from './ask'
 
 const STATUS = { ordered: 'Ordered', shipped: 'Shipped', delivered: 'Delivered' }
 const PILL = { ordered: 'bg-gold/25 text-[#7a5400]', shipped: 'bg-pine/15 text-pine', delivered: 'bg-pine text-white' }
@@ -72,15 +73,14 @@ async function pending() { try { const all = JSON.parse(localStorage.getItem(NEX
   for (const r of mine) { const d = r.mimg ? await picOf(r.mimg.f, r.mimg.i) : ''; apply({ ...r, pf: blobOf(d) }) } } catch (e) { } }
 
 /* ---------- each time the app opens (Jake, Dec 22) ---------- */
-/* Not connected: the offer comes on the first sign-in and every 10th after it; from the 30th it can be turned off for good. */
-const OPENS = () => 'ct-mail-opens:' + (window.CT?.me?.() || ''), NOASK = () => 'ct-mail-noask:' + (window.CT?.me?.() || '')
+/* Not connected: the offer comes on the first sign-in and every 10th after it; from the 30th it can be turned off for good.
+   Sign-ins are counted per account on the server, so they add up across phones and computers. */
 window.ctMailAsk = () => M.ask || null // read by the tests
-export const askNever = () => { try { localStorage.setItem(NOASK(), '1') } catch (e) { } set({ ask: null }) }
+export const askNever = () => { api()?.never().catch(() => {}); set({ ask: null }) }
 async function onOpen() {
   await pending()
-  if (!M.accounts.length) { let n = 0; try { n = +(localStorage.getItem(OPENS()) || 0) + 1; localStorage.setItem(OPENS(), String(n)) } catch (e) { }
-    let never = false; try { never = localStorage.getItem(NOASK()) === '1' } catch (e) { }
-    if (!never && (n === 1 || n % 10 === 0)) set({ ask: { n, final: n >= 30 } }); return }
+  if (!M.accounts.length) { const r = await api().open().catch(() => null), n = r?.n || 0
+    if (n && !r.never && (n === 1 || n % 10 === 0)) set({ ask: { n, final: n >= 30 } }); return }
   set({ checking: true }); await api().call({ action: 'check' }).catch(() => null); await refresh(); set({ checking: false })
   const S = getS()
   for (const f of M.news) { for (const x of f.items) if (x.item && x.item !== '-') alert({ k: 'delivered', t: ((x.hid === api().hid() && S.items[x.item]?.name) || x.name) + ' was delivered', at: f.at })
@@ -161,9 +161,9 @@ function NotConnected({ close }) {
 }
 
 /* ---------- The light bulb in the header with a red 1 until Gmail is connected (Jake's pick, light bulb option 2, page one) ---------- */
-export function MailBulb() {
+export function MailBulb({ cls = 'rdfb' }) {
   const m = useM(); if (!m.loaded || m.accounts.length) return null
-  return <button type="button" className="rdfb relative" aria-label="Tip: connect Gmail" onClick={openMail}><Bulb /><span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-cran text-[11px] font-bold text-white">1</span></button>
+  return <button type="button" className={cn(cls, 'relative')} aria-label="Tip: connect Gmail" onClick={openMail}><Bulb /><span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-cran text-[11px] font-bold text-white">1</span></button>
 }
 
 /* ---------- 1. Email updates ---------- */
@@ -197,20 +197,20 @@ export function MailPage() {
             <span className="mt-1 flex items-center"><span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', PILL[o.f.status] || PILL.ordered)}>{STATUS[o.f.status] || 'Ordered'}</span><span className="ml-auto font-semibold text-pine">Answer</span></span></span></button>)}</>
         : m.loaded && <p className="text-mute">No orders to answer. New ones show up here by themselves.</p>}
       <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex items-center gap-1 self-start text-sm text-mute">Gmail settings<ChevronDown size={16} className={cn('transition', more && 'rotate-180')} /></button>
-      {more && <div className="flex flex-col gap-2 text-sm">{m.accounts.map(a => <button key={a.id} type="button" className="self-start text-mute underline" onClick={async () => { try { await api().remove(a.id); refresh() } catch (e) { setErr("Couldn't remove it. Try again.") } }}>Remove {a.address}</button>)}
+      {more && <div className="flex flex-col gap-2 text-sm">{m.accounts.map(a => <button key={a.id} type="button" className="self-start text-mute underline" onClick={async () => { if (!await ask({ title: 'Remove ' + a.address + '?', body: 'Checked Twice stops checking it for orders. You can connect it again any time.', yes: 'Remove' })) return; try { await api().remove(a.id); refresh() } catch (e) { setErr("Couldn't remove it. Try again.") } }}>Remove {a.address}</button>)}
         <button type="button" className="self-start text-mute underline" onClick={() => connect(setErr)}>Connect another Gmail</button>
         <p className="text-mute">Checked Twice reads only order and shipping emails, and can't send, delete or change anything. <a className="underline" href="privacy.html" target="_blank" rel="noopener">Privacy</a></p></div>}
     </>}</div></div>
 }
 
 /* ---------- While email is being checked, a slowly turning gear under the title (Jake's pick, checking option 1) ---------- */
-export function MailTag({ tag }) {
+export function MailTag({ tag, cls = 'text-pine' }) {
   const m = useM(); if (!m.checking) return tag
-  return <span className="inline-flex items-center gap-1.5 font-semibold text-pine" role="status"><Gear size={22} className="motion-safe:animate-[spin_3s_linear_infinite]" />Checking twice…</span>
+  return <span className={cn('inline-flex items-center gap-1.5 font-semibold', cls)} role="status"><Gear size={22} className="motion-safe:animate-[spin_3s_linear_infinite]" />Checking twice…</span>
 }
 
 /* ---------- 4. Alerts on home: dark green banners with a bell (Jake's pick, option 4); tap X to clear ---------- */
-export function MailAlerts() {
+export function MailAlerts({ onRed }) {
   const m = useM(), w = waiting().length, [, tick] = useState(0), [all, setAll] = useState(false)
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(t) }, [])
   const ago = t => Date.now() - t < 120000 ? 'Just now' : clock(t)
@@ -225,6 +225,6 @@ export function MailAlerts() {
   const more = cards.length - 2
   return <div className="mb-3 mt-3 flex flex-col gap-2" role="region" aria-label="Email alerts">
     {all || more <= 0 ? cards : cards.slice(0, 2)}
-    {more > 0 && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="flex min-h-9 items-center gap-1 self-end text-sm font-semibold text-pine">{all ? 'Show fewer' : more + ' more'}<ChevronDown size={16} className={cn('transition', all && 'rotate-180')} /></button>}
+    {more > 0 && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={cn('flex min-h-9 items-center gap-1 self-end text-sm font-semibold', onRed ? 'text-white' : 'text-pine')}>{all ? 'Show fewer' : more + ' more'}<ChevronDown size={16} className={cn('transition', all && 'rotate-180')} /></button>}
   </div>
 }

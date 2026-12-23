@@ -120,7 +120,7 @@ function Card({ x, fil }) {
       <span className="rdct"><span className="cn">{x.it.name}</span><By it={x.it} />{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}{x.got && x.store && <span className="rdnt vstore">{x.store}</span>}{!fil && <span className="rdnt rdwho">{x.sec}</span>/* in search, who it's for gets its own line (reviewer, Dec 16) */}{/* labels live on the present page only, in its Labels dropdown (Jake, Dec 16) */}
         <span className="csr">{st ? ', ' + st : ''}{nc ? ', not counted' : ''}</span></span>
       <span className="rdpr"><b className="vprice">{x.price || (x.got || x.wish ? '' : '$?')}</b>{x.got ? null : x.sm ? <small className="ok">Best price <Check /></small> : !x.price && x.buy ? <small className="bad">Add price</small> : null}{nc && <small className="bad">Not counted</small>}</span></button>
-    {circle ? <button type="button" className="rdbuy" aria-label={(x.buy ? 'Bought or still considering: ' : x.unbuy ? 'Not bought yet: ' : 'Will buy after all: ') + x.name} onClick={circle}>{x.got ? <Bow /> : x.will ? <Plus /> : null}</button>
+    {circle ? <button type="button" className="rdbuy" aria-label={(x.buy ? 'Bought or still considering: ' : x.unbuy ? 'Not bought yet: ' : "Move back to Haven't Bought Yet: ") + x.name} onClick={circle}>{x.got ? <Bow /> : x.will ? <Plus /> : null}</button>
       : <span className="rdbuy off" aria-hidden="true">{x.got && <Bow />}</span>}
   </div>
 }
@@ -232,7 +232,7 @@ export function Deck() {
     <div className="cda" style={x.wish || x.got || x.will ? { gridTemplateColumns: '1fr' } : undefined}>
       {x.wish ? <p className="cdl wide">Your wish. Everyone else on the list can buy it; you won't see when they do.</p>
         : x.got ? (x.unbuy ? <button type="button" className="wide" onClick={() => act('unbuy')}>Not bought yet</button> : <p className="cdl wide">Bought.</p>)
-        : x.will ? <button type="button" className="wide" data-ca="will" onClick={() => act('will')}>Will buy after all</button>
+        : x.will ? <button type="button" className="wide" data-ca="will" onClick={() => act('will')}>Move back to Haven't Bought Yet</button>
         : x.buy ? <><button type="button" data-ca="buy" onClick={() => act('buy')}>Bought it</button><button type="button" onClick={() => act('later')}>Skip</button><button type="button" data-ca="wont" onClick={() => act('wont')}>Still considering</button></> : null}</div>
   </div>
 }
