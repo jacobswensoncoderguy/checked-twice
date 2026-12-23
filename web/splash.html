@@ -1,6 +1,6 @@
 <div id="ctsp" aria-hidden="false" role="status" aria-label="Checking your lists twice"><style>
-#ctsp{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:#1E4A38;color:#fff;font-family:Inter,system-ui,sans-serif;pointer-events:none;transition:opacity .25s}
-#ctsp.out{opacity:0}#ctsp h1{margin:0;font:800 34px/1.1 Archivo,Inter,system-ui,sans-serif}
+#ctsp{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:#1E4A38;color:#fff;font-family:Inter,system-ui,sans-serif;pointer-events:auto;transition:opacity .25s}
+#ctsp.out{opacity:0;pointer-events:none}#ctsp h1{margin:0;font:800 34px/1.1 Archivo,Inter,system-ui,sans-serif}
 #ctsp .sc{position:relative;width:250px;--h:300px}#ctsp .rod{height:22px;border-radius:11px;background:#A3181F}
 #ctsp .pp{margin:-4px 15px;height:var(--h);background:#FBF3E3;clip-path:inset(0 0 100% 0);animation:ctsp-un .45s ease-out forwards;padding:6px 18px;box-sizing:border-box}
 #ctsp .rod.b{transform:translateY(calc(-1*var(--h)));animation:ctsp-rod .45s ease-out forwards}
@@ -21,7 +21,7 @@
 </div><div class="rod b"></div><div class="seal">Checked<br>twice</div></div><p>Checking your lists twice&hellip;</p><p class="ok">All set</p>
 <script>(function(){var s=document.getElementById('ctsp'),t0=Date.now(),gone=0;
 /* Jake (Dec 22, Figma loading option 3): the opening screen while the list loads. When it's ready the seal stamps and it fades;
-   it never covers taps, and it goes at once for the sign-in screen, a slow load, or after 10 seconds. */
+   it takes taps only while it shows (none once it fades), and it goes at once for the sign-in screen, a slow load, or after 10 seconds. */
 function bye(){if(gone)return;gone=1;s.classList.add('out');s.setAttribute('aria-hidden','true');setTimeout(function(){s.remove()},300)}
 window.ctSplash=function(ok){if(gone)return;if(!ok)return bye();s.classList.add('done');s.setAttribute('aria-label','All set');setTimeout(bye,matchMedia('(prefers-reduced-motion: reduce)').matches?300:550)};
 var iv=setInterval(function(){if(gone)return clearInterval(iv);if(document.querySelector('#ctg:not([hidden])')||Date.now()-t0>10000){clearInterval(iv);bye()}},150)})()</script></div>

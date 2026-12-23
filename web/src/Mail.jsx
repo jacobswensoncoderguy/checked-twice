@@ -13,6 +13,7 @@ import { phOf } from './services'
 import { norm, photoWhenSaved } from './Add'
 import { drawOf } from './Clean'
 import { ask } from './ask'
+import { vagueName, isVague, betterName } from './names'
 
 const STATUS = { ordered: 'Ordered', shipped: 'Shipped', delivered: 'Delivered' }
 const PILL = { ordered: 'bg-gold/25 text-[#7a5400]', shipped: 'bg-pine/15 text-pine', delivered: 'bg-pine text-white' }
@@ -46,13 +47,6 @@ function Pic({ f, i, x, size = 'size-14' }) {
   return <span className={cn(size, 'flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gold/20')}>{d ? <img src={d} alt="" className="size-full object-cover" /> : <P size={30} />}</span>
 }
 
-/* ---------- names (Jake, Dec 22): keep whichever name says more; never swap a good name for a vague one like "Shoes" ---------- */
-const wordsOf = n => new Set(norm(n).split(' ').filter(w => w.length > 1))
-export const vagueName = n => !/\d/.test(n || '') && (wordsOf(n).size <= 1 || /\bitems?$/i.test(String(n).trim()))
-export const isVague = x => x.vague === true || (x.vague == null && !x.brand && vagueName(x.name))
-export const betterName = (e, p) => { if (!e || vagueName(e) || norm(e) === norm(p)) return false; if (vagueName(p)) return true
-  const we = wordsOf(e), wp = wordsOf(p); return [...wp].every(w => we.has(w)) && we.size > wp.size }
-
 /* ---------- putting one answer on the list that's open ---------- */
 /* row: { name, brand, color, size, price, store, person, present, pf, mref } */
 function apply(row) {
@@ -62,8 +56,8 @@ function apply(row) {
     const g = { price: row.price, store: String(row.store || '').slice(0, 80), at: Date.now(), rc: false }
     if (id) { const it = s.items[id]; if (!it) return; const ks = Object.keys(it.got)
       if (ks.length) { const dk = it.got[row.person] ? row.person : ks[0]; it.got[dk] = { ...it.got[dk], price: row.price ?? it.got[dk].price, store: g.store || it.got[dk].store }; verb = 'updated' }
-      else { const dk = it.mode === 'each' && it.for.includes(row.person) ? row.person : '_'; it.got[dk] = { ...g, price: row.price ?? it.price, what: norm(row.name) !== norm(it.name) && !betterName(row.name, it.name) && !vagueName(row.name) ? String(row.name).slice(0, 140) : '' }; verb = 'bought' }
-      if (betterName(row.name, it.name)) it.name = String(row.name).trim().slice(0, 140)
+      else { const dk = it.mode === 'each' && it.for.includes(row.person) ? row.person : '_'; it.got[dk] = { ...g, price: row.price ?? it.price, what: norm(row.name) !== norm(it.name) && !betterName(row.name, it.name, row.vague) && !vagueName(row.name) && !row.vague ? String(row.name).slice(0, 140) : '' }; verb = 'bought' }
+      if (betterName(row.name, it.name, row.vague)) it.name = String(row.name).trim().slice(0, 140)
       if (!it.size && row.size) it.size = String(row.size).slice(0, 40); if (!it.color && row.color) it.color = String(row.color).slice(0, 40) }
     else { id = nid('i'); const it = fixI(id, { name: String(row.name).trim().slice(0, 140), brand: row.brand || '', color: row.color || '', size: row.size || '', price: row.price, store: g.store, note: 'From your email', for: s.people.some(p => p.id === row.person) ? [row.person] : [], mode: 'shared', t: Date.now() })
       if (!it) return; it.got._ = { ...g, what: '' }; s.items[id] = it; verb = 'added' }
@@ -126,7 +120,7 @@ function finish(o, item, hid) { const { f, i } = o; api().link(f.id, i, item, hi
   set({ finds: M.finds.map(g => g.id === f.id ? { ...g, items: g.items.map((y, j) => j === i ? { ...y, item } : y) } : g), ans: null })
   if (!left) api().set(f.id, 'done').catch(() => {}) }
 async function saveAnswer(o, list, person, present) { const { f, x, i } = o, cur = api().hid()
-  const row = { name: x.name, brand: x.brand, color: x.color, size: x.size, price: x.price, store: f.store, person, present: present || '', mref: { f: f.id, i } }
+  const row = { name: x.name, vague: isVague(x), brand: x.brand, color: x.color, size: x.size, price: x.price, store: f.store, person, present: present || '', mref: { f: f.id, i } }
   if (list === cur) { const d = x.img ? await picOf(f.id, i) : ''; const id = apply({ ...row, pf: blobOf(d), mref: null }); return finish(o, id || 'saved', cur) }
   try { localStorage.setItem(NEXT, JSON.stringify(JSON.parse(localStorage.getItem(NEXT) || '[]').concat([{ ...row, hid: list, ...(x.img ? { mimg: { f: f.id, i } } : {}) }]))) } catch (e) { }
   finish(o, 'pending', list); alert({ k: 'later', t: 'Open ' + (api().lists().find(l => l.id === list)?.name || 'that list') + ' to add ' + x.name, at: Date.now(), hid: list }) }

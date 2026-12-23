@@ -6,10 +6,11 @@ import { getS, mutate, toast, shared } from './store'
 import { say, Stuck } from './oops'
 import { PM, live, vf, keysOf, fixI, num, nid, https, str, nameOf, rowsFor } from './model'
 import { wizAdded } from './Setup'
+import { norm } from './names'
 import { readAI, aiErr, useAI, canPhoto, phOf, addPhoto, saveRc, readLink, takeLink, bareLink, linkPage, giftIdeas } from './services'
 
 const MAXT = 12000
-export const norm = t => String(t || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+export { norm }
 let A = null; const subs = new Set(), set = v => { A = v; subs.forEach(f => f()) }
 const useA = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => A)
 export const PHX = 'Products, screenshots, store pages or receipts. Each item is matched to a present or added as new'
