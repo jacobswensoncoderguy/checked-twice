@@ -70,7 +70,7 @@ export function ShareSheet() {
   const copy = async () => { try { await navigator.clipboard.writeText(c.url); setMsg('Link copied.') } catch (x) { const i = document.getElementById('shU'); i?.focus(); i?.select(); setMsg('Your browser blocked copying. The link is selected: copy it from the box.') } }
   const tried = () => setMsg('If nothing opened, copy the link and paste it into a message: ' + c.url), a = 'inline-flex min-h-10 items-center rounded-lg border border-line px-3 font-semibold'
   return <Dialog open={open} onOpenChange={setOpen} title={c === APP ? 'Share Checked Twice' : 'Share this page'} desc={c.note}>
-    <div className="flex gap-2"><input id="shU" readOnly value={c.url} aria-label="Link to this page" className="min-h-11 flex-1 rounded-lg border border-line bg-card px-3 text-sm" /><Button onClick={copy} autoFocus>Copy link</Button></div>
+    <div className="flex gap-2"><input id="shU" readOnly value={c.url} aria-label="Link to this page" className="min-h-11 min-w-0 flex-1 rounded-lg border border-line bg-card px-3 text-sm" /><Button onClick={copy} autoFocus className="shrink-0 whitespace-nowrap">Copy link</Button></div>
     <p role="status" className="mt-1 min-h-5 text-sm text-mute">{msg}</p>
     <div className="flex flex-wrap gap-2">{canNative(c) && <button type="button" className={a} onClick={async () => { if (await native(c) === 'fail') setMsg('Your browser blocked its share sheet here. Use Copy link, Text or Email.') }}>More…</button>}
       <a className={a} onClick={tried} href={'sms:' + (ios ? '&' : '?') + 'body=' + encodeURIComponent(body)}>Text</a><a className={a} onClick={tried} href={'mailto:?subject=' + encodeURIComponent(c.title) + '&body=' + encodeURIComponent(body)}>Email</a></div>

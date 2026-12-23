@@ -213,15 +213,17 @@ export function Deck() {
     if (a === 'buy') { if (await buyIt(x.it, x.key)) { setMsg('Wrapped: ' + x.name); if (nx) set({ cur: nx.k }) } return }
     if (a === 'wont' || a === 'will') { willIt(x.it, a === 'will'); setMsg((a === 'will' ? 'Back on the list: ' : 'Still considering: ') + x.name); if (a === 'wont' && nx) set({ cur: nx.k }); return }
     if (a === 'unbuy') { if (await unbuyIt(x.it, x.key, x.name)) setMsg(x.name + " is back under Haven't Bought Yet") } }
-  const ln = [x.sub && <p key="s" className="cdl">{x.sub}</p>, x.size && <p key="z" className="cdl vsize">Size {x.size}</p>,
-    x.store && <p key="t" className="cdl vstore">{x.url ? <a className="vlink-a" href={x.url} target="_blank" rel="noopener">{x.store}</a> : x.store}</p>, x.note && <p key="n" className="cdl vnote">{x.note}</p>]
+  /* Detail lines sit as small chips in one wrapping row; a note keeps its own line (layout pass, Dec 23). */
+  const tags = [x.sub && <span key="s">{x.sub}</span>, x.size && <span key="z" className="vsize">Size {x.size}</span>,
+    x.store && <span key="t" className="vstore">{x.url ? <a className="vlink-a" href={x.url} target="_blank" rel="noopener">{x.store}</a> : x.store}</span>].filter(Boolean)
+  const ln = [tags.length > 0 && <p key="m" className="cdmeta">{tags}</p>, x.note && <p key="n" className="cdl vnote">{x.note}</p>]
   return <div className="cdk" role="dialog" aria-modal="true" aria-label="One present at a time" onKeyDown={e => { if (e.key === 'Escape') close(); else if (!e.target.matches('input')) { if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1) } }}>
     <div className="cdh"><button ref={first} type="button" aria-label="Back to all presents" onClick={close}><X /></button><button type="button" aria-label="Previous present" disabled={!i} onClick={() => step(-1)}><ChevronLeft /></button>
       <span className="cct" aria-live="polite">{i + 1} of {ALL.length} · {x.sec}</span><button type="button" aria-label="Next present" disabled={i >= ALL.length - 1} onClick={() => step(1)}><ChevronRight /></button></div>
     <div className={cn('cdb', x.pp)}>
       <div className="cdph" onPointerDown={e => { sx.current = e.clientX }} onPointerUp={e => { if (sx.current == null) return; const dx = e.clientX - sx.current; sx.current = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1) }}>{src ? <img alt="" src={src} /> : <span className="cdnp"><Draw it={x.it} /></span>}{x.got && <Wrap see={!!src} />}</div>
       <div className="cdrow">{x.up && <label className="cdadd"><Camera /><span>{phOf(x.it) ? 'Change photo' : x.got ? 'Add a photo of what you bought' : 'Add a photo'}</span><input type="file" accept="image/*" aria-label={'Photo: ' + x.name} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(x.it.id, f) }} /></label>}
-      {x.up && phOf(x.it) && <button type="button" className="cdrm" onClick={() => gone() || dropPhoto(x.it.id)}>Remove photo</button>}
+      {x.up && phOf(x.it) && <button type="button" className="cdrm cdrmx" onClick={() => gone() || dropPhoto(x.it.id)}>Remove photo</button>}
       {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => moveIt(x.it, x.key)}>{x.got ? 'Move' : 'Move or save for later'}</button>}</div>
       <div className="cdnm"><h2>{x.name}</h2>{(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => gone() || editIt(x.it, x.key, !!x.got)}>Edit</button>}</div>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
       {x.buy && !x.got && !x.wont && <div className="cdbp"><BestLine it={x.it} k={x.key} /></div>}
