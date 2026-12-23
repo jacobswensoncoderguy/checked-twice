@@ -14,7 +14,7 @@ const MODEL = "claude-haiku-5-5"; // Jake (Dec 9): the cheapest model that does 
 const PRICE: [number, number, number] = [0.10, 0.50, 0.01]; // Haiku 5.5 per million: input, output, cache read
 const SELF = "https://jqnjkipqkijndesrhnxe.supabase.co/functions/v1/mail";
 const SITE = "https://jacobswensoncoderguy.github.io/checked-twice/";
-const MAX_MAILS = 12, MAX_CHARS = 3500;
+const MAX_MAILS = 12, MAX_CHARS = 3500, MAX_READ = 30, MAX_BACK = 92; // per check: order emails sent to the model, emails opened; days back at most
 const SUBJ = /\b(order|ordered|shipped|shipping|shipment|receipt|purchase|purchased|delivered|delivery|confirmation|confirmed|package|on (its|the) way|out for delivery|arriving|arrives|thanks for (your|shopping))\b/i;
 const NOT = /\b(newsletter|% off|sale ends|deal|deals|coupon|abandoned|left in your cart|wish ?list|price drop|back in stock|rate your|review your|survey|statement|bill is ready|payment due|password|verify|sign.?in)\b/i;
 
@@ -76,14 +76,23 @@ function picsOf(html: string) {
   return out;
 }
 
-async function gmail(l: Link, after: Date): Promise<{ mails: Mail[] }> {
+/* Oldest first (Jake, Dec 23: look back up to months). A check reads at most MAX_MAILS order emails; when it stops early,
+   more is true and upto is the time of the last email it opened, so the next check carries on from there. */
+async function gmail(l: Link, after: Date): Promise<{ mails: Mail[]; more: boolean; upto: number }> {
   const { access_token } = await token("gmail", { grant_type: "refresh_token", refresh_token: l.secret });
   const q = `after:${Math.floor(after.getTime() / 1000)} {category:purchases subject:order subject:shipped subject:delivered subject:receipt subject:purchase subject:shipment}`;
-  const list = await bearer(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=25&q=${encodeURIComponent(q)}`, access_token);
-  const out: Mail[] = [];
-  for (const m of (list.messages || []).slice(0, 25)) {
-    if (out.length >= MAX_MAILS) break;
-    const g = await bearer(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=full`, access_token);
+  const ids: string[] = []; let page = "";
+  for (let n = 0; n < 10; n++) { // Gmail lists newest first, 100 at a time; ids only, so this is cheap
+    const list = await bearer(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&q=${encodeURIComponent(q)}${page ? "&pageToken=" + encodeURIComponent(page) : ""}`, access_token);
+    for (const m of list.messages || []) ids.push(m.id);
+    page = list.nextPageToken || ""; if (!page) break;
+  }
+  ids.reverse();
+  const out: Mail[] = []; let k = 0, upto = 0;
+  for (; k < ids.length; k++) {
+    if (out.length >= MAX_MAILS || k >= MAX_READ) break;
+    const g = await bearer(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${ids[k]}?format=full`, access_token);
+    upto = Math.max(upto, Number(g.internalDate) || 0);
     const h = (n: string) => (g.payload?.headers || []).find((x: { name: string }) => x.name.toLowerCase() === n)?.value || "";
     if (!wanted(h("subject"))) continue;
     let plain = "", html = "";
@@ -95,7 +104,7 @@ async function gmail(l: Link, after: Date): Promise<{ mails: Mail[] }> {
     walk(g.payload || {});
     out.push({ from: h("from"), subject: h("subject"), at: new Date(Number(g.internalDate) || Date.now()).toISOString(), text: tidy(html ? untag(html) : plain), imgs: html ? picsOf(html) : [] });
   }
-  return { mails: out };
+  return { mails: out, more: k < ids.length || !!page, upto };
 }
 // ---------- the model: purchases only, and a guess at the list and person ----------
 const RULES = `You read a person's shopping emails for a gift list app. Return only real purchases this person made: order confirmations, shipping and delivery notices, and in-store or online receipts for goods.
@@ -138,11 +147,11 @@ async function readMail(user: string, mails: Mail[], ctx: Ctx) {
 
 // ---------- one address: read new order mail, save each order as a find ----------
 async function checkLink(l: Link) {
-  const after = new Date(Math.max(new Date(l.since).getTime(), Date.now() - 45 * 864e5));
-  let mails: Mail[] = [], hours = 24, error = "", found = 0;
+  const after = new Date(Math.max(new Date(l.since).getTime(), Date.now() - MAX_BACK * 864e5));
+  let mails: Mail[] = [], hours = 24, error = "", found = 0, more = false, upto = 0;
   const started = new Date().toISOString();
   try {
-    mails = (await gmail(l, after)).mails;
+    ({ mails, more, upto } = await gmail(l, after));
     if (mails.length) {
       const ctx = (await admin("context", { user: l.user })) as Ctx;
       const ids = new Map<string, Set<string>>(), pres = new Map<string, string>();
@@ -173,8 +182,11 @@ async function checkLink(l: Link) {
     hours = error === "signin" ? 48 : 6;
     console.log("mail check failed", l.provider, error); // never the address or the secret
   }
-  await admin("checked", { id: l.id, hours, error, since: error ? "" : started });
-  return { found, error };
+  // stopped early: carry on from the last email opened (find keys stop duplicates), and soon
+  const since = error ? "" : more && upto ? new Date(upto + 1000).toISOString() : started;
+  if (more && !error) hours = 1;
+  await admin("checked", { id: l.id, hours, error, since });
+  return { found, error, more: more && !error, since };
 }
 
 // ---------- a find's picture, fetched here so the app never loads email images itself ----------
@@ -306,7 +318,9 @@ Deno.serve(async (req) => {
       if (!tok || req.headers.get("x-cron") !== tok) return json({ error: "not allowed" }, 403);
       const due = (await admin("due", { limit: 5 })) as Link[];
       const t0 = Date.now(), done = [];
-      for (const l of due) { if (Date.now() - t0 > 90000) break; done.push(await checkLink(l)); } // the function gets 150 seconds in all
+      for (const l of due) { if (Date.now() - t0 > 90000) break; let r = await checkLink(l); // the function gets 150 seconds in all
+        while (r.more && Date.now() - t0 < 80000) r = await checkLink({ ...l, since: r.since }); // a long look-back carries on while there's time
+        done.push(r) }
       return json({ checked: done.length });
     }
     const user = await userOf(req);
