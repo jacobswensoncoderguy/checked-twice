@@ -3,8 +3,9 @@
 -- as a present, then the AI pulls it"). A check lists order emails as text (store, subject, Gmail's preview, a status read
 -- from the words), one row per order. A row picked as a present is read by AI once; later emails only move its status.
 -- Look-back is 30 days at most for everyone. Rows already read stay as they are.
--- Rollback: create or replace mail_admin, mail_list and mail_set_back as in 20261227_mail_lookback.sql; delete from
--- public.mail_finds where state = 'email'; restore the state check without 'email'; drop the added columns.
+-- Rollback: run supabase/rollback/20261228_mail_pick.sql (tested in tests/sql/run3.sh). It deletes the listed-only rows,
+-- restores the state check, drops the added columns, puts the look-back limit back to 1-90 days with 60 to start, and puts
+-- mail_admin, mail_list and mail_set_back back as in 20261227_mail_lookback.sql.
 
 alter table public.mail_finds add column if not exists thread_id text;
 alter table public.mail_finds add column if not exists mails jsonb not null default '[]'::jsonb;

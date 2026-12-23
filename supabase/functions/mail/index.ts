@@ -203,6 +203,15 @@ async function checkLink(l: Link) {
 
 /* ---------- picked as presents: the one AI read, for these rows only ---------- */
 type Pickable = Link & { id: string; link: string; store: string; order_no: string; mails: string[] };
+// The item a subject names, like Amazon's: Your Amazon.com order of "Stainless steel insulated..." and 1 more item.
+// cut: the subject cut the name short, so the app asks what it was. Only for an email the AI read no items from.
+function subjectItem(subject: string) {
+  const s = String(subject || "").trim();
+  const m = /(?:\border of|^(?:ordered|shipped|delivered|arriving[^:]*):)\s*["“]([^"”]{3,})["”]?/i.exec(s) || /^your\b[^"“]*\border of\s+(.{3,}?)(?:\s+and\s+\d+\s+more\s+items?)?\.?$/i.exec(s);
+  if (!m || /\b(has|have|is|are|was|were|will|shipped|delivered)\b/i.test(m[1])) return null; // "order of 2 items has shipped" names nothing
+  const cut = /(\.\.\.|…)\s*$/.test(m[1]), name = m[1].replace(/(\.\.\.|…)\s*$/, "").trim();
+  return name.length >= 3 && !/^\d+\s+items?$/i.test(name) ? { name: name.slice(0, 140), cut } : null;
+}
 async function readPicked(user: string, ids: string[]) {
   const rows = (await admin("pickable", { user, ids })) as Pickable[];
   if (!rows.length) return { read: 0, failed: [] };
@@ -219,7 +228,8 @@ async function readPicked(user: string, ids: string[]) {
     } catch { bad.add(r); continue; }
     for (const m of got) { mails.push(m); whose.push(r); }
   }
-  const got: { items: Record<string, unknown>[]; store: string; order_no: string; status: string; eta: string; at: string }[] = rows.map((r) => ({ items: [], store: r.store, order_no: r.order_no, status: "", eta: "", at: "" }));
+  const got: { items: Record<string, unknown>[]; store: string; order_no: string; status: string; eta: string; at: string; subject: string; sat: string }[] = rows.map((r) => ({ items: [], store: r.store, order_no: r.order_no, status: "", eta: "", at: "", subject: "", sat: "" }));
+  mails.forEach((m, n) => { const g = got[whose[n]]; if (m.at >= g.sat && subjectItem(m.subject)) { g.sat = m.at; g.subject = m.subject; } }); // the newest subject that names an item
   for (let k = 0; k < mails.length; k += MAX_MAILS) {
     const part = mails.slice(k, k + MAX_MAILS); let r;
     try { r = await readAll(user, part, ctx); } catch { for (let n = k; n < k + part.length; n++) bad.add(whose[n]); continue; }
@@ -235,7 +245,9 @@ async function readPicked(user: string, ids: string[]) {
   for (let r = 0; r < rows.length; r++) {
     if (bad.has(r)) continue; const g = got[r], gone = g.status === "canceled" || g.status === "returned";
     // an email that names no item (Amazon's often don't) still becomes one present to name, marked so the app says so plainly
-    const items = gone ? [] : g.items.length ? g.items : [{ name: (g.store || "Online") + " order", brand: "", price: null, qty: 1, size: "", color: "", present: "", list: ctx.length === 1 ? ctx[0].list : "", person: "", sure: false, img: "", vague: true, noname: true, maybe: [] }];
+    // the subject's item name if it has one (Amazon's do), cut short names asked about in the app
+    const sub = subjectItem(g.subject), blank = { brand: "", price: null, qty: 1, size: "", color: "", present: "", list: ctx.length === 1 ? ctx[0].list : "", person: "", sure: false, img: "", maybe: [] };
+    const items = gone ? [] : g.items.length ? g.items : [sub ? { ...blank, name: sub.name, vague: sub.cut } : { ...blank, name: (g.store || "Online") + " order", vague: true, noname: true }];
     await admin("read", { user, id: rows[r].id, items, store: g.store, order_no: g.order_no, status: g.status, eta: g.eta }); read++;
   }
   return { read, failed: rows.filter((_, r) => bad.has(r)).map((x) => x.id) };

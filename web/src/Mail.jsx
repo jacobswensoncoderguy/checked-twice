@@ -368,7 +368,7 @@ function SeveralSheet({ os, close, done, group0 = false }) {
     if (group) await addGroup(os, many, name); else for (const o of os) await saveAnswer(o, api().hid(), one, '', kept[kOf(o)] ? '' : names[kOf(o)] || '')
     done() }
   return <div className="fixed inset-0 z-[80] flex flex-col justify-end bg-black/40" onClick={e => { if (e.target === e.currentTarget) close() }}>
-    <div role="dialog" aria-modal="true" aria-label={'Add ' + n + ' orders'} className="mx-auto flex max-h-[92dvh] w-full max-w-[560px] flex-col gap-4 overflow-y-auto rounded-t-3xl bg-bg px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3">
+    <div role="dialog" aria-modal="true" aria-label={n === 1 ? 'Add 1 order' : 'Add ' + n + ' orders'} className="mx-auto flex max-h-[92dvh] w-full max-w-[560px] flex-col gap-4 overflow-y-auto rounded-t-3xl bg-bg px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3">
       <span className="mx-auto h-1 w-10 rounded-full bg-line" />
       <h3 className="text-[22px] font-extrabold">{n === 1 ? 'Add 1 order' : 'Add ' + n + ' orders'}</h3>
       <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1">{[['One person', false], ['Group gift', true]].map(([t, g]) => <button key={t} type="button" role="tab" aria-selected={group === g} onClick={() => setGroup(g)} className={cn('min-h-10 rounded-lg font-semibold', group === g ? 'bg-bg text-ink shadow' : 'text-mute')}>{t}</button>)}</div>
