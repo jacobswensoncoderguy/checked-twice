@@ -20,15 +20,16 @@ const PILL = { ordered: 'bg-gold/25 text-[#7a5400]', shipped: 'bg-pine/15 text-p
 const ERR = { signin: 'Stopped working. Connect it again.', connect: "Couldn't reach it last time. It will try again.", failed: "Couldn't check it last time. It will try again." }
 const NEXT = 'ct-mail-next' // answers saved for another of your lists, put on that list when it opens
 
-let M = { open: false, accounts: [], finds: [], news: [], alerts: [], loaded: false, ans: null }; const subs = new Set(), set = p => { M = { ...M, ...p }; subs.forEach(f => f()) }
+let M = { open: false, accounts: [], finds: [], emails: [], news: [], alerts: [], loaded: false, ans: null, reading: null }; const subs = new Set(), set = p => { M = { ...M, ...p }; subs.forEach(f => f()) }
 const useM = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => M)
 const api = () => window.CT?.mail
 export const mailOn = () => !!api()
-export async function refresh() { if (!api()) return; try { const r = await api().list(); set({ accounts: r?.accounts || [], finds: r?.finds || [], news: r?.news || [], owed: r?.owed || [], loaded: true })
+export async function refresh() { if (!api()) return; try { const r = await api().list(); set({ accounts: r?.accounts || [], finds: r?.finds || [], emails: r?.emails || [], news: r?.news || [], owed: r?.owed || [], loaded: true })
     /* the opening screen plays its full 4 seconds for anyone with Gmail connected (Jake, Dec 23); it reads this before the app loads */
     try { if (M.accounts.length) localStorage.setItem('ct-mailon', '1'); else localStorage.removeItem('ct-mailon') } catch (e) { } } catch (e) { set({ loaded: true }) } }
 export const openMail = () => { set({ open: true, ans: null }); refresh() }
 const alert = a => set({ alerts: [a, ...M.alerts].slice(0, 6) })
+const day = t => t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''
 const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(', ', ' at ') : ''
 const clock = t => { if (!t) return ''; const d = new Date(t); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : when(t) }
 /* items still waiting for an answer: every item of every open order that no Save or Not a present has answered */
@@ -76,6 +77,28 @@ function apply(row) {
 async function pending() { try { const all = JSON.parse(localStorage.getItem(NEXT) || '[]'), hid = api()?.hid(), mine = all.filter(g => g.hid === hid)
   if (!mine.length) return; localStorage.setItem(NEXT, JSON.stringify(all.filter(g => g.hid !== hid)))
   for (const r of mine) { const d = r.mimg ? await picOf(r.mimg.f, r.mimg.i) : ''; apply({ ...r, pf: blobOf(d) }) } } catch (e) { } }
+
+/* ---------- Order emails picked as presents (Jake, Dec 23: "no cost unless they elect something as a present, then the AI pulls it") ---------- */
+/* Checks list order emails as text. Only the ones picked as presents are read for the item, price and status. The read keeps
+   going if the person leaves the screen; what's being read is kept in this browser so coming back shows where it stands. */
+const READ = 'ct-mail-read'
+const keepRead = r => { try { r ? localStorage.setItem(READ, JSON.stringify(r)) : localStorage.removeItem(READ) } catch (e) { } }
+export const clearRead = () => { set({ reading: null }); keepRead(null) }
+async function readEmails(rows) {
+  const r0 = { ids: rows.map(e => e.id), rows: rows.map(e => ({ id: e.id, store: e.store, at: e.at })), t: Date.now(), busy: true, failed: [] }
+  set({ reading: r0, emails: M.emails.filter(e => !r0.ids.includes(e.id)) }); keepRead(r0)
+  for (let k = 0; k < r0.ids.length; k += 10) await api().read(r0.ids.slice(k, k + 10)).catch(() => null) // ten orders a read, so one read never runs too long
+  await refresh()
+  const failed = r0.ids.filter(id => M.emails.some(e => e.id === id)) // a picked email still listed wasn't read: offer Try again
+  if (M.reading?.t !== r0.t) return
+  const done = { ...r0, busy: false, failed }; set({ reading: done }); keepRead(done)
+}
+/* back on the page after leaving the app mid-read: still listed means it may still be reading, for up to two minutes */
+async function resume() { if (M.reading) return; let r; try { r = JSON.parse(localStorage.getItem(READ) || 'null') } catch (e) { } if (!r?.ids) return
+  if (Date.now() - r.t > 6 * 36e5) return keepRead(null)
+  for (;;) { const left = r.ids.filter(id => M.emails.some(e => e.id === id)), busy = r.busy && left.length > 0 && Date.now() - r.t < 120000
+    const now = { ...r, busy, failed: busy ? [] : r.busy ? left : r.failed.filter(id => left.includes(id)) }; set({ reading: now, emails: busy ? M.emails.filter(e => !r.ids.includes(e.id)) : M.emails })
+    if (!busy) return keepRead(now); await new Promise(f => setTimeout(f, 5000)); if (M.reading?.t !== r.t) return; await refresh() } }
 
 /* ---------- each time the app opens (Jake, Dec 22) ---------- */
 /* Not connected: the offer comes on the first sign-in and every 10th after it; from the 30th it can be turned off for good.
@@ -334,10 +357,10 @@ const Tick = () => <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4
 function Chip({ on, onClick, children }) {
   return <button type="button" role="checkbox" aria-checked={on} onClick={onClick} className={cn('inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 font-semibold', on ? 'border-pine bg-pine text-white' : 'border-line bg-bg')}>{on && <Tick />}{children}</button>
 }
-function SeveralSheet({ os, close, done }) {
+function SeveralSheet({ os, close, done, group0 = false }) {
   const S = getS(), uid = window.CT?.me?.(), people = S.people.filter(p => !(uid && p.member === uid))
   const guess = [...new Set(os.map(o => o.x.person).filter(id => people.some(p => p.id === id)))]
-  const [group, setGroup] = useState(false), [one, setOne] = useState(guess.length === 1 ? guess[0] : ''), [many, setMany] = useState(guess), [name, setName] = useState(''), [busy, setBusy] = useState(false)
+  const [group, setGroup] = useState(group0), [one, setOne] = useState(guess.length === 1 ? guess[0] : ''), [many, setMany] = useState(guess), [name, setName] = useState(''), [busy, setBusy] = useState(false)
   const [names, setNames] = useState({}), [kept, setKept] = useState({}), vg = os.filter(o => isVague(o.x))
   const priced = os.filter(o => typeof o.x.price === 'number'), total = Math.round(priced.reduce((a, o) => a + o.x.price * 1, 0) * 100) / 100
   const n = os.length, ok = group ? many.length > 0 && name.trim() : !!one
@@ -361,12 +384,67 @@ function SeveralSheet({ os, close, done }) {
           {vg.length > 0 && <div className="flex flex-col gap-3 rounded-2xl bg-gold/25 p-4">
             <div className="flex items-center gap-3"><Sparkle size={24} className="shrink-0" /><b>What did you buy?</b></div>
             {vg.map(o => { const k = kOf(o); return <div key={k} className="flex flex-col gap-1.5">
-              <span className="text-sm">{shopOf(o.f.store)} only called it <Q t={o.x.name} />.</span>
+              <span className="text-sm">{o.x.noname ? shopOf(o.f.store) + "'s email doesn't name the item." : <>{shopOf(o.f.store)} only called it <Q t={o.x.name} />.</>}</span>
               {kept[k] ? <p className="text-sm text-mute">Keeping <Q t={o.x.name} />. <button type="button" onClick={() => setKept({ ...kept, [k]: false })} className="font-semibold text-pine underline">Change name</button></p> : <>
                 <input value={names[k] || ''} onChange={e => setNames({ ...names, [k]: e.target.value })} aria-label={'What did you buy? ' + o.x.name} maxLength={140} placeholder={'For example: ' + exampleOf(o.x.name)} className="min-h-12 w-full rounded-xl border-2 border-pine bg-bg px-3 text-base" />
                 <button type="button" onClick={() => { setNames({ ...names, [k]: '' }); setKept({ ...kept, [k]: true }) }} className="self-start text-sm font-semibold text-pine">Keep <Q t={o.x.name} /></button></>}</div> })}</div>}</>}
       <Button disabled={!ok || busy} onClick={go} className="min-h-12 rounded-2xl text-base">{group ? 'Add group gift' : n === 1 ? 'Add 1 present' : 'Add ' + n + ' presents'}</Button>
     </div></div>
+}
+
+/* ---------- Order emails as plain lines, picked as presents, then filled in (Jake's pick, email choices option 1) ---------- */
+const Bar = ({ n, all, onCancel, onAll }) => <div className="sticky top-0 z-10 -mx-5 flex min-h-14 items-center bg-pine px-5 text-white"><button type="button" onClick={onCancel} className="min-h-11 font-semibold">Cancel</button>
+  <b className="flex-1 text-center text-lg" role="status">{n} picked</b>
+  <button type="button" onClick={onAll} className="min-h-11 font-semibold">{all ? 'Clear all' : 'Pick all'}</button></div>
+const Circle = ({ on }) => <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full border-2', on ? 'border-pine bg-pine text-white' : 'border-line bg-bg')}>{on && <Tick />}</span>
+function Emails({ es, sel, setSel }) {
+  const on = sel || []
+  return <>{sel && sel.length ? <Bar n={sel.length} all={sel.length === es.length} onCancel={() => setSel(null)} onAll={() => setSel(sel.length === es.length ? [] : es.map(e => e.id))} />
+    : <div><h3 className="text-lg font-bold">{es.length === 1 ? '1 order email' : es.length + ' order emails'}</h3><p className="text-sm text-mute">Tick the presents. We get the details for those only.</p></div>}
+    {es.map(e => { const y = on.includes(e.id)
+      return <button key={e.id} type="button" role="checkbox" aria-checked={y} onClick={() => setSel(y ? on.filter(x => x !== e.id) : [...on, e.id])} className={cn('flex items-center gap-3 rounded-2xl border-2 p-3 text-left', y ? 'border-pine bg-pine/10' : 'border-transparent bg-card')}>
+        <Circle on={y} /><span className="min-w-0 flex-1"><span className="flex items-baseline gap-2"><b className="min-w-0 flex-1 truncate">{e.store}</b><span className="shrink-0 text-xs text-mute">{day(e.at)}</span></span>
+          <span className="block truncate text-sm">{e.subject || e.snippet || 'No subject'}</span></span></button> })}
+    {sel && sel.length > 0 && <div className="sticky bottom-0 z-10 -mx-5 mt-2 grid grid-cols-2 gap-3 border-t border-line bg-bg px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-4">
+      <button type="button" onClick={async () => { const n = sel.length; if (!await ask({ title: n === 1 ? 'Mark 1 email as not a present?' : 'Mark ' + n + ' emails as not presents?', body: 'They leave this list.', yes: 'Not presents' })) return
+        for (const id of sel) api().set(id, 'dismissed').catch(() => {}); set({ emails: M.emails.filter(e => !sel.includes(e.id)) }); setSel(null) }} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-bg font-semibold"><X size={18} />Not presents</button>
+      <button type="button" onClick={() => { readEmails(es.filter(e => sel.includes(e.id))); setSel(null) }} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-pine font-semibold text-white"><Gift size={20} />Presents</button></div>}</>
+}
+const Names = ({ rows }) => rows.map((e, i) => <span key={e.id}>{i ? ', ' : ''}<span className="whitespace-nowrap">{e.store} · {day(e.at)}</span></span>)
+const Lines = () => <span className="flex flex-col gap-2 pt-2" aria-hidden="true"><span className="h-2.5 w-11/12 rounded-full bg-line" /><span className="h-2.5 w-1/2 rounded-full bg-line" /></span>
+function Getting({ r, leave }) {
+  const n = r.rows.length
+  return <>
+    <button type="button" aria-label="Back" onClick={leave} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
+    <div><h2 className="text-[28px] font-extrabold leading-tight">Getting details</h2><p className="text-sm text-mute">{n === 1 ? 'For the 1 you picked' : 'For the ' + n + ' you picked'}</p></div>
+    {r.rows.map(e => <div key={e.id} className="flex gap-3 rounded-2xl border border-line bg-bg p-3">
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-card"><span className="size-6 rounded-full border-[3px] border-gold border-t-transparent motion-safe:animate-spin" /></span>
+      <span className="min-w-0 flex-1"><span className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-sm text-mute">{e.store} · {day(e.at)}</span><span className="shrink-0 text-xs font-semibold text-[#7a5400]">Getting details</span></span><Lines /></span></div>)}
+    <p className="text-sm text-mute" role="status">You can leave this screen. We'll keep going.</p></>
+}
+function Found({ r, back }) {
+  const m = useM(), [group, setGroup] = useState(false), [sheet, setSheet] = useState(false), [busy, setBusy] = useState(false)
+  const os = waiting().filter(o => r.ids.includes(o.f.id)), failed = r.rows.filter(e => r.failed.includes(e.id) && m.emails.some(x => x.id === e.id))
+  const none = r.rows.filter(e => !failed.includes(e) && !M.finds.some(f => f.id === e.id) && !m.emails.some(x => x.id === e.id))
+  const n = os.length
+  return <>
+    <button type="button" aria-label="Back" onClick={back} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
+    <div><h2 className="text-[28px] font-extrabold leading-tight">{n === 1 ? '1 present found' : n + ' presents found'}</h2><p className="text-sm text-mute">From the emails you picked</p></div>
+    {os.map(o => <div key={kOf(o)} className="flex items-start gap-3 rounded-2xl bg-card p-3">
+      <Pic f={o.f} i={o.i} x={o.x} size="size-12" />
+      <span className="min-w-0 flex-1"><span className="flex items-start gap-2"><b className={cn('min-w-0 flex-1', o.x.noname && 'font-semibold text-mute')}>{o.x.noname ? 'No item name in the email' : o.x.name}</b>
+        {typeof o.x.price === 'number' ? <b className="shrink-0 text-pine">{$(o.x.price)}</b> : <span className="shrink-0 text-sm text-mute">No price</span>}</span>
+        <span className="block text-sm text-mute">{o.f.store} · {day(o.f.at)}</span>
+        <span className={cn('mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold', PILL[o.f.status] || PILL.ordered)}>{STATUS[o.f.status] || 'Ordered'}</span></span></div>)}
+    {failed.length > 0 && <div className="flex flex-col gap-2 rounded-2xl border border-line p-3">
+      <p className="text-sm"><b>Couldn't get the details for <Names rows={failed} />.</b> It's still in your order emails.</p>
+      <button type="button" disabled={busy} onClick={async () => { setBusy(true); await readEmails(failed) }} className="inline-flex min-h-11 items-center justify-center gap-1 self-start rounded-full border border-line px-4 text-sm font-semibold text-pine"><Refresh size={15} />Try again</button></div>}
+    {none.length > 0 && <p className="text-sm text-mute"><Names rows={none} />: nothing to add. The order was canceled or returned, or it was already answered.</p>}
+    {n > 0 ? <><div className="h-36" /><div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-bg"><div className="mx-auto flex max-w-[560px] flex-col gap-3 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-4">
+      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1">{[['One person', false], ['Group gift', true]].map(([t, g]) => <button key={t} type="button" role="tab" aria-selected={group === g} onClick={() => setGroup(g)} className={cn('min-h-10 rounded-lg font-semibold', group === g ? 'bg-bg text-ink shadow' : 'text-mute')}>{t}</button>)}</div>
+      <Button onClick={() => setSheet(true)} className="min-h-12 rounded-2xl text-base">Choose who they are for</Button></div></div></>
+      : !failed.length && <Button onClick={back} className="min-h-12 rounded-2xl text-base">Done</Button>}
+    {sheet && <SeveralSheet key={String(group)} os={os} group0={group} close={() => setSheet(false)} done={() => { setSheet(false); back() }} />}</>
 }
 
 /* ---------- Email updates before Gmail is connected: one big Connect button (Jake's pick, light bulb option 3, page two) ---------- */
@@ -393,19 +471,20 @@ export function MailBulb({ cls = 'rdfb' }) {
 
 /* ---------- 1. Email updates ---------- */
 export function MailPage() {
-  const m = useM(), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [more, setMore] = useState(false), [sel, setSel] = useState(null), [sheet, setSheet] = useState(false)
+  const m = useM(), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [more, setMore] = useState(false), [sel, setSel0] = useState(null), [esel, setEsel0] = useState(null), [sheet, setSheet] = useState(false)
+  const setSel = v => { setSel0(v); if (v) setEsel0(null) }, setEsel = v => { setEsel0(v); if (v) setSel0(null) } // one list is picked from at a time
   /* back from Google's sign-in page: #mail=ok, or why it didn't work */
   useEffect(() => { const h = () => { const v = (location.hash.match(/[#&]mail=([a-z_]+)/) || [])[1]; if (!v) return
     history.replaceState(null, '', location.href.split('#')[0]); set({ ask: null }); openMail()
     alert({ k: v === 'ok' ? 'bought' : 'note', t: { ok: 'Gmail connected. We\'ll check it for orders.', cancelled: 'Nothing was connected.', too_many: 'You can connect up to 5 addresses.' }[v] || "Gmail didn't connect. Try again.", at: Date.now() }) }
-    h(); addEventListener('hashchange', h); refresh().then(onOpen); return () => removeEventListener('hashchange', h) }, [])
+    h(); addEventListener('hashchange', h); refresh().then(() => { resume(); onOpen() }); return () => removeEventListener('hashchange', h) }, [])
   const check = async () => { setBusy(true); setErr(''); set({ checking: true }); const r = await api().call({ action: 'check' }).catch(() => null); await refresh(); setBusy(false); set({ checking: false })
     setErr(r?.wait ? 'Checked a moment ago. Try again in a minute or two.' : r?.error ? "Couldn't check just now. Try again in a minute." : r?.errors?.length ? "Gmail couldn't be checked. See above." : r?.found ? '' : 'No new orders.') }
   if (m.ask && !m.open && !m.accounts.length) return <Offer final={m.ask.final} onClose={() => set({ ask: null })} />
   if (!m.open) return null
   const close = () => set({ open: false, ans: null }), w = waiting()
   return <div role="dialog" aria-modal="true" aria-label="Email updates" className="fixed inset-0 z-[70] overflow-y-auto bg-bg"><div className="mx-auto flex max-w-[560px] flex-col gap-4 px-5 pb-10 pt-[max(16px,env(safe-area-inset-top))]">
-    {m.loaded && !m.accounts.length ? <NotConnected close={close} /> : m.ans ? isVague(m.ans.x) && !m.ans.form ? <PickPresent key={m.ans.f.id + m.ans.i} o={m.ans} back={() => set({ ans: null })} toForm={() => set({ ans: { ...m.ans, form: true } })} /> : <Answer key={m.ans.f.id + m.ans.i + (m.ans.form ? 'f' : '')} o={m.ans} back={() => set({ ans: null })} /> : <>
+    {m.loaded && !m.accounts.length ? <NotConnected close={close} /> : m.reading && !m.ans ? m.reading.busy ? <Getting r={m.reading} leave={close} /> : <Found key={m.reading.t} r={m.reading} back={clearRead} /> : m.ans ? isVague(m.ans.x) && !m.ans.form ? <PickPresent key={m.ans.f.id + m.ans.i} o={m.ans} back={() => set({ ans: null })} toForm={() => set({ ans: { ...m.ans, form: true } })} /> : <Answer key={m.ans.f.id + m.ans.i + (m.ans.form ? 'f' : '')} o={m.ans} back={() => set({ ans: null })} /> : <>
       <button type="button" aria-label="Back" onClick={close} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
       <h2 className="text-[32px] font-extrabold leading-tight">Email updates</h2>
       {m.accounts.map(a => <div key={a.id} className="flex items-start gap-3 rounded-2xl bg-card p-3">
@@ -416,14 +495,13 @@ export function MailPage() {
           {a.error && <span className="block text-sm font-semibold text-bad">{ERR[a.error] || ERR.failed}</span>}</span></div>)}
       {err && <p role="status" className="text-sm text-mute">{err}</p>}
       {m.accounts.length > 0 && <BackCard accounts={m.accounts} />}
-      {w.length > 0 ? <>{sel ? <div className="sticky top-0 z-10 -mx-5 flex min-h-14 items-center bg-pine px-5 text-white"><button type="button" onClick={() => setSel(null)} className="min-h-11 font-semibold">Cancel</button>
-          <b className="flex-1 text-center text-lg" role="status">{sel.length} picked</b>
-          <button type="button" onClick={() => setSel(sel.length === w.length ? [] : w.map(kOf))} className="min-h-11 font-semibold">{sel.length === w.length ? 'Clear all' : 'Pick all'}</button></div>
+      {m.emails.length > 0 && <Emails es={m.emails} sel={esel} setSel={setEsel} />}
+      {w.length > 0 ? <>{sel ? <Bar n={sel.length} all={sel.length === w.length} onCancel={() => setSel(null)} onAll={() => setSel(sel.length === w.length ? [] : w.map(kOf))} />
         : <div className="flex items-center gap-2"><h3 className="flex-1 text-lg font-bold">{w.length === 1 ? '1 order to answer' : w.length + ' orders to answer'}</h3>
           {w.length > 1 && <button type="button" onClick={() => setSel([])} className="min-h-11 shrink-0 text-sm font-semibold text-pine">Pick several</button>}</div>}
         {w.map(o => { const k = kOf(o), on = !!sel && sel.includes(k)
           return <button key={k} type="button" {...(sel ? { role: 'checkbox', 'aria-checked': on } : {})} onClick={() => sel ? setSel(on ? sel.filter(x => x !== k) : [...sel, k]) : set({ ans: o })} className={cn('flex items-center gap-3 rounded-2xl border-2 p-3 text-left', on ? 'border-pine bg-pine/10' : 'border-transparent bg-card')}>
-          {sel && <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full border-2', on ? 'border-pine bg-pine text-white' : 'border-line bg-bg')}>{on && <Tick />}</span>}
+          {sel && <Circle on={on} />}
           <Pic f={o.f} i={o.i} x={o.x} /><span className="min-w-0 flex-1"><b className="block">{o.x.name}</b>
             <span className="block text-sm text-mute">{[o.f.store, o.f.status === 'delivered' ? (o.f.at ? when(o.f.at).split(' at ')[0] : '') : o.f.eta ? arrives(o.f.eta) : ''].filter(Boolean).join(' · ')}</span>
             <span className="mt-1 flex items-center"><span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', PILL[o.f.status] || PILL.ordered)}>{STATUS[o.f.status] || 'Ordered'}</span>{!sel && <span className="ml-auto font-semibold text-pine">Answer</span>}</span></span></button> })}
@@ -432,7 +510,7 @@ export function MailPage() {
             for (const o of os) finish(o, '-', api().hid()); setSel(null) }} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-bg font-semibold disabled:opacity-50"><X size={18} />Not presents</button>
           <button type="button" disabled={!sel.length} onClick={() => setSheet(true)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-pine font-semibold text-white disabled:opacity-50"><Gift size={20} />Presents</button></div>}
         {sheet && sel && <SeveralSheet os={w.filter(o => sel.includes(kOf(o)))} close={() => setSheet(false)} done={() => { setSheet(false); setSel(null) }} />}</>
-        : m.loaded && <p className="text-mute">No orders to answer. New ones show up here by themselves.</p>}
+        : m.loaded && !m.emails.length && <p className="text-mute">No orders to answer. New ones show up here by themselves.</p>}
       <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex items-center gap-1 self-start text-sm text-mute">Gmail settings<ChevronDown size={16} className={cn('transition', more && 'rotate-180')} /></button>
       {more && <div className="flex flex-col gap-2 text-sm">{m.accounts.map(a => <button key={a.id} type="button" className="self-start text-mute underline" onClick={async () => { if (!await ask({ title: 'Remove ' + a.address + '?', body: 'Checked Twice stops checking it for orders. You can connect it again any time.', yes: 'Remove' })) return; try { await api().remove(a.id); refresh() } catch (e) { setErr("Couldn't remove it. Try again.") } }}>Remove {a.address}</button>)}
         <Another setErr={setErr} />
@@ -455,7 +533,10 @@ export function MailAlerts({ onRed }) {
     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white"><Bell size={26} /></span>
     <button type="button" onClick={on} className="min-w-0 flex-1 text-left"><b className="block text-sm leading-snug">{t}</b>{sub && <span className="text-xs text-white/70">{sub}</span>}</button>
     {x ? <button type="button" aria-label="Close" onClick={x} className="flex size-11 shrink-0 items-center justify-center"><X size={20} /></button> : <span className="w-3" />}</div>
-  const cards = [...(w > 0 ? [card('w', w === 1 ? '1 order from your email to answer' : w + ' orders from your email to answer', 'Tap to answer', openMail)] : []),
+  const e = m.emails.length, r = m.reading && !m.reading.busy && !m.open ? m.reading.ids.length : 0 // details that came in after leaving the screen come first
+  const cards = [...(r ? [card('r', r === 1 ? 'Details are ready for the email you picked' : 'Details are ready for the ' + r + ' emails you picked', 'Tap to choose who they are for', openMail)] : []),
+    ...(w > 0 ? [card('w', w === 1 ? '1 order from your email to answer' : w + ' orders from your email to answer', 'Tap to answer', openMail)] : []),
+    ...(e > 0 ? [card('e', e === 1 ? '1 order email to sort' : e + ' order emails to sort', 'Tap to pick the presents', openMail)] : []),
     ...m.alerts.map((a, n) => card(n + a.t, a.t, a.k === 'delivered' ? when(a.at) : a.k === 'later' ? 'Tap to open it' : ago(a.at), a.hid ? () => api().go(a.hid) : openMail, () => set({ alerts: M.alerts.filter(y => y !== a) })))]
   if (!cards.length) return null
   /* two at most, so the summary card stays in view on a phone; the rest fold under "N more" */

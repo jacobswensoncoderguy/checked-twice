@@ -164,7 +164,7 @@ language sql stable security definer set search_path = '' as $$
                 'at', mail_at, 'items', items) order by coalesce(mail_at, created_at) desc), '[]'::jsonb)
               from public.mail_finds where user_id = (select auth.uid()) and state = 'new' and jsonb_array_length(items) > 0),
     'emails', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'store', store, 'subject', subject, 'snippet', snippet, 'status', status, 'at', mail_at, 'count', jsonb_array_length(mails)) order by mail_at desc), '[]'::jsonb)
-               from public.mail_finds where user_id = (select auth.uid()) and state = 'email'),
+               from public.mail_finds where user_id = (select auth.uid()) and state = 'email' and coalesce(mail_at, created_at) > now() - interval '30 days'),
     'news', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'store', store, 'at', delivered_at, 'items', items) order by delivered_at), '[]'::jsonb)
              from public.mail_finds where user_id = (select auth.uid()) and state = 'done' and delivered_at is not null and not delivered_seen),
     'owed', (select coalesce(jsonb_agg(jsonb_build_object('f', f.id, 'i', x.n - 1, 'hid', x.v->>'hid', 'item', x.v->>'item')), '[]'::jsonb)

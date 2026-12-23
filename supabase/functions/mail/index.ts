@@ -205,19 +205,24 @@ async function checkLink(l: Link) {
 type Pickable = Link & { id: string; link: string; store: string; order_no: string; mails: string[] };
 async function readPicked(user: string, ids: string[]) {
   const rows = (await admin("pickable", { user, ids })) as Pickable[];
-  if (!rows.length) return { read: 0 };
+  if (!rows.length) return { read: 0, failed: [] };
   const ctx = (await admin("context", { user })) as Ctx;
   const lids = new Map<string, Set<string>>(), pres = new Map<string, string>();
   for (const c of ctx) { lids.set(c.list, new Set(c.people.map((p) => p.id))); for (const p of c.presents) pres.set(p.id, c.list); }
-  const mails: Mail[] = [], whose: number[] = [], tokens = new Map<string, string>();
+  // a row whose emails can't be opened or read stays listed, so the person can try it again; the others are saved (Dec 23)
+  const mails: Mail[] = [], whose: number[] = [], tokens = new Map<string, string>(), bad = new Set<number>();
   for (let r = 0; r < rows.length; r++) {
-    const row = rows[r];
-    if (!tokens.has(row.link)) tokens.set(row.link, (await token("gmail", { grant_type: "refresh_token", refresh_token: row.secret })).access_token);
-    for (const gid of (row.mails || []).slice(-3)) { mails.push(await full(gid, tokens.get(row.link)!)); whose.push(r); } // the newest three emails of an order are enough
+    const row = rows[r], got: Mail[] = [];
+    try {
+      if (!tokens.has(row.link)) tokens.set(row.link, (await token("gmail", { grant_type: "refresh_token", refresh_token: row.secret })).access_token);
+      for (const gid of (row.mails || []).slice(-3)) got.push(await full(gid, tokens.get(row.link)!)); // the newest three emails of an order are enough
+    } catch { bad.add(r); continue; }
+    for (const m of got) { mails.push(m); whose.push(r); }
   }
   const got: { items: Record<string, unknown>[]; store: string; order_no: string; status: string; eta: string; at: string }[] = rows.map((r) => ({ items: [], store: r.store, order_no: r.order_no, status: "", eta: "", at: "" }));
   for (let k = 0; k < mails.length; k += MAX_MAILS) {
-    const part = mails.slice(k, k + MAX_MAILS), r = await readAll(user, part, ctx);
+    const part = mails.slice(k, k + MAX_MAILS); let r;
+    try { r = await readAll(user, part, ctx); } catch { for (let n = k; n < k + part.length; n++) bad.add(whose[n]); continue; }
     for (const o of (r.orders || []) as Record<string, unknown>[]) {
       const n = k + Number(o.mail), m = mails[n]; if (!m) continue;
       const g = got[whose[n]];
@@ -226,8 +231,14 @@ async function readPicked(user: string, ids: string[]) {
       if (m.at >= g.at) { g.at = m.at; g.status = str(o.status, 20); g.eta = str(o.eta, 40) || g.eta; g.store = str(o.store, 80).trim() || g.store; g.order_no = str(o.order_no, 60).trim() || g.order_no; }
     }
   }
-  for (let r = 0; r < rows.length; r++) { const g = got[r]; await admin("read", { user, id: rows[r].id, items: g.status === "canceled" || g.status === "returned" ? [] : g.items, store: g.store, order_no: g.order_no, status: g.status, eta: g.eta }); }
-  return { read: rows.length };
+  let read = 0;
+  for (let r = 0; r < rows.length; r++) {
+    if (bad.has(r)) continue; const g = got[r], gone = g.status === "canceled" || g.status === "returned";
+    // an email that names no item (Amazon's often don't) still becomes one present to name, marked so the app says so plainly
+    const items = gone ? [] : g.items.length ? g.items : [{ name: (g.store || "Online") + " order", brand: "", price: null, qty: 1, size: "", color: "", present: "", list: ctx.length === 1 ? ctx[0].list : "", person: "", sure: false, img: "", vague: true, noname: true, maybe: [] }];
+    await admin("read", { user, id: rows[r].id, items, store: g.store, order_no: g.order_no, status: g.status, eta: g.eta }); read++;
+  }
+  return { read, failed: rows.filter((_, r) => bad.has(r)).map((x) => x.id) };
 }
 function itemOf(x: Record<string, unknown>, m: Mail, ctx: Ctx, ids: Map<string, Set<string>>, pres: Map<string, string>) {
   const present = pres.has(str(x.present, 60)) ? str(x.present, 60) : "";
