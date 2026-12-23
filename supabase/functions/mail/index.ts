@@ -32,6 +32,7 @@ const str = (v: unknown, n = 200) => (typeof v === "string" ? v.slice(0, n) : ""
 type Link = { id: string; user: string; provider: "gmail"; address: string; since: string; last: string | null; secret: string };
 type Mail = { from: string; subject: string; at: string; text: string; imgs: { src: string; alt: string }[] };
 class Fail extends Error { constructor(public code: string) { super(code); } }
+class Cut extends Error {} // the model's answer ran past its length limit
 
 // ---------- Google's sign-in page ----------
 const OAUTH = {
@@ -131,11 +132,12 @@ async function readMail(user: string, mails: Mail[], ctx: Ctx) {
   const lists = ctx.map((l) => ({ list: l.list, name: l.name, people: l.people, presents: l.presents.map((p) => ({ id: p.id, name: p.name, for: p.for || [] })) }));
   const content = `Lists:\n${JSON.stringify(lists)}\n\nEmails:\n` + mails.map((m, i) => `<email ${i}>\nFrom: ${m.from}\nSubject: ${m.subject}\nDate: ${m.at}\n${m.text}\n` + (m.imgs.length ? `Pictures:\n${m.imgs.map((p, j) => `${j}: ${p.alt || fileOf(p.src)}`).join("\n")}\n` : "") + `</email ${i}>`).join("\n");
   // deno-lint-ignore no-explicit-any
-  const params: any = { model: MODEL, max_tokens: 4000, system: [{ type: "text", text: RULES, cache_control: { type: "ephemeral" } }],
+  const params: any = { model: MODEL, max_tokens: 8000, system: [{ type: "text", text: RULES, cache_control: { type: "ephemeral" } }],
     output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } }, messages: [{ role: "user", content }] };
   let ok = false, u: Anthropic.Usage | undefined, out: { orders: unknown[]; next_check_hours: number } = { orders: [], next_check_hours: 24 };
   try {
     const msg = await client.messages.create(params); u = msg.usage;
+    if (msg.stop_reason === "max_tokens") throw new Cut();
     out = JSON.parse(msg.content.filter((c) => c.type === "text").map((c) => (c as Anthropic.TextBlock).text).join("")); ok = true;
   } finally {
     const cost = u ? ((u.input_tokens || 0) * PRICE[0] + (u.cache_creation_input_tokens || 0) * PRICE[0] * 1.25 + (u.cache_read_input_tokens || 0) * PRICE[2] + (u.output_tokens || 0) * PRICE[1]) / 1e6 : 0;
@@ -143,6 +145,16 @@ async function readMail(user: string, mails: Mail[], ctx: Ctx) {
       cache_r: u?.cache_read_input_tokens || 0, searches: 0, cost, ok, via: "mail" });
   }
   return out;
+}
+
+/* A batch whose answer runs too long (many orders with many items, Dec 23) is read again in two halves, so a check never sticks on it */
+async function readAll(user: string, mails: Mail[], ctx: Ctx): Promise<{ orders: unknown[]; next_check_hours: number }> {
+  try { return await readMail(user, mails, ctx); } catch (e) {
+    if (!(e instanceof Cut) || mails.length < 2) throw e;
+    const h = Math.ceil(mails.length / 2), a = await readAll(user, mails.slice(0, h), ctx), b = await readAll(user, mails.slice(h), ctx);
+    return { next_check_hours: Math.min(Number(a.next_check_hours) || 24, Number(b.next_check_hours) || 24),
+      orders: [...(a.orders || []), ...((b.orders || []) as Record<string, unknown>[]).map((o) => ({ ...o, mail: Number(o.mail) + h }))] };
+  }
 }
 
 // ---------- one address: read new order mail, save each order as a find ----------
@@ -156,7 +168,7 @@ async function checkLink(l: Link) {
       const ctx = (await admin("context", { user: l.user })) as Ctx;
       const ids = new Map<string, Set<string>>(), pres = new Map<string, string>();
       for (const c of ctx) { ids.set(c.list, new Set(c.people.map((p) => p.id))); for (const p of c.presents) pres.set(p.id, c.list); }
-      const r = await readMail(l.user, mails, ctx);
+      const r = await readAll(l.user, mails, ctx);
       hours = Number(r.next_check_hours) || 24;
       for (const o of (r.orders || []) as Record<string, unknown>[]) {
         const m = mails[Number(o.mail)]; if (!m) continue;
