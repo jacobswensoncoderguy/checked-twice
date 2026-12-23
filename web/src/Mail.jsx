@@ -101,19 +101,20 @@ async function onOpen() {
 }
 
 /* ---------- How far back email is read: a slider with four stops (Jake's pick, look-back option 2) ---------- */
-const STOPS = [14, 30, 60, 90], BACK = { 14: '2 weeks', 21: '3 weeks', 30: '1 month', 60: '2 months', 90: '3 months' }
+/* Jake, Dec 23: 30 days at most for everyone */
+const STOPS = [7, 14, 30], LAST = STOPS.length - 1, BACK = { 7: '1 week', 14: '2 weeks', 21: '3 weeks', 30: '1 month' }
 const backLbl = d => BACK[d] || d + ' days'
 const sinceLbl = t => 'Orders since ' + new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const stopAt = d => { const i = STOPS.findIndex(x => x >= d); return i <= 0 ? 0 : i < 0 ? 3 : i - 1 + (d - STOPS[i - 1]) / (STOPS[i] - STOPS[i - 1]) }
+const stopAt = d => { const i = STOPS.findIndex(x => x >= d); return i === 0 ? 0 : i < 0 ? LAST : i - 1 + (d - STOPS[i - 1]) / (STOPS[i] - STOPS[i - 1]) }
 function BackSlider({ days, onPick, dark }) {
-  const at = stopAt(days), pc = n => `calc(28px + (100% - 56px) * ${n / 3})`, on = dark ? 'bg-white' : 'bg-pine', off = dark ? 'bg-white/30' : 'bg-line'
+  const at = stopAt(days), pc = n => `calc(28px + (100% - 56px) * ${n / LAST})`, on = dark ? 'bg-white' : 'bg-pine', off = dark ? 'bg-white/30' : 'bg-line'
   return <div className="relative select-none">
     <div className="relative h-11">
       <span className={cn('absolute top-1/2 h-1 -translate-y-1/2 rounded-full', off)} style={{ left: 28, right: 28 }} />
-      <span className={cn('absolute top-1/2 h-1 -translate-y-1/2 rounded-full', on)} style={{ left: 28, width: `calc((100% - 56px) * ${at / 3})` }} />
+      <span className={cn('absolute top-1/2 h-1 -translate-y-1/2 rounded-full', on)} style={{ left: 28, width: `calc((100% - 56px) * ${at / LAST})` }} />
       {STOPS.map((d, i) => <span key={d} className={cn('absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full', i <= at ? on : off)} style={{ left: pc(i) }} />)}
       <span className={cn('absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] shadow', dark ? 'border-white bg-pine' : 'border-pine bg-white')} style={{ left: pc(at) }} />
-      <input type="range" min="0" max="3" step="1" value={Math.round(at)} aria-label="How far back we look" aria-valuetext={backLbl(days)}
+      <input type="range" min="0" max={LAST} step="1" value={Math.round(at)} aria-label="How far back we look" aria-valuetext={backLbl(days)}
         onChange={e => onPick(STOPS[+e.target.value])} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" /></div>
     <div className={cn('relative h-5 text-xs', dark ? 'text-white/75' : 'text-mute')}>{STOPS.map((d, i) => <span key={d} className={cn('absolute -translate-x-1/2 whitespace-nowrap', d === days && (dark ? 'font-bold text-white' : 'font-bold text-ink'))} style={{ left: pc(i) }}>{BACK[d]}</span>)}</div>
   </div>
@@ -128,8 +129,8 @@ function BackPick({ days, setDays, dark }) {
 }
 /* On Email updates: changing it rechecks from the new start (orders already found aren't added twice) */
 function BackCard({ accounts }) {
-  const [d, setD] = useState(accounts[0].back_days || 60), [from, setFrom] = useState(accounts[0].back_from), [t, setT] = useState(null), [err, setErr] = useState('')
-  useEffect(() => { setD(accounts[0].back_days || 60); setFrom(accounts[0].back_from) }, [accounts[0].back_days, accounts[0].back_from])
+  const [d, setD] = useState(accounts[0].back_days || 30), [from, setFrom] = useState(accounts[0].back_from), [t, setT] = useState(null), [err, setErr] = useState('')
+  useEffect(() => { setD(accounts[0].back_days || 30); setFrom(accounts[0].back_from) }, [accounts[0].back_days, accounts[0].back_from])
   const pick = v => { if (v === d) return; setD(v); setErr(''); clearTimeout(t)
     setT(setTimeout(async () => { try { const r = await Promise.all(accounts.map(a => api().back(a.id, v))); const f = r[0]?.from || from; setFrom(f)
       set({ checking: true }); const c = await api().call({ action: 'check' }).catch(() => null); await refresh(); set({ checking: false })
@@ -143,7 +144,7 @@ function BackCard({ accounts }) {
 
 /* "Connect another Gmail" opens the same question, then the button */
 function Another({ setErr }) {
-  const [on, setOn] = useState(false), [days, setDays] = useState(60), [busy, setBusy] = useState(false)
+  const [on, setOn] = useState(false), [days, setDays] = useState(30), [busy, setBusy] = useState(false)
   if (!on) return <button type="button" aria-expanded="false" className="self-start text-mute underline" onClick={() => setOn(true)}>Connect another Gmail</button>
   return <div className="flex flex-col gap-3 rounded-2xl bg-card p-4 text-base">
     <BackPick days={days} setDays={setDays} />
@@ -155,7 +156,7 @@ function Another({ setErr }) {
 async function connect(setErr, days) { const r = await api().call({ action: 'start', provider: 'gmail', back: location.href.split('#')[0], ...(days ? { days } : {}) })
   if (r?.url) { location.href = r.url; return true } setErr(r?.error === 'unavailable' ? "Gmail can't be connected yet." : "Couldn't open Google's sign-in page. Check your connection and try again."); return false }
 function Offer({ onClose, final }) {
-  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [days, setDays] = useState(60)
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [days, setDays] = useState(30)
   return <div role="dialog" aria-modal="true" aria-label="Connect your email" className="fixed inset-0 z-[70] flex flex-col overflow-y-auto bg-pine px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(32px,env(safe-area-inset-top))] text-white">
     <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
       <span className="flex size-28 items-center justify-center rounded-[28px] bg-white"><HeroGift size={76} /></span>
@@ -370,7 +371,7 @@ function SeveralSheet({ os, close, done }) {
 
 /* ---------- Email updates before Gmail is connected: one big Connect button (Jake's pick, light bulb option 3, page two) ---------- */
 function NotConnected({ close }) {
-  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [days, setDays] = useState(60)
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [days, setDays] = useState(30)
   return <>
     <button type="button" aria-label="Back" onClick={close} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
     <h2 className="text-[32px] font-extrabold leading-tight">Email updates</h2>

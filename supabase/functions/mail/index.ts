@@ -2,7 +2,8 @@
 // available for Gmail customers"). People connect with Google's own sign-in page, read-only mail access.
 // Only order, shipping and delivery emails are read. A small model pulls out the store, the presents, the prices and a guess at
 // who each is for; each order then waits in the app. Nothing on a list changes until the person answers and taps Confirm.
-// actions: "start" (sign-in page link), GET ?code&state (sign-in comes back), "check" (Check email now),
+// Dec 23 (Jake): checks list order emails as text with no AI call; AI reads an email only when it's picked as a present ("read").
+// actions: "start" (sign-in page link), GET ?code&state (sign-in comes back), "check" (Check email now), "read" (picked rows),
 //          "run" (the 30-minute database job, x-cron token).
 // Secrets: ANTHROPIC_API_KEY (already set) and GOOGLE_OAUTH_CLIENT_SECRET (Jake's Google Cloud project). The client ID is public
 // (it shows in Google's sign-in address), so it lives here; a GOOGLE_OAUTH_CLIENT_ID secret, if set, wins.
@@ -14,7 +15,7 @@ const MODEL = "claude-haiku-5-5"; // Jake (Dec 9): the cheapest model that does 
 const PRICE: [number, number, number] = [0.10, 0.50, 0.01]; // Haiku 5.5 per million: input, output, cache read
 const SELF = "https://jqnjkipqkijndesrhnxe.supabase.co/functions/v1/mail";
 const SITE = "https://jacobswensoncoderguy.github.io/checked-twice/";
-const MAX_MAILS = 12, MAX_CHARS = 3500, MAX_READ = 30, MAX_BACK = 92; // per check: order emails sent to the model, emails opened; days back at most
+const MAX_MAILS = 12, MAX_CHARS = 3500, MAX_READ = 60, MAX_BACK = 31; // emails per AI read; emails listed per check; days back at most (Jake, Dec 23: 30 days)
 const SUBJ = /\b(order|ordered|shipped|shipping|shipment|receipt|purchase|purchased|delivered|delivery|confirmation|confirmed|package|on (its|the) way|out for delivery|arriving|arrives|thanks for (your|shopping))\b/i;
 const NOT = /\b(newsletter|% off|sale ends|deal|deals|coupon|abandoned|left in your cart|wish ?list|price drop|back in stock|rate your|review your|survey|statement|bill is ready|payment due|password|verify|sign.?in)\b/i;
 
@@ -77,9 +78,10 @@ function picsOf(html: string) {
   return out;
 }
 
-/* Oldest first (Jake, Dec 23: look back up to months). A check reads at most MAX_MAILS order emails; when it stops early,
+type Email = { gid: string; thread: string; from: string; subject: string; snippet: string; at: string };
+/* Oldest first. A check lists at most MAX_READ emails (headers and Gmail's short preview only, no AI); when it stops early,
    more is true and upto is the time of the last email it opened, so the next check carries on from there. */
-async function gmail(l: Link, after: Date): Promise<{ mails: Mail[]; more: boolean; upto: number }> {
+async function scan(l: Link, after: Date): Promise<{ emails: Email[]; more: boolean; upto: number }> {
   const { access_token } = await token("gmail", { grant_type: "refresh_token", refresh_token: l.secret });
   const q = `after:${Math.floor(after.getTime() / 1000)} {category:purchases subject:order subject:shipped subject:delivered subject:receipt subject:purchase subject:shipment}`;
   const ids: string[] = []; let page = "";
@@ -89,24 +91,40 @@ async function gmail(l: Link, after: Date): Promise<{ mails: Mail[]; more: boole
     page = list.nextPageToken || ""; if (!page) break;
   }
   ids.reverse();
-  const out: Mail[] = []; let k = 0, upto = 0;
-  for (; k < ids.length; k++) {
-    if (out.length >= MAX_MAILS || k >= MAX_READ) break;
-    const g = await bearer(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${ids[k]}?format=full`, access_token);
+  const out: Email[] = []; let k = 0, upto = 0;
+  for (; k < ids.length && k < MAX_READ; k++) {
+    const g = await bearer(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${ids[k]}?format=metadata&metadataHeaders=Subject&metadataHeaders=From`, access_token);
     upto = Math.max(upto, Number(g.internalDate) || 0);
     const h = (n: string) => (g.payload?.headers || []).find((x: { name: string }) => x.name.toLowerCase() === n)?.value || "";
     if (!wanted(h("subject"))) continue;
-    let plain = "", html = "";
-    const walk = (p: { mimeType?: string; body?: { data?: string }; parts?: unknown[] }) => {
-      if (p.body?.data && p.mimeType === "text/plain" && !plain) plain = b64(p.body.data);
-      if (p.body?.data && p.mimeType === "text/html" && !html) html = b64(p.body.data);
-      for (const c of (p.parts || []) as typeof p[]) walk(c);
-    };
-    walk(g.payload || {});
-    out.push({ from: h("from"), subject: h("subject"), at: new Date(Number(g.internalDate) || Date.now()).toISOString(), text: tidy(html ? untag(html) : plain), imgs: html ? picsOf(html) : [] });
+    out.push({ gid: String(g.id || ids[k]), thread: String(g.threadId || ""), from: h("from"), subject: h("subject").slice(0, 200), snippet: untag(String(g.snippet || "")).replace(/\s+/g, " ").trim().slice(0, 300),
+      at: new Date(Number(g.internalDate) || Date.now()).toISOString() });
   }
-  return { mails: out, more: k < ids.length || !!page, upto };
+  return { emails: out, more: k < ids.length || !!page, upto };
 }
+/* one email in full, for the AI read of a picked row */
+async function full(id: string, at: string): Promise<Mail> {
+  const g = await bearer(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`, at);
+  const h = (n: string) => (g.payload?.headers || []).find((x: { name: string }) => x.name.toLowerCase() === n)?.value || "";
+  let plain = "", html = "";
+  const walk = (p: { mimeType?: string; body?: { data?: string }; parts?: unknown[] }) => {
+    if (p.body?.data && p.mimeType === "text/plain" && !plain) plain = b64(p.body.data);
+    if (p.body?.data && p.mimeType === "text/html" && !html) html = b64(p.body.data);
+    for (const c of (p.parts || []) as typeof p[]) walk(c);
+  };
+  walk(g.payload || {});
+  return { from: h("from"), subject: h("subject"), at: new Date(Number(g.internalDate) || Date.now()).toISOString(), text: tidy(html ? untag(html) : plain), imgs: html ? picsOf(html) : [] };
+}
+/* Read from an email's own words, with no AI: the store, the order number and how far along it is */
+const storeOf = (from: string) => { const n = from.replace(/<[^>]*>/g, "").replace(/["']/g, "").trim(); const d = (from.match(/@([\w.-]+)/)?.[1] || "").replace(/^(mail|email|e|info|orders?|shop|store|news|shipment-tracking|auto-confirm|ship-confirm)\./, "");
+  return (n && !n.includes("@") ? n : d).slice(0, 80) };
+const orderOf = (t: string) => { const a = t.match(/\b\d{3}-\d{7}-\d{7}\b/); if (a) return a[0];
+  for (const re of [/(?:order|ord\.?)\s*(?:number|no\.?|num\.?)?\s*[:#]?\s*#?\s*([A-Z0-9][A-Z0-9-]{2,24})/gi, /#\s*([A-Z0-9][A-Z0-9-]{2,24})\b/g])
+    for (const m of t.matchAll(re)) if (/\d/.test(m[1])) return m[1];
+  return ""; };
+const statusOf = (t: string) => /\b(cancel(l)?ed|cancellation)\b/i.test(t) ? "canceled" : /\b(refund(ed)?|returned|return (received|started))\b/i.test(t) ? "returned"
+  : /\b(delivered|was delivered|has been delivered|delivery complete)\b/i.test(t) ? "delivered"
+  : /\b(shipped|on (its|the) way|in transit|out for delivery|arriving|shipment|tracking)\b/i.test(t) ? "shipped" : "ordered";
 // ---------- the model: purchases only, and a guess at the list and person ----------
 const RULES = `You read a person's shopping emails for a gift list app. Return only real purchases this person made: order confirmations, shipping and delivery notices, and in-store or online receipts for goods.
 Skip everything else: ads, sales, carts, wish lists, price alerts, reviews, bills, subscriptions, food and grocery delivery, rides, travel, tickets, and money transfers.
@@ -160,45 +178,66 @@ async function readAll(user: string, mails: Mail[], ctx: Ctx): Promise<{ orders:
 // ---------- one address: read new order mail, save each order as a find ----------
 async function checkLink(l: Link) {
   const after = new Date(Math.max(new Date(l.since).getTime(), Date.now() - MAX_BACK * 864e5));
-  let mails: Mail[] = [], hours = 24, error = "", found = 0, more = false, upto = 0;
+  let emails: Email[] = [], hours = 12, error = "", found = 0, more = false, upto = 0;
   const started = new Date().toISOString();
   try {
-    ({ mails, more, upto } = await gmail(l, after));
-    if (mails.length) {
-      const ctx = (await admin("context", { user: l.user })) as Ctx;
-      const ids = new Map<string, Set<string>>(), pres = new Map<string, string>();
-      for (const c of ctx) { ids.set(c.list, new Set(c.people.map((p) => p.id))); for (const p of c.presents) pres.set(p.id, c.list); }
-      const r = await readAll(l.user, mails, ctx);
-      hours = Number(r.next_check_hours) || 24;
-      for (const o of (r.orders || []) as Record<string, unknown>[]) {
-        const m = mails[Number(o.mail)]; if (!m) continue;
-        const store = str(o.store, 80).trim() || (m.from.match(/@([\w.-]+)/)?.[1] || "").replace(/^(mail|email|e|info|orders?|shop|store|news)\./, "");
-        const items = ((o.items || []) as Record<string, unknown>[]).slice(0, 30).map((x) => {
-          const present = pres.has(str(x.present, 60)) ? str(x.present, 60) : "";
-          let list = present ? pres.get(present)! : ids.has(str(x.list, 60)) ? str(x.list, 60) : "";
-          const person = list && ids.get(list)!.has(str(x.person, 60)) ? str(x.person, 60) : "";
-          if (!list && ctx.length === 1) list = ctx[0].list;
-          const price = typeof x.price === "number" && x.price >= 0 && x.price < 100000 ? Math.round(x.price * 100) / 100 : null;
-          const img = m.imgs[Number(x.image)]?.src || "";
-          return { name: str(x.name, 140).trim(), brand: str(x.brand, 60).trim(), price, qty: Math.max(1, Math.min(99, Number(x.qty) || 1)), size: str(x.size, 40).trim(), color: str(x.color, 40).trim(), present, list, person, sure: x.sure === true, img,
-            vague: x.vague === true, maybe: x.vague === true && Array.isArray(x.maybe) ? [...new Set((x.maybe as unknown[]).map((v) => str(v, 60)).filter((v) => pres.has(v)))].slice(0, 5) : [] };
-        }).filter((x) => x.name);
-        const no = str(o.order_no, 60).trim();
-        const key = (store.toLowerCase() + "|" + (no || m.subject.toLowerCase().replace(/\W+/g, " ").trim().slice(0, 60) + "|" + m.at.slice(0, 10))).slice(0, 200);
-        const f = await admin("find", { user: l.user, link: l.id, key, store, order_no: no, status: str(o.status, 20), eta: str(o.eta, 40), at: m.at, items: o.status === "canceled" || o.status === "returned" ? [] : items });
-        if ((f as { new?: boolean })?.new && items.length) found++;
-      }
+    ({ emails, more, upto } = await scan(l, after));
+    for (const e of emails) { // no AI here: each order email is listed as text (Jake, Dec 23)
+      const store = storeOf(e.from), no = orderOf(e.subject + " " + e.snippet), status = statusOf(e.subject + " " + e.snippet);
+      const key = (no ? store.toLowerCase() + "|" + no : e.thread ? "t|" + e.thread : "g|" + e.gid).slice(0, 200);
+      const f = await admin("email", { user: l.user, link: l.id, key, store, order_no: no, thread: e.thread, gid: e.gid, subject: e.subject, snippet: e.snippet, status, at: e.at }) as { new?: boolean } | null;
+      if (f?.new) found++;
+      if (status === "shipped") hours = 6;
     }
   } catch (e) {
     error = e instanceof Fail ? e.code : "failed";
     hours = error === "signin" ? 48 : 6;
     console.log("mail check failed", l.provider, error); // never the address or the secret
   }
-  // stopped early: carry on from the last email opened (find keys stop duplicates), and soon
+  // stopped early: carry on from the last email opened (rows are keyed by order, so nothing is listed twice), and soon
   const since = error ? "" : more && upto ? new Date(upto + 1000).toISOString() : started;
   if (more && !error) hours = 1;
   await admin("checked", { id: l.id, hours, error, since });
   return { found, error, more: more && !error, since };
+}
+
+/* ---------- picked as presents: the one AI read, for these rows only ---------- */
+type Pickable = Link & { id: string; link: string; store: string; order_no: string; mails: string[] };
+async function readPicked(user: string, ids: string[]) {
+  const rows = (await admin("pickable", { user, ids })) as Pickable[];
+  if (!rows.length) return { read: 0 };
+  const ctx = (await admin("context", { user })) as Ctx;
+  const lids = new Map<string, Set<string>>(), pres = new Map<string, string>();
+  for (const c of ctx) { lids.set(c.list, new Set(c.people.map((p) => p.id))); for (const p of c.presents) pres.set(p.id, c.list); }
+  const mails: Mail[] = [], whose: number[] = [], tokens = new Map<string, string>();
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    if (!tokens.has(row.link)) tokens.set(row.link, (await token("gmail", { grant_type: "refresh_token", refresh_token: row.secret })).access_token);
+    for (const gid of (row.mails || []).slice(-3)) { mails.push(await full(gid, tokens.get(row.link)!)); whose.push(r); } // the newest three emails of an order are enough
+  }
+  const got: { items: Record<string, unknown>[]; store: string; order_no: string; status: string; eta: string; at: string }[] = rows.map((r) => ({ items: [], store: r.store, order_no: r.order_no, status: "", eta: "", at: "" }));
+  for (let k = 0; k < mails.length; k += MAX_MAILS) {
+    const part = mails.slice(k, k + MAX_MAILS), r = await readAll(user, part, ctx);
+    for (const o of (r.orders || []) as Record<string, unknown>[]) {
+      const n = k + Number(o.mail), m = mails[n]; if (!m) continue;
+      const g = got[whose[n]];
+      const items = ((o.items || []) as Record<string, unknown>[]).slice(0, 30).map((x) => itemOf(x, m, ctx, lids, pres)).filter((x) => x.name);
+      for (const it of items) { const same = g.items.findIndex((y) => String(y.name).toLowerCase() === it.name.toLowerCase()); if (same < 0) g.items.push(it); else if (!g.items[same].img && it.img) g.items[same] = it; }
+      if (m.at >= g.at) { g.at = m.at; g.status = str(o.status, 20); g.eta = str(o.eta, 40) || g.eta; g.store = str(o.store, 80).trim() || g.store; g.order_no = str(o.order_no, 60).trim() || g.order_no; }
+    }
+  }
+  for (let r = 0; r < rows.length; r++) { const g = got[r]; await admin("read", { user, id: rows[r].id, items: g.status === "canceled" || g.status === "returned" ? [] : g.items, store: g.store, order_no: g.order_no, status: g.status, eta: g.eta }); }
+  return { read: rows.length };
+}
+function itemOf(x: Record<string, unknown>, m: Mail, ctx: Ctx, ids: Map<string, Set<string>>, pres: Map<string, string>) {
+  const present = pres.has(str(x.present, 60)) ? str(x.present, 60) : "";
+  let list = present ? pres.get(present)! : ids.has(str(x.list, 60)) ? str(x.list, 60) : "";
+  const person = list && ids.get(list)!.has(str(x.person, 60)) ? str(x.person, 60) : "";
+  if (!list && ctx.length === 1) list = ctx[0].list;
+  const price = typeof x.price === "number" && x.price >= 0 && x.price < 100000 ? Math.round(x.price * 100) / 100 : null;
+  const img = m.imgs[Number(x.image)]?.src || "";
+  return { name: str(x.name, 140).trim(), brand: str(x.brand, 60).trim(), price, qty: Math.max(1, Math.min(99, Number(x.qty) || 1)), size: str(x.size, 40).trim(), color: str(x.color, 40).trim(), present, list, person, sure: x.sure === true, img,
+    vague: x.vague === true, maybe: x.vague === true && Array.isArray(x.maybe) ? [...new Set((x.maybe as unknown[]).map((v) => str(v, 60)).filter((v) => pres.has(v)))].slice(0, 5) : [] };
 }
 
 // ---------- a find's picture, fetched here so the app never loads email images itself ----------
@@ -342,10 +381,15 @@ Deno.serve(async (req) => {
       if (!OAUTH[p]) return json({ error: "failed" }, 400);
       if (!env(OAUTH[p].id) || !env(OAUTH[p].secret)) return json({ error: "unavailable" }, 503);
       const state = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
-      const days = [14, 30, 60, 90].includes(Number(body?.days)) ? Number(body.days) : ""; // the look-back picked on Connect Gmail (a new address with none gets 60)
+      const days = [7, 14, 30].includes(Number(body?.days)) ? Number(body.days) : ""; // the look-back picked on Connect Gmail (a new address with none gets 30)
       await admin("state_put", { user, state, provider: p, back: backOk(body?.back), days });
       const o = OAUTH[p];
       return json({ url: o.auth + "?" + new URLSearchParams({ client_id: env(o.id), redirect_uri: SELF, response_type: "code", scope: o.scope, state, ...o.extra }) });
+    }
+    if (action === "read") { // rows picked as presents (Jake: "no cost unless they elect something as a present, then the AI pulls it")
+      const ids = (Array.isArray(body?.ids) ? body.ids : []).map((v: unknown) => str(v, 40)).filter((v: string) => /^[0-9a-f-]{36}$/i.test(v)).slice(0, 30);
+      if (!ids.length) return json({ error: "none" }, 400);
+      return json(await readPicked(user, ids));
     }
     if (action === "photo") {
       const p = await photo(user, str(body?.find, 40), Math.max(0, Math.min(29, Number(body?.item) || 0))).catch(() => null);
