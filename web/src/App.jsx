@@ -93,6 +93,7 @@ export default function App() {
     const go = () => document.visibilityState === 'visible' && checkWatch(), t = setTimeout(go, 3000), h = setInterval(go, 3600e3)
     document.addEventListener('visibilitychange', go); return () => { clearTimeout(t); clearInterval(h); document.removeEventListener('visibilitychange', go) } }, [ready, ai.link]) // price-drop watch, about once a day
   useEffect(() => { if (ready) maybeWiz(!S.people.length && !live(S).length) }, [ready])
+  useEffect(() => { if (ready) window.ctSplash?.(true); else if (why === 'slow') window.ctSplash?.(false) }, [ready, why]) // the opening screen: seal, then it fades
   /* "Start a birthday list" from one of the shared pages lands here with #bl=Name&bd=MM-DD: open the new list, filled in. */
   useEffect(() => { if (!ready || !CT?.newList || !/^#bl=/.test(location.hash)) return; const q = new URLSearchParams(location.hash.slice(1))
     history.replaceState(null, '', location.pathname + location.search); const m = CT.newList({ name: (q.get('bl') || '').trim().slice(0, 40), bd: bdOk(q.get('bd')) ? q.get('bd') : '' }); if (m) hint(m) }, [ready])

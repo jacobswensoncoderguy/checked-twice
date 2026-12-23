@@ -1,0 +1,27 @@
+<div id="ctsp" aria-hidden="false" role="status" aria-label="Checking your lists twice"><style>
+#ctsp{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:#1E4A38;color:#fff;font-family:Inter,system-ui,sans-serif;pointer-events:none;transition:opacity .25s}
+#ctsp.out{opacity:0}#ctsp h1{margin:0;font:800 34px/1.1 Archivo,Inter,system-ui,sans-serif}
+#ctsp .sc{position:relative;width:250px;--h:300px}#ctsp .rod{height:22px;border-radius:11px;background:#A3181F}
+#ctsp .pp{margin:-4px 15px;height:var(--h);background:#FBF3E3;clip-path:inset(0 0 100% 0);animation:ctsp-un .45s ease-out forwards;padding:6px 18px;box-sizing:border-box}
+#ctsp .rod.b{transform:translateY(calc(-1*var(--h)));animation:ctsp-rod .45s ease-out forwards}
+#ctsp .r{display:flex;align-items:center;gap:12px;height:56px;border-bottom:1px solid #EAD9BC;color:#2A211C;font-weight:600;font-size:17px;opacity:0;animation:ctsp-in .2s ease-out forwards}
+#ctsp .r b{flex:1;font-weight:600}#ctsp svg{width:22px;height:22px;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:22;stroke-dashoffset:22;opacity:0;animation:ctsp-tk .18s ease-out forwards}
+#ctsp .g{stroke:#1E4A38}#ctsp .k{stroke:#A3181F}
+#ctsp .seal{position:absolute;right:-26px;bottom:-14px;width:122px;height:122px;border-radius:50%;background:#E3A82B;display:flex;align-items:center;justify-content:center;text-align:center;font:800 19px/1.05 Archivo,Inter,sans-serif;color:#fff;transform:rotate(-12deg) scale(1.6);opacity:0;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+#ctsp.done .seal{animation:ctsp-st .3s cubic-bezier(.3,1.4,.6,1) forwards}#ctsp.done svg,#ctsp.done .r,#ctsp.done .pp,#ctsp.done .rod.b{animation-delay:0s!important;animation-duration:.12s!important}
+#ctsp p{margin:0;font-weight:600;font-size:16px;color:#9CC7AE}#ctsp p.ok{display:none;color:#E3A82B}#ctsp.done p{display:none}#ctsp.done p.ok{display:block}
+@keyframes ctsp-un{to{clip-path:inset(0)}}@keyframes ctsp-rod{to{transform:none}}@keyframes ctsp-in{to{opacity:1}}@keyframes ctsp-tk{0%{opacity:1}to{stroke-dashoffset:0;opacity:1}}@keyframes ctsp-st{to{transform:rotate(-12deg) scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){#ctsp *{animation:none!important;transition:none!important}#ctsp .pp{clip-path:none}#ctsp .rod.b{transform:none}#ctsp .r{opacity:1}#ctsp svg{stroke-dashoffset:0;opacity:1}#ctsp.done .seal{transform:rotate(-12deg);opacity:1}#ctsp{transition:none}}
+</style><h1>Checked Twice</h1><div class="sc"><div class="rod"></div><div class="pp">
+<div class="r" style="animation-delay:.3s"><svg class="g" viewBox="0 0 24 24" style="animation-delay:.6s"><path d="M4 12.5l5 5 11-11"/></svg><b>Mom</b><svg class="k" viewBox="0 0 24 24" style="animation-delay:1.1s"><path d="M4 12.5l5 5 11-11"/></svg></div>
+<div class="r" style="animation-delay:.38s"><svg class="g" viewBox="0 0 24 24" style="animation-delay:.7s"><path d="M4 12.5l5 5 11-11"/></svg><b>Dad</b><svg class="k" viewBox="0 0 24 24" style="animation-delay:1.2s"><path d="M4 12.5l5 5 11-11"/></svg></div>
+<div class="r" style="animation-delay:.46s"><svg class="g" viewBox="0 0 24 24" style="animation-delay:.8s"><path d="M4 12.5l5 5 11-11"/></svg><b>Grandma</b><svg class="k" viewBox="0 0 24 24" style="animation-delay:1.3s"><path d="M4 12.5l5 5 11-11"/></svg></div>
+<div class="r" style="animation-delay:.54s"><svg class="g" viewBox="0 0 24 24" style="animation-delay:.9s"><path d="M4 12.5l5 5 11-11"/></svg><b>Grandpa</b><svg class="k" viewBox="0 0 24 24" style="animation-delay:1.4s"><path d="M4 12.5l5 5 11-11"/></svg></div>
+<div class="r" style="animation-delay:.62s"><svg class="g" viewBox="0 0 24 24" style="animation-delay:1s"><path d="M4 12.5l5 5 11-11"/></svg><b>Friends</b><svg class="k" viewBox="0 0 24 24" style="animation-delay:1.5s"><path d="M4 12.5l5 5 11-11"/></svg></div>
+</div><div class="rod b"></div><div class="seal">Checked<br>twice</div></div><p>Checking your lists twice&hellip;</p><p class="ok">All set</p>
+<script>(function(){var s=document.getElementById('ctsp'),t0=Date.now(),gone=0;
+/* Jake (Dec 22, Figma loading option 3): the opening screen while the list loads. When it's ready the seal stamps and it fades;
+   it never covers taps, and it goes at once for the sign-in screen, a slow load, or after 10 seconds. */
+function bye(){if(gone)return;gone=1;s.classList.add('out');s.setAttribute('aria-hidden','true');setTimeout(function(){s.remove()},300)}
+window.ctSplash=function(ok){if(gone)return;if(!ok)return bye();s.classList.add('done');s.setAttribute('aria-label','All set');setTimeout(bye,matchMedia('(prefers-reduced-motion: reduce)').matches?300:550)};
+var iv=setInterval(function(){if(gone)return clearInterval(iv);if(document.querySelector('#ctg:not([hidden])')||Date.now()-t0>10000){clearInterval(iv);bye()}},150)})()</script></div>
