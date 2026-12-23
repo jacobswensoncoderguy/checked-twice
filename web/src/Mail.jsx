@@ -104,18 +104,26 @@ const STOPS = [14, 30, 60, 90], BACK = { 14: '2 weeks', 21: '3 weeks', 30: '1 mo
 const backLbl = d => BACK[d] || d + ' days'
 const sinceLbl = t => 'Orders since ' + new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const stopAt = d => { const i = STOPS.findIndex(x => x >= d); return i <= 0 ? 0 : i < 0 ? 3 : i - 1 + (d - STOPS[i - 1]) / (STOPS[i] - STOPS[i - 1]) }
-function BackSlider({ days, onPick }) {
-  const at = stopAt(days), pc = n => `calc(28px + (100% - 56px) * ${n / 3})`
+function BackSlider({ days, onPick, dark }) {
+  const at = stopAt(days), pc = n => `calc(28px + (100% - 56px) * ${n / 3})`, on = dark ? 'bg-white' : 'bg-pine', off = dark ? 'bg-white/30' : 'bg-line'
   return <div className="relative select-none">
     <div className="relative h-11">
-      <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-line" style={{ left: 28, right: 28 }} />
-      <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-pine" style={{ left: 28, width: `calc((100% - 56px) * ${at / 3})` }} />
-      {STOPS.map((d, i) => <span key={d} className={cn('absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full', i <= at ? 'bg-pine' : 'bg-line')} style={{ left: pc(i) }} />)}
-      <span className="absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-pine bg-white shadow" style={{ left: pc(at) }} />
+      <span className={cn('absolute top-1/2 h-1 -translate-y-1/2 rounded-full', off)} style={{ left: 28, right: 28 }} />
+      <span className={cn('absolute top-1/2 h-1 -translate-y-1/2 rounded-full', on)} style={{ left: 28, width: `calc((100% - 56px) * ${at / 3})` }} />
+      {STOPS.map((d, i) => <span key={d} className={cn('absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full', i <= at ? on : off)} style={{ left: pc(i) }} />)}
+      <span className={cn('absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] shadow', dark ? 'border-white bg-pine' : 'border-pine bg-white')} style={{ left: pc(at) }} />
       <input type="range" min="0" max="3" step="1" value={Math.round(at)} aria-label="How far back we look" aria-valuetext={backLbl(days)}
         onChange={e => onPick(STOPS[+e.target.value])} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" /></div>
-    <div className="relative h-5 text-xs text-mute">{STOPS.map((d, i) => <span key={d} className={cn('absolute -translate-x-1/2 whitespace-nowrap', d === days && 'font-bold text-ink')} style={{ left: pc(i) }}>{BACK[d]}</span>)}</div>
+    <div className={cn('relative h-5 text-xs', dark ? 'text-white/75' : 'text-mute')}>{STOPS.map((d, i) => <span key={d} className={cn('absolute -translate-x-1/2 whitespace-nowrap', d === days && (dark ? 'font-bold text-white' : 'font-bold text-ink'))} style={{ left: pc(i) }}>{BACK[d]}</span>)}</div>
   </div>
+}
+/* The question before connecting: the choice in large text, the date it starts, the slider */
+function BackPick({ days, setDays, dark }) {
+  return <div className="flex flex-col gap-1">
+    <h3 className={cn('text-lg font-bold', dark && 'text-center')}>How far back should we look?</h3>
+    <p className={cn('pt-2 text-center text-[28px] font-extrabold leading-tight', dark ? 'text-white' : 'text-pine')}>{backLbl(days)}</p>
+    <p className={cn('text-center text-sm', dark ? 'text-white/75' : 'text-mute')}>{sinceLbl(Date.now() - days * 864e5)}</p>
+    <div className="pt-3"><BackSlider days={days} onPick={setDays} dark={dark} /></div></div>
 }
 /* On Email updates: changing it rechecks from the new start (orders already found aren't added twice) */
 function BackCard({ accounts }) {
@@ -132,18 +140,29 @@ function BackCard({ accounts }) {
     {err && <p role="status" className="pt-1 text-sm text-mute">{err}</p>}</div>
 }
 
+/* "Connect another Gmail" opens the same question, then the button */
+function Another({ setErr }) {
+  const [on, setOn] = useState(false), [days, setDays] = useState(60), [busy, setBusy] = useState(false)
+  if (!on) return <button type="button" aria-expanded="false" className="self-start text-mute underline" onClick={() => setOn(true)}>Connect another Gmail</button>
+  return <div className="flex flex-col gap-3 rounded-2xl bg-card p-4 text-base">
+    <BackPick days={days} setDays={setDays} />
+    <button type="button" disabled={busy} onClick={async () => { setBusy(true); if (!await connect(setErr, days)) setBusy(false) }} className="min-h-12 rounded-2xl bg-pine font-semibold text-white">Connect another Gmail</button>
+    <button type="button" onClick={() => setOn(false)} className="min-h-11 text-sm font-semibold text-mute">Cancel</button></div>
+}
+
 /* ---------- 3. Sign-in offer ---------- */
 async function connect(setErr, days) { const r = await api().call({ action: 'start', provider: 'gmail', back: location.href.split('#')[0], ...(days ? { days } : {}) })
   if (r?.url) { location.href = r.url; return true } setErr(r?.error === 'unavailable' ? "Gmail can't be connected yet." : "Couldn't open Google's sign-in page. Check your connection and try again."); return false }
 function Offer({ onClose, final }) {
-  const [busy, setBusy] = useState(false), [err, setErr] = useState('')
-  return <div role="dialog" aria-modal="true" aria-label="Connect your email" className="fixed inset-0 z-[70] flex flex-col overflow-y-auto bg-pine px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(48px,env(safe-area-inset-top))] text-white">
-    <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center">
-      <span className="flex size-36 items-center justify-center rounded-[32px] bg-white"><HeroGift size={96} /></span>
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [days, setDays] = useState(60)
+  return <div role="dialog" aria-modal="true" aria-label="Connect your email" className="fixed inset-0 z-[70] flex flex-col overflow-y-auto bg-pine px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(32px,env(safe-area-inset-top))] text-white">
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+      <span className="flex size-28 items-center justify-center rounded-[28px] bg-white"><HeroGift size={76} /></span>
       <h2 className="max-w-80 text-[27px] font-extrabold leading-tight">We're checking twice with your email to keep your lists up to date</h2>
       <p className="max-w-80 text-[15px] text-white/85">We find your orders, ask where they go, and tell you when they arrive. Works with Gmail.</p></div>
-    <div className="mx-auto flex w-full max-w-96 flex-col gap-3 pt-6">
-      <button type="button" disabled={busy} onClick={async () => { setBusy(true); if (!await connect(setErr)) setBusy(false) }} className="min-h-12 rounded-2xl bg-white font-semibold text-pine">Connect Gmail</button>
+    <div className="mx-auto w-full max-w-96 pt-4"><BackPick days={days} setDays={setDays} dark /></div>
+    <div className="mx-auto flex w-full max-w-96 flex-col gap-3 pt-4">
+      <button type="button" disabled={busy} onClick={async () => { setBusy(true); if (!await connect(setErr, days)) setBusy(false) }} className="min-h-12 rounded-2xl bg-white font-semibold text-pine">Connect Gmail</button>
       <button type="button" onClick={onClose} className="min-h-12 rounded-2xl border border-white/70 font-semibold">Not now</button>
       {final && <button type="button" onClick={askNever} className="min-h-11 text-sm font-semibold">Don't remind me again</button>}
       <p className="text-center text-xs text-white/75">Checked Twice can only read email. It can't send, delete or change anything. Google shows a warning that the app isn't verified yet: tap Advanced, then Go to Checked Twice.</p>
@@ -287,11 +306,7 @@ function NotConnected({ close }) {
     <div className="flex flex-col items-center gap-3 pt-2 text-center">
       <span className="flex size-20 items-center justify-center rounded-[20px] bg-gold/25"><Mail size={56} /></span>
       <p className="max-w-80 text-mute">Connect Gmail and we'll add what you buy online, then tell you when it arrives.</p></div>
-    <div className="flex flex-col gap-1 pt-4">
-      <h3 className="text-lg font-bold">How far back should we look?</h3>
-      <p className="pt-2 text-center text-[28px] font-extrabold leading-tight text-pine">{backLbl(days)}</p>
-      <p className="text-center text-sm text-mute">{sinceLbl(Date.now() - days * 864e5)}</p>
-      <div className="pt-3"><BackSlider days={days} onPick={setDays} /></div></div>
+    <div className="pt-4"><BackPick days={days} setDays={setDays} /></div>
     <button type="button" disabled={busy} onClick={async () => { setBusy(true); if (!await connect(setErr, days)) setBusy(false) }} className="mt-6 min-h-12 rounded-2xl bg-pine font-semibold text-white">Connect Gmail</button>
     <p className="text-center text-xs text-mute">Works with Gmail only. We read just order and shipping emails. Google shows a warning that the app isn't verified yet: tap Advanced, then Go to Checked Twice.</p>
     {err && <p role="alert" className="text-center text-sm font-semibold text-bad">{err}</p>}
@@ -337,7 +352,7 @@ export function MailPage() {
         : m.loaded && <p className="text-mute">No orders to answer. New ones show up here by themselves.</p>}
       <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex items-center gap-1 self-start text-sm text-mute">Gmail settings<ChevronDown size={16} className={cn('transition', more && 'rotate-180')} /></button>
       {more && <div className="flex flex-col gap-2 text-sm">{m.accounts.map(a => <button key={a.id} type="button" className="self-start text-mute underline" onClick={async () => { if (!await ask({ title: 'Remove ' + a.address + '?', body: 'Checked Twice stops checking it for orders. You can connect it again any time.', yes: 'Remove' })) return; try { await api().remove(a.id); refresh() } catch (e) { setErr("Couldn't remove it. Try again.") } }}>Remove {a.address}</button>)}
-        <button type="button" className="self-start text-mute underline" onClick={() => connect(setErr)}>Connect another Gmail</button>
+        <Another setErr={setErr} />
         <p className="text-mute">Checked Twice reads only order and shipping emails, and can't send, delete or change anything. <a className="underline" href="privacy.html" target="_blank" rel="noopener">Privacy</a></p></div>}
     </>}</div></div>
 }
