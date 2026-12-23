@@ -273,11 +273,13 @@ const EXAMPLE = { automotive: 'Phone car mount', shoe: 'Nike Air Force 1', shoes
   headphones: 'Sony wireless headphones', electronics: 'Sony wireless headphones', book: 'The Wild Robot', books: 'The Wild Robot', game: 'Mario Kart 8', games: 'Mario Kart 8' }
 const exampleOf = n => { for (const w of norm(n).split(' ')) if (EXAMPLE[w]) return EXAMPLE[w]; return 'Fleece hoodie, size M' }
 /* Jake's pick (present name option 2): when the email gives only a kind of thing, a gold box asks what was bought */
+/* a quoted name stays on one line when it fits, so the quote marks never split from the words */
+const Q = ({ t }) => <span className={t.length <= 28 ? 'whitespace-nowrap' : ''}>"{t}"</span>
 function NameBox({ x, store, name, setName, keep, setKeep }) {
   if (keep) return <p className="-mt-1 text-sm text-mute">Keeping "{x.name}". <button type="button" onClick={() => setKeep(false)} className="font-semibold text-pine underline">Change name</button></p>
   return <div className="flex flex-col gap-3 rounded-2xl bg-gold/25 p-4">
     <div className="flex items-start gap-3"><Sparkle size={26} className="mt-0.5 shrink-0" /><div className="min-w-0"><b className="block">What did you buy?</b>
-      <span className="text-sm">{shopOf(store)} only called it "{x.name}".</span></div></div>
+      <span className="text-sm">{shopOf(store)} only called it <Q t={x.name} />.</span></div></div>
     <input value={name} onChange={e => setName(e.target.value)} aria-label="What did you buy?" maxLength={140} placeholder={'For example: ' + exampleOf(x.name)}
       className="min-h-12 w-full rounded-xl border-2 border-pine bg-bg px-3 text-base" />
     <button type="button" onClick={() => { setName(''); setKeep(true) }} className="self-start text-sm font-semibold text-pine">Keep "{x.name}"</button></div>
@@ -335,12 +337,14 @@ function SeveralSheet({ os, close, done }) {
   const S = getS(), uid = window.CT?.me?.(), people = S.people.filter(p => !(uid && p.member === uid))
   const guess = [...new Set(os.map(o => o.x.person).filter(id => people.some(p => p.id === id)))]
   const [group, setGroup] = useState(false), [one, setOne] = useState(guess.length === 1 ? guess[0] : ''), [many, setMany] = useState(guess), [name, setName] = useState(''), [busy, setBusy] = useState(false)
+  const [names, setNames] = useState({}), [kept, setKept] = useState({}), vg = os.filter(o => isVague(o.x))
+  const priced = os.filter(o => typeof o.x.price === 'number'), total = Math.round(priced.reduce((a, o) => a + o.x.price * 1, 0) * 100) / 100
   const n = os.length, ok = group ? many.length > 0 && name.trim() : !!one
   const go = async () => { if (!ok || busy) return; setBusy(true)
-    if (group) await addGroup(os, many, name); else for (const o of os) await saveAnswer(o, api().hid(), one, '')
+    if (group) await addGroup(os, many, name); else for (const o of os) await saveAnswer(o, api().hid(), one, '', kept[kOf(o)] ? '' : names[kOf(o)] || '')
     done() }
   return <div className="fixed inset-0 z-[80] flex flex-col justify-end bg-black/40" onClick={e => { if (e.target === e.currentTarget) close() }}>
-    <div role="dialog" aria-modal="true" aria-label={'Add ' + n + ' orders'} className="mx-auto flex w-full max-w-[560px] flex-col gap-4 rounded-t-3xl bg-bg px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3">
+    <div role="dialog" aria-modal="true" aria-label={'Add ' + n + ' orders'} className="mx-auto flex max-h-[92dvh] w-full max-w-[560px] flex-col gap-4 overflow-y-auto rounded-t-3xl bg-bg px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3">
       <span className="mx-auto h-1 w-10 rounded-full bg-line" />
       <h3 className="text-[22px] font-extrabold">{n === 1 ? 'Add 1 order' : 'Add ' + n + ' orders'}</h3>
       <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1">{[['One person', false], ['Group gift', true]].map(([t, g]) => <button key={t} type="button" role="tab" aria-selected={group === g} onClick={() => setGroup(g)} className={cn('min-h-10 rounded-lg font-semibold', group === g ? 'bg-bg text-ink shadow' : 'text-mute')}>{t}</button>)}</div>
@@ -350,8 +354,16 @@ function SeveralSheet({ os, close, done }) {
           : <Chip key={p.id} on={one === p.id} onClick={() => setOne(p.id)}>{p.name}</Chip>)}</div>
           : <p className="text-sm text-mute">Add a person to this list first.</p>}</div>
       {group ? <label className="flex flex-col gap-1"><span className="text-sm text-mute">Gift name</span>
-        <input value={name} onChange={e => setName(e.target.value)} maxLength={140} placeholder="For example: Stocking stuffers" className="min-h-12 rounded-xl border-2 border-pine bg-bg px-3 text-base" /></label>
-        : <p className="-mt-1 text-sm text-mute">{n === 1 ? 'It goes on the list as a new present, marked bought.' : 'Each one goes on the list as its own present, marked bought.'}</p>}
+        <input value={name} onChange={e => setName(e.target.value)} maxLength={140} placeholder="For example: Stocking stuffers" className="min-h-12 rounded-xl border-2 border-pine bg-bg px-3 text-base" />
+        <span className="text-sm text-mute">{!priced.length ? 'None of these orders shows a price, so no price is added.' : 'Marked bought for ' + $(total) + (priced.length < n ? ', the total of the ' + priced.length + ' orders with a price. ' + (n - priced.length === 1 ? 'One has' : (n - priced.length) + ' have') + ' no price.' : ', the total of all ' + n + '.')}</span></label>
+        : <><p className="-mt-1 text-sm text-mute">{n === 1 ? 'It goes on the list as a new present, marked bought.' : 'Each one goes on the list as its own present, marked bought.'}</p>
+          {vg.length > 0 && <div className="flex flex-col gap-3 rounded-2xl bg-gold/25 p-4">
+            <div className="flex items-center gap-3"><Sparkle size={24} className="shrink-0" /><b>What did you buy?</b></div>
+            {vg.map(o => { const k = kOf(o); return <div key={k} className="flex flex-col gap-1.5">
+              <span className="text-sm">{shopOf(o.f.store)} only called it <Q t={o.x.name} />.</span>
+              {kept[k] ? <p className="text-sm text-mute">Keeping <Q t={o.x.name} />. <button type="button" onClick={() => setKept({ ...kept, [k]: false })} className="font-semibold text-pine underline">Change name</button></p> : <>
+                <input value={names[k] || ''} onChange={e => setNames({ ...names, [k]: e.target.value })} aria-label={'What did you buy? ' + o.x.name} maxLength={140} placeholder={'For example: ' + exampleOf(o.x.name)} className="min-h-12 w-full rounded-xl border-2 border-pine bg-bg px-3 text-base" />
+                <button type="button" onClick={() => { setNames({ ...names, [k]: '' }); setKept({ ...kept, [k]: true }) }} className="self-start text-sm font-semibold text-pine">Keep <Q t={o.x.name} /></button></>}</div> })}</div>}</>}
       <Button disabled={!ok || busy} onClick={go} className="min-h-12 rounded-2xl text-base">{group ? 'Add group gift' : n === 1 ? 'Add 1 present' : 'Add ' + n + ' presents'}</Button>
     </div></div>
 }

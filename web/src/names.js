@@ -7,7 +7,8 @@ const KIND = new Set(('shoe shoes sneaker sneakers boot boots top tops shirt shi
   'hoodie hoodies sweater sweaters sweatshirt sweatshirts jacket jackets coat coats hat hats socks toy toys game games book books headphones headphone ' +
   'earbuds electronics electronic gadget gadgets gift gifts present presents item items product products stuff jewelry accessory accessories watch watches ' +
   'bag bags wallet wallets candle candles mug mugs blanket blankets perfume cologne makeup beauty home kitchen tool tools household office sports outdoors ' +
-  'garden automotive pet pets baby kids kid boys girls mens men womens women unisex wireless fashion personal care health supplies grocery and for of the'
+  'garden automotive pet pets baby kids kid boys girls mens men womens women unisex wireless fashion personal care health supplies grocery and for of the ' +
+  'bedding bath decor furniture supplement supplements vitamins sporting goods crafts party'
   ).split(' '))
 export const vagueName = n => { const w = words(n); return !/\d/.test(n || '') && (!w.length || w.every(x => KIND.has(x))) }
 export const isVague = x => x.vague === true || (x.vague == null && !x.brand && !x.present && vagueName(x.name))
