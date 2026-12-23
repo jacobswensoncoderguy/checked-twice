@@ -32,6 +32,7 @@ const alert = a => set({ alerts: [a, ...M.alerts].slice(0, 6) })
 const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(', ', ' at ') : ''
 const clock = t => { if (!t) return ''; const d = new Date(t); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : when(t) }
 /* items still waiting for an answer: every item of every open order that no Save or Not a present has answered */
+const kOf = o => o.f.id + ':' + o.i
 const waiting = () => M.finds.flatMap(f => f.items.map((x, i) => ({ f, x, i })).filter(o => !o.x.item))
 
 /* ---------- pictures from the email, fetched through the server so the app never loads email images itself ---------- */
@@ -178,7 +179,7 @@ function Pick({ label, value, open, onToggle, rows }) {
 }
 const Row = ({ on, children, onClick, last }) => <button type="button" role="option" aria-selected={on} onClick={onClick} className={cn('flex min-h-12 w-full items-center gap-2 px-3 text-left', !last && 'border-b border-line', on && 'font-semibold')}>{children}</button>
 /* An answer is put on the open list now, or kept for another list until it opens; then the order item is marked answered. */
-function finish(o, item, hid) { const { f, i } = o; api().link(f.id, i, item, hid).catch(() => {}); const left = f.items.filter((y, j) => j !== i && !y.item).length
+function finish(o, item, hid) { const { f, i } = o; api().link(f.id, i, item, hid).catch(() => {}); const left = (M.finds.find(g => g.id === f.id) || f).items.filter((y, j) => j !== i && !y.item).length
   set({ finds: M.finds.map(g => g.id === f.id ? { ...g, items: g.items.map((y, j) => j === i ? { ...y, item } : y) } : g), ans: null })
   if (!left) api().set(f.id, 'done').catch(() => {}) }
 async function saveAnswer(o, list, person, present, name) { const { f, x, i } = o, cur = api().hid(), typed = (name || '').trim()
@@ -315,6 +316,46 @@ function Answer({ o, back }) {
   </div>
 }
 
+/* ---------- Several orders at once (Jake's pick, pick-several option 2) ---------- */
+/* A group gift: one present on the open list for several people, made from the picked orders, bought for their total */
+async function addGroup(os, people, name) { const cur = api().hid(); let id = ''
+  const prices = os.map(o => o.x.price).filter(v => typeof v === 'number'), total = prices.length ? Math.round(prices.reduce((a, b) => a + b * 1, 0) * 100) / 100 : null
+  const store = [...new Set(os.map(o => o.f.store).filter(Boolean))].join(', ').slice(0, 80)
+  mutate(s => { id = nid('i'); const it = fixI(id, { name: String(name).trim().slice(0, 140), brand: '', color: '', size: '', price: total, store, note: 'Group gift from your email: ' + os.map(o => o.x.name).join(', ').slice(0, 300),
+    for: people.filter(p => s.people.some(q => q.id === p)), mode: 'shared', t: Date.now() }); if (!it) { id = ''; return } it.got._ = { price: total, store, at: Date.now(), rc: false, what: '' }; s.items[id] = it }, null, true)
+  if (!id) return false
+  const withPic = os.find(o => o.x.img); if (withPic) { const d = await picOf(withPic.f.id, withPic.i); if (d) photoWhenSaved(id, blobOf(d), 30, true) }
+  for (const o of os) finish(o, id, cur)
+  alert({ k: 'bought', t: getS().items[id]?.name + ' moved to Bought', at: Date.now() }); return true }
+const Tick = () => <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+function Chip({ on, onClick, children }) {
+  return <button type="button" role="checkbox" aria-checked={on} onClick={onClick} className={cn('inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 font-semibold', on ? 'border-pine bg-pine text-white' : 'border-line bg-bg')}>{on && <Tick />}{children}</button>
+}
+function SeveralSheet({ os, close, done }) {
+  const S = getS(), uid = window.CT?.me?.(), people = S.people.filter(p => !(uid && p.member === uid))
+  const guess = [...new Set(os.map(o => o.x.person).filter(id => people.some(p => p.id === id)))]
+  const [group, setGroup] = useState(false), [one, setOne] = useState(guess.length === 1 ? guess[0] : ''), [many, setMany] = useState(guess), [name, setName] = useState(''), [busy, setBusy] = useState(false)
+  const n = os.length, ok = group ? many.length > 0 && name.trim() : !!one
+  const go = async () => { if (!ok || busy) return; setBusy(true)
+    if (group) await addGroup(os, many, name); else for (const o of os) await saveAnswer(o, api().hid(), one, '')
+    done() }
+  return <div className="fixed inset-0 z-[80] flex flex-col justify-end bg-black/40" onClick={e => { if (e.target === e.currentTarget) close() }}>
+    <div role="dialog" aria-modal="true" aria-label={'Add ' + n + ' orders'} className="mx-auto flex w-full max-w-[560px] flex-col gap-4 rounded-t-3xl bg-bg px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3">
+      <span className="mx-auto h-1 w-10 rounded-full bg-line" />
+      <h3 className="text-[22px] font-extrabold">{n === 1 ? 'Add 1 order' : 'Add ' + n + ' orders'}</h3>
+      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1">{[['One person', false], ['Group gift', true]].map(([t, g]) => <button key={t} type="button" role="tab" aria-selected={group === g} onClick={() => setGroup(g)} className={cn('min-h-10 rounded-lg font-semibold', group === g ? 'bg-bg text-ink shadow' : 'text-mute')}>{t}</button>)}</div>
+      <div className="flex flex-col gap-2"><b>Who is it for?</b>
+        {people.length ? <div className="flex flex-wrap gap-2">{people.map(p => group
+          ? <Chip key={p.id} on={many.includes(p.id)} onClick={() => setMany(many.includes(p.id) ? many.filter(x => x !== p.id) : [...many, p.id])}>{p.name}</Chip>
+          : <Chip key={p.id} on={one === p.id} onClick={() => setOne(p.id)}>{p.name}</Chip>)}</div>
+          : <p className="text-sm text-mute">Add a person to this list first.</p>}</div>
+      {group ? <label className="flex flex-col gap-1"><span className="text-sm text-mute">Gift name</span>
+        <input value={name} onChange={e => setName(e.target.value)} maxLength={140} placeholder="For example: Stocking stuffers" className="min-h-12 rounded-xl border-2 border-pine bg-bg px-3 text-base" /></label>
+        : <p className="-mt-1 text-sm text-mute">{n === 1 ? 'It goes on the list as a new present, marked bought.' : 'Each one goes on the list as its own present, marked bought.'}</p>}
+      <Button disabled={!ok || busy} onClick={go} className="min-h-12 rounded-2xl text-base">{group ? 'Add group gift' : n === 1 ? 'Add 1 present' : 'Add ' + n + ' presents'}</Button>
+    </div></div>
+}
+
 /* ---------- Email updates before Gmail is connected: one big Connect button (Jake's pick, light bulb option 3, page two) ---------- */
 function NotConnected({ close }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [days, setDays] = useState(60)
@@ -339,7 +380,7 @@ export function MailBulb({ cls = 'rdfb' }) {
 
 /* ---------- 1. Email updates ---------- */
 export function MailPage() {
-  const m = useM(), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [more, setMore] = useState(false)
+  const m = useM(), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [more, setMore] = useState(false), [sel, setSel] = useState(null), [sheet, setSheet] = useState(false)
   /* back from Google's sign-in page: #mail=ok, or why it didn't work */
   useEffect(() => { const h = () => { const v = (location.hash.match(/[#&]mail=([a-z_]+)/) || [])[1]; if (!v) return
     history.replaceState(null, '', location.href.split('#')[0]); set({ ask: null }); openMail()
@@ -362,11 +403,22 @@ export function MailPage() {
           {a.error && <span className="block text-sm font-semibold text-bad">{ERR[a.error] || ERR.failed}</span>}</span></div>)}
       {err && <p role="status" className="text-sm text-mute">{err}</p>}
       {m.accounts.length > 0 && <BackCard accounts={m.accounts} />}
-      {w.length > 0 ? <><h3 className="text-lg font-bold">{w.length === 1 ? '1 order to answer' : w.length + ' orders to answer'}</h3>
-        {w.map(o => <button key={o.f.id + ':' + o.i} type="button" onClick={() => set({ ans: o })} className="flex items-center gap-3 rounded-2xl bg-card p-3 text-left">
+      {w.length > 0 ? <>{sel ? <div className="sticky top-0 z-10 -mx-5 flex min-h-14 items-center bg-pine px-5 text-white"><button type="button" onClick={() => setSel(null)} className="min-h-11 font-semibold">Cancel</button>
+          <b className="flex-1 text-center text-lg" role="status">{sel.length} picked</b>
+          <button type="button" onClick={() => setSel(sel.length === w.length ? [] : w.map(kOf))} className="min-h-11 font-semibold">{sel.length === w.length ? 'Clear all' : 'Pick all'}</button></div>
+        : <div className="flex items-center gap-2"><h3 className="flex-1 text-lg font-bold">{w.length === 1 ? '1 order to answer' : w.length + ' orders to answer'}</h3>
+          {w.length > 1 && <button type="button" onClick={() => setSel([])} className="min-h-11 shrink-0 text-sm font-semibold text-pine">Pick several</button>}</div>}
+        {w.map(o => { const k = kOf(o), on = !!sel && sel.includes(k)
+          return <button key={k} type="button" {...(sel ? { role: 'checkbox', 'aria-checked': on } : {})} onClick={() => sel ? setSel(on ? sel.filter(x => x !== k) : [...sel, k]) : set({ ans: o })} className={cn('flex items-center gap-3 rounded-2xl border-2 p-3 text-left', on ? 'border-pine bg-pine/10' : 'border-transparent bg-card')}>
+          {sel && <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full border-2', on ? 'border-pine bg-pine text-white' : 'border-line bg-bg')}>{on && <Tick />}</span>}
           <Pic f={o.f} i={o.i} x={o.x} /><span className="min-w-0 flex-1"><b className="block">{o.x.name}</b>
             <span className="block text-sm text-mute">{[o.f.store, o.f.status === 'delivered' ? (o.f.at ? when(o.f.at).split(' at ')[0] : '') : o.f.eta ? arrives(o.f.eta) : ''].filter(Boolean).join(' · ')}</span>
-            <span className="mt-1 flex items-center"><span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', PILL[o.f.status] || PILL.ordered)}>{STATUS[o.f.status] || 'Ordered'}</span><span className="ml-auto font-semibold text-pine">Answer</span></span></span></button>)}</>
+            <span className="mt-1 flex items-center"><span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', PILL[o.f.status] || PILL.ordered)}>{STATUS[o.f.status] || 'Ordered'}</span>{!sel && <span className="ml-auto font-semibold text-pine">Answer</span>}</span></span></button> })}
+        {sel && <div className="sticky bottom-0 z-10 -mx-5 mt-2 grid grid-cols-2 gap-3 border-t border-line bg-bg px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-4">
+          <button type="button" disabled={!sel.length} onClick={async () => { const os = w.filter(o => sel.includes(kOf(o))); if (!await ask({ title: os.length === 1 ? 'Mark 1 order as not a present?' : 'Mark ' + os.length + ' orders as not presents?', body: "They leave this list and nothing is added.", yes: 'Not presents' })) return
+            for (const o of os) finish(o, '-', api().hid()); setSel(null) }} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-bg font-semibold disabled:opacity-50"><X size={18} />Not presents</button>
+          <button type="button" disabled={!sel.length} onClick={() => setSheet(true)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-pine font-semibold text-white disabled:opacity-50"><Gift size={20} />Presents</button></div>}
+        {sheet && sel && <SeveralSheet os={w.filter(o => sel.includes(kOf(o)))} close={() => setSheet(false)} done={() => { setSheet(false); setSel(null) }} />}</>
         : m.loaded && <p className="text-mute">No orders to answer. New ones show up here by themselves.</p>}
       <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex items-center gap-1 self-start text-sm text-mute">Gmail settings<ChevronDown size={16} className={cn('transition', more && 'rotate-180')} /></button>
       {more && <div className="flex flex-col gap-2 text-sm">{m.accounts.map(a => <button key={a.id} type="button" className="self-start text-mute underline" onClick={async () => { if (!await ask({ title: 'Remove ' + a.address + '?', body: 'Checked Twice stops checking it for orders. You can connect it again any time.', yes: 'Remove' })) return; try { await api().remove(a.id); refresh() } catch (e) { setErr("Couldn't remove it. Try again.") } }}>Remove {a.address}</button>)}
