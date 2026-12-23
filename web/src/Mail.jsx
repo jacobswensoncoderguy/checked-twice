@@ -24,7 +24,9 @@ let M = { open: false, accounts: [], finds: [], news: [], alerts: [], loaded: fa
 const useM = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => M)
 const api = () => window.CT?.mail
 export const mailOn = () => !!api()
-export async function refresh() { if (!api()) return; try { const r = await api().list(); set({ accounts: r?.accounts || [], finds: r?.finds || [], news: r?.news || [], loaded: true }) } catch (e) { set({ loaded: true }) } }
+export async function refresh() { if (!api()) return; try { const r = await api().list(); set({ accounts: r?.accounts || [], finds: r?.finds || [], news: r?.news || [], loaded: true })
+    /* the opening screen plays its full 4 seconds for anyone with Gmail connected (Jake, Dec 23); it reads this before the app loads */
+    try { if (M.accounts.length) localStorage.setItem('ct-mailon', '1'); else localStorage.removeItem('ct-mailon') } catch (e) { } } catch (e) { set({ loaded: true }) } }
 export const openMail = () => { set({ open: true, ans: null }); refresh() }
 const alert = a => set({ alerts: [a, ...M.alerts].slice(0, 6) })
 const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(', ', ' at ') : ''
