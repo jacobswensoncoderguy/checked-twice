@@ -24,7 +24,7 @@ let M = { open: false, accounts: [], finds: [], news: [], alerts: [], loaded: fa
 const useM = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => M)
 const api = () => window.CT?.mail
 export const mailOn = () => !!api()
-export async function refresh() { if (!api()) return; try { const r = await api().list(); set({ accounts: r?.accounts || [], finds: r?.finds || [], news: r?.news || [], loaded: true })
+export async function refresh() { if (!api()) return; try { const r = await api().list(); set({ accounts: r?.accounts || [], finds: r?.finds || [], news: r?.news || [], owed: r?.owed || [], loaded: true })
     /* the opening screen plays its full 4 seconds for anyone with Gmail connected (Jake, Dec 23); it reads this before the app loads */
     try { if (M.accounts.length) localStorage.setItem('ct-mailon', '1'); else localStorage.removeItem('ct-mailon') } catch (e) { } } catch (e) { set({ loaded: true }) } }
 export const openMail = () => { set({ open: true, ans: null }); refresh() }
@@ -41,7 +41,7 @@ const cropTo = (d, box) => !box ? d : new Promise(r => { const im = new Image();
   const x0 = Math.max(0, box[0] - p) * W, y0 = Math.max(0, box[1] - p) * H, w = Math.min(1, box[2] + p) * W - x0, h = Math.min(1, box[3] + p) * H - y0
   const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height)
   g.drawImage(im, x0, y0, w, h, 0, 0, c.width, c.height); r(c.toDataURL('image/jpeg', 0.9)) }; im.onerror = () => r(''); im.src = d })
-const picOf = (find, i) => { const k = find + ':' + i; if (!PICS.has(k)) PICS.set(k, api().call({ action: 'photo', find, item: i }).then(r => r?.photo?.data && /^image\/(jpeg|png|webp|gif)$/.test(r.photo.media_type) ? cropTo('data:' + r.photo.media_type + ';base64,' + r.photo.data, r.photo.box) : '').catch(() => '')); return PICS.get(k) }
+const picOf = (find, i) => { const k = find + ':' + i; if (!PICS.has(k)) PICS.set(k, api().call({ action: 'photo', find, item: i }).then(r => r?.photo?.data && /^image\/(jpeg|png|webp|gif)$/.test(r.photo.media_type) ? cropTo('data:' + r.photo.media_type + ';base64,' + r.photo.data, r.photo.box) : '').catch(() => '').then(v => { if (!v) PICS.delete(k); return v })); return PICS.get(k) } // a failed try is not kept, so the next one asks again (Jake, Dec 23)
 const blobOf = d => { const m = /^data:(image\/[a-z]+);base64,(.+)$/.exec(d || ''); return m ? new Blob([Uint8Array.from(atob(m[2]), c => c.charCodeAt(0))], { type: m[1] }) : null }
 function Pic({ f, i, x, size = 'size-14' }) {
   const [d, setD] = useState(''); useEffect(() => { let on = true; if (x.img) picOf(f.id, i).then(v => on && setD(v)); return () => { on = false } }, [f.id, i])
@@ -81,12 +81,20 @@ async function pending() { try { const all = JSON.parse(localStorage.getItem(NEX
    Sign-ins are counted per account on the server, so they add up across phones and computers. */
 window.ctMailAsk = () => M.ask || null // read by the tests
 export const askNever = () => { api()?.never().catch(() => {}); set({ ask: null }) }
+/* Email pictures still owed to presents on this list (Jake, Dec 23: one never came over when the phone's request failed).
+   A present that has a photo, from anyone, keeps it; either way the item is marked so it isn't asked for again. */
+async function owed() { const hid = api().hid()
+  for (const o of (M.owed || []).filter(o => o.hid === hid)) { const it = getS().items[o.item]
+    if (it && !phOf(it)) { const d = await picOf(o.f, o.i); if (!d) continue; photoWhenSaved(o.item, blobOf(d), 30, true) }
+    api().picDone(o.f, o.i).catch(() => {}) } }
+
 async function onOpen() {
   await pending()
   if (!M.accounts.length) { const r = await api().open().catch(() => null), n = r?.n || 0
     if (n && !r.never && (n === 1 || n % 10 === 0)) set({ ask: { n, final: n >= 30 } }); return }
   set({ checking: true }); await api().call({ action: 'check' }).catch(() => null); await refresh(); set({ checking: false })
   const S = getS()
+  await owed()
   for (const f of M.news) { for (const x of f.items) if (x.item && x.item !== '-') alert({ k: 'delivered', t: ((x.hid === api().hid() && S.items[x.item]?.name) || x.name) + ' was delivered', at: f.at })
     api().seen(f.id).catch(() => {}) }
 }
@@ -123,7 +131,9 @@ function finish(o, item, hid) { const { f, i } = o; api().link(f.id, i, item, hi
   if (!left) api().set(f.id, 'done').catch(() => {}) }
 async function saveAnswer(o, list, person, present) { const { f, x, i } = o, cur = api().hid()
   const row = { name: x.name, vague: isVague(x), brand: x.brand, color: x.color, size: x.size, price: x.price, store: f.store, person, present: present || '', mref: { f: f.id, i } }
-  if (list === cur) { const d = x.img ? await picOf(f.id, i) : ''; const id = apply({ ...row, pf: blobOf(d), mref: null }); return finish(o, id || 'saved', cur) }
+  if (list === cur) { const d = x.img ? await picOf(f.id, i) : ''; const id = apply({ ...row, pf: blobOf(d), mref: null })
+    if (id && x.img && !d) setTimeout(async () => { const it = getS().items[id], d2 = it && !phOf(it) ? await picOf(f.id, i) : ''; if (d2) photoWhenSaved(id, blobOf(d2), 30, true) }, 3000) // one more try; the next open tries again
+    return finish(o, id || 'saved', cur) }
   try { localStorage.setItem(NEXT, JSON.stringify(JSON.parse(localStorage.getItem(NEXT) || '[]').concat([{ ...row, hid: list, ...(x.img ? { mimg: { f: f.id, i } } : {}) }]))) } catch (e) { }
   finish(o, 'pending', list); alert({ k: 'later', t: 'Open ' + (api().lists().find(l => l.id === list)?.name || 'that list') + ' to add ' + x.name, at: Date.now(), hid: list }) }
 
