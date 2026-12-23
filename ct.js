@@ -185,6 +185,7 @@ async function loadMembers(){
  return MEM}
 /* A short name for a member: the person linked to them on this list, or the start of their email. */
 /* A member's name for people to read, never a raw username (Jake, Dec 18): their own person on the list, else the person whose name starts their email (kimlee -> Kim), else the first word of the email, capitalized (jane.doe -> Jane). */
+const emailName=e=>{const w=String(e||'').split('@')[0].toLowerCase().split(/[._\-+0-9]+/).filter(Boolean);return w[0]?w[0][0].toUpperCase()+w[0].slice(1):'A member'};
 function memberName(uid){const p=cache.people.find(x=>x.member===uid);if(p)return p.name;const m=MEM.find(x=>x.id===uid);if(!m)return'a member';const u=m.email.split('@')[0].toLowerCase(),k=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');
  const q=cache.people.filter(x=>!x.member&&k(x.name).length>=3&&u.replace(/[^a-z]/g,'').startsWith(k(x.name))).sort((a,b)=>k(b.name).length-k(a.name).length)[0];if(q)return q.name;
  const w=u.split(/[._\-+0-9]+/).filter(Boolean);return w[0]?w[0][0].toUpperCase()+w[0].slice(1):'a member'}
@@ -623,7 +624,18 @@ window.CT={ready,household,admin:()=>ADMIN,me:()=>USER&&USER.id,members:loadMemb
  mail:{list:()=>rpcOf('mail_list'),open:()=>rpcOf('mail_open'),never:()=>rpcOf('mail_never'),remove:id=>rpcOf('mail_remove',{p_id:id}),set:(id,st)=>rpcOf('mail_find_set',{p_id:id,p_state:st}),call:mailFn,link:(id,i,item,hid)=>rpcOf('mail_find_link',{p_id:id,p_i:i,p_hid:hid||HID,p_item:item}),
   presents:async hid=>{const {data,error}=await sb.from('items').select('id,data').eq('household_id',hid);if(error)throw errOf(error);return(data||[]).filter(r=>!String(r.id).startsWith(WP)&&!r.data?.gone&&r.data?.name).map(r=>({id:r.id,name:String(r.data.name),for:Array.isArray(r.data.for)?r.data.for:[],bought:!!Object.keys(r.data.got||{}).length,price:typeof r.data.price==='number'?r.data.price:null,cat:r.data.cat||''}))},seen:id=>rpcOf('mail_news_seen',{p_id:id}),
   hid:()=>HID,lists:()=>HH.filter(h=>!h.arch).map(h=>({id:h.id,name:h.name||'Gift list'})),go:goList,
-  people:async hid=>{const {data,error}=await sb.from('people').select('id,data').eq('household_id',hid);if(error)throw errOf(error);return(data||[]).map(r=>({id:r.id,name:String(r.data?.name||'')})).filter(p=>p.name)}},
+  people:async hid=>{const {data,error}=await sb.from('people').select('id,data').eq('household_id',hid);if(error)throw errOf(error);return(data||[]).map(r=>({id:r.id,name:String(r.data?.name||'')})).filter(p=>p.name)},
+  /* Add a person from an order (Jake, Dec 23): a list's other members, your own entry and who it's hidden from, a new person with
+     the members hidden from them and whether they see their own list, and who can see your own entry. Same rules as everywhere. */
+  members:async hid=>{const {data,error}=await sb.from('household_members').select('user_id,display_name').eq('household_id',hid);if(error)throw errOf(error);
+   return(data||[]).filter(r=>r.user_id!==USER.id).map(r=>({id:r.user_id,name:hid===HID?memberName(r.user_id):emailName(r.display_name)}))},
+  me:async hid=>{const {data,error}=await sb.rpc('list_names',{p_household:hid});if(error)throw errOf(error);const m=(data||[]).find(n=>n.me);if(!m)return null;
+   const h=await rpcOf('my_entry_hides',{p_household:hid});return{id:m.id,name:String(m.name||''),hides:h||[]}},
+  addPerson:async(hid,p)=>{const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),n=String(p.name||'').trim().slice(0,40);if(!n)throw Object.assign(new Error('name'),{code:'failed'});
+   const data={name:n,grp:HH.find(h=>h.id===hid)?.lk==='family'?'family':'friends',ord:999,...(p.me?{member:USER.id}:p.own?{own:true}:{})};
+   const {error}=await sb.from('people').insert({household_id:hid,id,data,hides:Object.fromEntries((p.hide||[]).map(u=>[u,USER.id]))});if(error)throw errOf(error);
+   if(hid===HID){await fetchProfile();emitProf()}return id},
+  myHides:async(hid,hide)=>{await rpcOf('set_my_entry_hides',{p_household:hid,p_hide:hide||[]});if(hid===HID){await fetchProfile();emitProf()}}},
  newList:bl=>{if(HH.filter(h=>!h.arch).length>=10)return 'You have 10 open lists. Archive one to start another.';setupList(false,bl);return ''},
  /* Dec 9 review: the gift exchange setup saves (Secret Santa, White Elephant, budget, date), for the page to show. */
  exchange:()=>{const x=cache.ex;return x&&typeof x==='object'?{ss:x.ss===true,we:x.we===true,budget:typeof x.budget==='number'&&x.budget>0?x.budget:null,date:typeof x.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:null}:null},

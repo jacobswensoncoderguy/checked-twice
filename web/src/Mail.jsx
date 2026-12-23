@@ -162,14 +162,52 @@ function PickPresent({ o, back, toForm }) {
 }
 const when_ = t => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' })
 
+/* ---------- Add someone, or you, from "Who is it for?" (Jake's pick, figma-add-person option 1): who can see their list,
+   and whether a new person sees their own (off keeps it a surprise). The same rules as everywhere: you always see what you add,
+   and a hide another member set stays. ---------- */
+const Switch = ({ on, label, dis, onClick }) => <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={dis} onClick={onClick}
+  className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', on ? 'bg-pine' : 'bg-line', dis && 'opacity-60')}><i className={cn('absolute top-1 size-5 rounded-full bg-white shadow transition-all', on ? 'left-6' : 'left-1')} /></button>
+function PersonSheet({ hid, me, entry, names, close, done }) {
+  const [mem, setMem] = useState(null), [nm, setNm] = useState(entry?.name || ''), [hide, setHide] = useState(entry?.hides || []), [own, setOwn] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState('')
+  useEffect(() => { api().members(hid).then(setMem, () => setMem([])) }, [hid])
+  useEffect(() => { if (entry) setHide(entry.hides || []) }, [entry])
+  const n = nm.trim(), whose = me ? 'your' : n ? n + "'s" : 'their', tg = u => setHide(h => h.includes(u) ? h.filter(x => x !== u) : [...h, u])
+  const go = async () => { if (!entry && !n) return setErr(me ? 'Type your name.' : 'Type their name.')
+    if (!entry && names.some(x => x.trim().toLowerCase() === n.toLowerCase())) return setErr('That name is already on this list. Pick them above, or add a last initial.')
+    setBusy(true); setErr('')
+    try { if (entry) { await api().myHides(hid, hide); done(entry.id, entry.name) } else done(await api().addPerson(hid, { name: n, me, hide, own }), n) }
+    catch (e) { setBusy(false); setErr(e?.message && /only|hid/i.test(e.message) ? e.message : 'That didn\'t save. Try again in a moment.') } }
+  return <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={e => e.target === e.currentTarget && close()}>
+    <div role="dialog" aria-modal="true" aria-label={me ? (entry ? 'Who can see your list' : 'Add yourself') : 'Add someone'} className="max-h-[90vh] w-full max-w-[560px] overflow-y-auto rounded-t-3xl bg-bg p-5 pb-8">
+      <i className="mx-auto mb-3 block h-1 w-10 rounded-full bg-line" />
+      <h3 className="text-xl font-extrabold">{me ? (entry ? 'Who can see your list?' : 'Add yourself') : 'Add someone'}</h3>
+      {!entry && <label className="mt-3 block text-sm text-mute">{me ? 'Your name' : 'Name'}<input value={nm} onChange={e => { setNm(e.target.value); setErr('') }} maxLength={40} autoComplete="off" className="mt-1 block min-h-12 w-full rounded-xl border-2 border-pine bg-bg px-3 text-base" /></label>}
+      {!(me && entry) && <h4 className="mt-4 font-bold">Who can see {whose} list?</h4>}
+      <div className="mt-2 flex flex-col">
+        {!me && <div className="flex min-h-11 items-center justify-between gap-3"><span>Me</span><Switch on dis label="Me" /></div>}
+        {mem === null ? <p className="text-sm text-mute">Loading…</p> : mem.map(m => <div key={m.id} className="flex min-h-11 items-center justify-between gap-3"><span className="min-w-0 truncate">{m.name}</span><Switch on={!hide.includes(m.id)} label={m.name} onClick={() => tg(m.id)} /></div>)}
+        {mem && !mem.length && <p className="text-sm text-mute">Nobody else uses this list yet.</p>}
+      </div>
+      {!me && <div className="mt-2 border-t border-line pt-3"><div className="flex min-h-11 items-center justify-between gap-3"><b>{n || 'They'} can see their own list</b><Switch on={own} label="Can see their own list" onClick={() => setOwn(!own)} /></div>
+        <p className="text-sm text-mute">Off keeps their presents a surprise.</p></div>}
+      {me && <p className="mt-2 text-sm text-mute">You always see what you add. Presents other people add for you stay a surprise.</p>}
+      {err && <p role="alert" className="mt-3 text-sm font-semibold text-bad">{err}</p>}
+      <Button disabled={busy} onClick={go} className="mt-5 min-h-12 w-full rounded-2xl text-base">{entry ? 'Save' : me ? 'Add me' : n ? 'Add ' + n : 'Add them'}</Button>
+    </div></div>
+}
+
 function Answer({ o, back }) {
   const { f, x, i } = o, cur = api().hid(), lists = api().lists(), S = getS()
   const [a, setA] = useState(() => ({ list: x.list || (lists.length === 1 ? lists[0].id : cur), person: x.person, present: o.form ? '' : x.present })), [op, setOp] = useState(''), [ppl, setPpl] = useState({}), [prs, setPrs] = useState({}), [busy, setBusy] = useState(false)
   useEffect(() => { if (a.list && a.list !== cur && !ppl[a.list]) { api().people(a.list).then(p => setPpl(o => ({ ...o, [a.list]: p }))).catch(() => {}); api().presents(a.list).then(p => setPrs(o => ({ ...o, [a.list]: p }))).catch(() => {}) } }, [a.list])
-  const people = a.list === cur ? S.people.map(p => ({ id: p.id, name: p.name })) : ppl[a.list] || []
+  const [me, setMe] = useState({}), [extra, setExtra] = useState([]), [sheet, setSheet] = useState(null), uid = window.CT?.me?.()
+  useEffect(() => { if (a.list && !(a.list in me)) api().me(a.list).then(e => setMe(m => ({ ...m, [a.list]: e })), () => setMe(m => ({ ...m, [a.list]: null }))) }, [a.list])
+  const mine0 = me[a.list], base = a.list === cur ? S.people.map(p => ({ id: p.id, name: p.name, member: p.member })) : ppl[a.list] || []
+  const people = [...base, ...extra.filter(e => e.list === a.list && !base.some(p => p.id === e.id))].filter(p => p.id !== mine0?.id && !(uid && p.member === uid))
+  const picked = (id, name, list) => { if (list !== cur || !S.people.some(p => p.id === id)) setExtra(e => [...e, { id, name, list }]); setA(v => ({ ...v, person: id, present: '' })); setSheet(null); setOp('') }
   const allP = a.list === cur ? live(S).map(it => ({ id: it.id, name: it.name, for: it.for, bought: !!Object.keys(it.got).length })) : prs[a.list] || []
   const mine = allP.filter(p => !a.person || p.for.includes(a.person) || !p.for.length).sort((p, q) => p.bought - q.bought).slice(0, 12)
-  const nm = id => [...lists, ...people, ...allP].find(r => r.id === id)?.name || ''
+  const nm = id => id && mine0?.id === id ? 'Me (' + mine0.name + ')' : [...lists, ...people, ...allP].find(r => r.id === id)?.name || ''
   const tog = k => setOp(op === k ? '' : k)
   const save = async () => { if (!a.list || !a.person) return; setBusy(true); await saveAnswer(o, a.list, a.person, a.present) }
   const sub = [f.store, f.status === 'delivered' ? (f.at ? when(f.at).split(' at ')[0] : '') : f.eta ? 'Arrives ' + f.eta : ''].filter(Boolean).join(' · ')
@@ -178,7 +216,12 @@ function Answer({ o, back }) {
     <h2 className="text-[32px] font-extrabold leading-tight">Answer an order</h2>
     <div className="flex items-center gap-3 rounded-2xl bg-card p-3"><Pic f={f} i={i} x={x} size="size-12" /><span className="min-w-0"><b className="block">{x.name}</b><span className="text-sm text-mute">{sub}</span></span></div>
     {lists.length > 1 && <Pick label="Which list?" value={nm(a.list)} open={op === 'l'} onToggle={() => tog('l')} rows={lists.map((l, k) => <Row key={l.id} on={a.list === l.id} last={k === lists.length - 1} onClick={() => { setA({ list: l.id, person: '', present: '' }); setOp('') }}>{l.name}</Row>)} />}
-    <Pick label="Who is it for?" value={nm(a.person)} open={op === 'p'} onToggle={() => tog('p')} rows={people.length ? people.map((p, k) => <Row key={p.id} on={a.person === p.id} last={k === people.length - 1} onClick={() => { setA({ ...a, person: p.id, present: '' }); setOp('') }}>{p.name}</Row>) : <p className="p-3 text-sm text-mute">Loading names…</p>} />
+    <Pick label="Who is it for?" value={nm(a.person)} open={op === 'p'} onToggle={() => tog('p')} rows={<>
+      <Row on={!!mine0 && a.person === mine0.id} onClick={() => setSheet({ me: true })}>{mine0 ? 'Me (' + mine0.name + ')' : 'Me'}</Row>
+      {people.map(p => <Row key={p.id} on={a.person === p.id} onClick={() => { setA({ ...a, person: p.id, present: '' }); setOp('') }}>{p.name}</Row>)}
+      <Row last onClick={() => setSheet({ me: false })}><Plus size={18} className="text-pine" /><span className="font-semibold text-pine">Add someone</span></Row></>} />
+    {sheet && <PersonSheet hid={a.list} me={sheet.me} entry={sheet.me ? mine0 : null} names={[...people, ...(mine0 ? [mine0] : [])].map(p => p.name)}
+      close={() => setSheet(null)} done={(id, name) => { if (sheet.me) setMe(m => ({ ...m, [a.list]: { id, name, hides: m[a.list]?.hides || [] } })); picked(id, name, a.list) }} />}
     {a.person && <Pick label="Which present is it?" value={a.present ? nm(a.present) : 'A new present'} open={op === 'x'} onToggle={() => tog('x')} rows={<>{mine.map(p => <Row key={p.id} on={a.present === p.id} onClick={() => { setA({ ...a, present: p.id }); setOp('') }}><span className="min-w-0 flex-1 truncate">{p.name}</span>{p.bought && <span className="rounded-full bg-pine px-2 py-0.5 text-xs font-semibold text-white">Bought</span>}</Row>)}
       <Row last on={!a.present} onClick={() => { setA({ ...a, present: '' }); setOp('') }}><Plus size={18} className="text-pine" /><span className="font-semibold text-pine">Add as a new present</span></Row></>} />}
     <Button disabled={busy || !a.list || !a.person} onClick={save} className="min-h-12 rounded-2xl text-base">{!a.person ? 'Pick who it is for' : 'Save'}</Button>
