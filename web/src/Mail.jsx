@@ -99,8 +99,41 @@ async function onOpen() {
     api().seen(f.id).catch(() => {}) }
 }
 
+/* ---------- How far back email is read: a slider with four stops (Jake's pick, look-back option 2) ---------- */
+const STOPS = [14, 30, 60, 90], BACK = { 14: '2 weeks', 21: '3 weeks', 30: '1 month', 60: '2 months', 90: '3 months' }
+const backLbl = d => BACK[d] || d + ' days'
+const sinceLbl = t => 'Orders since ' + new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+const stopAt = d => { const i = STOPS.findIndex(x => x >= d); return i <= 0 ? 0 : i < 0 ? 3 : i - 1 + (d - STOPS[i - 1]) / (STOPS[i] - STOPS[i - 1]) }
+function BackSlider({ days, onPick }) {
+  const at = stopAt(days), pc = n => `calc(28px + (100% - 56px) * ${n / 3})`
+  return <div className="relative select-none">
+    <div className="relative h-11">
+      <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-line" style={{ left: 28, right: 28 }} />
+      <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-pine" style={{ left: 28, width: `calc((100% - 56px) * ${at / 3})` }} />
+      {STOPS.map((d, i) => <span key={d} className={cn('absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full', i <= at ? 'bg-pine' : 'bg-line')} style={{ left: pc(i) }} />)}
+      <span className="absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-pine bg-white shadow" style={{ left: pc(at) }} />
+      <input type="range" min="0" max="3" step="1" value={Math.round(at)} aria-label="How far back we look" aria-valuetext={backLbl(days)}
+        onChange={e => onPick(STOPS[+e.target.value])} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" /></div>
+    <div className="relative h-5 text-xs text-mute">{STOPS.map((d, i) => <span key={d} className={cn('absolute -translate-x-1/2 whitespace-nowrap', d === days && 'font-bold text-ink')} style={{ left: pc(i) }}>{BACK[d]}</span>)}</div>
+  </div>
+}
+/* On Email updates: changing it rechecks from the new start (orders already found aren't added twice) */
+function BackCard({ accounts }) {
+  const [d, setD] = useState(accounts[0].back_days || 60), [from, setFrom] = useState(accounts[0].back_from), [t, setT] = useState(null), [err, setErr] = useState('')
+  useEffect(() => { setD(accounts[0].back_days || 60); setFrom(accounts[0].back_from) }, [accounts[0].back_days, accounts[0].back_from])
+  const pick = v => { if (v === d) return; setD(v); setErr(''); clearTimeout(t)
+    setT(setTimeout(async () => { try { const r = await Promise.all(accounts.map(a => api().back(a.id, v))); const f = r[0]?.from || from; setFrom(f)
+      set({ checking: true }); const c = await api().call({ action: 'check' }).catch(() => null); await refresh(); set({ checking: false })
+      setErr(c?.wait || c?.error ? 'Saved. We\'ll look back to ' + sinceLbl(f).slice(13) + ' on the next check.' : '') } catch (e) { setErr("Couldn't save that. Try again.") } }, 700)) }
+  return <div className="rounded-2xl bg-card p-4">
+    <div className="flex items-baseline gap-3"><b className="flex-1">How far back we look</b><b className="text-lg text-pine">{backLbl(d)}</b></div>
+    <p className="text-sm text-mute">{from ? sinceLbl(from) : ' '}</p>
+    <div className="mt-2"><BackSlider days={d} onPick={pick} /></div>
+    {err && <p role="status" className="pt-1 text-sm text-mute">{err}</p>}</div>
+}
+
 /* ---------- 3. Sign-in offer ---------- */
-async function connect(setErr) { const r = await api().call({ action: 'start', provider: 'gmail', back: location.href.split('#')[0] })
+async function connect(setErr, days) { const r = await api().call({ action: 'start', provider: 'gmail', back: location.href.split('#')[0], ...(days ? { days } : {}) })
   if (r?.url) { location.href = r.url; return true } setErr(r?.error === 'unavailable' ? "Gmail can't be connected yet." : "Couldn't open Google's sign-in page. Check your connection and try again."); return false }
 function Offer({ onClose, final }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState('')
@@ -247,15 +280,19 @@ function Answer({ o, back }) {
 
 /* ---------- Email updates before Gmail is connected: one big Connect button (Jake's pick, light bulb option 3, page two) ---------- */
 function NotConnected({ close }) {
-  const [busy, setBusy] = useState(false), [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [days, setDays] = useState(60)
   return <>
     <button type="button" aria-label="Back" onClick={close} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
     <h2 className="text-[32px] font-extrabold leading-tight">Email updates</h2>
-    <div className="flex flex-col items-center gap-3 pt-6 text-center">
-      <span className="flex size-40 items-center justify-center rounded-[36px] bg-gold/25"><Mail size={112} /></span>
-      <h3 className="pt-4 text-2xl font-extrabold">Let us fill in your orders</h3>
+    <div className="flex flex-col items-center gap-3 pt-2 text-center">
+      <span className="flex size-20 items-center justify-center rounded-[20px] bg-gold/25"><Mail size={56} /></span>
       <p className="max-w-80 text-mute">Connect Gmail and we'll add what you buy online, then tell you when it arrives.</p></div>
-    <button type="button" disabled={busy} onClick={async () => { setBusy(true); if (!await connect(setErr)) setBusy(false) }} className="mt-6 min-h-12 rounded-2xl bg-pine font-semibold text-white">Connect Gmail</button>
+    <div className="flex flex-col gap-1 pt-4">
+      <h3 className="text-lg font-bold">How far back should we look?</h3>
+      <p className="pt-2 text-center text-[28px] font-extrabold leading-tight text-pine">{backLbl(days)}</p>
+      <p className="text-center text-sm text-mute">{sinceLbl(Date.now() - days * 864e5)}</p>
+      <div className="pt-3"><BackSlider days={days} onPick={setDays} /></div></div>
+    <button type="button" disabled={busy} onClick={async () => { setBusy(true); if (!await connect(setErr, days)) setBusy(false) }} className="mt-6 min-h-12 rounded-2xl bg-pine font-semibold text-white">Connect Gmail</button>
     <p className="text-center text-xs text-mute">Works with Gmail only. We read just order and shipping emails. Google shows a warning that the app isn't verified yet: tap Advanced, then Go to Checked Twice.</p>
     {err && <p role="alert" className="text-center text-sm font-semibold text-bad">{err}</p>}
   </>
@@ -291,6 +328,7 @@ export function MailPage() {
             <button type="button" disabled={busy} onClick={check} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-line px-3 text-sm font-semibold text-pine"><Refresh size={15} />{busy ? 'Checking…' : 'Check now'}</button></span>
           {a.error && <span className="block text-sm font-semibold text-bad">{ERR[a.error] || ERR.failed}</span>}</span></div>)}
       {err && <p role="status" className="text-sm text-mute">{err}</p>}
+      {m.accounts.length > 0 && <BackCard accounts={m.accounts} />}
       {w.length > 0 ? <><h3 className="text-lg font-bold">{w.length === 1 ? '1 order to answer' : w.length + ' orders to answer'}</h3>
         {w.map(o => <button key={o.f.id + ':' + o.i} type="button" onClick={() => set({ ans: o })} className="flex items-center gap-3 rounded-2xl bg-card p-3 text-left">
           <Pic f={o.f} i={o.i} x={o.x} /><span className="min-w-0 flex-1"><b className="block">{o.x.name}</b>

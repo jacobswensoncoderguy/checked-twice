@@ -298,7 +298,7 @@ Deno.serve(async (req) => {
   // A sign-in page sends the person back here with a code.
   if (req.method === "GET") {
     const st = url.searchParams.get("state") || "", code = url.searchParams.get("code") || "";
-    const s = st ? (await admin("state_take", { state: st })) as { user: string; provider: OP; back: string } | null : null;
+    const s = st ? (await admin("state_take", { state: st })) as { user: string; provider: OP; back: string; days?: number } | null : null;
     if (!s) return go(SITE, "expired");
     if (!code) return go(s.back, "cancelled");
     try {
@@ -306,7 +306,7 @@ Deno.serve(async (req) => {
       if (!t.refresh_token) return go(s.back, "failed");
       const who = (await bearer("https://gmail.googleapis.com/gmail/v1/users/me/profile", t.access_token)).emailAddress;
       if (!who) return go(s.back, "failed");
-      const r = await admin("save", { user: s.user, provider: s.provider, address: who, secret: t.refresh_token }) as { error?: string };
+      const r = await admin("save", { user: s.user, provider: s.provider, address: who, secret: t.refresh_token, days: s.days || "" }) as { error?: string };
       return go(s.back, r?.error === "too_many" ? "too_many" : "ok");
     } catch (e) { console.log("mail sign-in failed", s.provider, e instanceof Fail ? e.code : "failed"); return go(s.back, "failed"); }
   }
@@ -330,7 +330,8 @@ Deno.serve(async (req) => {
       if (!OAUTH[p]) return json({ error: "failed" }, 400);
       if (!env(OAUTH[p].id) || !env(OAUTH[p].secret)) return json({ error: "unavailable" }, 503);
       const state = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
-      await admin("state_put", { user, state, provider: p, back: backOk(body?.back) });
+      const days = [14, 30, 60, 90].includes(Number(body?.days)) ? Number(body.days) : ""; // the look-back picked on Connect Gmail (a new address with none gets 60)
+      await admin("state_put", { user, state, provider: p, back: backOk(body?.back), days });
       const o = OAUTH[p];
       return json({ url: o.auth + "?" + new URLSearchParams({ client_id: env(o.id), redirect_uri: SELF, response_type: "code", scope: o.scope, state, ...o.extra }) });
     }
