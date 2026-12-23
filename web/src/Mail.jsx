@@ -490,7 +490,7 @@ export function MailPage() {
       {m.accounts.map(a => <div key={a.id} className="flex items-start gap-3 rounded-2xl bg-card p-3">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gold/25"><Mail size={28} /></span>
         <span className="min-w-0 flex-1"><b className="block [overflow-wrap:anywhere]">{a.address.split('@')[0]}@<wbr />{a.address.split('@').slice(1).join('@')}</b>
-          <span className="mt-1 flex items-center gap-2"><span className="min-w-0 flex-1 whitespace-nowrap text-sm text-mute">{a.last_check ? 'Checked ' + clock(a.last_check) : 'Not checked yet'}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"><span className="flex-1 whitespace-nowrap text-sm text-mute">{a.last_check ? 'Checked ' + clock(a.last_check) : 'Not checked yet'}</span>
             <button type="button" disabled={busy} onClick={check} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-line px-3 text-sm font-semibold text-pine"><Refresh size={15} />{busy ? 'Checking…' : 'Check now'}</button></span>
           {a.error && <span className="block text-sm font-semibold text-bad">{ERR[a.error] || ERR.failed}</span>}</span></div>)}
       {err && <p role="status" className="text-sm text-mute">{err}</p>}
