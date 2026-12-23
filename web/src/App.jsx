@@ -280,7 +280,7 @@ function Who({ p, nm, S }) {
       {q && <div role="status" className="rounded-lg border border-line p-2 text-sm"><b>Is this the same {nm.trim()} who's on your list?</b> <span className="text-mute">{q.email}</span>
         <div className="mt-1 flex gap-2"><Button size="sm" type="button" onClick={() => setSel(q.id)}>Yes, same person</Button><Button size="sm" variant="ghost" type="button" onClick={() => setNo([...no, q.id])}>No</Button></div></div>}
     </div>}
-    <fieldset className="col-span-2 grid gap-1.5 rounded-lg border border-line p-3"><legend className="px-1 text-sm font-semibold">Who can see this person and their presents</legend>
+    <fieldset className="col-span-2 grid gap-1.5 border-0 p-0"><legend className="mb-1.5 p-0 text-sm font-semibold">Who can see this person and their presents</legend>
       {R('all', 'Everyone on this list', !!sel)}
       {opts.length > 0 && R('hide', 'Hidden from', false, <select aria-label="Who to hide them from" value={hide} disabled={!!sel} onChange={e => { setHfm(e.target.value); setVis('hide') }} className="ml-1 min-h-9 flex-1 rounded-lg border border-line bg-bg px-2 text-sm">{opts.map(u => <option key={u} value={u}>{CT.memberName(u)}</option>)}</select>)}
       {!kid && R('eyes', 'Only for my eyes', eyesOff)}

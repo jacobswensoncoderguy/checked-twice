@@ -416,3 +416,24 @@ img.ppic[src^="data:image/png;"]{object-fit:contain;border-radius:0!important;bo
 .rdct .rdab,.cname .rdab{margin-left:0}
 :root[data-look=girl] .rdgift::after{background:linear-gradient(to top,transparent calc(var(--f)*1%),rgb(194 24 91/.45) calc(var(--f)*1%))}
 :root[data-look=boy] .rdgift::after{background:linear-gradient(to top,transparent calc(var(--f)*1%),rgb(31 78 140/.45) calc(var(--f)*1%))}
+/* Present card layout pass (Dec 23): photo framed and filling the space above the details, photo and present
+   actions as matching pill buttons in two rows, detail lines as chips, Wrapped tag inside the photo's corner,
+   Labels value next to its arrow, action buttons sized to their words so none wraps. */
+.cdb>.cdph{max-height:none;border:1px solid var(--line)}
+.cdph .cwrap b{left:10px;top:10px;bottom:auto;transform:none;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.cdk .cdrow{gap:6px;margin-top:4px}
+.cdk .cdrow .cdadd,.cdk .cdrow .cdrm,.cdk .cdnm .cdrm{flex:0 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;margin:0;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--pine);font:600 14px Inter,system-ui,sans-serif;text-decoration:none}
+.cdk .cdrow .cdadd svg{width:18px;height:18px}
+.cdk .cdrow .cdrmx{color:var(--cran)}
+.cdk .cdnm{align-items:center;gap:10px;margin-top:4px}.cdk .cdnm h2{margin:0}.cdk .cdnm .cdrm{flex:none}
+.cdmeta{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
+.cdmeta>span{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:999px;background:var(--card);color:var(--mute);font-size:13px;font-weight:500}
+.cdmeta a{color:var(--pine)}
+.cdk .cdtg summary>span:not(.stk){margin-left:auto;text-align:right}.cdk .cdtg summary>.stk{flex:none;width:20px;height:20px;margin-left:2px}
+.cdk .cdtg{margin-top:6px}
+.cda:not([style]){display:flex}
+.cda:not([style]) button{flex:1 1 auto;padding:0 12px;white-space:nowrap}
+/* Review my list: its heading sits beside the close button instead of below an empty header row. */
+.rdrv{position:relative}
+.rdrv .rdsht{position:absolute;top:21px;right:16px;margin:0}
+.rdrv #review h2{display:flex;align-items:center;min-height:44px;margin:0 56px 8px 0}
