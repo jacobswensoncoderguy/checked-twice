@@ -5,10 +5,10 @@
    details updated if it's already bought, or added as a new bought present. A picture from the email becomes the photo of
    a present that has none; a photo the person set is never replaced. */
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Bell, Bulb, Mail, Gear, ChevronDown, ChevronLeft, Plus, Refresh, Gift, X, PROD, HeroGift } from './icons'
+import { Bell, Bulb, Mail, Gear, ChevronDown, ChevronLeft, Plus, Refresh, Gift, X, PROD, HeroGift, Receipt, ClipboardList } from './icons'
 import { Button, cn } from './components/ui'
 import { getS, mutate } from './store'
-import { live, fixI, nid } from './model'
+import { live, fixI, nid, typeOf, money as $ } from './model'
 import { phOf } from './services'
 import { norm, photoWhenSaved } from './Add'
 import { drawOf } from './Clean'
@@ -46,6 +46,13 @@ function Pic({ f, i, x, size = 'size-14' }) {
   return <span className={cn(size, 'flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gold/20')}>{d ? <img src={d} alt="" className="size-full object-cover" /> : <P size={30} />}</span>
 }
 
+/* ---------- names (Jake, Dec 22): keep whichever name says more; never swap a good name for a vague one like "Shoes" ---------- */
+const wordsOf = n => new Set(norm(n).split(' ').filter(w => w.length > 1))
+export const vagueName = n => !/\d/.test(n || '') && (wordsOf(n).size <= 1 || /\bitems?$/i.test(String(n).trim()))
+export const isVague = x => x.vague === true || (x.vague == null && !x.brand && vagueName(x.name))
+export const betterName = (e, p) => { if (!e || vagueName(e) || norm(e) === norm(p)) return false; if (vagueName(p)) return true
+  const we = wordsOf(e), wp = wordsOf(p); return [...wp].every(w => we.has(w)) && we.size > wp.size }
+
 /* ---------- putting one answer on the list that's open ---------- */
 /* row: { name, brand, color, size, price, store, person, present, pf, mref } */
 function apply(row) {
@@ -55,7 +62,8 @@ function apply(row) {
     const g = { price: row.price, store: String(row.store || '').slice(0, 80), at: Date.now(), rc: false }
     if (id) { const it = s.items[id]; if (!it) return; const ks = Object.keys(it.got)
       if (ks.length) { const dk = it.got[row.person] ? row.person : ks[0]; it.got[dk] = { ...it.got[dk], price: row.price ?? it.got[dk].price, store: g.store || it.got[dk].store }; verb = 'updated' }
-      else { const dk = it.mode === 'each' && it.for.includes(row.person) ? row.person : '_'; it.got[dk] = { ...g, price: row.price ?? it.price, what: norm(row.name) !== norm(it.name) ? String(row.name).slice(0, 140) : '' }; verb = 'bought' }
+      else { const dk = it.mode === 'each' && it.for.includes(row.person) ? row.person : '_'; it.got[dk] = { ...g, price: row.price ?? it.price, what: norm(row.name) !== norm(it.name) && !betterName(row.name, it.name) && !vagueName(row.name) ? String(row.name).slice(0, 140) : '' }; verb = 'bought' }
+      if (betterName(row.name, it.name)) it.name = String(row.name).trim().slice(0, 140)
       if (!it.size && row.size) it.size = String(row.size).slice(0, 40); if (!it.color && row.color) it.color = String(row.color).slice(0, 40) }
     else { id = nid('i'); const it = fixI(id, { name: String(row.name).trim().slice(0, 140), brand: row.brand || '', color: row.color || '', size: row.size || '', price: row.price, store: g.store, note: 'From your email', for: s.people.some(p => p.id === row.person) ? [row.person] : [], mode: 'shared', t: Date.now() })
       if (!it) return; it.got._ = { ...g, what: '' }; s.items[id] = it; verb = 'added' }
@@ -113,23 +121,63 @@ function Pick({ label, value, open, onToggle, rows }) {
     {open && <div role="listbox" aria-label={label} className="overflow-hidden rounded-xl border border-line bg-card">{rows}</div>}</div>
 }
 const Row = ({ on, children, onClick, last }) => <button type="button" role="option" aria-selected={on} onClick={onClick} className={cn('flex min-h-12 w-full items-center gap-2 px-3 text-left', !last && 'border-b border-line', on && 'font-semibold')}>{children}</button>
+/* An answer is put on the open list now, or kept for another list until it opens; then the order item is marked answered. */
+function finish(o, item, hid) { const { f, i } = o; api().link(f.id, i, item, hid).catch(() => {}); const left = f.items.filter((y, j) => j !== i && !y.item).length
+  set({ finds: M.finds.map(g => g.id === f.id ? { ...g, items: g.items.map((y, j) => j === i ? { ...y, item } : y) } : g), ans: null })
+  if (!left) api().set(f.id, 'done').catch(() => {}) }
+async function saveAnswer(o, list, person, present) { const { f, x, i } = o, cur = api().hid()
+  const row = { name: x.name, brand: x.brand, color: x.color, size: x.size, price: x.price, store: f.store, person, present: present || '', mref: { f: f.id, i } }
+  if (list === cur) { const d = x.img ? await picOf(f.id, i) : ''; const id = apply({ ...row, pf: blobOf(d), mref: null }); return finish(o, id || 'saved', cur) }
+  try { localStorage.setItem(NEXT, JSON.stringify(JSON.parse(localStorage.getItem(NEXT) || '[]').concat([{ ...row, hid: list, ...(x.img ? { mimg: { f: f.id, i } } : {}) }]))) } catch (e) { }
+  finish(o, 'pending', list); alert({ k: 'later', t: 'Open ' + (api().lists().find(l => l.id === list)?.name || 'that list') + ' to add ' + x.name, at: Date.now(), hid: list }) }
+
+/* ---------- 2b. An order whose email names only a kind of thing, like Amazon's "Shoes" (Jake's pick, figma-amazon option 1):
+   pick the present from your lists. The present keeps its own name unless the email's says more. ---------- */
+function PickPresent({ o, back, toForm }) {
+  const { f, x } = o, cur = api().hid(), lists = api().lists(), S = getS(), k = typeOf({ name: x.name })
+  const [all, setAll] = useState(null), [pick, setPick] = useState(x.present || ''), [more, setMore] = useState(false), [busy, setBusy] = useState(false)
+  useEffect(() => { let on = true
+    const here = live(S).filter(it => !it.wish).map(it => ({ id: it.id, name: it.name, for: it.for, bought: !!Object.keys(it.got).length, price: it.price, cat: it.cat, hid: cur, who: it.for.map(p => S.people.find(q => q.id === p)?.name).filter(Boolean).join(', ') }))
+    Promise.all(lists.filter(l => l.id !== cur).map(l => Promise.all([api().presents(l.id), api().people(l.id)]).then(([ps, pp]) => ps.map(p => ({ ...p, hid: l.id, ln: l.name, who: p.for.map(q => pp.find(r => r.id === q)?.name).filter(Boolean).join(', ') }))).catch(() => [])))
+      .then(r => { if (!on) return; const a = here.concat(...r); setAll(a); if (!x.present) { const m = (x.maybe || []).find(id => a.some(p => p.id === id)); if (m) setPick(m) } })
+    return () => { on = false } }, [])
+  const rank = p => { const m = (x.maybe || []).indexOf(p.id); return (m < 0 ? 10 : m) + (p.bought ? 20 : 0) }
+  const fits = (all || []).filter(p => (x.maybe || []).includes(p.id) || p.id === x.present || (k !== 'Other' && typeOf({ name: p.name, cat: p.cat }) === k)).sort((p, q) => rank(p) - rank(q)).slice(0, 5)
+  const rows = more ? [...(all || [])].sort((p, q) => rank(p) - rank(q)).slice(0, 40) : fits
+  const P = PROD[drawOf({ name: x.name, cat: '' })] || Gift, when = f.at ? when_(f.at) : ''
+  const save = async () => { const p = (all || []).find(r => r.id === pick); if (!p) return; setBusy(true); await saveAnswer(o, p.hid, p.for[0] || '', p.id) }
+  return <div className="flex flex-col gap-4">
+    <button type="button" aria-label="Back" onClick={back} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
+    <h2 className="text-[32px] font-extrabold leading-tight">Answer an order</h2>
+    <div className="flex items-start gap-3 rounded-2xl bg-card p-3"><span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-gold/25"><Receipt size={30} /></span>
+      <span className="min-w-0 flex-1"><b className="block">{f.store} order</b><span className="block text-sm">{[x.name, typeof x.price === 'number' ? $(x.price) : ''].filter(Boolean).join(' · ')}</span>{when && <span className="text-xs text-mute">{(STATUS[f.status] || 'Ordered') + ' ' + when}</span>}</span>
+      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold', PILL[f.status] || PILL.ordered)}>{STATUS[f.status] || 'Ordered'}</span></div>
+    <p className="text-sm text-mute">{f.store}'s email doesn't say what you bought.</p>
+    <div><h3 className="text-xl font-extrabold">Which present is it?</h3><p className="text-sm text-mute">{more ? 'All presents on your lists' : x.name + ' on your lists'}</p></div>
+    {all === null ? <p className="text-mute">Loading your lists…</p> : rows.length ? <div role="radiogroup" aria-label="Which present is it?" className="overflow-hidden rounded-2xl bg-card">{rows.map((p, n) => { const D = PROD[drawOf({ name: p.name, cat: p.cat || '' })] || Gift
+      return <button key={p.hid + p.id} type="button" role="radio" aria-checked={pick === p.id} onClick={() => setPick(p.id)} className={cn('flex w-full items-center gap-3 px-3 py-2.5 text-left', n && 'border-t border-line')}>
+        <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full border-2', pick === p.id ? 'border-pine' : 'border-line')}>{pick === p.id && <i className="size-2.5 rounded-full bg-pine" />}</span>
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gold/20"><D size={26} /></span>
+        <span className="min-w-0 flex-1"><b className="block">{p.name}</b><span className="text-sm text-mute">{[p.who, typeof p.price === 'number' && p.price > 0 ? $(p.price) : '', p.hid !== cur && p.ln, p.bought && 'Bought'].filter(Boolean).join(' · ')}</span></span></button> })}</div>
+      : <p className="text-mute">{more ? 'No presents on your lists yet.' : 'Nothing on your lists looks like ' + x.name.toLowerCase() + '.'}</p>}
+    <div className="-my-2 flex flex-col">      {!more && <button type="button" onClick={() => setMore(true)} className="flex min-h-11 items-center gap-3 self-start font-semibold text-pine"><ClipboardList size={20} />See all presents</button>}
+      <button type="button" onClick={toForm} className="flex min-h-11 items-center gap-3 self-start font-semibold text-pine"><Plus size={20} />Add as a new present</button></div>
+    <Button disabled={busy || !pick} onClick={save} className="mt-2 min-h-12 rounded-2xl text-base">{pick ? 'Save' : 'Pick the present'}</Button>
+    <button type="button" onClick={() => finish(o, '-', cur)} className="min-h-11 text-mute">Not a present</button>
+  </div>
+}
+const when_ = t => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' })
+
 function Answer({ o, back }) {
   const { f, x, i } = o, cur = api().hid(), lists = api().lists(), S = getS()
-  const [a, setA] = useState(() => ({ list: x.list || (lists.length === 1 ? lists[0].id : cur), person: x.person, present: x.present })), [op, setOp] = useState(''), [ppl, setPpl] = useState({}), [prs, setPrs] = useState({}), [busy, setBusy] = useState(false)
+  const [a, setA] = useState(() => ({ list: x.list || (lists.length === 1 ? lists[0].id : cur), person: x.person, present: o.form ? '' : x.present })), [op, setOp] = useState(''), [ppl, setPpl] = useState({}), [prs, setPrs] = useState({}), [busy, setBusy] = useState(false)
   useEffect(() => { if (a.list && a.list !== cur && !ppl[a.list]) { api().people(a.list).then(p => setPpl(o => ({ ...o, [a.list]: p }))).catch(() => {}); api().presents(a.list).then(p => setPrs(o => ({ ...o, [a.list]: p }))).catch(() => {}) } }, [a.list])
   const people = a.list === cur ? S.people.map(p => ({ id: p.id, name: p.name })) : ppl[a.list] || []
   const allP = a.list === cur ? live(S).map(it => ({ id: it.id, name: it.name, for: it.for, bought: !!Object.keys(it.got).length })) : prs[a.list] || []
   const mine = allP.filter(p => !a.person || p.for.includes(a.person) || !p.for.length).sort((p, q) => p.bought - q.bought).slice(0, 12)
   const nm = id => [...lists, ...people, ...allP].find(r => r.id === id)?.name || ''
   const tog = k => setOp(op === k ? '' : k)
-  const done = (item, hid) => { api().link(f.id, i, item, hid).catch(() => {}); const left = f.items.filter((y, j) => j !== i && !y.item).length
-    const finds = M.finds.map(g => g.id === f.id ? { ...g, items: g.items.map((y, j) => j === i ? { ...y, item } : y) } : g); set({ finds, ans: null })
-    if (!left) api().set(f.id, 'done').catch(() => {}) }
-  const save = async () => { if (!a.list || !a.person) return; setBusy(true)
-    const row = { name: x.name, brand: x.brand, color: x.color, size: x.size, price: x.price, store: f.store, person: a.person, present: a.present || '', mref: { f: f.id, i } }
-    if (a.list === cur) { const d = x.img ? await picOf(f.id, i) : ''; const id = apply({ ...row, pf: blobOf(d), mref: null }); done(id || 'saved', cur) }
-    else { try { localStorage.setItem(NEXT, JSON.stringify(JSON.parse(localStorage.getItem(NEXT) || '[]').concat([{ ...row, hid: a.list, ...(x.img ? { mimg: { f: f.id, i } } : {}) }]))) } catch (e) { }
-      done('pending', a.list); alert({ k: 'later', t: 'Open ' + nm(a.list) + ' to add ' + x.name, at: Date.now(), hid: a.list }) } }
+  const save = async () => { if (!a.list || !a.person) return; setBusy(true); await saveAnswer(o, a.list, a.person, a.present) }
   const sub = [f.store, f.status === 'delivered' ? (f.at ? when(f.at).split(' at ')[0] : '') : f.eta ? 'Arrives ' + f.eta : ''].filter(Boolean).join(' · ')
   return <div className="flex flex-col gap-4">
     <button type="button" aria-label="Back" onClick={back} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
@@ -140,7 +188,7 @@ function Answer({ o, back }) {
     {a.person && <Pick label="Which present is it?" value={a.present ? nm(a.present) : 'A new present'} open={op === 'x'} onToggle={() => tog('x')} rows={<>{mine.map(p => <Row key={p.id} on={a.present === p.id} onClick={() => { setA({ ...a, present: p.id }); setOp('') }}><span className="min-w-0 flex-1 truncate">{p.name}</span>{p.bought && <span className="rounded-full bg-pine px-2 py-0.5 text-xs font-semibold text-white">Bought</span>}</Row>)}
       <Row last on={!a.present} onClick={() => { setA({ ...a, present: '' }); setOp('') }}><Plus size={18} className="text-pine" /><span className="font-semibold text-pine">Add as a new present</span></Row></>} />}
     <Button disabled={busy || !a.list || !a.person} onClick={save} className="min-h-12 rounded-2xl text-base">{!a.person ? 'Pick who it is for' : 'Save'}</Button>
-    <button type="button" onClick={() => done('-', cur)} className="min-h-11 text-mute">Not a present</button>
+    <button type="button" onClick={() => finish(o, '-', cur)} className="min-h-11 text-mute">Not a present</button>
   </div>
 }
 
@@ -180,7 +228,7 @@ export function MailPage() {
   if (!m.open) return null
   const close = () => set({ open: false, ans: null }), w = waiting()
   return <div role="dialog" aria-modal="true" aria-label="Email updates" className="fixed inset-0 z-[70] overflow-y-auto bg-bg"><div className="mx-auto flex max-w-[560px] flex-col gap-4 px-5 pb-10 pt-[max(16px,env(safe-area-inset-top))]">
-    {m.loaded && !m.accounts.length ? <NotConnected close={close} /> : m.ans ? <Answer key={m.ans.f.id + m.ans.i} o={m.ans} back={() => set({ ans: null })} /> : <>
+    {m.loaded && !m.accounts.length ? <NotConnected close={close} /> : m.ans ? isVague(m.ans.x) && !m.ans.form ? <PickPresent key={m.ans.f.id + m.ans.i} o={m.ans} back={() => set({ ans: null })} toForm={() => set({ ans: { ...m.ans, form: true } })} /> : <Answer key={m.ans.f.id + m.ans.i + (m.ans.form ? 'f' : '')} o={m.ans} back={() => set({ ans: null })} /> : <>
       <button type="button" aria-label="Back" onClick={close} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
       <h2 className="text-[32px] font-extrabold leading-tight">Email updates</h2>
       {m.accounts.map(a => <div key={a.id} className="flex items-start gap-3 rounded-2xl bg-card p-3">
