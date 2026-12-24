@@ -1,0 +1,30 @@
+/* Year-round messages. Anything personal or for one occasion lives in the database, not here: this file is public. */
+import { compose } from './grid.js'
+const say = edge => ([title, text = title]) => { const c = compose(text, edge); return { title, f: c.f, n: c.n } }
+const art = (title, f, n) => ({ title, f, n })
+
+export const SETS = [
+  { name: 'Dinner table', items: [
+    ['What made you laugh today?'], ['Best thing you ate this week?'], ['Teach us one thing'], ['If we could go anywhere tomorrow?'],
+    ['Who helped you today?'], ['Best song of all time? Defend it'], ['What are you looking forward to?'], ['Tell us a story we have not heard'],
+    ['One word for your day'], ['What would you do with a snow day?', 'What would you do with a day off?'], ['Which movie should we watch next?'], ['Praise the person on your left']
+  ].map(say('y')) },
+  { name: 'Around the house', items: [
+    ['Dinner is ready'], ['Leaving in 10 minutes', 'Leaving in 10 minutes. Shoes on'], ['Trash goes out tonight'], ['Phones down, please'], ['Someone empty the dishwasher'],
+    ['Lights out', 'Lights out. Good night'], ['Please feed the dog'], ['Welcome home'], ['Back soon'], ['Leftovers are fair game']
+  ].map(say('b')) },
+  { name: 'Cheers', items: [
+    ['Happy birthday'], ['Congratulations'], ['Good luck today'], ['We are proud of you'], ['Game day'], ['You did it'], ['Good morning', 'Good morning, sunshine'], ['Welcome, friends'],
+    ['Happy anniversary'], ['Movie night'], ['Last day of school'], ['Get well soon']
+  ].map(say('royg')) },
+  { name: 'Pictures', items: [
+    art('Sunset', 'vvvvvvvvvvvvvvvvvvvvvv|rrrrrrrrrrrrrrrrrrrrrr|oooooooooyyyyooooooooo|ooooooooyyyyyyoooooooo|bbbbbbbbbbbbbbbbbbbbbb|bbbbbbbbbbbbbbbbbbbbbb', 'rrrrrrrrrrrrrrr|oooooyyyyyooooo|bbbbbbbbbbbbbbb'),
+    art('Mountains', 'bbbbbbbbbbbbbbbbbyybbb|bbbbbwbbbbbbbbbbbyybbb|bbbbwwwbbbbbwbbbbbbbbb|bbbvvvvvbbbwwwbbbbbbbb|bbvvvvvvvbvvvvvbbbbbbb|gggggggggggggggggggggg', 'bbbwbbbbbbbbyyb|bbwwwbbbwbbbbbb|gvvvvvgvvvggggg'),
+    art('Heart', '      rrr   rrr       |     rrrrr rrrrr      |     rrrrrrrrrrr      |       rrrrrrr        |         rrr          |          r           ', '    rrr rrr    |    rrrrrrr    |      rrr      '),
+    art('Rainbow', 'rrrrrrrrrrrrrrrrrrrrrr|oooooooooooooooooooooo|yyyyyyyyyyyyyyyyyyyyyy|gggggggggggggggggggggg|bbbbbbbbbbbbbbbbbbbbbb|vvvvvvvvvvvvvvvvvvvvvv', 'rroooyyygggbbbv|rroooyyygggbbbv|rroooyyygggbbbv'),
+    art('Flower garden', ' rrr  yyy  vvv  ooo   | ryr  yoy  vyv  oyo   | rrr  yyy  vvv  ooo   |  g    g    g    g    |  g    g    g    g    |gggggggggggggggggggggg', ' r   y   v   o |ryr yoy vyv oyo|ggggggggggggggg'),
+    art('Checkerboard', Array.from({ length: 6 }, (_, i) => (i % 2 ? 'kw' : 'wk').repeat(11)).join('|'), Array.from({ length: 3 }, (_, i) => (i % 2 ? 'kw' : 'wk').repeat(8).slice(0, 15)).join('|')),
+    art('Night sky', '   w          y     w |        w       yy    |  w             yy  w |      w     w     y   |bbbbbbbbbbbbbbbbbbbbbb|bbbbbbbbbbbbbbbbbbbbbb', ' w    w   yy  w|   w    w  yy  |bbbbbbbbbbbbbbb')
+  ] }
+]
+export const BORDERS = [['None', ''], ['Blue', 'b'], ['Gold', 'y'], ['Rainbow', 'royg'], ['Check', 'kw'], ['Red', 'r'], ['Green', 'g'], ['Violet', 'v'], ['Red and green', 'rg']]
