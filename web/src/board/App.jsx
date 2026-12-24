@@ -6,7 +6,7 @@ import { sb, api, why, clock } from './api.js'
 import { toGrid } from './grid.js'
 
 const TABS = [['Write', PenLine], ['Draw', Paintbrush], ['Library', LayoutGrid], ['Play', Dices], ['Schedule', CalendarClock]]
-const HELLO = { f: 'roygbvroygbvroygbvroyg||HELLO|||roygbvroygbvroygbvroyg', n: 'roygbvroygbvroy|HELLO|roygbvroygbvroy' }
+const HELLO = { f: 'wywywywywywywywywywywy||HELLO|||wywywywywywywywywywywy', n: 'wywywywywywywyw|HELLO|wywywywywywywyw' }
 const EMPTY = { f: '', n: '' }
 
 export default function App() {

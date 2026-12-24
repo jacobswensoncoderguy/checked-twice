@@ -1,5 +1,6 @@
 /* A board message is text with "|" between lines. Lowercase r o y g b v w k are color tiles. The engine centers it. */
 export const TILES = { r: 'Red', o: 'Orange', y: 'Yellow', g: 'Green', b: 'Blue', v: 'Violet', w: 'White', k: 'Black' }
+export const HEART = '♥' /* the board's one symbol flap */
 export const isTile = c => c in TILES
 export const colsFor = rows => (rows === 6 ? 22 : 15)
 
@@ -11,11 +12,11 @@ export function toGrid(text, rows) {
   return g
 }
 export const fromGrid = g => g.map(r => r.join('')).join('|')
-export const plain = text => text.replace(/[a-z]/g, '').replace(/\|/g, ' ').replace(/\s+/g, ' ').trim()
+export const plain = text => text.replace(/[a-z]/g, '').replace(/♥/g, ' heart ').replace(/\|/g, ' ').replace(/\s+/g, ' ').trim()
 
 export function wrap(t, rows, cols) {
   const out = []
-  const clean = t.toUpperCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^A-Z0-9 !@#$()\-+&=;:'"%,./?\n]/g, '')
+  const clean = t.toUpperCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/(?:[❤♥♡💛💚💙💜🧡🖤🤍]|<3)\uFE0F?/gu, HEART).replace(/[^♥A-Z0-9 !@#$()\-+&=;:'"%,./?\n]/g, '')
   for (const para of clean.split('\n')) {
     let l = ''
     for (let w of para.split(/ +/)) {
