@@ -1,6 +1,7 @@
 /* Clean view (design lead and Jake, Dec 9 to 11), ported from the shared block: one summary line, people as circles with progress rings,
    the presents still to get as cards (or rows) per person, wrapped presents in each person's own paper, one present at a time,
    Every present, the Bought interview, one + to add, and the bottom bar. Same rules and records as Detailed. */
+import { SeeLine, SeeMarks, seeOn, valOf, AdultOnPage, AdultLook, AdultAsk, useAdult, asked } from './Seen'
 import { badField, Stuck } from './oops'
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { X, Hourglass, Trash2, ChevronLeft, ChevronRight, ChevronDown, Camera, Gift, Star, Check, Search, Plus, Link2, PenLine, Images, SlidersHorizontal, Users, Shirt, Pants, Shoe, Tag, Cake, Lock, More, Tree, Santa, Elephant, Heart, ShoppingBag, Receipt, PROD } from './icons'
@@ -118,7 +119,7 @@ function Card({ x, fil }) {
   return <div id={'ck-' + x.k} className={cn('rdc', x.pp, x.got && 'got', JUST.has(jk(x)) && 'just', x.wont && 'vwont', c.glow === x.k && 'glow')}>
     <button type="button" className="cname" onClick={() => tm.current !== -1 && open()} {...press}>
       <Thumb x={x} />
-      <span className="rdct"><span className="cn">{x.it.name}</span><By it={x.it} />{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}{x.got && x.store && <span className="rdnt vstore">{x.store}</span>}{!fil && <span className="rdnt rdwho">{x.sec}</span>/* in search, who it's for gets its own line (reviewer, Dec 16) */}{/* labels live on the present page only, in its Labels dropdown (Jake, Dec 16) */}
+      <span className="rdct"><span className="cn">{x.it.name}</span><By it={x.it} />{(x.it.ad || x.it.mine) && <span className="rdmk"><SeeMarks it={x.it} /></span>}{x.name !== x.it.name && <span className="rdnt">{x.name}</span>}{x.got && x.store && <span className="rdnt vstore">{x.store}</span>}{!fil && <span className="rdnt rdwho">{x.sec}</span>/* in search, who it's for gets its own line (reviewer, Dec 16) */}{/* labels live on the present page only, in its Labels dropdown (Jake, Dec 16) */}
         <span className="csr">{st ? ', ' + st : ''}{nc ? ', not counted' : ''}</span></span>
       <span className="rdpr"><b className="vprice">{x.price || (x.got || x.wish ? '' : '$?')}</b>{x.got ? null : x.sm ? <small className="ok">Best price <Check /></small> : !x.price && x.buy ? <small className="bad">Add price</small> : null}{nc && <small className="bad">Not counted</small>}</span></button>
     {circle ? <button type="button" className="rdbuy" aria-label={(x.buy ? 'Bought or still considering: ' : x.unbuy ? 'Not bought yet: ' : "Move back to Haven't Bought Yet: ") + x.name} onClick={circle}>{x.got ? <Bow /> : x.will ? <Plus /> : null}</button>
@@ -144,7 +145,7 @@ export function Board({ xs, filt, setFilt, you, onYou, pm, myP, onPerson, onAddP
     const gs = GRPS.map((g, i) => [g, i, Object.values(pm).filter(p => p.id !== myP && gi(p) === i && secs.some(s => s.id === p.id)).length]).filter(g => g[2]), grp = gs.length > 1 && gs.some(g => g[0] === c.grp) ? c.grp : ''
     const sh = secs.filter(s => !grp || !pm[s.id] || s.id === myP || GRPS[gi(pm[s.id])] === grp)
     const none = !xs.length && !Object.keys(pm).length
-    return <div className="cbd rdhome mx-auto w-[min(760px,calc(100%-24px))]">{flp}
+    return <div className="cbd rdhome mx-auto w-[min(760px,calc(100%-24px))]">{flp}{!ro && <AdultLook items={Object.values(getS().items)} save={(it, v) => mutate(s => { const y = s.items[it.id]; if (y) Object.assign(y, v) }, null)} />}
       {gs.length > 1 && <div className="rdgrp" role="group" aria-label="Show people in">{gs.map(([g, , n]) => <button key={g} type="button" aria-pressed={grp === g} onClick={() => set({ grp: grp === g ? '' : g })}>{g === 'family' ? <Tree /> : g === 'friends' ? <Users /> : <Gift />}{GRPN[g]} <span>{n}</span></button>)}</div>}
       {none ? <div className="rdempty"><span className="rdbox"><Gift /></span><p>No presents yet.</p>{!ro && <button type="button" onClick={() => openSheet()}><Plus />Add</button>}</div>
         : <div className="rdlist">{sh.map(s => { const left = xs.filter(x => x.sid === s.id && !x.got && !x.wont && !x.wish).length, me = s.id === myP, wn = me ? xs.filter(x => x.sid === s.id && x.wish).length : 0, done = s.t > 0 && !left
@@ -231,8 +232,10 @@ export function Deck() {
       {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => moveIt(x.it, x.key, deleted)}>{x.got ? 'Move' : 'Move or save for later'}</button>}</div>
       <div className="cdnm"><h2>{x.name}</h2>{(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => gone() || editIt(x.it, x.key, !!x.got, deleted)}>Edit</button>}</div>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
       {x.buy && !x.got && !x.wont && <div className="cdbp"><BestLine it={x.it} k={x.key} /></div>}
-      {x.mk && <details className="cdtg"><summary>Labels<span>{x.tg.length ? MKS.filter(m => x.tg.includes(m[0])).map(m => m[1]).join(', ') : 'None'}</span><ChevronDown /></summary>
-        <div className="cdt" role="group" aria-label="Labels">{MKS.map(([k, l]) => <button key={k} type="button" data-cm={k} aria-pressed={x.tg.includes(k)} onClick={() => gone() || tagIt(x.it, k)}>{k === 'star' && <Star />}{l}</button>)}</div></details>}</div>
+      {(x.buy || x.unbuy) && <AdultOnPage className="cdq" it={x.it} save={(v, m) => gone() || mutate(s => { const y = s.items[x.it.id]; if (y) Object.assign(y, v) }, m)} />}
+      <div className="cdlw">{x.mk && <details className="cdtg"><summary>Labels<span>{x.tg.length ? MKS.filter(m => x.tg.includes(m[0])).map(m => m[1]).join(', ') : 'None'}</span><ChevronDown /></summary>
+        <div className="cdt" role="group" aria-label="Labels">{MKS.map(([k, l]) => <button key={k} type="button" data-cm={k} aria-pressed={x.tg.includes(k)} onClick={() => gone() || tagIt(x.it, k)}>{k === 'star' && <Star />}{l}</button>)}</div></details>}
+      {(x.buy || x.unbuy) && (x.it.mine || !window.CT?.kid?.()) && <SeeLine className="cdsee" births it={x.it} v={valOf(x.it)} f={x.it.for} onSave={v => gone() || mutate(s => { const y = s.items[x.it.id]; if (y) Object.assign(y, v) }, 'Saved')} />}</div></div>
     {/* the page's own messages (Photo saved, with its Undo) show here while the card covers the page (reviewer, Dec 12: they sat behind the card) */}
     <div className="cdu" role="status">{msg ? <><span>{msg}</span>{msg !== CHG && <button type="button" onClick={() => { undoLast(); setMsg(null) }}>Undo</button>}</> : ap.toast && <><span>{ap.toast}</span>{ap.canUndo && <button type="button" onClick={() => undoLast()}>Undo</button>}</>}</div>
     <div className="cda" style={x.wish || x.got || x.will ? { gridTemplateColumns: '1fr' } : undefined}>
@@ -293,7 +296,7 @@ export const openSheet = who => set({ add: { who: who ?? C.fil, m: 'type', t: []
 /* The Add sheet (Figma 03): Present, Person or My wish; who it's for; then how. Photos, Camera and Receipt all go to the
    photo reader, which reads a present, an order or a receipt. */
 export function AddSheet({ adders, S, myP, onPerson, onYou }) {
-  const c = useC(), a = c.add, ai = useAI(), [e, setE] = useState(''), ref = useRef(null)
+  const c = useC(), a = c.add, ai = useAI(), [e, setE] = useState(''), ref = useRef(null), w18 = useAdult(a?.nm, !a || !seeOn() || !!a?.see?.ad || !!a?.see?.pv)
   useEffect(() => { if (a) { setE(''); ref.current?.focus() } }, [!!a])
   if (!a || !adders.length) return null
   const w = adders.find(x => x.id === a.who) || adders.find(x => x.id !== myP) || adders[0], upd = p => set({ add: { ...a, ...p } }), close = () => set({ add: null })
@@ -301,7 +304,7 @@ export function AddSheet({ adders, S, myP, onPerson, onYou }) {
   const sub = ev => { ev.preventDefault(); const f = ev.target, v = k => (f.elements[k]?.value || '').trim(), name = v('name'), price = num(v('price')), url = v('url'), store = v('store').slice(0, 80), bt = kind === 'present' && a.b
     if (!name) return badField(f, 'name', setE, 'Type what the present is.'); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.'); if (url && !https(url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
     const sec = w.id, eo = sec === '_shared' ? everyoneOf(f, S.people) : null; if (sec === '_shared' && !eo) return setE('Pick who gets one.')
-    mutate(s => { const id = nid('i'), it = fixI(id, { name, price, url, store, for: eo ? eo.for : sec.startsWith('_') ? [] : [sec], mode: eo ? eo.mode : 'shared', t: Date.now(), star: a.t.includes('star'), tags: a.t }); if (!it) return
+    mutate(s => { const id = nid('i'), it = fixI(id, { name, price, url, store, for: eo ? eo.for : sec.startsWith('_') ? [] : [sec], mode: eo ? eo.mode : 'shared', t: Date.now(), star: a.t.includes('star'), tags: a.t, ...(kind === 'present' && a.see ? a.see : {}), ...(kind === 'present' && a.n18 ? { n18: a.n18 } : {}) }); if (!it) return
       if (bt) for (const k of it.mode === 'each' ? it.for : ['_']) it.got[k] = { price, store, what: '', at: Date.now(), rc: false } /* Already bought (Jake, Dec 16) */
       s.items[id] = it }, (bt ? 'Added as bought for ' : 'Added for ') + (eo ? whoLabel(eo.for, eo.mode, PM(S)) : w.n) + ': ' + name)
     close() }
@@ -322,11 +325,13 @@ export function AddSheet({ adders, S, myP, onPerson, onYou }) {
         <button type="button" className="h5" onClick={() => pics()}><Receipt /><span>Receipt</span></button></div>
       <form className={cn('caf', w.pp)} noValidate onSubmit={sub} key={w.id + a.m}>
         {a.m === 'link' && <label>Link<input name="url" type="url" inputMode="url" placeholder="https://" autoComplete="off" /></label>}
-        <label>What is it?<input ref={ref} name="name" maxLength={120} autoComplete="off" /></label>
+        <label>What is it?<input ref={ref} name="name" maxLength={120} autoComplete="off" onBlur={ev => upd({ nm: ev.target.value.trim() })} /></label>
+        {kind === 'present' && w18 && !asked({ n18: a.n18 }, w18) && <AdultAsk word={w18} onYes={() => upd({ see: { ...(a.see || valOf(null)), ad: true } })} onNo={() => upd({ n18: w18.toLowerCase() })} />}
         {kind === 'present' && <div className="rdseg" role="group" aria-label="Bought yet?"><button type="button" aria-pressed={!a.b} onClick={() => upd({ b: false })}>Not bought yet</button><button type="button" aria-pressed={!!a.b} onClick={() => upd({ b: true })}>Already bought</button></div>}
         <label>{kind === 'present' && a.b ? 'Price paid' : 'Price'} (optional)<input name="price" inputMode="decimal" placeholder="$" autoComplete="off" /></label>
         {kind === 'present' && a.b && <label>Store (optional)<input name="store" maxLength={80} autoComplete="off" /></label>}
         {w.id === '_shared' && <EveryoneFields people={S.people} />}
+        {kind === 'present' && seeOn() && <SeeLine it={null} v={a.see || valOf(null)} f={w.id.startsWith('_') ? [] : [w.id]} onSave={v => upd({ see: v })} />}
         {!w.mine && <div className="cdt" role="group" aria-label="Tags">{MKS.map(([k, l]) => <button key={k} type="button" data-cat={k} aria-pressed={a.t.includes(k)} onClick={() => upd({ t: a.t.includes(k) ? a.t.filter(y => y !== k) : [...a.t, k] })}>{k === 'star' && <Star />}{l}</button>)}</div>}
         <p className="cae" role="alert">{e}</p><button type="submit">{kind === 'wish' ? 'Add my wish' : (a.b ? 'Add as bought for ' : 'Add for ') + w.n}</button></form></div></div>
 }

@@ -215,10 +215,10 @@ create trigger member_left after delete on public.household_members for each row
 -- 7. For the screen -----------------------------------------------------------------------------------------------
 -- Exactly who would see a present with these settings, worked out with the real rule as each member.
 -- p_item: the present being changed (its adder, who it's for and its hides are read from it unless given), or null for a new one.
--- Returns one row per member: sees, and no_birthday when an 18+ setting is the only reason they don't.
+-- Returns one row per member: sees; age_block when 18+ is the only reason they don't; no_birthday when that's because no birthday is saved.
 create or replace function public.present_seers(p_household uuid, p_item text default null, p_for jsonb default null,
   p_private boolean default null, p_hidden uuid[] default null, p_vis text default null, p_shown uuid[] default null, p_adult boolean default null)
-returns table (user_id uuid, sees boolean, no_birthday boolean)
+returns table (user_id uuid, sees boolean, age_block boolean, no_birthday boolean)
 language plpgsql security definer set search_path to '' as $$
 declare me uuid := (select auth.uid()); claims text := current_setting('request.jwt.claims', true); sub text := current_setting('request.jwt.claim.sub', true);
   cb uuid := me; f jsonb; pv boolean; hf uuid[]; v text; st uuid[]; ad boolean; m record; s boolean; s2 boolean; iid text := '';
@@ -239,9 +239,9 @@ begin
     perform set_config('request.jwt.claims', jsonb_build_object('sub', m.user_id, 'role', 'authenticated')::text, true);
     perform set_config('request.jwt.claim.sub', m.user_id::text, true);
     s := private.item_seen(p_household, iid, cb, pv, hf, f, v, st, ad);
-    s2 := ad and not s and private.item_seen(p_household, iid, cb, pv, hf, f, v, st, false)
-          and not exists (select 1 from private.member_born b where b.household_id = p_household and b.user_id = m.user_id);
-    user_id := m.user_id; sees := s; no_birthday := coalesce(s2, false);
+    s2 := ad and not s and private.item_seen(p_household, iid, cb, pv, hf, f, v, st, false);
+    user_id := m.user_id; sees := s; age_block := coalesce(s2, false);
+    no_birthday := age_block and not exists (select 1 from private.member_born b where b.household_id = p_household and b.user_id = m.user_id);
     return next;
   end loop;
   perform set_config('request.jwt.claims', coalesce(claims, ''), true);
@@ -291,3 +291,48 @@ grant execute on function public.set_member_birthday(uuid, uuid, date) to authen
 grant execute on function private.is_adult(uuid), private.vis_ok(uuid, text, uuid[], boolean, boolean),
   private.item_ok(uuid, uuid, boolean, uuid[], jsonb, text, uuid[], boolean), private.item_edit(uuid, uuid, boolean, uuid[], jsonb, text, uuid[], boolean),
   private.item_seen(uuid, text, uuid, boolean, uuid[], jsonb, text, uuid[], boolean), private.may_set_born(uuid) to authenticated;
+
+-- 8. Words that may mean a present is for adults (Jake, Dec 23: "Put in word flag alerts to suggest certain presents as possible
+--    age-appropriate items and to hide them with the buyer's consent"; "Have a hidden repository of dozens of adult words").
+-- The words live only in this table, which no app user can read; they are loaded separately, never kept in the public repo.
+-- The app sends a present's text and gets back only the word in that text that matched, or nothing. A match only asks the
+-- person who added it; nothing changes until they say yes. Children, and members whose birthday says under 18, are never asked.
+create table if not exists private.adult_words (
+  phrase text primary key, cat text not null default '', exceptions text[] not null default '{}');
+alter table private.adult_words enable row level security;
+revoke all on private.adult_words from public, anon, authenticated;
+
+create or replace function private.adult_match(p_text text) returns text language plpgsql stable security definer set search_path to '' as $$
+declare t text; w record; m text;
+begin
+  -- lower case, punctuation as spaces, so "Wine-colored" reads as "wine colored"
+  t := ' ' || regexp_replace(lower(coalesce(p_text, '')), '[^a-z0-9&'']+', ' ', 'g') || ' ';
+  t := replace(t, '''', '');
+  if length(t) < 3 then return null; end if;
+  for w in select a.phrase, a.exceptions from private.adult_words a order by length(a.phrase) desc loop
+    -- a word is skipped when one of its exceptions is in the text too (root beer, water gun, Vicks vaporizer ...)
+    if t ~ ('\m' || w.phrase || '(s|es)?\M')
+       and not exists (select 1 from unnest(w.exceptions) ex where t ~ ('\m' || ex || '(s|es)?\M')) then
+      m := substring(coalesce(p_text, '') from ('(?i)\m' || replace(w.phrase, ' ', '[^a-z0-9]+') || '(?:s|es)?\M'));
+      return coalesce(m, initcap(w.phrase));
+    end if;
+  end loop;
+  return null;
+end $$;
+
+-- one present's text, or several at once (a list already made): the matched words, or nothing for someone who isn't asked
+create or replace function public.adult_check(p_household uuid, p_texts text[]) returns text[]
+language plpgsql stable security definer set search_path to '' as $$
+declare uid uuid := (select auth.uid()); r text[] := '{}'; x text;
+begin
+  if uid is null or not private.is_member(p_household) or private.child_row(p_household, uid)
+     or exists (select 1 from private.member_born b where b.household_id = p_household and b.user_id = uid
+                  and b.born > (current_date - interval '18 years')::date) then
+    return array_fill(null::text, array[coalesce(array_length(p_texts, 1), 0)]);
+  end if;
+  foreach x in array coalesce(p_texts[1:200], '{}') loop r := r || private.adult_match(left(x, 600)); end loop;
+  return r;
+end $$;
+revoke all on function public.adult_check(uuid, text[]) from public, anon;
+grant execute on function public.adult_check(uuid, text[]) to authenticated;
+revoke all on function private.adult_match(text) from public, anon, authenticated;

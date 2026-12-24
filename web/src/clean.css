@@ -441,3 +441,13 @@ img.ppic[src^="data:image/png;"]{object-fit:contain;border-radius:0!important;bo
 .cda>.cddel button{flex:0 0 auto;min-height:44px;border:0;border-radius:10px;background:none;color:var(--cran);font:600 15px Inter,system-ui,sans-serif}
 /* short phones (375x667, reviewer Dec 24): the bottom buttons, the Delete for good row and the spacing around the name and Labels sit closer, so the present's page still fits with no scrolling; taps stay 44px */
 @media (max-height:700px){.cda{row-gap:0;padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom))}.cda button{min-height:44px}.cda>.cddel{margin-top:0;padding-top:0}.cda>.cddel button{min-height:44px}.cdb{padding-top:2px;padding-bottom:0}.cdk .cdtg{margin-top:2px}.cdk .cdnm{margin-top:0}}
+
+/* Who can see it (Dec 23): the line sits under Labels; on short phones the two share one row so the present's page still fits
+   with no scrolling, and the 18+ question lets the picture shrink rather than push the buttons off screen */
+.cdlw{display:flex;flex-direction:column;gap:8px}.cdk .cdlw{margin-top:6px}.cdk .cdlw>.cdtg{margin-top:0}
+.cdk .cdq{margin-top:8px}
+@media (max-height:700px){.cdlw{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:start}.cdlw:has(details[open]){grid-template-columns:1fr}
+ .cdlw>.cdsee{min-height:46px;padding:4px 10px}.cdlw>.cdsee>span:first-child>span:first-child{font-size:14px}.cdlw>.cdsee .faces{display:none}.cdk .cdlw{margin-top:2px}
+ .cdlw>.cdbd{grid-column:1/-1;margin-top:0;padding:8px 10px}.cdlw>.cdbd button{min-height:40px;margin-top:4px}.cdk .cdq{margin-top:4px;padding:8px 10px}}
+/* a question or a missing-birthday note on the present's page lets the picture shrink, so the buttons stay on screen */
+.cdk .cdb:has(.cdq,.cdbd)>.cdph{min-height:0}

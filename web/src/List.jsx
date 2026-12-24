@@ -1,3 +1,4 @@
+import { SeeLine, SeeMarks, seeOn, valOf } from './Seen'
 import { useState, useSyncExternalStore } from 'react'
 import { say, Stuck, badField } from './oops'
 import { motion, AnimatePresence } from 'motion/react'
@@ -82,8 +83,8 @@ function EditForm({ it, done, shut }) {
   const sub = ev => { ev.preventDefault(); const f = ev.target, v = vals(f), price = num(v.price)
     if (!v.name) return badField(f, 'name', setE, 'Type a name for the present.'); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.'); if (v.url && !https(v.url)) return badField(f, 'url', setE, 'The link has to start with https://. Copy it from the store page, or leave it empty.')
     /* a link just added keeps Details open, so its Open link shows right away */ if (shut || !(https(v.url) && !https(it.url))) done(); mutate(s => { const x = s.items[it.id]; Object.assign(x, { name: v.name.slice(0, 140), brand: v.brand.slice(0, 60), color: v.color.slice(0, 40), price, store: v.store.slice(0, 80), url: v.url, note: v.note.slice(0, 400), ...tagVals(v) })
-      if (fam) x.pv = v.mine === 'on'; if (v.who) { x.pv = v.who === 'me'; x.hx = v.who.startsWith('x:') ? [v.who.slice(2)] : [] } }, 'Saved') }
-  const CT = window.CT, kid = CT?.kid?.(), who = shared() && it.mine && CT
+      if (fam) x.pv = v.mine === 'on'; if (who) Object.assign(x, see) }, 'Saved') }
+  const CT = window.CT, kid = CT?.kid?.(), who = shared() && seeOn() && (it.mine || !kid), [see, setSee] = useState(valOf(it))
   return <form onSubmit={sub} noValidate className={grid}>
     <Field label="Present" className="col-span-full"><Input name="name" maxLength={140} defaultValue={it.name} /></Field>
     <Field label="Brand or model"><Input name="brand" maxLength={60} defaultValue={it.brand} autoComplete="off" /></Field>
@@ -94,9 +95,7 @@ function EditForm({ it, done, shut }) {
     <Field label="Notes" className="col-span-full"><Input name="note" maxLength={400} defaultValue={it.note} autoComplete="off" /></Field>
     <TagSet it={it} />
     {fam && <label className="col-span-full flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="mine" defaultChecked={it.pv} className="size-5 accent-pine" />Only for my eyes (nobody else who opens this list sees it)</label>}
-    {who && <Field label="Who can see this present" className="col-span-full" hint={kid ? 'Parents on this list can see everything you add. To keep a present a surprise for one parent, pick Hidden from them.' : ''}>
-      <select name="who" defaultValue={it.pv ? 'me' : it.hx[0] ? 'x:' + it.hx[0] : 'all'} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal"><option value="all">Everyone on this list</option>
-        {[...new Set([...CT.mem().map(m => m.id), ...it.hx])].map(u => <option key={u} value={'x:' + u}>Hidden from {CT.memberName(u)}</option>)}{!kid && <option value="me">Only me</option>}</select></Field>}
+    {who && <SeeLine className="col-span-full" it={it} v={see} f={it.for} onSave={setSee} />}
     <div className="col-span-full flex items-center gap-2"><Button type="submit">Save</Button><Err e={e} /></div>
   </form>
 }
@@ -278,7 +277,7 @@ export function Card({ it, k, S, pm, sec }) {
     <Thumb it={it} />
     <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span><By it={it} /></h3>
       <span className="vprice shrink-0 pt-0.5 font-bold tabular-nums">{it.price != null ? money(it.price) : <span className="font-normal text-mute">no price</span>}</span></div>
-    <div className="mt-1 flex flex-wrap items-center gap-1"><CatChip it={it} k={k} sec={sec} S={S} /><Tags it={it} />{it.pv && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}{wont && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Still considering</span>}</div>
+    <div className="mt-1 flex flex-wrap items-center gap-1"><CatChip it={it} k={k} sec={sec} S={S} /><Tags it={it} />{it.pv && !seeOn() && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}<SeeMarks it={it} />{wont && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Still considering</span>}</div>
     {wont ? <Button size="sm" variant="ghost" className="mt-1" onClick={() => willIt(it, true)}>Move back to Haven't Bought Yet</Button> : <Switch label="Bought" checked={false} onCheckedChange={() => buyIt(it, k)} aria-label={'Bought: ' + it.name} className="mt-1" />}
     {!wont && <div className="-mr-8"><BestLine it={it} k={k} /></div>}
     <Opener k={'fs|' + it.id + '|' + k} label={<span><span className={f.length ? 'vwho' : 'text-bad'}>{f.length ? 'For ' + whoLabel(f, it.mode, pm) : "Pick who it's for"}</span><span className="vsize"> · {it.size ? 'Size ' + it.size : 'Add size'}</span></span>}>{() => <div className="flex flex-col gap-2">

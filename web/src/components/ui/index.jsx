@@ -28,11 +28,12 @@ export const Switch = ({ label, className, ...p }) => (
 
 /* ct.js reloads for a new build only while #ov is hidden, so #ov tracks whether any dialog is open. */
 let OPEN = 0; const ov = d => { OPEN += d; const e = document.getElementById('ov'); if (e) e.hidden = OPEN <= 0 }
-export const Dialog = ({ open, onOpenChange, title, children, desc, wide, icon }) => { React.useEffect(() => { if (!open) return; ov(1); return () => ov(-1) }, [open]); return (
+export const Dialog = ({ open, onOpenChange, title, children, desc, wide, icon, sheet }) => { React.useEffect(() => { if (!open) return; ov(1); return () => ov(-1) }, [open]); return (
   <DialogP.Root open={open} onOpenChange={onOpenChange}>
     <DialogP.Portal>
       <DialogP.Overlay className="fixed inset-0 z-[75] bg-black/45 data-[state=open]:animate-in" />
-      <DialogP.Content {...(desc ? {} : { 'aria-describedby': undefined })} className={`fixed left-1/2 top-1/2 z-[76] max-h-[88vh] ${wide ? 'w-[min(680px,calc(100vw-24px))]' : 'w-[min(440px,calc(100vw-24px))]'} -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-bg p-5 text-ink shadow-xl`}>
+      <DialogP.Content {...(desc ? {} : { 'aria-describedby': undefined })} className={sheet /* a panel up from the bottom (Who can see it, Dec 23) */ ? 'fixed bottom-0 left-1/2 z-[76] max-h-[92vh] w-[min(480px,100vw)] -translate-x-1/2 overflow-y-auto rounded-t-3xl border border-line bg-bg p-5 pb-[calc(20px+env(safe-area-inset-bottom))] text-ink shadow-xl'
+        : `fixed left-1/2 top-1/2 z-[76] max-h-[88vh] ${wide ? 'w-[min(680px,calc(100vw-24px))]' : 'w-[min(440px,calc(100vw-24px))]'} -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-bg p-5 text-ink shadow-xl`}>
         {icon ? /* a question with an icon over it, all centered (Jake's pick for Delete for good, option 1) */
           <div className="mb-2 flex flex-col items-center gap-3 text-center"><span className="grid size-14 place-items-center rounded-2xl bg-cran/15 text-cran" aria-hidden="true">{icon}</span>
             <DialogP.Title className="font-display text-xl font-extrabold text-ink">{title}</DialogP.Title></div>

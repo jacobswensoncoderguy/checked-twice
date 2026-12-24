@@ -181,10 +181,10 @@ async function writeProfile(d){await PK;
 
 /* ---------- members, for linking a person on the list to someone's account ---------- */
 async function loadMembers(){
- const [m,i]=await Promise.all([sb.from('household_members').select('user_id,display_name,role').eq('household_id',HID),sb.from('invites').select('accepted_by,email,phone').eq('household_id',HID).not('accepted_by','is',null)]);
+ const [m,i]=await Promise.all([sb.from('household_members').select('user_id,display_name,role,kind').eq('household_id',HID),sb.from('invites').select('accepted_by,email,phone').eq('household_id',HID).not('accepted_by','is',null)]);
  if(m.error)return MEM;MEMOK=true;
  const ph={};for(const r of (i.data||[])){if(r.phone)(ph[r.accepted_by]=ph[r.accepted_by]||[]).push(r.phone)}
- MEM=(m.data||[]).filter(r=>r.user_id!==USER.id).map(r=>({id:r.user_id,email:String(r.display_name||''),role:r.role,phones:ph[r.user_id]||[]}));
+ MEM=(m.data||[]).filter(r=>r.user_id!==USER.id).map(r=>({id:r.user_id,email:String(r.display_name||''),role:r.role,kind:r.kind==='child'?'child':'parent',phones:ph[r.user_id]||[]}));
  return MEM}
 /* A short name for a member: the person linked to them on this list, or the start of their email. */
 /* A member's name for people to read, never a raw username (Jake, Dec 18): their own person on the list, else the person whose name starts their email (kimlee -> Kim), else the first word of the email, capitalized (jane.doe -> Jane). */
@@ -240,12 +240,14 @@ async function writeItem(id,d){await PK;
   const row={household_id:HID,id,data};
   /* Only the member who added a present chooses who sees it; the server refuses anyone else. */
   if(isMine){row.is_private=!!pv;row.hides=hideMap(Array.isArray(hx)?hx:[],old?.hs)}
+  /* someone else may hide it from more people (Dec 23); only whoever set a hide can take it off, which the server checks */
+  else if(Array.isArray(hx)&&hx.some(u=>!(old?.hx||[]).includes(u)))row.hides=hideMap([...new Set([...(old?.hx||[]),...hx])],old?.hs);
   /* Who can see it (Dec 23): the adder sets it; anyone else may only narrow it, which the server checks. */
   const vw=seeRow({vs,st,ad});if(isMine||JSON.stringify(vw)!==JSON.stringify(seeRow(old||{})))Object.assign(row,vw);
   if(JSON.stringify(data).length>190000)throw Object.assign(new Error('too big'),{code:'quota_exceeded'});
   const {error}=await sb.from('items').upsert(row,{onConflict:'household_id,id'});
   if(error)throw errOf(error);
-  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:isMine?Object.keys(row.hides):old?.hx||[],hs:old?.hs||{},...seeOf(row.vis?row:{vis:old?.vs,shown_to:old?.st,adult:old?.ad}),mine:isMine,cb:old?old.cb:USER.id});if(!exists){cache.mine.add(id);/* the page drew it before the save; draw it again so its + Photo shows */setTimeout(emitItems,0)}
+  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:row.hides?Object.keys(row.hides):old?.hx||[],hs:row.hides||old?.hs||{},...seeOf(row.vis?row:{vis:old?.vs,shown_to:old?.st,adult:old?.ad}),mine:isMine,cb:old?old.cb:USER.id});if(!exists){cache.mine.add(id);/* the page drew it before the save; draw it again so its + Photo shows */setTimeout(emitItems,0)}
  }finally{busy.items--}}
 
 /* ---------- live updates ---------- */
@@ -669,7 +671,23 @@ window.CT={ready,household,admin:()=>ADMIN,me:()=>USER&&USER.id,members:loadMemb
   const {error}=await sb.from('people').insert({household_id:HID,id,data:{name:n,grp:cur().lk==='family'?'family':'friends',member:USER.id,ord:999}});if(error)throw errOf(error);
   await fetchProfile();emitProf();return id},
  invite:async()=>{if(!runs()||cur().arch)return false;await household();const i=document.querySelector('#ctIvP');if(i){i.scrollIntoView({block:'center'});i.focus()}return true},
- owner:()=>{const o=MEM.find(m=>m.role==='owner');return o?memberName(o.id):''}};
+ owner:()=>{const o=MEM.find(m=>m.role==='owner');return o?memberName(o.id):''},
+ /* Who can see a present (Dec 23). The server works out the names with the list's real rule (present_seers); birthdays for 18+ are
+    set by the owner or a parent and never read back, only whether each member has one and is 18 or over. */
+ see:{
+  seers:(id,v)=>rpcOf('present_seers',{p_household:HID,p_item:id&&cache.items.has(id)?id:null,p_for:Array.isArray(v.for)?v.for:null,
+   p_private:!!v.pv,p_hidden:Array.isArray(v.hx)?v.hx:[],p_vis:['all','some'].includes(v.vs)?v.vs:'list',p_shown:Array.isArray(v.st)?v.st:[],p_adult:!!v.ad}),
+  births:()=>rpcOf('member_births',{p_household:HID}),
+  setBirth:(u,d)=>rpcOf('set_member_birthday',{p_household:HID,p_user:u,p_born:d||null}),
+  canBirth:()=>ROLE==='owner'||isPar(),
+  setters:()=>[...(ROLE==='owner'||isPar()?[USER.id]:[]),...MEM.filter(m=>m.role==='owner'||(cur().lk==='family'&&m.kind==='parent')).map(m=>m.id)],
+  kind:u=>u===USER?.id?(cur().lk==='family'&&cur().me==='child'?'child':'parent'):(MEM.find(m=>m.id===u)?.kind||'parent'),
+  fam:()=>cur().lk==='family',
+  locked:id=>locked(cache.items.get(id)?.hs),
+  /* the 18+ word check (Dec 23): only the matched words come back; a slow or failed check just asks nothing */
+  adult:texts=>Promise.race([rpcOf('adult_check',{p_household:HID,p_texts:texts.map(t=>String(t||'').slice(0,600))}),new Promise(r=>setTimeout(()=>r([]),4000))]).catch(()=>[]),
+  hid:()=>HID,
+  bd:u=>cache.people.find(p=>p.member===u)?.bd||''}};
 window.claude={use:async k=>{await ready;
  if(k==='user')return{id:async()=>USER.id+'.'+HID,can:async()=>true};
  if(k==='db')return DB;
