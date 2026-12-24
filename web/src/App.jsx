@@ -155,7 +155,7 @@ export default function App() {
           {w.m && <p className="mt-2 text-white/90">{w.m}</p>}
           {CT && <div className="mt-2 flex flex-wrap gap-2">{[['lists', 'Switch list or start a new one'], ['hh', 'Household and sharing'], ['who', 'Who sees what']].map(([k, l]) => <button key={k} type="button" data-ct={k} className="min-h-9 rounded-full border border-white/40 px-3 font-semibold">{l}</button>)}<SantaBtn S={S} ro={ro} /></div>}
           {!CT && ready && <div className="mt-2 flex flex-wrap gap-2"><SantaBtn S={S} ro={ro} /></div>}
-          {!ready && why === 'slow' && <Button variant="ghost" size="sm" className="mt-2 border-white/40 text-white" onClick={useLocalOnly}>Use this browser only</Button>}
+          {!ready && why === 'slow' && !window.CT && <Button variant="ghost" size="sm" className="mt-2 border-white/40 text-white" onClick={useLocalOnly}>Use this browser only</Button>}
           <label className="mt-2 flex items-center justify-between gap-2">Sales tax rate for the estimate (%)<input key={S.tax} defaultValue={S.tax ?? ''} inputMode="decimal" placeholder="0" className="h-9 w-20 rounded-lg border-0 bg-white/15 px-2 text-white" onBlur={e => { const v = num(e.target.value); if (Number.isNaN(v) || (v != null && v > 30)) { e.target.value = S.tax ?? ''; return hint('Tax rate must be a number from 0 to 30.') } mutate(s => { s.tax = v }) }} /></label>
         </details></div>
       </div>
@@ -196,7 +196,7 @@ export default function App() {
     {clean && <><Deck /><Every /><AddSheet adders={adders} S={S} myP={myP} onPerson={ro || bd ? null : () => setPerson('')} onYou={!ro && !bd && CT?.addMe ? onYou : null} /><SearchScreen xs={xs} pm={pm} myP={myP} /><BottomBar onFind={openSearch} onAdd={ro ? null : () => adders.length ? openSheet() : openAdd('')} shop={CT ? <SiteShop /> : <ShopGo pill />} /></>}</>}
     <PersonDlg pid={person} S={S} close={() => setPerson(null)} />
     <WhatShows />{ready && !wz && <MoreSheet open={more} onClose={() => setMore(false)} name={CT?.listName?.() || (fam ? "Boys' gift checklist" : 'Checked Twice')} CT={CT} S={S} ro={ro} clean={clean} how={HOW.concat(fam ? FX.help : [])} secs={secs} myP={myP} openSec={s => { if (clean) jump('sec-' + s, s, openSec); else jump('sec-' + s, s, openSec) }} />}
-    {clean && <SumSheet open={sum} onClose={() => setSum(false)} t={t} S={S} TT={TT} car={car} carWho={carWho} w={w} saveMsg={saveMsg} save={save} slow={!ready && why === 'slow'} onLocal={useLocalOnly} />}
+    {clean && <SumSheet open={sum} onClose={() => setSum(false)} t={t} S={S} TT={TT} car={car} carWho={carWho} w={w} saveMsg={saveMsg} save={save} slow={!ready && why === 'slow' && !window.CT} onLocal={useLocalOnly} />}
     <BuyFlow S={S} /><SantaDlg S={S} myP={myP} /><Ask /><AddDlg />{CT?.mail && ready && !wz && <MailPage />}<ShareSheet /><div id="ov" hidden />
     {ready && <Feedback name={pm[myP]?.name || CT?.memberName?.(CT.uid()) || ''} lift={clean} show={!wz && clean && pg} />}{/* Clean home: the feedback button sits in the header next to More (Jake, Dec 18: it fell off the end of a long page) */}
     <AnimatePresence>{toast && <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} role="status"

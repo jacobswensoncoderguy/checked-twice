@@ -61,8 +61,10 @@ async function run(ref, q) {
   }
   q.busy = false; if (!Object.values(Q).some(x => x.busy) && st.save === 'busy') set({ save: 'ok' })
 }
+/* the site's lists are shared and live only on the server, so it never falls back to this browser */
+const SITE = () => !!window.CT
 function toLocal(why) {
-  if (st.mode === 'local') return; UNSUB.splice(0).forEach(u => { try { u() } catch (e) { } })
+  if (st.mode === 'local' || SITE()) return; UNSUB.splice(0).forEach(u => { try { u() } catch (e) { } })
   let S = st.S; try { const prior = localStorage.getItem(LK()); if (prior && !Object.keys(S.items).length && !S.people.length) S = fixS(JSON.parse(prior)) } catch (e) { }
   set({ mode: 'local', why, ready: true, S }); persist(); if (why === 'nowrite') toast("Your account can't save here, so your list is saved in this browser instead.")
 }
@@ -115,13 +117,20 @@ export async function start(seed) {
   const use = window.claude && window.claude.use
   if (!use) return loadLocal('noclaude')
   const within = (p, ms) => Promise.race([p.catch(() => null), sleep(ms).then(() => null)])
-  const [db, user] = await Promise.all([within(use('db'), 15000), within(use('user'), 15000)])
+  /* The site answers only once someone has signed in, so it gets no cutoff: time spent on the sign-in screen, or a slow
+     connection, must never open a list that saves only in this browser (testers, Dec 24: a sign-in over 15 s did that,
+     and what they added never reached their account). While it waits with no sign-in screen up, it says so after 15 s. */
+  let db, user
+  if (SITE()) { let n = 0; const tk = setInterval(() => { if (st.ready) return clearInterval(tk); if (!document.querySelector('#ctg:not([hidden])') && ++n === 15) set({ why: 'slow' }) }, 1000)
+    ;[db, user] = await Promise.all([use('db').catch(() => null), use('user').catch(() => null)]); clearInterval(tk) }
+  else [db, user] = await Promise.all([within(use('db'), 15000), within(use('user'), 15000)])
   let id = null, canW = null; if (user) { try { id = await user.id() } catch (e) { } try { canW = await user.can('data.write') } catch (e) { } }
   UID = id && /^[\w.~:@+-]{1,120}$/.test(id) ? id : 'anon'
+  if (SITE() && (!db || !id)) return set({ why: 'slow' })
   if (!db || !id || canW === false) return loadLocal(!db || !id ? 'nodb' : 'nowrite')
   set({ mode: 'cloud' }); DB = db; PREF = db.doc('data/users/' + id + '/profile')
   const timer = setTimeout(() => { if (!st.ready) set({ why: 'slow' }) }, 10000)
-  const fail = e => { if (st.mode === 'cloud' && !st.ready) { clearTimeout(timer); toLocal(e && e.code === 'invalid_argument' ? 'nowrite' : 'nodb') } }
+  const fail = e => { if (st.mode === 'cloud' && !st.ready) { clearTimeout(timer); if (SITE()) return set({ why: 'slow' }); toLocal(e && e.code === 'invalid_argument' ? 'nowrite' : 'nodb') } }
   const R = [{ ref: PREF, base: BASE }]
   if (FAM) { OWN = PREF; PREF = db.doc('fam/root'); R[0].ref = PREF; R.push({ ref: OWN, base: OBASE, own: true, make: () => onceAll(db, ['data/users/' + id + '/lists/private']).then(([q]) => buildPv(q.map(d => d.v))) })
     R[0].make = () => onceAll(db, ['list', 'purchases']).then(([l, p]) => { const PUR = {}; for (const d of p) if (d.v && typeof d.v.what === 'string') PUR[d.id] = d.v; return build(unflat(l.map(d => d.v)), PUR) })
