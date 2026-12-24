@@ -7,10 +7,8 @@ const done = v => { const c = cur; cur = null; emit(); c?.res(v) }
 export const closeAsk = () => done(false)
 export function Ask() {
   const c = useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => cur)
-  return <Dialog open={!!c} onOpenChange={o => !o && done(false)} title={c?.title} desc={c?.body} icon={c?.icon}>
-    {c?.node}{c?.yes && c.no ? /* Keep it first and focused, the red button beside it (Delete for good, Jake's pick option 1) */
-    <div className="grid grid-cols-2 gap-3"><Button variant="ghost" className="min-h-12 border border-line" onClick={() => done(false)} autoFocus>{c.no}</Button><Button variant="danger" className="min-h-12" onClick={() => done(true)}>{c.yes}</Button></div>
-    : c?.yes && <div className="flex flex-wrap items-center gap-2">
+  return <Dialog open={!!c} onOpenChange={o => !o && done(false)} title={c?.title} desc={c?.body}>
+    {c?.node}{c?.yes && <div className="flex flex-wrap items-center gap-2">
       <Button variant={c.danger ? 'danger' : 'default'} onClick={() => done(true)} autoFocus>{c.yes}</Button>
       {c.alt && c.pair && <Button variant="ghost" onClick={() => done('alt')}>{c.alt}</Button>}
       <Button variant="ghost" onClick={() => done(false)}>Cancel</Button>
