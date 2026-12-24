@@ -28,16 +28,19 @@ export const Switch = ({ label, className, ...p }) => (
 
 /* ct.js reloads for a new build only while #ov is hidden, so #ov tracks whether any dialog is open. */
 let OPEN = 0; const ov = d => { OPEN += d; const e = document.getElementById('ov'); if (e) e.hidden = OPEN <= 0 }
-export const Dialog = ({ open, onOpenChange, title, children, desc, wide }) => { React.useEffect(() => { if (!open) return; ov(1); return () => ov(-1) }, [open]); return (
+export const Dialog = ({ open, onOpenChange, title, children, desc, wide, icon }) => { React.useEffect(() => { if (!open) return; ov(1); return () => ov(-1) }, [open]); return (
   <DialogP.Root open={open} onOpenChange={onOpenChange}>
     <DialogP.Portal>
       <DialogP.Overlay className="fixed inset-0 z-[75] bg-black/45 data-[state=open]:animate-in" />
       <DialogP.Content {...(desc ? {} : { 'aria-describedby': undefined })} className={`fixed left-1/2 top-1/2 z-[76] max-h-[88vh] ${wide ? 'w-[min(680px,calc(100vw-24px))]' : 'w-[min(440px,calc(100vw-24px))]'} -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-bg p-5 text-ink shadow-xl`}>
-        <div className="mb-3 flex items-start justify-between gap-3">
+        {icon ? /* a question with an icon over it, all centered (Jake's pick for Delete for good, option 1) */
+          <div className="mb-2 flex flex-col items-center gap-3 text-center"><span className="grid size-14 place-items-center rounded-2xl bg-cran/15 text-cran" aria-hidden="true">{icon}</span>
+            <DialogP.Title className="font-display text-xl font-extrabold text-ink">{title}</DialogP.Title></div>
+          : <div className="mb-3 flex items-start justify-between gap-3">
           <DialogP.Title className="font-display text-xl font-extrabold text-head">{title}</DialogP.Title>
           <DialogP.Close className="-m-2 grid size-10 place-items-center rounded-lg text-mute hover:text-ink" aria-label="Close"><X size={20} /></DialogP.Close>
-        </div>
-        {desc ? <DialogP.Description className="mb-4 text-[15px] text-mute">{desc}</DialogP.Description> : null /* no hidden copy of the title: it read twice (Dec 13) */}
+        </div>}
+        {desc ? <DialogP.Description className={`mb-4 text-[15px] text-mute${icon ? ' text-center' : ''}`}>{desc}</DialogP.Description> : null /* no hidden copy of the title: it read twice (Dec 13) */}
         {children}
       </DialogP.Content>
     </DialogP.Portal>

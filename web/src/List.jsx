@@ -7,6 +7,7 @@ import { ask, showPic, closeAsk, Pic } from './ask'
 import { Swipe } from './swipe'
 import { EveryoneFields, everyoneOf } from './everyone'
 import { moveIt } from './Move'
+import { DeleteBtn } from './delgood'
 import { pickPhotos, openPaste, openAdd } from './Add'
 import { buyIt, By, Prog, willIt } from './Clean'
 import { copyRc, useAI, usePhoto, phOf, canPhoto, addPhoto, dropPhoto, saveRc, getRc, bestPrice, busyPrice, offers, offerAt, priceLink, shopLinks, readAI, askClaude, asked, watchIt, watching, useDrop, linkPage, notePrice, takeLink, sameLink, simOf, tryName } from './services'
@@ -101,13 +102,13 @@ function EditForm({ it, done, shut }) {
 }
 /* Edit a wrapped or bought present (Jake, Dec 15: "Need the option to edit it after it's been wrapped or bought"): the same edit form as an unbought present,
    and on the Clean page, where the bought details aren't shown, what you bought, the price paid and the receipt too. */
-export const editIt = (it, k, buy) => ask({ title: 'Edit', body: it.name, node: <EditBody id={it.id} k={k} buy={buy} /> })
-function EditBody({ id, k, buy }) {
+export const editIt = (it, k, buy, onDel) => ask({ title: 'Edit', body: it.name, node: <EditBody id={it.id} k={k} buy={buy} onDel={onDel} /> })
+function EditBody({ id, k, buy, onDel }) {
   useApp(); const it = getS().items[id], g = it?.got[k]
   if (!it) return <p className="text-sm">That present changed. Have another look.</p>
-  return <div className="flex flex-col gap-2">{buy && g && <><h3 className="text-sm font-bold">What you bought</h3><BuyForm it={it} k={k} g={g} done={closeAsk} /><h3 className="mt-2 text-sm font-bold">The present</h3></>}
+  return <div className="flex flex-col gap-2">{buy && g && <><BuyForm it={it} k={k} g={g} done={closeAsk} /><h3 className="mt-2 text-sm font-bold">The present</h3></>}
     <h3 className="text-sm font-bold">Who it's for</h3><ForPick it={it} k={k} S={getS()} pm={PM(getS())} />
-    <EditForm it={it} done={closeAsk} shut /></div>
+    <EditForm it={it} done={closeAsk} shut /><DeleteBtn it={it} name={g?.what || it.name} onDone={onDel} /></div>
 }
 /* who it's for, and Shared or Each gets one when it's for two or more */
 function ForPick({ it, k, S, pm }) {

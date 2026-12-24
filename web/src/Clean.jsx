@@ -8,6 +8,7 @@ import { Dialog, Button, cn } from './components/ui'
 import { ask } from './ask'
 import { mutate, undoLast, toast, getS, shared, useApp, dropUndo } from './store'
 import { moveIt } from './Move'
+import { deleteForGood, DeleteBtn } from './delgood'
 import { usePhoto, phOf, canPhoto, addPhoto, dropPhoto, useAI, purgeFiles } from './services'
 import { pickPhotos, openAdd } from './Add'
 import { BestLine, editIt } from './List'
@@ -56,7 +57,7 @@ const endBuy = v => { const r = buyRes; buyRes = null; set({ buy: null }); r?.(v
 export const willIt = (it, will) => mutate(s => { const x = s.items[it.id]; if (x) x.d = will ? 'will' : 'wont' }, (will ? 'Back on the list: ' : 'Still considering: ') + it.name)
 /* Still considering (Jake, Dec 22; Figma pick option 3): tap a present and its choices open under it: Move back, Keep thinking
    about it, or Delete for good, which asks first and can't be undone. */
-const forGood = x => { const id = x.it.id; if (!shared()) purgeFiles([id]); mutate(s => { delete s.items[id] }, 'Deleted for good: ' + x.name, false); dropUndo([id]) }
+const forGood = x => deleteForGood([x.it.id], 'Deleted for good: ' + x.name)
 function Considering({ a }) {
   const [op, setOp] = useState(''), [del, setDel] = useState('')
   const row = (I, t, on, red) => <button type="button" onClick={on} className={cn('flex min-h-11 w-full items-center gap-3 border-t border-line text-left font-semibold', red ? 'text-cran' : 'text-pine')}><I size={20} />{t}</button>
@@ -204,6 +205,9 @@ export function Deck() {
   if (!x) return null
   const step = d => { const j = i + d; if (j >= 0 && j < ALL.length) { set({ cur: ALL[j].k }); setMsg(null) } }
   const close = () => { const k = x.k; set({ cur: null }); cleanJump(k, false) }
+  /* after Delete for good: the next present, or back to the list after the last one (Jake, Dec 23) */
+  const after = ALL.slice(i + 1).find(y => y.it.id !== x.it.id)
+  const deleted = () => { setMsg(null); if (after) set({ cur: after.k }); else set({ cur: null }) }
   const nx = ALL.slice(i + 1).find(y => !y.got && !y.wish && !y.wont)
   /* Restored Dec 12: when the present changed or went while the card was open, say so instead of doing nothing. */
   const gone = () => !getS().items[x.it.id] && (setMsg(CHG), true)
@@ -224,8 +228,8 @@ export function Deck() {
       <div className="cdph" onPointerDown={e => { sx.current = e.clientX }} onPointerUp={e => { if (sx.current == null) return; const dx = e.clientX - sx.current; sx.current = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1) }}>{src ? <img alt="" src={src} /> : <span className="cdnp"><Draw it={x.it} /></span>}{x.got && <Wrap see={!!src} />}</div>
       <div className="cdrow">{x.up && <label className="cdadd"><Camera /><span>{phOf(x.it) ? 'Change photo' : x.got ? 'Add a photo of what you bought' : 'Add a photo'}</span><input type="file" accept="image/*" aria-label={'Photo: ' + x.name} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(x.it.id, f) }} /></label>}
       {x.up && phOf(x.it) && <button type="button" className="cdrm cdrmx" onClick={() => gone() || dropPhoto(x.it.id)}>Remove photo</button>}
-      {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => moveIt(x.it, x.key)}>{x.got ? 'Move' : 'Move or save for later'}</button>}</div>
-      <div className="cdnm"><h2>{x.name}</h2>{(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => gone() || editIt(x.it, x.key, !!x.got)}>Edit</button>}</div>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
+      {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => moveIt(x.it, x.key, deleted)}>{x.got ? 'Move' : 'Move or save for later'}</button>}</div>
+      <div className="cdnm"><h2>{x.name}</h2>{(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => gone() || editIt(x.it, x.key, !!x.got, deleted)}>Edit</button>}</div>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
       {x.buy && !x.got && !x.wont && <div className="cdbp"><BestLine it={x.it} k={x.key} /></div>}
       {x.mk && <details className="cdtg"><summary>Labels<span>{x.tg.length ? MKS.filter(m => x.tg.includes(m[0])).map(m => m[1]).join(', ') : 'None'}</span><ChevronDown /></summary>
         <div className="cdt" role="group" aria-label="Labels">{MKS.map(([k, l]) => <button key={k} type="button" data-cm={k} aria-pressed={x.tg.includes(k)} onClick={() => gone() || tagIt(x.it, k)}>{k === 'star' && <Star />}{l}</button>)}</div></details>}</div>
@@ -235,7 +239,8 @@ export function Deck() {
       {x.wish ? <p className="cdl wide">Your wish. Everyone else on the list can buy it; you won't see when they do.</p>
         : x.got ? (x.unbuy ? <button type="button" className="wide" onClick={() => act('unbuy')}>Not bought yet</button> : <p className="cdl wide">Bought.</p>)
         : x.will ? <button type="button" className="wide" data-ca="will" onClick={() => act('will')}>Move back to Haven't Bought Yet</button>
-        : x.buy ? <><button type="button" data-ca="buy" onClick={() => act('buy')}>Bought it</button><button type="button" onClick={() => act('later')}>Skip</button><button type="button" data-ca="wont" onClick={() => act('wont')}>Still considering</button></> : null}</div>
+        : x.buy ? <><button type="button" data-ca="buy" onClick={() => act('buy')}>Bought it</button><button type="button" onClick={() => act('later')}>Skip</button><button type="button" data-ca="wont" onClick={() => act('wont')}>Still considering</button></> : null}
+      {(x.buy || x.unbuy || x.will) && <DeleteBtn it={x.it} name={x.name} onDone={deleted} className="cddel" />}</div>
   </div>
 }
 

@@ -20,6 +20,7 @@ import { useView, on, getView } from './view'
 import { SantaBtn, SantaBar, SantaDlg, useMySanta } from './Santa'
 import { useEx, ExBar } from './Exchange'
 import { purgeFiles, useAI, checkWatch, sticker } from './services'
+import { deleteForGood } from './delgood'
 import { Feedback } from './Feedback'
 import { canTell, tell, say, Stuck, badField } from './oops'
 import { fixS, fixI } from './model'
@@ -215,7 +216,7 @@ function AddMe() {
 /* Removed (Jake, Dec 11): at the bottom, each with Put back and Delete forever. */
 function Removed({ gone, pm }) {
   const [purge, setPurge] = useState(null), mine = gone.filter(it => (it.gb || '') === me())
-  const go = () => { const ids = purge; setPurge(null); if (!shared()) purgeFiles(ids); mutate(x => { for (const id of ids) if (x.items[id]?.gone) delete x.items[id] }, ids.length === 1 ? 'Deleted forever' : `Deleted ${ids.length} presents forever`, false); dropUndo(ids) }
+  const go = () => { const ids = purge.filter(id => getS().items[id]?.gone); setPurge(null); deleteForGood(ids, ids.length === 1 ? 'Deleted forever' : `Deleted ${ids.length} presents forever`) }
   return <section className="mx-auto mt-6 w-[min(760px,calc(100%-24px))] border-t border-line pt-4 pb-24">
     <h2 className="mb-2 text-[22px] font-extrabold text-head">Removed</h2>
     <p className="mb-2 text-sm text-mute">Removed presents leave the totals. Put one back on its list, or delete it forever.</p>

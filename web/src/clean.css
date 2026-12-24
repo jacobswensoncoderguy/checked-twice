@@ -437,3 +437,5 @@ img.ppic[src^="data:image/png;"]{object-fit:contain;border-radius:0!important;bo
 .rdrv{position:relative}
 .rdrv .rdsht{position:absolute;top:21px;right:16px;margin:0}
 .rdrv #review h2{display:flex;align-items:center;min-height:44px;margin:0 56px 8px 0}
+.cda:not([style]){flex-wrap:wrap}.cda>.cddel{grid-column:1/-1;flex:1 0 100%;margin-top:2px;padding-top:2px}
+.cda>.cddel button{flex:0 0 auto;min-height:44px;border:0;border-radius:10px;background:none;color:var(--cran);font:600 15px Inter,system-ui,sans-serif}

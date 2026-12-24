@@ -10,6 +10,7 @@ import { mutate, me, shared, getS, toast } from './store'
 import { ym, away, awayK, vf, PM, nid } from './model'
 import { say, Stuck } from './oops'
 import { copyRc } from './services'
+import { DeleteBtn } from './delgood'
 
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 export const monthName = v => MON[+v.slice(5) - 1] + ' ' + v.slice(0, 4)
@@ -17,7 +18,7 @@ const months = () => { const d = new Date(); return Array.from({ length: 12 }, (
 
 // bought: this person's own copy when the row is one person's (reviewer, Dec 16: a bought copy for one person hid Save for later on another's).
 const gotIt = (it, k) => k !== '_' ? !!it.got[k] : Object.keys(it.got).length > 0
-export const moveIt = (it, k = '_') => ask({ title: gotIt(it, k) ? 'Move' : 'Move or save for later', body: it.name, node: <MoveBody id={it.id} k={k} /> })
+export const moveIt = (it, k = '_', onDel) => ask({ title: gotIt(it, k) ? 'Move' : 'Move or save for later', body: it.name, node: <MoveBody id={it.id} k={k} onDel={onDel} /> })
 /* Move to another person (Jake, Dec 15: "Add to a different list"): only this person's copy moves. On an "each gets one" present the others keep theirs;
    the bought mark and its receipt go with it (the receipt is copied, so Undo still finds it). */
 export const moveTo = (id, from, pid) => { const cp = getS().items[id]?.got[from]?.rc && copyRc(id, from, pid)
@@ -25,7 +26,7 @@ export const moveTo = (id, from, pid) => { const cp = getS().items[id]?.got[from
     'Moved to ' + (getS().people.find(p => p.id === pid)?.name || 'them') + "'s list")
   cp && cp() }
 
-function MoveBody({ id, k }) {
+function MoveBody({ id, k, onDel }) {
   const it = getS().items[id], CT = shared() ? window.CT : null, lists = CT?.otherLists?.() || []
   const [m, setM] = useState(months()[0]), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [step, setStep] = useState(''), [nm, setNm] = useState('')
   if (!it) return null
@@ -48,7 +49,8 @@ function MoveBody({ id, k }) {
   /* Jake (Dec 16): tapping Move or save for later asks which first, then Move picks a list or makes a new one. A bought present can only move. */
   if (!step && !bought) return <div className="flex flex-col gap-2">
     <Button onClick={() => setStep('later')}>Save for later</Button>
-    <Button variant="ghost" onClick={() => setStep('move')}>Move to a different list</Button></div>
+    <Button variant="ghost" onClick={() => setStep('move')}>Move to a different list</Button>
+    <DeleteBtn it={it} name={it.got[k]?.what || it.name} onDone={onDel} /></div>
   if (step === 'later') return <section className="flex flex-col gap-2"><h3 className="font-bold">Save for later</h3>
     <p className="text-sm text-mute">{pn ? pn + "'s copy leaves their list and the totals, then comes back" : 'It leaves this list and the totals, then comes back'} in the month you pick{CT ? ', with a note at the top and a phone alert if your reminders are on' : ', with a note at the top'}.{pn && ' Everyone else keeps theirs.'}</p>
     <div className="flex flex-wrap items-center gap-2"><select aria-label="Bring it back in" value={m} onChange={e => setM(e.target.value)} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base">
@@ -67,6 +69,7 @@ function MoveBody({ id, k }) {
     {!from && !CT && <p className="text-sm text-mute">It's shared by several people. To change who it's for, use Who it's for in its Details.</p>}
     <Stuck msg={err} />
     {!bought && <Button variant="ghost" onClick={() => setStep('')}>Back</Button>}
+    <DeleteBtn it={it} name={it.got[k]?.what || it.name} onDone={onDel} />
   </div>
 }
 
