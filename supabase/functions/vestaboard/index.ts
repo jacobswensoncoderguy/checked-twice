@@ -5,6 +5,19 @@ const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 
 const API = "https://cloud.vestaboard.com/";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// The secret is VESTABOARD_TOKEN, but a stray space, dash or lowercase in its name should not stop the board.
+const flat = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, "");
+const names = () => Object.keys(Deno.env.toObject());
+const findToken = () => {
+  const n = names().find((k) => flat(k) === "VESTABOARDTOKEN" && Deno.env.get(k)?.trim());
+  return n && Deno.env.get(n)!.trim();
+};
+// Names only, never values, and only names that look like ours.
+const hint = () => {
+  const near = names().filter((k) => /^[A-Za-z _-]{3,40}$/.test(k) && /VEST|BOARD/i.test(k));
+  return near.length ? ` Found a secret named ${near.join(", ")}.` : " No secret with a similar name was found.";
+};
+
 Deno.serve(async (req) => {
   const [cfg] = await sql`select * from vestaboard.config`;
   if (!cfg || req.headers.get("x-board-key") !== cfg.key) return new Response("no", { status: 401 });
@@ -16,17 +29,17 @@ Deno.serve(async (req) => {
     return new Response(status);
   };
   try {
-    const token = Deno.env.get("VESTABOARD_TOKEN");
-    if (!token) return await done("failed", "The access key is not saved yet.");
+    const token = findToken();
+    if (!token) return await done("failed", "The access key is not saved yet." + hint());
     const headers = { "X-Vestaboard-Token": token, "Content-Type": "application/json" };
     let { rows, cols } = cfg;
     if (!rows) {
       const r = await fetch(API, { headers });
       if (r.status === 401 || r.status === 403) return await done("failed", "Vestaboard did not accept the access key.");
-      const g = r.ok ? findGrid(await r.json()) : null;
-      if (!g) return await done("failed", "Could not tell which board this is. Pick Flagship or Note.");
-      rows = g.length; cols = g[0].length;
-      await sql`update vestaboard.config set rows=${rows}, cols=${cols}`;
+      // A brand new board has no message to measure, so use the Flagship's size and save nothing until one can be read.
+      const g = r.ok ? findGrid(await r.json().catch(() => null)) : null;
+      rows = g?.length ?? 6; cols = g?.[0].length ?? 22;
+      if (g) await sql`update vestaboard.config set rows=${rows}, cols=${cols}`;
     }
     // Vestaboard may drop messages sent less than 15 seconds apart.
     const [last] = await sql`select extract(epoch from now()-max(sent_at))::float as s from vestaboard.outbox where status='sent'`;
