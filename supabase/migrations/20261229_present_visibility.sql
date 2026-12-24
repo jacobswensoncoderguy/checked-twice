@@ -219,12 +219,13 @@ create trigger member_left after delete on public.household_members for each row
 -- Exactly who would see a present with these settings, worked out with the real rule as each member.
 -- p_item: the present being changed (its adder, who it's for and its hides are read from it unless given), or null for a new one.
 -- Returns one row per member: sees; age_block when 18+ is the only reason they don't; no_birthday when that's because no birthday is saved.
+-- The two reasons go only to the list owner, a parent, or the (grown-up) person who added the present; anyone else gets null.
 create or replace function public.present_seers(p_household uuid, p_item text default null, p_for jsonb default null,
   p_private boolean default null, p_hidden uuid[] default null, p_vis text default null, p_shown uuid[] default null, p_adult boolean default null)
 returns table (user_id uuid, sees boolean, age_block boolean, no_birthday boolean)
 language plpgsql security definer set search_path to '' as $$
 declare me uuid := (select auth.uid()); claims text := current_setting('request.jwt.claims', true); sub text := current_setting('request.jwt.claim.sub', true);
-  cb uuid := me; f jsonb; pv boolean; hf uuid[]; v text; st uuid[]; ad boolean; m record; s boolean; s2 boolean; iid text := '';
+  cb uuid := me; f jsonb; pv boolean; hf uuid[]; v text; st uuid[]; ad boolean; m record; s boolean; s2 boolean; iid text := ''; why boolean;
 begin
   if me is null or not private.is_member(p_household) then raise exception 'not allowed' using errcode = '42501'; end if;
   if p_item is not null then
@@ -238,13 +239,15 @@ begin
   v := coalesce(p_vis, v, 'list'); st := coalesce(p_shown, st, '{}'); ad := coalesce(p_adult, ad, false);
   if v not in ('list', 'all', 'some') then raise exception 'unknown setting %', v; end if;
   if private.child_row(p_household, cb) and v = 'some' then v := 'list'; end if;
+  why := private.may_set_born(p_household) or (cb = me and not private.child_row(p_household, me));
   for m in select hm.user_id from public.household_members hm where hm.household_id = p_household order by hm.joined_at loop
     perform set_config('request.jwt.claims', jsonb_build_object('sub', m.user_id, 'role', 'authenticated')::text, true);
     perform set_config('request.jwt.claim.sub', m.user_id::text, true);
     s := private.item_seen(p_household, iid, cb, pv, hf, f, v, st, ad);
     s2 := ad and not s and private.item_seen(p_household, iid, cb, pv, hf, f, v, st, false);
-    user_id := m.user_id; sees := s; age_block := coalesce(s2, false);
-    no_birthday := age_block and not exists (select 1 from private.member_born b where b.household_id = p_household and b.user_id = m.user_id);
+    user_id := m.user_id; sees := s;
+    age_block := case when why then coalesce(s2, false) end;
+    no_birthday := case when why then coalesce(s2, false) and not exists (select 1 from private.member_born b where b.household_id = p_household and b.user_id = m.user_id) end;
     return next;
   end loop;
   perform set_config('request.jwt.claims', coalesce(claims, ''), true);
