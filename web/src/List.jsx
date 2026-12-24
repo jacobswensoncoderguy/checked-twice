@@ -303,7 +303,7 @@ export function Mini({ it, k, S, pm }) {
       <Opener className="min-w-0 flex-1" k={'mr|' + it.id + '|' + k} label={<span className="flex min-w-0 items-baseline gap-2 text-ink"><b className="min-w-0 truncate">{nm}</b>{g.store && <span className="vstore max-w-[30%] shrink-0 truncate text-xs text-mute">{g.store}</span>}<span className="vprice ml-auto font-bold tabular-nums">{money(paid(it, k))}</span>{it.car && !it.cc && <span className="text-xs text-mute">not counted</span>}</span>}>{done => <div className="flex flex-col gap-2">
         {g.what && g.what !== it.name && <p className="text-mute">listed as {it.name}</p>}
         <div className="flex flex-wrap items-center gap-3">{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink font-semibold text-pine underline">link</a>}
-          {g.rc && <button type="button" className="inline-flex items-center gap-1 font-semibold text-pine underline" onClick={() => showPic('Receipt', getRc(it.id, k), 'Receipt photo', "This receipt photo couldn't be found on this device.")}><Receipt size={15} />Receipt</button>}</div>
+          {g.rc && <button type="button" className="inline-flex items-center gap-1 font-semibold text-pine underline" onClick={() => showPic('Receipt', getRc(it.id, k), 'Receipt photo', "Only the person who saved this receipt photo can open it.")}><Receipt size={15} />Receipt</button>}</div>
         <PhotoCtl it={it} /><MoveB it={it} k={k} /><button type="button" className="font-semibold text-pine underline" onClick={() => editIt(it, k)}>Edit present</button>
         <Field label="Who it's for" className="col-span-full"><ForPick it={it} k={k} S={S} pm={pm} /></Field>
         <BuyForm it={it} k={k} g={g} done={done} /></div>}</Opener></div>
