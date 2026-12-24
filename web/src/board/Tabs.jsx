@@ -112,7 +112,7 @@ export function Schedule({ st, lib, act, busy, load, rows }) {
     </> : <p>Nothing is scheduled.</p>}
     {st?.jokes !== undefined && <>
       <h2>Jokes</h2>
-      <div className="duo even"><p>{st.jokes ? 'A new joke every three minutes, until you turn it off.' : 'A new joke every three minutes, with the punchline a minute later.'}</p><button className={st.jokes ? 'line' : 'ink'} disabled={busy} onClick={() => act('jokes', { on: !st.jokes })}>{st.jokes ? 'Stop jokes' : 'Start jokes'}</button></div>
+      <div className="duo even"><p>{st.jokes ? 'A new joke every three minutes, until you turn it off.' : 'A new joke every three minutes.'}</p><button className={st.jokes ? 'line' : 'ink'} disabled={busy} onClick={() => act('jokes', { on: !st.jokes })}>{st.jokes ? 'Stop jokes' : 'Start jokes'}</button></div>
     </>}
     {day.length > 0 && <h2>Lineup</h2>}
     {day.length > 0 && <ul>{day.map(x => { const m = by[x.id]; return <Row key={x.at} time={clock(x.at)} title={m.title} dim={x.s !== 'waiting'} note={x === next && st.running ? 'Next' : m.kind === 'spoiler' ? 'No peeking' : SAID[x.s]} on={() => load(pick(m))} /> })}</ul>}
