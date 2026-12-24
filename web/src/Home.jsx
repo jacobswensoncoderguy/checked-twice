@@ -24,8 +24,8 @@ export function Sheet({ open, onClose, label, title, children, cls }) {
 
 export function Hero({ t, mt, price, onSum }) {
   const left = t.will - t.got, pct = t.will ? Math.round(t.got / t.will * 100) : 0, B = mt ? 'button' : 'div'
-  return <B type={mt ? 'button' : undefined} className="rdhero" onClick={mt ? onSum : undefined} aria-label={mt ? `${left} to go, ${t.got} of ${t.will} bought. Open the totals` : undefined}>
-    <i className="rdsnow" aria-hidden="true" /><span className="rdhl"><b>{left ? left + ' to go' : t.will ? 'All bought' : 'No presents yet'}</b><span>{t.got} of {t.will} bought</span>
+  return <B type={mt ? 'button' : undefined} className="rdhero" onClick={mt ? onSum : undefined} aria-label={mt ? `${left} left to buy, ${t.got} of ${t.will} bought. Open the totals` : undefined}>
+    <i className="rdsnow" aria-hidden="true" /><span className="rdhl"><b>{left ? left + ' left to buy' : t.will ? 'All bought' : 'No presents yet'}</b><span>{t.got} of {t.will} bought</span>
       <span className="rdbar" role="progressbar" aria-label="Bought" aria-valuemin={0} aria-valuemax={t.will} aria-valuenow={t.got}><i style={{ width: pct + '%' }} /></span>
       {mt && price && <span className="rdsp">{money(t.spent)} spent<ChevronRight /></span>}</span>
     <span className={cn('rdgift', pct === 100 && 'full')} style={{ '--f': pct }} aria-hidden="true"><HeroGift /></span></B>
@@ -74,7 +74,7 @@ export function SumSheet({ open, onClose, t, S, TT, car, carWho, w, saveMsg, sav
   const rate = (S.tax || 0) / 100, all = t.spent + t.plan, sp = all ? t.spent / all * 100 : 0
   const setTax = v => { if (v == null || Number.isNaN(v) || v < 0 || v > 30) return hint('Tax rate must be a number from 0 to 30.'); mutate(s => { s.tax = Math.round(v * 100) / 100 }) }
   const Row = ({ dot, l, v, h }) => <div className="rdsr">{dot && <i className={dot} />}<span>{l}</span>{h && <Tip label={'About ' + l} className="rdtip">{h}</Tip>}<b>{v}</b></div>
-  return <Sheet open={open} onClose={onClose} label="Totals" title={<div className="rdsum"><b>{money(t.plan)} to go</b><span>{t.got} of {t.will} presents bought</span></div>} cls="rdsum-s">
+  return <Sheet open={open} onClose={onClose} label="Totals" title={<div className="rdsum"><b>{money(t.plan)} left to buy</b><span>{t.got} of {t.will} presents bought</span></div>} cls="rdsum-s">
     <div className="rdsb2" aria-hidden="true"><i style={{ flexBasis: sp + '%' }} /><i /></div>
     <div className="rdcardw"><Row dot="d1" l="Spent" v={money(t.spent)} h={TT.spent} /><Row dot="d2" l="To buy" v={money(t.plan)} h={TT.plan} /><Row l="To buy with tax" v={money(t.plan * (1 + rate))} h={TT.tax} /><Row l="Total" v={money(all)} h="Spent plus to buy, before tax." /></div>
     <div className="rdcardw"><div className="rdsr"><span>Sales tax</span><span className="rdstep"><button type="button" aria-label="Lower the tax rate" onClick={() => setTax((S.tax || 0) - .5)}>−</button>

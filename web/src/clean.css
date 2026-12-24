@@ -260,7 +260,7 @@ div.rdhero{cursor:default}
 .rdc{position:relative;display:flex;align-items:center;gap:4px;border-radius:16px;background:var(--wh);box-shadow:var(--sh);transition:background .35s}
 .rdc .cname{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:60px;padding:6px 0 6px 8px;border:0;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer;-webkit-touch-callout:none;user-select:none}
 .rdc .rdtb{width:44px;height:44px;border-radius:12px;border:0}.rdc .rdtb :is(svg,.stk){width:32px;height:32px}
-.rdct{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.rdct .cn{font-size:16px;font-weight:700;line-height:1.2}
+.rdct{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.rdct .cn{font-size:16px;font-weight:700;line-height:1.2;-webkit-line-clamp:3}
 .rdpr{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}.rdpr b{font:800 17px Archivo,Inter,system-ui,sans-serif}
 .rdpr small{display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600}.rdpr small :is(svg,.stk){width:14px;height:14px}
 .rdpr .ok{color:var(--pine)}.rdpr .bad{color:var(--cran)}

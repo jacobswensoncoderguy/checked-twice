@@ -89,7 +89,7 @@ export function SeeSheet({ it, v: v0, f, onClose, onSave }) {
   const nob = others.filter(r => r.no_birthday).map(r => r.user_id), cb = CT()?.see?.canBirth(), setters = (CT()?.see?.setters() || []).filter(u => u !== me()).map(nameOf)
   const evNames = everyone ? ['You', ...everyone.filter(r => r.sees && r.user_id !== me() && !forIds.includes(r.user_id)).map(r => nameOf(r.user_id))] : []
   const title = (it?.name || 'New present') + (f?.length ? ', for ' + and((useApp().S?.people || []).filter(p => f.includes(p.id)).map(p => p.name)) : '')
-  if (pick) return <PickPeople kind={pick} it={it} sel={pick === 'more' ? more : (pick === c ? sel : [])} forM={forM} onBack={() => setPick(null)}
+  if (pick) return <PickPeople never={(everyone || []).filter(x => !x.sees).map(x => x.user_id)} kind={pick} it={it} sel={pick === 'more' ? more : (pick === c ? sel : [])} forM={forM} onBack={() => setPick(null)}
     onDone={x => { if (pick === 'more') setMore(x); else { setC(pick); setSel(x) } setPick(null) }} />
   if (step === 'bd') return <AddBirthdays ids={nob} onClose={() => setStep('')} />
   const box = <div className="mt-3 rounded-xl bg-card p-3 text-[13px]">
@@ -119,12 +119,13 @@ export function SeeSheet({ it, v: v0, f, onClose, onSave }) {
 
 /* Hide it from who? / Show it to who? (final-03, 04, 10). Kids only see what they add, so in Everyone except a kid is locked;
    in Only people I pick the adder can tick one. Someone else's hide is locked, and so is whoever added it. */
-function PickPeople({ kind, it, sel: s0, forM, onBack, onDone }) {
+function PickPeople({ kind, it, sel: s0, forM, never = [], onBack, onDone }) {
   const [sel, setSel] = useState(s0), mine = !it || it.mine !== false, lockedBy = it ? CT()?.see?.locked(it.id) || [] : []
   const ids = (CT()?.mem?.() || []).map(m => m.id).filter(u => !forM.some(x => x.id === u)), show = kind === 'pick'
   const row = u => {
     const kid = kidOf(u), isAdder = !mine && u === it?.cb, other = lockedBy.includes(u) || (!mine && it?.hx?.includes(u))
-    const lock = isAdder ? 'Added it, so always sees it' : other ? 'Only ' + (it?.cb ? nameOf(it.cb) : 'they') + ' can change this' : !show && kid ? 'Kids only see what they add' : ''
+    /* someone the server says never sees it (it's for them, say) isn't offered as "Will see it" (testers, Dec 24) */
+    const lock = isAdder ? 'Added it, so always sees it' : other ? 'Only ' + (it?.cb ? nameOf(it.cb) : 'they') + ' can change this' : !show && kid ? 'Kids only see what they add' : !show && never.includes(u) && !sel.includes(u) ? "Can't see it" : ''
     const on = show ? sel.includes(u) : sel.includes(u) || other, see = show ? on : !on
     return <li key={u}><button type="button" role="checkbox" aria-checked={on} disabled={!!lock} onClick={() => setSel(on ? sel.filter(x => x !== u) : [...sel, u])}
       className={cn('flex min-h-16 w-full items-center gap-3 rounded-xl border px-3 text-left disabled:cursor-default', lock ? 'border-line bg-card opacity-80' : on ? (show ? 'border-pine bg-[#dfece3]' : 'border-cran bg-[#f7e1e1]') : 'border-line bg-bg')}>
@@ -136,6 +137,8 @@ function PickPeople({ kind, it, sel: s0, forM, onBack, onDone }) {
   const sorted = [...ids].sort((a, b) => (a === it?.cb ? -1 : b === it?.cb ? 1 : 0))
   return <Dialog sheet open onOpenChange={o => !o && onBack()} title={head} desc={sub}>
     <button type="button" className="-mt-1 mb-2 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-pine" onClick={onBack}><ChevronLeft size={18} />Back</button>
+    {/* nobody else has joined yet (testers, Dec 24: it opened empty) */}
+    {!ids.length && <p className="rounded-xl border border-line bg-card p-3 text-sm">Nobody else has joined this list yet. Invite people from Household and sharing, then pick them here.</p>}
     <ul className="flex max-h-[52vh] flex-col gap-2 overflow-y-auto">{(kind === 'more' ? sorted : ids).map(row)}</ul>
     {forM.length > 0 && <p className="mt-3 text-[13px] text-mute">{and(forM.map(x => x.name))} {forM.length > 1 ? "aren't" : "isn't"} here because it's for {and(forM.map(x => x.name))}.</p>}
     <Button className="mt-4 min-h-12 w-full" disabled={!sel.length} onClick={() => onDone(sel)}>Done</Button>

@@ -5,7 +5,7 @@ import { useApp, mutate, undoLast, hideToast, shared, me, useLocalOnly, getS, to
 import { BackNote, Later } from './Move'
 import { Button, Dialog, Field, Input, Switch, cn } from './components/ui'
 import { FX } from './fam.js'
-import { Ask } from './ask'
+import { Ask, ask } from './ask'
 import logo from './logo'
 import { Section, Tip, Opener } from './List'
 import { AddDlg, openAdd } from './Add'
@@ -49,7 +49,7 @@ window.shopEmpty = () => { const S = getS(), pm = PM(S), me = myId(S), cs = wind
   const n = cs ? window.ctScopeName?.() : ds ? secName(ds, pm, me) : ''
   if (n) return 'Nothing left to buy ' + (n === 'My wishes' ? 'for you' : n === 'Gifts for everyone' ? 'among the gifts for everyone' : n === 'Assign to a person' ? 'that isn\'t assigned yet' : 'for ' + n) + '. ' + (cs ? 'Go back to everyone to shop for them all.' : 'Tap All to shop for everyone.')
   return allRows(S, pm).some(({ it, key }) => !it.got[key] && it.d !== 'wont') ? 'Nothing left to buy for anyone else. Only your own wishes are left.' : 'Nothing left to buy. Every present on this list is bought or removed.' }
-const HOW = ['Your household shares this list. Use Household and sharing to invite someone to help. Anyone else who opens the link starts their own list.', 'Only for my eyes: under Details, hide a present from the rest of the household.',
+const HOW = ['Your household shares this list. Use Household and sharing to invite someone to help. Anyone else who opens the link starts their own list.', 'Only me: under Details, hide a present from the rest of the household.',
   'Bought is the switch on each present. Slide it on and confirm the price and store, or tap Change price or store first. The present moves to Completed purchases, A to Z. Slide it off to put it back.',
   'Photo or screenshot: upload a product photo, a store screenshot, a receipt or a written list, and Claude fills in the presents for you to check.', 'For: pick one or more people. Shared counts it once; Each gets one adds a copy per person.',
   'Add a present at the bottom of any list. The trash icon moves a present to Removed at the bottom of the page, where you can put it back or delete it forever.', 'Sort: the sort icon on a list groups presents by type, category or price, A to Z inside each group.', 'Every list starts folded. Tap a name to open or fold it, or use the search box to jump to any present or person.',
@@ -106,14 +106,16 @@ export default function App() {
   if (myP) secs.unshift(myP); for (const k of ['_shared', '_none']) if (rowsFor(S, k, pm).length) secs.push(k)
   /* a gift exchange shows only you and the person you drew (the server sends nothing else) */
   /* members of a gift exchange see only themselves and the person they drew; whoever runs it (the server sends them a count) sees everyone */
-  const exLim = !!ex && ex.total == null, pmV = exLim ? Object.fromEntries(Object.entries(pm).filter(([k]) => k === myP || k === ex.match)) : pm
-  if (ex) secs.splice(0, secs.length, ...new Set([myP, ...(exLim ? [ex.match] : Object.keys(pm))].filter(k => k && pm[k])))
+  /* the person you drew shows only once your code is typed on this visit (testers, Dec 24; the code lock is from Dec 11) */
+  const exM = ex?.match && ssTo === ex.match ? ex.match : null
+  const exLim = !!ex && ex.total == null, pmV = exLim ? Object.fromEntries(Object.entries(pm).filter(([k]) => k === myP || k === exM)) : pm
+  if (ex) secs.splice(0, secs.length, ...new Set([myP, ...(exLim ? [exM] : Object.keys(pm))].filter(k => k && pm[k])))
   const shown = filt ? secs.filter(s => s === myP || rowsFor(S, s, pm).some(r => filt === 'star' ? r.it.star : r.it.tags.includes(filt))) : secs
   const gone = Object.values(S.items).filter(it => it.gone).sort((a, b) => b.gone - a.gone)
   const anyT = live(S).some(it => it.star || it.tags.length), ro = !!CT?.list?.()?.archived, bd = !!CT?.list?.()?.bday /* birthday list: one person only, no adding people or own wish lists (Dec 16) */
   const setOpen = s => setOpenSecs(o => ({ ...o, [s]: !o[s] })), openSec = s => setOpenSecs(o => ({ ...o, [s]: 1 }))
   const saveMsg = { busy: 'Saving…', err: "Last change didn't save yet: you're offline or the connection dropped. It keeps trying; check your Wi-Fi or signal.", quota: 'This list is out of room: delete a few old presents or receipt photos.', full: "This browser's storage is full: delete a few old presents or receipt photos, or free up space on this phone." }[save]
-  const w = CT ? CT.where() : { h: mode === 'demo' ? 'Sample list' : mode === 'local' ? (why === 'nowrite' ? 'Not saving to your account: only on this browser' : why === 'chosen' ? 'Saved in this browser only' : (onHome ? 'Not signed in: this list is only in this app' : 'Not signed in: this list is only on this browser')) : !ready ? 'Opening your list…' : fam ? 'Shared with everyone who opens this link' : 'Saved to your Claude account', m: mode === 'local' ? (onHome ? (why === 'nowrite' ? "Your account can't save to this list, so your" : 'Your') + " list stays in this Home Screen app on this device. Safari, Chrome and other devices keep their own lists. To bring over a list you began in Safari or Chrome, open it there, tap Share, then Copy my list, and come back here to tap Paste my list. Signing" : (why === 'nowrite' ? "Your account can't save to this list, so your" : 'Your') + " list stays in this browser on this device. A Home Screen icon or another browser starts with an empty list, so to bring it along tap Share, then Copy my list. Signing") + (fam ? " in to Claude opens the shared list on every device; what you typed here while signed out stays here." : " in to Claude also keeps one list on every device, and anything here moves into your account the first time you open it signed in.") + " Other people who open the link start their own empty list." : !ready ? '' : fam ? 'Everyone with the link sees the same list. People and presents marked Only for my eyes stay yours.' : "It's there on any device you sign in on. Other people who open this link start their own empty list and can't see yours." }
+  const w = CT ? CT.where() : { h: mode === 'demo' ? 'Sample list' : mode === 'local' ? (why === 'nowrite' ? 'Not saving to your account: only on this browser' : why === 'chosen' ? 'Saved in this browser only' : (onHome ? 'Not signed in: this list is only in this app' : 'Not signed in: this list is only on this browser')) : !ready ? 'Opening your list…' : fam ? 'Shared with everyone who opens this link' : 'Saved to your Claude account', m: mode === 'local' ? (onHome ? (why === 'nowrite' ? "Your account can't save to this list, so your" : 'Your') + " list stays in this Home Screen app on this device. Safari, Chrome and other devices keep their own lists. To bring over a list you began in Safari or Chrome, open it there, tap Share, then Copy my list, and come back here to tap Paste my list. Signing" : (why === 'nowrite' ? "Your account can't save to this list, so your" : 'Your') + " list stays in this browser on this device. A Home Screen icon or another browser starts with an empty list, so to bring it along tap Share, then Copy my list. Signing") + (fam ? " in to Claude opens the shared list on every device; what you typed here while signed out stays here." : " in to Claude also keeps one list on every device, and anything here moves into your account the first time you open it signed in.") + " Other people who open the link start their own empty list." : !ready ? '' : fam ? 'Everyone with the link sees the same list. People and presents marked Only me stay yours.' : "It's there on any device you sign in on. Other people who open this link start their own empty list and can't see yours." }
   const x = CT?.exchange?.(), xk = [x?.ss && 'Secret Santa', x?.we && 'White Elephant'].filter(Boolean)
   const xs = clean && ready ? presents(S, pm, secs, myP, filt, ro) : []
   /* Figma 03: the For row always ends with All (Shared) when there are two or more people to share a present */
@@ -174,7 +176,7 @@ export default function App() {
       {!ro && <>{!CT?.list?.().bday && <BdayAsk S={S} myP={myP} CT={CT} />}<BdayNote S={S} openSec={openSec} /><BackNote S={S} /></>}
       {!ro && !clean && <StartTiles onReview={() => jump('review', null, openSec)} />}
       {ro && <p className={cn(W, 'mb-3 rounded-xl border border-gold bg-gold/10 p-3')}><b>This list is archived.</b> You can look through it, but nothing can be changed. Its owner can bring it back from Your lists.</p>}
-      {ex && ready && <ExBar st={ex} pm={pm} x={x} />}
+      {ex && ready && <ExBar st={{ ...ex, match: exM, hid: !!ex.match && !exM }} pm={pm} x={x} S={S} />}
       {x && !ex && (xk.length || x.budget || x.date) && <p className={cn(W, 'mb-3 rounded-xl bg-card p-3')}><b>Gift exchange{xk.length ? ': ' + xk.join(' and ') : ''}</b>{x.budget ? ` · ${money(x.budget)} per gift` : ''}{x.date ? ' · ' + new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''}</p>}
       {ready && <SantaBar S={S} myP={myP} ss={x?.ss || !!ex} list={CT?.listName?.()} />}
       </>}
@@ -208,7 +210,9 @@ export default function App() {
 function AddMe() {
   const [e, setE] = useState(''), [busy, setBusy] = useState(false)
   return <div id="addme" className={cn(W, 'mb-3 rounded-xl border border-line bg-card px-3 py-1')}><Opener k="mywish" label={<span className="inline-flex items-center gap-1"><Plus size={18} />Add your own wish list</span>}>{() =>
-    <form noValidate className="flex flex-wrap items-center gap-2" onSubmit={async ev => { ev.preventDefault(); const nm = ev.target.elements.name.value.trim(); if (!nm) return badField(ev.target, 'name', setE, 'Type your name in the box first.'); setBusy(true)
+    <form noValidate className="flex flex-wrap items-center gap-2" onSubmit={async ev => { ev.preventDefault(); const nm = ev.target.elements.name.value.trim(); if (!nm) return badField(ev.target, 'name', setE, 'Type your name in the box first.')
+      /* a name already on the list made a second one (testers, Dec 24) */
+      if (getS().people.some(p => p.name.trim().toLowerCase() === nm.toLowerCase())) return badField(ev.target, 'name', setE, nm + " is already on this list. If that's you, ask whoever runs the list to link your account to " + nm + '. If not, add a last initial, like ' + nm + ' R.'); setBusy(true)
       try { await window.CT.addMe(nm); hint('Added you. Now add your first wish under My wishes.') } catch (x) { setBusy(false); setE(say(x, 'add you')) } }}>
       <p className="w-full text-sm"><b>Make your own wish list.</b> Add yourself to this list, then add what you'd like. Everyone else on the list sees your wishes under your name, and you never see what they buy for you.</p>
       <Input name="name" maxLength={40} placeholder="Your name" aria-label="Your name" autoComplete="given-name" className="w-48" /><Button size="sm" type="submit" disabled={busy}>Add me</Button><Stuck msg={e} className="w-full" /></form>}</Opener></div>
@@ -252,7 +256,7 @@ function BdayAsk({ S, myP, CT }) {
   const cls = 'inline-flex min-h-9 items-center rounded-full bg-pine px-3 text-sm font-semibold text-white'
   return <div role="status" className={cn(W, 'mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-gold bg-gold/10 py-2 pl-3 pr-2')}>
     <Cake size={20} className="shrink-0 text-head" aria-hidden="true" />
-    <p className="min-w-0 flex-1 text-sm"><b>{p.name}'s birthday is on {bdOn(nextBd(p.bd))}.</b> Start a birthday list?</p>
+    <p className="min-w-[min(100%,13rem)] flex-1 text-sm">{/* at 360 wide the words got squeezed to one per line (testers, Dec 24) */}<b>{p.name}'s birthday is on {bdOn(nextBd(p.bd))}.</b> Start a birthday list?</p>
     <span className="flex gap-2">{CT ? <button type="button" className={cls} onClick={yes}>Start a birthday list</button>
       : <a className={cls} href={SITE + '#bl=' + encodeURIComponent(p.name) + '&bd=' + p.bd} target="_blank" rel="noopener" onClick={yes}>Start a birthday list</a>}
       <Button size="sm" variant="ghost" onClick={() => mark('n')}>Not now</Button></span></div>
@@ -284,7 +288,7 @@ function Who({ p, nm, S }) {
     <fieldset className="col-span-2 grid gap-1.5 border-0 p-0"><legend className="mb-1.5 p-0 text-sm font-semibold">Who can see this person and their presents</legend>
       {R('all', 'Everyone on this list', !!sel)}
       {opts.length > 0 && R('hide', 'Hidden from', false, <select aria-label="Who to hide them from" value={hide} disabled={!!sel} onChange={e => { setHfm(e.target.value); setVis('hide') }} className="ml-1 min-h-9 flex-1 rounded-lg border border-line bg-bg px-2 text-sm">{opts.map(u => <option key={u} value={u}>{CT.memberName(u)}</option>)}</select>)}
-      {!kid && R('eyes', 'Only for my eyes', eyesOff)}
+      {!kid && R('eyes', 'Only me', eyesOff)}
       {note && <p className="text-sm text-mute">{note}</p>}
     </fieldset></>
 }
@@ -308,13 +312,23 @@ function PicPick({ pic, setPic, msg }) {
         <label className={L}>Choose a photo<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={pick} /></label>
         {pic && <button type="button" className="min-h-11 px-2 text-sm font-semibold text-mute underline" onClick={() => setPic('')}>Remove picture</button>}</>}</div></div></div>
 }
+/* the server lets you remove a person you added, or anyone if you're a parent on a family list (testers, Dec 24: a kid's
+   Remove said Removed and did nothing) */
+const mayRemove = p => { const C = window.CT, l = C?.list?.(); return !C || p.by === C.me() || (l?.kind === 'family' && l?.me === 'parent') }
 function PersonDlg({ pid, S, close }) {
   const p = pid ? S.people.find(x => x.id === pid) : null, z = p?.sizes || {}, [e, setE] = useState(''), [nm, setNm] = useState(''), [pic, setPic] = useState(''), [pmsg, setPmsg] = useState('')
   useEffect(() => { setNm(p?.name || ''); setPic(p?.pic || ''); setPmsg('') }, [pid])
+  /* closing with changes asks first (testers, Dec 24: the X threw away what was typed) */
+  const fref = useRef(null), init = useRef(null), ser = () => fref.current ? JSON.stringify([...new FormData(fref.current)]) : ''
+  useEffect(() => { init.current = null; const t = setTimeout(() => { init.current = ser() }, 0); return () => clearTimeout(t) }, [pid])
+  const shut = () => { if (init.current == null || ser() === init.current) return close()
+    ask({ title: 'Save your changes?', body: 'You changed some details and haven\'t saved them.', yes: 'Save', alt: 'Discard', pair: true }).then(v => { if (v === true) fref.current?.requestSubmit(); else if (v === 'alt') close() }) }
   /* Jake, Dec 16: on someone already on the list, Use it and Remove picture save at once, so the picture stays even if the form is closed without Save */
   const keepPic = v => { setPic(v); if (pid && mutate(s => { const x = s.people.find(x => x.id === pid); if (x) { if (v) x.pic = v; else delete x.pic } })) setPmsg(v ? 'Picture saved' : 'Picture removed') }
   const sub = ev => { ev.preventDefault(); const v = Object.fromEntries([...new FormData(ev.target)].map(([k, x]) => [k, String(x).trim()])), lim = num(v.lim)
-    const f = ev.target; if (!v.name) return badField(f, 'name', setE, 'Type a name for this person.'); if (Number.isNaN(lim)) return badField(f, 'lim', setE, 'Type the spending limit as a number, like 200.')
+    const f = ev.target; if (!v.name) return badField(f, 'name', setE, 'Type a name for this person.')
+    /* a month with no day was dropped after saying Saved (testers, Dec 24) */
+    if (v.bd_half) return setE('Pick the day of the birthday too, or set the month back to Month.'); if (Number.isNaN(lim)) return badField(f, 'lim', setE, 'Type the spending limit as a number, like 200.')
     /* Site only (restored Dec 12): link to a member's account and who can see this person. A linked person is always hidden from that account. */
     const cl = !!(window.CT && !fam), mem = cl ? v.member || '' : '', vis = !cl ? 'all' : mem && v.vis !== 'eyes' ? 'hide' : v.vis || 'all', hf = vis === 'hide' ? [mem || v.hfm].filter(Boolean) : []
     if (vis === 'hide' && !hf.length) return setE('Pick who to hide them from.')
@@ -326,8 +340,8 @@ function PersonDlg({ pid, S, close }) {
       else { const np = { id: nid('p'), name: v.name, age: v.age, sizes, note: v.note, grp, ...(pic ? { pic } : {}), ...(bdOk(v.bd) ? { bd: v.bd } : {}), ...(lim != null ? { lim } : {}), ...(fam && v.pv === 'on' ? { pv: true } : {}) }; if (cl) setV(np); s.people.push(np) } }, pid ? 'Saved' : 'Added ' + v.name)
     setE(''); close() }
   const del = () => { mutate(s => { s.people = s.people.filter(x => x.id !== pid); for (const it of Object.values(s.items)) { it.for = it.for.filter(x => x !== pid); delete it.got[pid] } }, 'Removed ' + p.name + '; their presents moved to Assign'); close() }
-  return <Dialog open={pid !== null} onOpenChange={o => !o && close()} title={p ? 'Edit ' + p.name : 'Add a person'}>
-    <form key={pid} onSubmit={sub} noValidate className="grid grid-cols-2 gap-3">
+  return <Dialog open={pid !== null} onOpenChange={o => !o && shut()} title={p ? 'Edit ' + p.name : 'Add a person'}>
+    <form ref={fref} key={pid} onSubmit={sub} noValidate className="grid grid-cols-2 gap-3">
       <PicPick pic={pic} setPic={keepPic} msg={pmsg} />
       <Field label="Name"><Input name="name" maxLength={40} defaultValue={p?.name} autoComplete="off" onInput={ev => setNm(ev.target.value)} /></Field>
       <Field label="Age (optional)"><Input name="age" maxLength={12} inputMode="numeric" defaultValue={p?.age} autoComplete="off" /></Field>
@@ -340,7 +354,7 @@ function PersonDlg({ pid, S, close }) {
       <Field label="Group"><select name="grp" defaultValue={p?.grp || 'family'} className="min-h-11 rounded-lg border border-line bg-bg px-3 text-base font-normal">{GRPS.map(g => <option key={g} value={g}>{GRPN[g]}</option>)}</select></Field>
       <Field label="Spending limit ($)"><Input name="lim" inputMode="decimal" defaultValue={p?.lim ?? ''} placeholder="200" /></Field>
       {window.CT && !fam && pid !== null && <Who key={pid} p={p} nm={nm} S={S} />}
-      {fam && <label className="col-span-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="pv" defaultChecked={p?.pv} className="size-5 accent-pine" />Only for my eyes: this person and their presents stay in your own part of the list</label>}
-      <div className="col-span-2 flex flex-wrap items-center gap-2"><Button type="submit">{p ? 'Save' : 'Add person'}</Button>{p && <Button variant="ghost" onClick={del}>Remove person</Button>}<Stuck msg={e} /></div>
+      {fam && <label className="col-span-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="pv" defaultChecked={p?.pv} className="size-5 accent-pine" />Only me: this person and their presents stay in your own part of the list</label>}
+      <div className="col-span-2 flex flex-wrap items-center gap-2"><Button type="submit">{p ? 'Save' : 'Add person'}</Button>{p && mayRemove(p) && <Button variant="ghost" onClick={del}>Remove person</Button>}<Stuck msg={e} /></div>
     </form></Dialog>
 }

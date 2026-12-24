@@ -24,7 +24,7 @@ let mt = null, hold = false
 const openSS = m => { if (m === 'draw') mt = null; dlg = m; emit(); refresh() }
 
 /* { ids, drawn, names } or null; undefined while the site's draw can't be read */
-function useDraw(S) { useVer()
+export function useDraw(S) { useVer()
   if (site()) return srv === undefined ? undefined : srv && { ids: srv.ids || [], drawn: srv.drawn || [], names: srv.names || {} }
   return S.ss ? { ids: S.ss.ids, drawn: Object.keys(S.ss.m), names: {} } : null }
 const nm = (S, d, id) => S.people.find(p => p.id === id)?.name || d?.names[id] || 'Someone'
@@ -92,7 +92,7 @@ export function SantaDlg({ S, myP }) { useVer(); const d = useDraw(S), [st, setS
   useEffect(() => { if (dlg === 'draw' && fixed && !st.ask && !st.to) setSt(s => ({ ...s, ask: fixed })) }, [dlg, fixed, st.ask, st.to])
   const open = !!dlg && d !== undefined, coding = st.ask && !st.to, again = coding && d?.drawn.includes(st.ask)
   return <Dialog open={open} onOpenChange={o => !o && close()} title={dlg === 'setup' ? SS() : st.to ? (st.spin ? 'Drawing a name…' : xl() ? "You're buying for" : "You're Secret Santa for") : coding ? nm(S, d, st.ask) + (again ? ', type your code' : ', pick a code') : 'Draw a name'}>
-    {dlg === 'setup' && (d ? <div className="flex flex-col gap-3"><p>{d.drawn.length} of {d.ids.length} have drawn: {d.ids.map(id => nm(S, d, id)).join(', ')}.</p>
+    {dlg === 'setup' && (d ? <div className="flex flex-col gap-3"><p>{d.drawn.length} of {d.ids.length} have drawn.{/* it named everyone in the draw as drawn (testers, Dec 24) */}{d.drawn.length ? ` Drawn: ${d.ids.filter(id => d.drawn.includes(id)).map(id => nm(S, d, id)).join(', ')}.` : ''}{d.drawn.length < d.ids.length ? ` Still to draw: ${d.ids.filter(id => !d.drawn.includes(id)).map(id => nm(S, d, id)).join(', ')}.` : ''}</p>
         <div className="flex flex-wrap gap-2"><Button onClick={() => openSS('draw')}>Draw a name</Button><Button variant="ghost" onClick={stop}>End this draw</Button></div></div>
       : <div className="flex flex-col gap-3"><p className="text-mute">Pick who's in it. Each person then draws one name. Nobody draws themselves, and {site() ? 'nobody can see who drew whom, you included.' : 'the names are saved with this list, so it works on the honor system: each person taps only their own name.'}</p>
         <fieldset className="flex flex-col gap-1"><legend className="sr-only">Who's in the draw</legend>{people.map(p => <label key={p.id} className="flex min-h-10 items-center gap-3">

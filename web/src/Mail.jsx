@@ -186,9 +186,11 @@ function Offer({ onClose, final }) {
       <h2 className="max-w-80 text-[27px] font-extrabold leading-tight">We're checking twice with your email to keep your lists up to date</h2>
       <p className="max-w-80 text-[15px] text-white/85">We find your orders, ask where they go, and tell you when they arrive. Works with Gmail.</p></div>
     <div className="mx-auto w-full max-w-96 pt-4"><BackPick days={days} setDays={setDays} dark /></div>
-    <div className="mx-auto flex w-full max-w-96 flex-col gap-3 pt-4">
+    {/* with large text Not now was below the screen (testers, Dec 24): the two buttons stay in view */}
+    <div className="sticky bottom-0 -mx-5 bg-pine px-5 pb-2 pt-4"><div className="mx-auto flex w-full max-w-96 flex-col gap-3">
       <button type="button" disabled={busy} onClick={async () => { setBusy(true); if (!await connect(setErr, days)) setBusy(false) }} className="min-h-12 rounded-2xl bg-white font-semibold text-pine">Connect Gmail</button>
-      <button type="button" onClick={onClose} className="min-h-12 rounded-2xl border border-white/70 font-semibold">Not now</button>
+      <button type="button" onClick={onClose} className="min-h-12 rounded-2xl border border-white/70 font-semibold">Not now</button></div></div>
+    <div className="mx-auto flex w-full max-w-96 flex-col gap-3 pt-1">
       {final && <button type="button" onClick={askNever} className="min-h-11 text-sm font-semibold">Don't remind me again</button>}
       <p className="text-center text-xs text-white/75">Checked Twice can only read email. It can't send, delete or change anything. Google shows a warning that the app isn't verified yet: tap Advanced, then Go to Checked Twice.</p>
       {err && <p role="alert" className="rounded-lg bg-white/15 p-2 text-sm font-semibold">{err}</p>}</div>
@@ -231,7 +233,7 @@ function PickPresent({ o, back, toForm }) {
   const save = async () => { const p = (all || []).find(r => r.id === pick); if (!p) return; setBusy(true); await saveAnswer(o, p.hid, p.for[0] || '', p.id) }
   return <div className="flex flex-col gap-4">
     <button type="button" aria-label="Back" onClick={back} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
-    <h2 className="text-[32px] font-extrabold leading-tight">Answer an order</h2>
+    <h2 className="text-[32px] font-extrabold leading-tight">Match an order</h2>
     <div className="flex items-start gap-3 rounded-2xl bg-card p-3"><span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-gold/25"><Receipt size={30} /></span>
       <span className="min-w-0 flex-1"><b className="block">{f.store} order</b><span className="block text-sm">{[x.name, typeof x.price === 'number' ? $(x.price) : ''].filter(Boolean).join(' · ')}</span>{when && <span className="text-xs text-mute">{(STATUS[f.status] || 'Ordered') + ' ' + when}</span>}</span>
       <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold', PILL[f.status] || PILL.ordered)}>{STATUS[f.status] || 'Ordered'}</span></div>
@@ -325,7 +327,7 @@ function Answer({ o, back }) {
   const sub = [f.store, f.status === 'delivered' ? (f.at ? when(f.at).split(' at ')[0] : '') : f.eta ? arrives(f.eta) : ''].filter(Boolean).join(' · ')
   return <div className="flex flex-col gap-4">
     <button type="button" aria-label="Back" onClick={back} className="-ml-2 flex size-11 items-center justify-center"><ChevronLeft size={24} /></button>
-    <h2 className="text-[32px] font-extrabold leading-tight">Answer an order</h2>
+    <h2 className="text-[32px] font-extrabold leading-tight">Match an order</h2>
     <div className="flex items-center gap-3 rounded-2xl bg-card p-3"><Pic f={f} i={i} x={x} size="size-12" /><span className="min-w-0"><b className="block">{x.name}</b><span className="text-sm text-mute">{sub}</span></span></div>
     {lists.length > 1 && <Pick label="Which list?" value={nm(a.list)} open={op === 'l'} onToggle={() => tog('l')} rows={lists.map((l, k) => <Row key={l.id} on={a.list === l.id} last={k === lists.length - 1} onClick={() => { setA({ list: l.id, person: '', present: '' }); setOp('') }}>{l.name}</Row>)} />}
     <Pick label="Who is it for?" value={nm(a.person)} open={op === 'p'} onToggle={() => tog('p')} rows={<>

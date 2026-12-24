@@ -94,7 +94,7 @@ function EditForm({ it, done, shut }) {
     <Field label="Link" className="col-span-full"><Input name="url" type="url" inputMode="url" defaultValue={it.url} placeholder="https://" autoComplete="off" /></Field>
     <Field label="Notes" className="col-span-full"><Input name="note" maxLength={400} defaultValue={it.note} autoComplete="off" /></Field>
     <TagSet it={it} />
-    {fam && <label className="col-span-full flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="mine" defaultChecked={it.pv} className="size-5 accent-pine" />Only for my eyes (nobody else who opens this list sees it)</label>}
+    {fam && <label className="col-span-full flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="mine" defaultChecked={it.pv} className="size-5 accent-pine" />Only me (nobody else who opens this list sees it)</label>}
     {who && <SeeLine className="col-span-full" it={it} v={see} f={it.for} onSave={setSee} />}
     <div className="col-span-full flex items-center gap-2"><Button type="submit">Save</Button><Err e={e} /></div>
   </form>
@@ -277,7 +277,7 @@ export function Card({ it, k, S, pm, sec }) {
     <Thumb it={it} />
     <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span><By it={it} /></h3>
       <span className="vprice shrink-0 pt-0.5 font-bold tabular-nums">{it.price != null ? money(it.price) : <span className="font-normal text-mute">no price</span>}</span></div>
-    <div className="mt-1 flex flex-wrap items-center gap-1"><CatChip it={it} k={k} sec={sec} S={S} /><Tags it={it} />{it.pv && !seeOn() && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}<SeeMarks it={it} />{wont && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Still considering</span>}</div>
+    <div className="mt-1 flex flex-wrap items-center gap-1"><CatChip it={it} k={k} sec={sec} S={S} /><Tags it={it} />{it.pv && !seeOn() && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only me</span>}<SeeMarks it={it} />{wont && <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Still considering</span>}</div>
     {wont ? <Button size="sm" variant="ghost" className="mt-1" onClick={() => willIt(it, true)}>Move back to Haven't Bought Yet</Button> : <Switch label="Bought" checked={false} onCheckedChange={() => buyIt(it, k)} aria-label={'Bought: ' + it.name} className="mt-1" />}
     {!wont && <div className="-mr-8"><BestLine it={it} k={k} /></div>}
     <Opener k={'fs|' + it.id + '|' + k} label={<span><span className={f.length ? 'vwho' : 'text-bad'}>{f.length ? 'For ' + whoLabel(f, it.mode, pm) : "Pick who it's for"}</span><span className="vsize"> · {it.size ? 'Size ' + it.size : 'Add size'}</span></span>}>{() => <div className="flex flex-col gap-2">
@@ -341,7 +341,7 @@ function WishCard({ it, k, pm }) {
     <Thumb it={it} />
     <div className="flex items-start justify-between gap-2"><h3 className="flex min-w-0 items-start gap-1 font-sans text-[15px] font-bold leading-snug"><StarB it={it} /><span className="pt-0.5">{it.name}</span><By it={it} /></h3>
       <span className="vprice shrink-0 pt-0.5 font-bold tabular-nums">{it.price != null ? money(it.price) : <span className="font-normal text-mute">no price</span>}</span></div>
-    <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">{sub && <span className="text-mute">{sub}</span>}{it.pv && <span className="rounded-full bg-bg px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only for my eyes</span>}
+    <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">{sub && <span className="text-mute">{sub}</span>}{it.pv && <span className="rounded-full bg-bg px-2 py-0.5 text-xs font-semibold ring-1 ring-line">Only me</span>}
       <label className="vsize flex items-center gap-1.5">Size<Input defaultValue={it.size} maxLength={40} placeholder="fill in" className="min-h-9 w-28" onBlur={e => mutate(s => { s.items[it.id].size = e.target.value.trim().slice(0, 40) })} /></label></div>
     {(it.store || it.url) && <div className="vstore text-sm"><span className="mr-2 text-xs font-bold uppercase text-mute">Store</span>{https(it.url) ? <a href={it.url} target="_blank" rel="noopener" className="vlink-a font-semibold text-pine underline">{it.store || 'Link'}</a> : it.store}</div>}
     <PhotoCtl it={it} />
@@ -366,7 +366,7 @@ export function Section({ sec, S, pm, filt, openSecs, setOpen, onPerson, mine, s
   /* totals count every present, whatever filter is on (Dec 9) */
   const { spent: got, plan: wb, will } = tally(all)
   const name = mine ? 'My wishes' : sec === '_shared' ? 'Gifts for everyone' : sec === '_none' ? 'Assign to a person' : p?.name || 'Someone'
-  const cloud = shared(), chip = mine ? p?.name : p ? GRPN[p.grp] + ((cloud || fam) && p.pv ? ' · Only for my eyes' : '') + (cloud && !p.pv && p.hf?.length ? ' · Hidden from ' + (window.CT?.memberName?.(p.hf[0]) || 'a member') : '') : ''
+  const cloud = shared(), chip = mine ? p?.name : p ? GRPN[p.grp] + ((cloud || fam) && p.pv ? ' · Only me' : '') + (cloud && !p.pv && p.hf?.length ? ' · Hidden from ' + (window.CT?.memberName?.(p.hf[0]) || 'a member') : '') : ''
   const draw = (r, D) => <D key={r.it.id + r.key} it={r.it} k={r.key} S={S} pm={pm} sec={sec} />
   return <section id={'sec-' + sec} className={cn('mx-auto mb-3 w-[min(760px,calc(100%-24px))] rounded-2xl border-2 bg-bg px-3 py-2 shadow-sm', mine ? 'mine border-gold' : 'border-line')}>
     <div className="flex items-center gap-1">

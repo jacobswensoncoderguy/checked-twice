@@ -20,7 +20,17 @@ import { KS, VN, useView, setView, on, setOn, isOp, setOp, getView } from './vie
 
 /* module state: the person picked, the open present, the sheets */
 let C = { fil: '', grp: '', cur: null, ov: false, add: null, buy: null, glow: '', ws: false, sr: false }; const subs = new Set()
-const set = p => { C = { ...C, ...p }; subs.forEach(f => f()) }
+/* The phone's Back closes the top layer: Bought it, Add, Search, the present, then the person, then home (testers, Dec 24:
+   it left the app and lost what was typed). Each layer opened adds one step to the browser's history; closing one in the
+   app takes its step back off, so Back never runs past the app. */
+const depth = c => (c.fil ? 1 : 0) + (c.cur ? 1 : 0) + (c.sr ? 1 : 0) + (c.add ? 1 : 0) + (c.buy ? 1 : 0)
+let H = 0, skip = 0, popping = false
+const set = p => { C = { ...C, ...p }; const d = depth(C)
+  if (d > H) { for (; H < d; H++) history.pushState({ ctl: H + 1 }, '') } else if (d < H && !popping) { skip++; history.go(d - H); H = d }
+  subs.forEach(f => f()) }
+addEventListener('popstate', () => { if (skip) { skip--; return } popping = true
+  if (C.buy) { buyRes?.(false); buyRes = null; set({ buy: null }) } else if (C.add) set({ add: null }); else if (C.sr) set({ sr: false }); else if (C.cur) set({ cur: null, one: false }); else if (C.fil) set({ fil: '' })
+  H = depth(C); popping = false })
 /* Shop on a person's page searches only that person's presents (Jake, Dec 14); on All, everyone's. */
 let SCOPE = null, SCOPEN = ''; window.ctScope = () => getView().v === 'clean' && C.fil ? SCOPE : null; window.ctScopeName = () => SCOPEN
 const useC = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => C)
@@ -72,7 +82,7 @@ function Considering({ a }) {
 }
 /* the circle on a row (Jake, Dec 16): a quick Bought or Won't buy, with no price, store or photo steps; Undo on the message. Bought it on the present page keeps its steps. */
 const quickIt = x => ask({ title: x.name, body: 'Mark it bought, or still considering it?', yes: 'Bought', alt: 'Still considering', pair: true }).then(v => {
-  if (v === true) { justBought(x.it.id, x.key); mutate(s => { const i = s.items[x.it.id]; if (i && !i.got[x.key]) i.got[x.key] = { price: i.price ?? null, store: i.store || '', what: '', at: Date.now(), rc: false } }, 'Moved to ' + doneName()) }
+  if (v === true) { justBought(x.it.id, x.key); mutate(s => { const i = s.items[x.it.id]; if (i && !i.got[x.key]) i.got[x.key] = { price: i.found?.price ?? i.price ?? null, store: i.found?.store || i.store || '', what: '', at: Date.now(), rc: false } }, 'Moved to ' + doneName()) }
   else if (v === 'alt') willIt(x.it, false) })
 const unbuyIt = (it, k, nm) => ask({ title: "Move back to Haven't Bought Yet?", body: nm + " leaves Bought and goes back under Haven't Bought Yet.", yes: 'Move back' })
   .then(ok => { if (ok) mutate(s => { delete s.items[it.id]?.got[k] }, nm + " is back under Haven't Bought Yet"); return ok })
@@ -111,8 +121,8 @@ const justBought = (id, k) => { const j = id + '|' + k; JUST.add(j); setTimeout(
 const TGI = { star: Star, santa: Santa, white: Elephant, fav: Heart }
 /* a birthday list is one list for the birthday person; a present someone else added shows their name (Jake, Dec 16) */
 export const By = ({ it }) => it.ab ? <span className="rdab"><span className="sr-only">Added by </span>{it.ab}</span> : null
-function Card({ x, fil }) {
-  const c = useC(), P = useView(), tm = useRef(0), open = () => set({ cur: x.k })
+function Card({ x, fil, one }) {
+  const c = useC(), P = useView(), tm = useRef(0), open = () => set({ cur: x.k, one: !!one })
   const p0 = useRef(null), press = { onPointerDown: e => { p0.current = [e.clientX, e.clientY]; clearTimeout(tm.current); tm.current = setTimeout(() => { tm.current = -1; open() }, 550) }, onPointerMove: e => { const a = p0.current; if (a && Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 10) clearTimeout(tm.current) }, onPointerUp: () => clearTimeout(tm.current), onPointerLeave: () => clearTimeout(tm.current), onContextMenu: e => e.preventDefault() }
   const st = x.got ? 'Bought' : x.wish ? 'Your wish' : x.wont ? 'Still considering' : '', nc = x.got && !counts(x.it, x.key)
   const circle = x.buy ? () => quickIt(x) : x.unbuy ? () => unbuyIt(x.it, x.key, x.name) : x.will ? () => willIt(x.it, true) : null
@@ -209,12 +219,14 @@ export function Deck() {
   /* after Delete for good: the next present, or back to the list after the last one (Jake, Dec 23) */
   const after = ALL.slice(i + 1).find(y => y.it.id !== x.it.id)
   const deleted = () => { setMsg(null); if (after) set({ cur: after.k }); else set({ cur: null }) }
-  const nx = ALL.slice(i + 1).find(y => !y.got && !y.wish && !y.wont)
+  const nx = c.one ? null : ALL.slice(i + 1).find(y => !y.got && !y.wish && !y.wont)
+  /* Skip did nothing on the last present (testers, Dec 24): it shows only when there's one to go to */
+  const more = !!nx || (!c.one && i < ALL.length - 1)
   /* Restored Dec 12: when the present changed or went while the card was open, say so instead of doing nothing. */
   const gone = () => !getS().items[x.it.id] && (setMsg(CHG), true)
   const act = async a => {
     if (a !== 'later' && gone()) return
-    if (a === 'later') { if (nx) set({ cur: nx.k }); else step(1); return setMsg(null) }
+    if (a === 'later') { if (nx) set({ cur: nx.k }); else if (!c.one) step(1); return setMsg(null) }
     if (a === 'buy') { if (await buyIt(x.it, x.key)) { setMsg('Wrapped: ' + x.name); if (nx) set({ cur: nx.k }) } return }
     if (a === 'wont' || a === 'will') { willIt(x.it, a === 'will'); setMsg((a === 'will' ? 'Back on the list: ' : 'Still considering: ') + x.name); if (a === 'wont' && nx) set({ cur: nx.k }); return }
     if (a === 'unbuy') { if (await unbuyIt(x.it, x.key, x.name)) setMsg(x.name + " is back under Haven't Bought Yet") } }
@@ -238,11 +250,11 @@ export function Deck() {
       {(x.buy || x.unbuy) && (x.it.mine || !window.CT?.kid?.()) && <SeeLine className="cdsee" births it={x.it} v={valOf(x.it)} f={x.it.for} onSave={v => gone() || mutate(s => { const y = s.items[x.it.id]; if (y) Object.assign(y, v) }, 'Saved')} />}</div></div>
     {/* the page's own messages (Photo saved, with its Undo) show here while the card covers the page (reviewer, Dec 12: they sat behind the card) */}
     <div className="cdu" role="status">{msg ? <><span>{msg}</span>{msg !== CHG && <button type="button" onClick={() => { undoLast(); setMsg(null) }}>Undo</button>}</> : ap.toast && <><span>{ap.toast}</span>{ap.canUndo && <button type="button" onClick={() => undoLast()}>Undo</button>}</>}</div>
-    <div className="cda" style={x.wish || x.got || x.will ? { gridTemplateColumns: '1fr' } : undefined}>
+    <div className="cda" style={x.wish || x.got || x.will ? { gridTemplateColumns: '1fr' } : x.buy && !more ? { gridTemplateColumns: 'repeat(2,minmax(0,1fr))' } : undefined}>
       {x.wish ? <p className="cdl wide">Your wish. Everyone else on the list can buy it; you won't see when they do.</p>
         : x.got ? (x.unbuy ? <button type="button" className="wide" onClick={() => act('unbuy')}>Not bought yet</button> : <p className="cdl wide">Bought.</p>)
         : x.will ? <button type="button" className="wide" data-ca="will" onClick={() => act('will')}>Move back to Haven't Bought Yet</button>
-        : x.buy ? <><button type="button" data-ca="buy" onClick={() => act('buy')}>Bought it</button><button type="button" onClick={() => act('later')}>Skip</button><button type="button" data-ca="wont" onClick={() => act('wont')}>Still considering</button></> : null}
+        : x.buy ? <><button type="button" data-ca="buy" onClick={() => act('buy')}>Bought it</button>{more && <button type="button" onClick={() => act('later')}>Next present</button>}<button type="button" data-ca="wont" onClick={() => act('wont')}>Still considering</button></> : null}
       {(x.buy || x.unbuy || x.will) && <DeleteBtn it={x.it} name={x.name} onDone={deleted} className="cddel" />}</div>
   </div>
 }
@@ -271,7 +283,7 @@ export function BuyFlow({ S }) {
     const fit = () => { const kb = innerHeight - vv.height > 80; el.style.top = kb ? vv.offsetTop + 'px' : ''; el.style.height = kb ? vv.height + 'px' : ''; el.style.bottom = kb ? 'auto' : ''; if (kb) el.firstChild && (el.firstChild.scrollTop = 0) }
     fit(); vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit) } }, [!!b])
   if (!b || !it) return null
-  const pre = b.pre, price0 = pre?.price ?? it.price, store0 = pre ? pre.store : it.store
+  const pre = b.pre, price0 = pre?.price ?? it.found?.price ?? it.price, store0 = pre ? pre.store : it.found?.store || it.store
   const has = !!phOf(it) // it already has a picture (Jake, Dec 16): no step 2, Confirm saves
   const save = async (file, p = b) => { setBusy(true); justBought(it.id, b.k)
     const ok = mutate(s => { const x = s.items[it.id]; if (!x) return; if (https(pre?.url)) { x.url = pre.url; x.store = String(pre.store || '').slice(0, 80) } x.got[b.k] = { price: p.price !== undefined ? p.price : price0 ?? null, store: p.store ?? store0 ?? '', what: '', at: Date.now(), rc: false } }, 'Moved to ' + doneName())
@@ -281,7 +293,7 @@ export function BuyFlow({ S }) {
     const nb = { ...b, price, store: f.elements.store.value.trim().slice(0, 80) }; if (has) save(null, nb); else set({ buy: { ...nb, step: 2 } }) }
   const pick = ev => { const fl = ev.target.files?.[0]; ev.target.value = ''; if (fl) save(fl) }
   return <div ref={q} className="cpq" onClick={ev => ev.target === ev.currentTarget && !busy && endBuy(false)} onKeyDown={ev => ev.key === 'Escape' && !busy && endBuy(false)}>
-    <div role="dialog" aria-modal="true" aria-labelledby="cbyH"><div className="cbyt"><span>Step {b.step} of {has ? 1 : 2}</span><button type="button" className="cbyx" aria-label="Close, leave it unbought" disabled={busy} onClick={() => endBuy(false)}><X /></button></div>
+    <div role="dialog" aria-modal="true" aria-labelledby="cbyH"><div className="cbyt"><span>Step {b.step} of {has ? 1 : 2}</span><button type="button" className="cbyx" aria-label={b.step === 2 ? 'Close, no picture' : 'Close, leave it unbought'} disabled={busy} onClick={() => b.step === 2 ? save(null) : endBuy(false)}><X /></button></div>
       {b.step === 1 ? <form onSubmit={step1} noValidate><h2 id="cbyH">Confirm the price</h2><p><b>{it.name}</b>. Include shipping and any fees.</p>
         <div className="cbyf"><label>Price paid ($)<input ref={ref} name="price" inputMode="decimal" defaultValue={price0 ?? ''} placeholder="0.00" autoComplete="off" /></label><label>Store<input name="store" maxLength={80} defaultValue={store0 || ''} autoComplete="off" onPaste={pasteBuy} /></label></div>
         <Stuck msg={e} className="cbye" />
@@ -323,9 +335,9 @@ export function AddSheet({ adders, S, myP, onPerson, onYou }) {
         <button type="button" className="h3" onClick={() => pics(true)}><Camera /><span>Camera</span></button>
         <button type="button" className="h4" onClick={() => pics()}><Images /><span>Photos</span></button>
         <button type="button" className="h5" onClick={() => pics()}><Receipt /><span>Receipt</span></button></div>
-      <form className={cn('caf', w.pp)} noValidate onSubmit={sub} key={w.id + a.m}>
+      <form className={cn('caf', w.pp)} noValidate onSubmit={sub} key={a.m}>
         {a.m === 'link' && <label>Link<input name="url" type="url" inputMode="url" placeholder="https://" autoComplete="off" /></label>}
-        <label>What is it?<input ref={ref} name="name" maxLength={120} autoComplete="off" onBlur={ev => upd({ nm: ev.target.value.trim() })} /></label>
+        <label>What is it?<input ref={ref} name="name" maxLength={120} autoComplete="off" defaultValue={a.nm || ''} onBlur={ev => upd({ nm: ev.target.value.trim() })} /></label>
         {kind === 'present' && w18 && !asked({ n18: a.n18 }, w18) && <AdultAsk word={w18} onYes={() => upd({ see: { ...(a.see || valOf(null)), ad: true } })} onNo={() => upd({ n18: w18.toLowerCase() })} />}
         {kind === 'present' && <div className="rdseg" role="group" aria-label="Bought yet?"><button type="button" aria-pressed={!a.b} onClick={() => upd({ b: false })}>Not bought yet</button><button type="button" aria-pressed={!!a.b} onClick={() => upd({ b: true })}>Already bought</button></div>}
         <label>{kind === 'present' && a.b ? 'Price paid' : 'Price'} (optional)<input name="price" inputMode="decimal" placeholder="$" autoComplete="off" /></label>
@@ -350,7 +362,7 @@ export function SearchScreen({ xs, pm, myP }) {
   return <div className="rdsr2" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={e => e.key === 'Escape' && close()}>
     <div className="rdsq"><label><Search /><input ref={ref} type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search presents and people" aria-label="Search presents and people" autoComplete="off" />{q && <button type="button" aria-label="Clear" onClick={() => { setQ(''); ref.current?.focus() }}><X /></button>}</label><button type="button" className="rdcan" onClick={close}>Cancel</button></div>
     <div className="rdchips" role="group" aria-label="Filters">{SCH.map(([k, l]) => { const I = k === 'star' ? Star : TGI[k]; return <button key={k} type="button" aria-pressed={ch.includes(k)} onClick={() => setCh(ch.includes(k) ? ch.filter(y => y !== k) : [...ch, k])}>{I && <I />}{l}</button> })}</div>
-    {ps.length > 0 && <><h3 className="rdsl">Presents</h3><div className="rdcards">{ps.slice(0, 60).map(x => <Card key={x.k} x={x} fil="" />)}</div></>}
+    {ps.length > 0 && <><h3 className="rdsl">Presents</h3><div className="rdcards">{ps.slice(0, 60).map(x => <Card key={x.k} x={x} fil="" one />)}</div></>}
     {ppl.length > 0 && <><h3 className="rdsl">People</h3><div className="rdlist">{ppl.map(p => { const left = xs.filter(x => x.sid === p.id && !x.got && !x.wont && !x.wish).length
       return <button key={p.id} type="button" className="rdrow" onClick={() => { set({ sr: false, fil: p.id }); scrollTo({ top: 0 }) }}><Av s={{ id: p.id, n: p.name, g: 0, t: 0 }} me={p.id === myP} /><span className="rdnm"><b>{p.id === myP ? 'My wishes' : p.name}</b><small>{left ? left + ' left' : 'Nothing left to get'}</small></span><span className="rdths" /><ChevronRight /></button> })}</div></>}
     {(w || ch.length > 0) && !ps.length && !ppl.length && <p className="rdnone">Nothing matches. Try other words or fewer filters.</p>}

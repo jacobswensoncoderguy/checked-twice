@@ -16,7 +16,7 @@ export function Bday({ value, onChange, name }) {
   const [b, setB] = useState(() => { const v = bdOk(value) ? value : '', y = v.length > 5 ? v.slice(0, 4) : ''; return { y, m: v.slice(-5, -3), d: v.slice(-2) } })
   const out = b.m && b.d ? (/^\d{4}$/.test(b.y) ? b.y + '-' : '') + b.m + '-' + b.d : '', ch = k => e => { const n = { ...b, [k]: e.target.value }; setB(n); onChange?.(n.m && n.d ? (/^\d{4}$/.test(n.y) ? n.y + '-' : '') + n.m + '-' + n.d : '') }
   const two = n => String(n).padStart(2, '0')
-  return <div className="flex flex-wrap gap-2">{name && <input type="hidden" name={name} value={out} />}
+  return <div className="flex flex-wrap gap-2">{name && <input type="hidden" name={name} value={out} />}{name && <input type="hidden" name={name + '_half'} value={!out && (b.m || b.d) ? '1' : ''} />}
     <select aria-label="Birthday month" value={b.m} onChange={ch('m')} className={sel + ' flex-[2_1_8rem]'}><option value="">Month</option>{MON.map((l, i) => <option key={l} value={two(i + 1)}>{l}</option>)}</select>
     <select aria-label="Birthday day" value={b.d} onChange={ch('d')} className={sel + ' flex-[1_1_4.5rem]'}><option value="">Day</option>{Array.from({ length: 31 }, (_, i) => <option key={i} value={two(i + 1)}>{i + 1}</option>)}</select>
     <Input aria-label="Birth year (optional)" value={b.y} onChange={ch('y')} inputMode="numeric" maxLength={4} placeholder="Year" autoComplete="off" className="flex-[1_1_5rem] min-w-0" /></div>
