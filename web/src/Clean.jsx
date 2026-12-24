@@ -254,7 +254,7 @@ export function Deck() {
       {x.wish ? <p className="cdl wide">Your wish. Everyone else on the list can buy it; you won't see when they do.</p>
         : x.got ? (x.unbuy ? <button type="button" className="wide" onClick={() => act('unbuy')}>Not bought yet</button> : <p className="cdl wide">Bought.</p>)
         : x.will ? <button type="button" className="wide" data-ca="will" onClick={() => act('will')}>Move back to Haven't Bought Yet</button>
-        : x.buy ? <><button type="button" data-ca="buy" onClick={() => act('buy')}>Bought it</button>{more && <button type="button" onClick={() => act('later')}>Next present</button>}<button type="button" data-ca="wont" onClick={() => act('wont')}>Still considering</button></> : null}
+        : x.buy ? <><button type="button" data-ca="buy" onClick={() => act('buy')}>Bought it</button>{more && <button type="button" onClick={() => act('later')}>Skip</button>}<button type="button" data-ca="wont" onClick={() => act('wont')}>Still considering</button></> : null}
       {(x.buy || x.unbuy || x.will) && <DeleteBtn it={x.it} name={x.name} onDone={deleted} className="cddel" />}</div>
   </div>
 }

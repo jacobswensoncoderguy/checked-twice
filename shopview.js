@@ -50,6 +50,6 @@ function html(S,MSG,total){const {area,list}=S;
   :!placed?`<p>I couldn't find ${esc(area)} on the map, so stores near you weren't checked. Type a ${window.ctCC&&window.ctCC()==='ca'?'postal code':'ZIP code'} below to see what's in stock nearby.${anyWeb?' Online prices are below.':''}</p>`
   :anyWeb?`<p>No store near ${esc(area)} shows these presents in stock. Online prices are below.</p>`
   :`<p>No store near ${esc(area)} and no online store showed a price for ${list.length===1?'this present':'these presents'}.</p>`;
- return `${head}${per}<p class="m" style="margin-top:14px">${total>list.length?`Searched the first ${list.length} of ${total} presents, favorites first. `:''}${S.fail?S.fail+' search'+(S.fail===1?'':'es')+' failed. ':''}${window.CT?.admin?.()?`This search cost ${'$'+S.cost.toFixed(4)}, AI and searches together.`:''}</p>`}
+ return `${head}${per}<p class="m" style="margin-top:14px">${total>list.length?`Searched the first ${list.length} of ${total} presents, favorites first. `:''}${S.fail?S.fail+' search'+(S.fail===1?'':'es')+' failed. ':''}${/* the cost line only for the app admin on the site (testers, Dec 24) */!window.CT||window.CT.admin?.()?`This search cost ${'$'+S.cost.toFixed(4)}, AI and searches together.`:''}</p>`}
 window.CTShop={run,html,bind,usd,slk,esc,SERPER};
 })();
