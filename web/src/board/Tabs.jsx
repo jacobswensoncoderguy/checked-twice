@@ -50,8 +50,11 @@ export function Library({ lib, st, load, draft, live, act, busy }) {
     <h1>Library.</h1>
     <div className="scroll" role="group" aria-label="Sets">{names.map(n => <button key={n} className={n === name ? 'ink' : 'line'} aria-pressed={n === name} onClick={() => setChosen(n)}>{n}</button>)}</div>
     {name === 'Mail' ? <>
-      <p>Tap an email and the board pages through it, about 20 seconds a page. Pause and skip are under the board.</p>
-      <ul>{mails.map(m => <Row key={m.id} title={m.title} active={st.mail.now?.id === m.id} note={`${dayName(m.at).split(', ')[1]}, ${Math.max(1, Math.round(m.pages / 3))} min`} on={() => { if (!busy) { load(null); act('mail_play', { id: m.id }) } }} />)}</ul>
+      <p>Tap an email and the board pages through it. Pause and skip are under the board.</p>
+      <ul>{mails.map(m => <Row key={m.id} title={m.title} active={st.mail.now?.id === m.id} note={`${dayName(m.at).split(', ')[1]}, ${Math.max(1, Math.round(m.pages * st.mail.secs / 60))} min`} on={() => { if (!busy) { load(null); act('mail_play', { id: m.id }) } }} />)}</ul>
+      <h2 id="sp">Time per page</h2>
+      <div className="trio" role="group" aria-labelledby="sp">{[[20, '20 seconds'], [30, '30 seconds'], [60, '1 minute']].map(([s, n]) => <button key={s} className={st.mail.secs === s ? 'ink' : 'line'} aria-pressed={st.mail.secs === s} disabled={busy} onClick={() => act('mail_speed', { secs: s })}>{n}</button>)}</div>
+      <p>Vestaboard’s help page describes one change a minute under its warranty.</p>
     </> : set ? <ul>{set.items.map(row)}</ul> : KINDS.map(([k, label]) => {
       const items = lib.filter(m => m.kind === k)
       return items.length > 0 && <section key={k}><h2>{label}</h2>{k === 'hunt' && <p>Hide a note or treat at each stop first.</p>}<ul>{items.map(row)}</ul></section>

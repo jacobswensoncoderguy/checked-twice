@@ -29,7 +29,7 @@ export default function Reader({ linkKey }) {
 
   const now = st?.now, [latest, ...older] = st?.list || []
   const day = m => dayName(m.at).split(', ')[1]
-  const mins = n => Math.max(1, Math.round(n / 3))
+  const mins = n => Math.max(1, Math.round(n * (st?.secs || 20) / 60))
   return (
     <main className="signin reader">
       <header><strong>Board</strong><span>{now ? `Page ${now.page} of ${now.pages}` : ''}</span></header>

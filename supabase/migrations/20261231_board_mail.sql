@@ -3,12 +3,13 @@
 -- Only mail from an address in vestaboard.mail_from is accepted. Addresses and email text live only in the database: this repo is public.
 -- Undo: select cron.unschedule('vestaboard-reader') where exists (select 1 from cron.job where jobname='vestaboard-reader');
 --   run private.board from 20261230_vestaboard.sql again; drop function public.board_read, vestaboard.mail_add, vestaboard.mail_do, vestaboard.mail_state,
---   vestaboard.mail_step, vestaboard.mail_pages, vestaboard.mail_wrap, vestaboard.mail_clean; drop table vestaboard.reader, vestaboard.mail, vestaboard.mail_from, vestaboard.read_link;
+--   vestaboard.mail_step, vestaboard.mail_job, vestaboard.mail_pages, vestaboard.mail_wrap, vestaboard.mail_clean; drop table vestaboard.reader, vestaboard.mail, vestaboard.mail_from, vestaboard.read_link;
 create table vestaboard.mail_from(address text primary key check(address=lower(address)), name text not null);
 -- pages is [{t: board text, s: true where a new part of the email starts}]
 create table vestaboard.mail(id text primary key, name text not null, subject text not null, at timestamptz not null, body text not null, pages jsonb not null);
 create table vestaboard.reader(one boolean primary key default true check(one), mail text references vestaboard.mail on delete set null,
-  page int not null default 0, playing boolean not null default false, since bigint not null default 0);
+  page int not null default 0, playing boolean not null default false, since bigint not null default 0,
+  secs int not null default 20 check(secs in (20,30,60)));
 insert into vestaboard.reader default values;
 create table vestaboard.read_link(one boolean primary key default true check(one), key text not null default encode(extensions.gen_random_bytes(16),'hex'));
 insert into vestaboard.read_link default values;
@@ -79,13 +80,15 @@ begin
   return o;
 end $$;
 
--- Shows the next page. While reading, the job below calls this every 20 seconds; it stops itself at the end or when a page fails.
-create function vestaboard.mail_step() returns void language plpgsql as $$
+-- Shows the next page. While reading, the job below calls this every reader.secs; it stops itself at the end or when a page fails.
+-- Vestaboard's help page describes one change a minute, so one minute is among the speeds and is never cut short by the job.
+create function vestaboard.mail_step(p_job boolean default false) returns void language plpgsql as $$
 declare r vestaboard.reader; m vestaboard.mail; x vestaboard.outbox; pg text;
 begin
   select * into r from vestaboard.reader for update;
   select * into x from vestaboard.outbox where id > r.since order by id desc limit 1;
   if r.playing and x.status in ('pending','sending') and x.created_at > now() - interval '90 seconds' then return; end if;
+  if p_job and r.playing and x.created_at > now() - make_interval(secs => r.secs - 5) then return; end if;
   select * into m from vestaboard.mail where id = r.mail;
   pg := m.pages->r.page->>'t';
   if not r.playing or pg is null or x.status in ('failed','pending','sending') then
@@ -94,15 +97,23 @@ begin
     return;
   end if;
   update vestaboard.reader set page = r.page + 1;
-  update vestaboard.config set hold_until = greatest(hold_until, now() + interval '90 seconds');
+  update vestaboard.config set hold_until = greatest(hold_until, now() + interval '3 minutes');
   perform vestaboard.push(left(m.name || ': ' || m.subject, 60), 'mail', pg, '');
 end $$;
+
+create function vestaboard.mail_job() returns void language sql as $$
+  select cron.schedule('vestaboard-reader', case secs when 60 then '* * * * *' else secs || ' seconds' end, 'select vestaboard.mail_step(true)') from vestaboard.reader;
+$$;
 
 create function vestaboard.mail_do(p_do text, p jsonb) returns void language plpgsql as $$
 declare r vestaboard.reader; pages jsonb; to_page int;
 begin
   select * into r from vestaboard.reader for update;
-  if p_do = 'mail_play' then
+  if p_do = 'mail_speed' then
+    update vestaboard.reader set secs = (p->>'secs')::int;
+    if r.playing then perform vestaboard.mail_job(); end if;
+    return;
+  elsif p_do = 'mail_play' then
     if not exists (select 1 from vestaboard.mail where id = p->>'id') then raise exception 'That email is not here any more.'; end if;
     r.mail := p->>'id'; to_page := 0;
   elsif p_do = 'mail_pause' then
@@ -115,12 +126,12 @@ begin
     if to_page is null or to_page >= jsonb_array_length(pages) then return; end if;
   end if;
   update vestaboard.reader set mail = r.mail, page = to_page, playing = true, since = coalesce((select max(id) from vestaboard.outbox where status not in ('pending','sending') or created_at < now() - interval '90 seconds'), 0);
-  perform cron.schedule('vestaboard-reader', '20 seconds', 'select vestaboard.mail_step()');
+  perform vestaboard.mail_job();
   perform vestaboard.mail_step();
 end $$;
 
 create function vestaboard.mail_state() returns jsonb language sql stable as $$
-  select jsonb_build_object(
+  select jsonb_build_object('secs', (select secs from vestaboard.reader),
     'list', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', name || ': ' || subject, 'at', at, 'pages', jsonb_array_length(pages)) order by at desc), '[]')
              from (select * from vestaboard.mail order by at desc limit 20) x),
     'now', (select jsonb_build_object('id', m.id, 'title', m.name || ': ' || m.subject, 'page', r.page, 'pages', jsonb_array_length(m.pages), 'playing', r.playing,
@@ -159,7 +170,7 @@ begin
     return (select jsonb_agg(jsonb_build_object('id',id,'title',title,'kind',kind,'f',f,'n',n) order by sort) from vestaboard.messages);
   end if;
   if p_do in ('send','text') then perform vestaboard.mail_do('mail_pause', '{}'); end if;
-  if p_do in ('mail_play','mail_pause','mail_resume','mail_back','mail_skip') then perform vestaboard.mail_do(p_do, coalesce(p,'{}')); end if;
+  if p_do in ('mail_play','mail_pause','mail_resume','mail_back','mail_skip','mail_speed') then perform vestaboard.mail_do(p_do, coalesce(p,'{}')); end if;
   return vestaboard.api(p_do, encode(convert_to(coalesce(p,'{}')::text,'UTF8'),'base64')) || jsonb_build_object('mail', vestaboard.mail_state());
 end $$;
 
