@@ -115,7 +115,8 @@ async function pickHousehold(){
   if(error)invErr=/different email/i.test(error.message)?'That invite was sent to a different email address. Sign out and sign in with the invited email, or ask for a new invite.':'That invite link has already been used or has expired. Ask whoever sent it for a new link.';
   else joined=data}
  await loadHouseholds();
- if(!HH.length){await setupList(true);await loadHouseholds();try{HID=localStorage.getItem(HK)}catch(e){}}
+ /* a brand-new account has no list yet: close the opening screen now so the setup questions show (it otherwise waits up to 10 s) */
+ if(!HH.length){window.ctSplash?.(false);await setupList(true);await loadHouseholds();try{HID=localStorage.getItem(HK)}catch(e){}}
  let saved=null;try{saved=localStorage.getItem(HK)}catch(e){}
  HID=joined&&HH.some(h=>h.id===joined)?joined:HH.some(h=>h.id===HID)?HID:HH.some(h=>h.id===saved)?saved:(HH.find(h=>!h.arch)||HH[0]).id;
  try{localStorage.setItem(HK,HID)}catch(e){}
@@ -270,14 +271,18 @@ function live(){if(chan)return;
 
 /* ---------- receipts (storage bucket "receipts", one folder per household) ---------- */
 const rcName=key=>key.replace(/[^\w.-]/g,'_')+'.jpg';
-/* A receipt for one present opens for whoever can see that present. A receipt that lists several presents
-   could show one someone isn't meant to see, so it stays in the uploader's own folder. */
+/* A receipt photo opens only for the person who saved it (server rule, Dec 24): the photo can show other presents. */
 async function rcSet(key,d){const id=key.split('.')[0],it=cache.items.get(id),folder=(it&&it.pv)||d.own?USER.id:'shared';
  const blob=await (await fetch(d.img)).blob();
- const {error}=await sb.storage.from('receipts').upload(`${HID}/${folder}/${rcName(key)}`,blob,{upsert:true,contentType:blob.type||'image/jpeg'});if(error)throw errOf(error)}
+ const {error}=await sb.storage.from('receipts').upload(`${HID}/${folder}/${rcName(key)}`,blob,{upsert:true,contentType:blob.type||'image/jpeg'});
+ if(error){const x=errOf(error);/* a receipt opens and changes only for whoever saved it (Dec 24) */if(x.code==='refused')x.why='Only the person who saved this receipt photo can replace it';throw x}}
 const asData=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
 async function rcGet(key){for(const folder of ['shared',USER.id]){const {data,error}=await sb.storage.from('receipts').download(`${HID}/${folder}/${rcName(key)}`);
   if(!error&&data){const img=await asData(data);return{exists:true,data:()=>({img})}}}
+ /* moved to another person by someone who didn't save it (Dec 24): the saver's receipt for this present is still under its old name, and only they can list it */
+ try{const id=key.split('.')[0],{data:ls}=await sb.storage.from('receipts').list(`${HID}/shared`,{search:rcName(id+'.').replace(/\.jpg$/,'')});
+  const f=(ls||[]).find(o=>o.name.startsWith(rcName(id+'.').replace(/\.jpg$/,'')));
+  if(f){const {data,error}=await sb.storage.from('receipts').download(`${HID}/shared/${f.name}`);if(!error&&data){const img=await asData(data);return{exists:true,data:()=>({img})}}}}catch(e){}
  return{exists:false,data:()=>null}}
 
 /* ---------- present photos (Dec 9): bucket "photos", one per present at <list>/<present id>.jpg, shrunk on the phone first.
@@ -298,6 +303,9 @@ async function moveItem(id,toHid,who,fresh){
  const d=viewItem(id),to=HH.find(h=>h.id===toHid)||fresh; // as you see it: on someone else's wish, your bought marks and photo
  if(!d||id.startsWith(WP)||!to||to.arch||toHid===HID)throw Object.assign(new Error('move'),{code:'failed'});
  const {pv,mine,hx,hs,kid,cb,ab,vs,st,ad,adb,...data}=d,key=v=>String(v||'').trim().toLowerCase();
+ /* a receipt photo opens only for whoever saved it (Dec 24): if someone else saved one here, only they can carry it to another list, so stop before it's lost */
+ {const rk=Object.keys(data.got||{}).filter(k=>data.got[k]?.rc).map(k=>`${HID}/shared/${rcName(id+'.'+k)}`);
+  if(rk.length){const {data:os,error}=await sb.rpc('receipts_of_others',{p_names:rk});if(!error&&os?.length)throw Object.assign(new Error('receipt'),{code:'refused',why:'This present has a receipt photo someone else saved. Only they can move it to another list, so the photo goes with it'})}}
  const {data:tp,error:pe}=await sb.from('people').select('id,data').eq('household_id',toHid);if(pe)throw errOf(pe);
  const map={},add=[];let ord=(tp||[]).length+1;
  for(const p of (Array.isArray(who)?who:[])){if(!p||!p.id||!p.name)continue;const hit=(tp||[]).find(r=>key(r.data?.name)===key(p.name));

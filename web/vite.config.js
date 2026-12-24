@@ -10,7 +10,7 @@ const SITE = `<meta name="ct-build" content="${new Date().toISOString().slice(0,
 /* ct.js goes at the end of the body: its sign-in screen is added to the body, which must already exist (Dec 11: in the head it ran before the body did, so a signed-out visitor got no sign-in). */
 /* the opening screen while the list loads (Jake's Figma pick, Dec 22), site build only, so it shows before any script runs */
 const SPLASH = readFileSync(new URL('./splash.html', import.meta.url), 'utf8')
-const SITE_JS = '<script src="supabase.js"></script><script src="shopview.js?v=11"></script><script src="ct.js?v=48"></script>'
+const SITE_JS = '<script src="supabase.js"></script><script src="shopview.js?v=11"></script><script src="ct.js?v=49"></script>'
 /* The Gift List's description for people who find it in Claude (restored Dec 12, word for word from the first Gift List). */
 const GL = '<meta name="claude:search" content="Checked Twice is a Christmas gift checklist that starts empty for each person who opens it. Add the people you shop for with their sizes, then add presents by hand, paste a list from a notes app, or upload a photo, screenshot or receipt and have Claude fill in the name, brand, size, color, price, store and link and assign it to a person. Each present has Will buy or Won\'t buy, a bought tick, a purchase log with receipt photo and a For picker for shared presents, with live totals and a search box. Like a shopping list crossed with a budget tracker.">'
 export default defineConfig(({ mode }) => ({

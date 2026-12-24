@@ -37,7 +37,7 @@ function MoveBody({ id, k, onDel }) {
   const who = () => { const pm = PM(getS()); return vf(it, pm).map(p => pm[p]) }
   const move = async h => { setBusy(h.id); setErr('')
     try { await CT.moveItem(id, h.id, who()); closeAsk(); toast('Moved to ' + h.name + '.') }
-    catch (e) { setErr(e?.code === 'refused' ? "This present stayed here: this list doesn't let you take it off. Ask whoever runs the list to move it." : say(e, 'move it') + ' It is still on this list.') }
+    catch (e) { setErr(e?.why ? 'This present stayed here. ' + e.why + '.' : e?.code === 'refused' ? "This present stayed here: this list doesn't let you take it off. Ask whoever runs the list to move it." : say(e, 'move it') + ' It is still on this list.') }
     setBusy('') }
   const fresh = () => { closeAsk(); const msg = CT.newList({ mv: id, who: who() }); if (msg) toast(msg) }
   // whose copy moves: the row's own person, or the one person it's for. A shared present for several people moves with its For picker instead.
