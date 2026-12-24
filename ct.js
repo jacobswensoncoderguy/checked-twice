@@ -134,7 +134,7 @@ const busy={prof:0,items:0};
 /* One row per person. The server sends only the people this account may see:
    ones it added, and ones that are neither "only for me" nor hidden from it. */
 /* Who can see a present (Dec 23): vs 'list' (the list's usual rule), 'all' (every member) or 'some' (only st); ad = 18+. */
-const seeOf=r=>({vs:['all','some'].includes(r.vis)?r.vis:'list',st:Array.isArray(r.shown_to)?r.shown_to:[],ad:!!r.adult});
+const seeOf=r=>({vs:['all','some'].includes(r.vis)?r.vis:'list',st:Array.isArray(r.shown_to)?r.shown_to:[],ad:!!r.adult,...(r.adult&&r.adult_by?{adb:r.adult_by}:{})});
 const seeRow=v=>({vis:['all','some'].includes(v.vs)?v.vs:'list',shown_to:Array.isArray(v.st)?v.st.filter(x=>typeof x==='string'):[],adult:!!v.ad});
 const rowP=r=>({...(r.data||{}),id:r.id,pv:!!r.is_private,hf:r.hidden_from||[],hs:r.hides||{},by:r.created_by});
 async function fetchProfile(){
@@ -198,7 +198,7 @@ function memberName(uid){const p=cache.people.find(x=>x.member===uid);if(p)retur
    wish's id), so the wisher never sees them. The server shows the copy to everyone who sees the wish, except the wisher. */
 const WP='w~',isPar=()=>{const h=cur();return h.lk==='family'&&h.me==='parent'};let KIDS=new Set();
 async function fetchItems(){
- const [{data,error},k]=await Promise.all([sb.from('items').select('id,data,is_private,created_by,hides,hidden_from,vis,shown_to,adult').eq('household_id',HID),
+ const [{data,error},k]=await Promise.all([sb.from('items').select('id,data,is_private,created_by,hides,hidden_from,vis,shown_to,adult,adult_by').eq('household_id',HID),
   isPar()?sb.from('household_members').select('user_id').eq('household_id',HID).eq('kind','child'):Promise.resolve({data:[]})]);
  if(error)throw errOf(error);
  KIDS=new Set((k.data||[]).map(r=>r.user_id));
@@ -225,7 +225,7 @@ async function writeItem(id,d){await PK;
    if(!gone?.some(r=>r.id===id)&&cache.items.has(id))throw Object.assign(new Error('refused'),{code:'refused'});for(const r of gone||[])cache.items.delete(r.id);cache.items.delete(id);
    /* Dec 9: the present is gone first, then its photo and its shared receipts (the list allows that once it is gone). */
    if(was)filesGone(id,was);return}
-  const {pv,mine,hx,hs,kid,cb,ab,vs,st,ad,...data}=d,old=cache.items.get(id);
+  const {pv,mine,hx,hs,kid,cb,ab,vs,st,ad,adb,...data}=d,old=cache.items.get(id);
   if(wishy(old)&&!id.startsWith(WP)){
    /* Bought, won't buy, the photo of what was bought (gph, Dec 9), Favorite and tags (Dec 9), and a price check (bp, reviewer Dec 18: a member's Find best price on a friend's wish was refused) go on the copy, so the wisher never sees them; anything else (name, price, link) goes on the wish itself. */
    const v=viewItem(id),secret=x=>JSON.stringify([x.got||{},x.d||'will',x.gph||0,x.star===true,x.tags||[],x.bp||null]);
@@ -247,7 +247,7 @@ async function writeItem(id,d){await PK;
   if(JSON.stringify(data).length>190000)throw Object.assign(new Error('too big'),{code:'quota_exceeded'});
   const {error}=await sb.from('items').upsert(row,{onConflict:'household_id,id'});
   if(error)throw errOf(error);
-  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:row.hides?Object.keys(row.hides):old?.hx||[],hs:row.hides||old?.hs||{},...seeOf(row.vis?row:{vis:old?.vs,shown_to:old?.st,adult:old?.ad}),mine:isMine,cb:old?old.cb:USER.id});if(!exists){cache.mine.add(id);/* the page drew it before the save; draw it again so its + Photo shows */setTimeout(emitItems,0)}
+  cache.items.set(id,{...data,pv:isMine?row.is_private:!!old?.pv,hx:row.hides?Object.keys(row.hides):old?.hx||[],hs:row.hides||old?.hs||{},...seeOf(row.vis?{...row,adult_by:row.adult?(old?.ad?old.adb:USER.id):null}:{vis:old?.vs,shown_to:old?.st,adult:old?.ad,adult_by:old?.adb}),mine:isMine,cb:old?old.cb:USER.id});if(!exists){cache.mine.add(id);/* the page drew it before the save; draw it again so its + Photo shows */setTimeout(emitItems,0)}
  }finally{busy.items--}}
 
 /* ---------- live updates ---------- */
@@ -297,7 +297,7 @@ function filesGone(id,was){const k=Object.keys(was.got||{});sb.storage.from('pho
 async function moveItem(id,toHid,who,fresh){
  const d=viewItem(id),to=HH.find(h=>h.id===toHid)||fresh; // as you see it: on someone else's wish, your bought marks and photo
  if(!d||id.startsWith(WP)||!to||to.arch||toHid===HID)throw Object.assign(new Error('move'),{code:'failed'});
- const {pv,mine,hx,hs,kid,cb,ab,vs,st,ad,...data}=d,key=v=>String(v||'').trim().toLowerCase();
+ const {pv,mine,hx,hs,kid,cb,ab,vs,st,ad,adb,...data}=d,key=v=>String(v||'').trim().toLowerCase();
  const {data:tp,error:pe}=await sb.from('people').select('id,data').eq('household_id',toHid);if(pe)throw errOf(pe);
  const map={},add=[];let ord=(tp||[]).length+1;
  for(const p of (Array.isArray(who)?who:[])){if(!p||!p.id||!p.name)continue;const hit=(tp||[]).find(r=>key(r.data?.name)===key(p.name));

@@ -10,6 +10,7 @@
 --            'some' = only the members in shown_to
 --   shown_to members picked by name. With 'list' or 'all' they are extra people who may see it (for example one child).
 --   adult    18+: only members whose birthday on this list says they are 18 or older can see it.
+--   adult_by who turned 18+ on (set by the server): they or the adder may turn it off again; nobody else can.
 -- "Only me" (is_private), "hidden from" (hides) and the surprise rule still win over all of these.
 -- Only the person who added a present can widen who sees it. Anyone who can change it can narrow it.
 -- A member picked by name who is a child may see the present but not change or delete it.
@@ -22,7 +23,8 @@
 alter table public.items
   add column if not exists vis text not null default 'list',
   add column if not exists shown_to uuid[] not null default '{}',
-  add column if not exists adult boolean not null default false;
+  add column if not exists adult boolean not null default false,
+  add column if not exists adult_by uuid;
 alter table public.items drop constraint if exists items_vis_check;
 alter table public.items add constraint items_vis_check check (vis in ('list', 'all', 'some'));
 alter table private.items_gone
@@ -158,7 +160,7 @@ drop function if exists private.item_ok(uuid, uuid, boolean, uuid[], jsonb);
 
 -- 5. Saving: keep picks to members, and only the person who added it widens it -----------------------------------
 create or replace function private.vis_guard() returns trigger language plpgsql security definer set search_path to '' as $$
-declare uid uuid := (select auth.uid()); w text; o record;
+declare uid uuid := (select auth.uid()); w text; o record; cp uuid;
 begin
   new.shown_to := coalesce((select array_agg(distinct x) from unnest(coalesce(new.shown_to, '{}')) x
                              where x is distinct from new.created_by
@@ -167,15 +169,16 @@ begin
   if new.vis = 'some' and private.child_row(new.household_id, new.created_by) then new.vis := 'list'; end if;
   -- a parent's copy of a wish is never seen by more people than the wish
   if new.id like 'w~%' then
-    select vis, shown_to, adult into o from public.items where household_id = new.household_id and id = substr(new.id, 3);
+    select vis, shown_to, adult, adult_by, created_by into o from public.items where household_id = new.household_id and id = substr(new.id, 3);
     if found then
-      new.adult := new.adult or o.adult;
+      if o.adult then new.adult := true; cp := coalesce(o.adult_by, o.created_by); end if;
       if o.vis = 'some' then new.vis := 'some'; new.shown_to := (select coalesce(array_agg(distinct x), '{}') from unnest(new.shown_to || o.shown_to) x); end if;
     end if;
   end if;
+  new.adult_by := case when not new.adult then null when tg_op = 'UPDATE' and old.adult then coalesce(cp, old.adult_by) else coalesce(cp, uid, new.created_by) end;
   if tg_op = 'UPDATE' and uid is not null and uid is distinct from old.created_by then
     w := case
-      when old.adult and not new.adult then 'take off 18+'
+      when old.adult and not new.adult and uid is distinct from old.adult_by then 'take off 18+'
       when (case new.vis when 'all' then 2 when 'list' then 1 else 0 end) > (case old.vis when 'all' then 2 when 'list' then 1 else 0 end) then 'show it to more people'
       when exists (select 1 from unnest(new.shown_to) x where x <> all(old.shown_to)) then 'show it to more people' end;
     if w is not null then

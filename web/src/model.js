@@ -51,7 +51,7 @@ export const fixI = (id, o) => {
     gone: typeof o.gone === 'number' && o.gone ? o.gone : 0, car: o.car === true, cc: o.cc === true,
     gb: typeof o.gb === 'string' ? o.gb.slice(0, 40) : '', bp: fixBp(o.bp), pv: o.pv === true, hx: Array.isArray(o.hx) ? o.hx.filter(uu).slice(0, 20) : [], mine: o.mine !== false, star: o.star === true,
     /* who can see it (Dec 23): vs 'list' (the list's usual rule), 'all' or 'some' (only st); ad = 18 and over only; cb = who added it */
-    vs: o.vs === 'all' || o.vs === 'some' ? o.vs : 'list', st: Array.isArray(o.st) ? o.st.filter(uu).slice(0, 40) : [], ad: o.ad === true, ...(uu(o.cb) ? { cb: o.cb } : {}), ...(typeof o.n18 === 'string' && o.n18 ? { n18: o.n18.slice(0, 60) } : {}),
+    vs: o.vs === 'all' || o.vs === 'some' ? o.vs : 'list', st: Array.isArray(o.st) ? o.st.filter(uu).slice(0, 40) : [], ad: o.ad === true, ...(uu(o.cb) ? { cb: o.cb } : {}), ...(typeof o.n18 === 'string' && o.n18 ? { n18: o.n18.slice(0, 60) } : {}), ...(uu(o.adb) ? { adb: o.adb } : {}),
     ph: typeof o.ph === 'number' && o.ph > 0 ? o.ph : 0, gph: typeof o.gph === 'number' && o.gph > 0 ? o.gph : 0, tags: Array.isArray(o.tags) ? TAGS.filter(t => o.tags.includes(t[0])).map(t => t[0]) : [], found: fixFound(o.found),
     wt: fixWt(o.wt), lt: typeof o.lt === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.lt) ? o.lt : '', lb: uu(o.lb) ? o.lb : '', lk: fixLk(o.lk), ...(o.ab ? { ab: str(o.ab, 40) } : {})
   }

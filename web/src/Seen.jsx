@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Dialog, cn } from './components/ui'
 import { useApp } from './store'
-import { ChevronLeft, ChevronRight, Check, Eye, Hidden, Lock, Cake } from './icons'
+import { ChevronLeft, ChevronRight, Eye, Hidden, Lock, Cake } from './icons'
 
 /* Who can see a present (Jake, Dec 23; his pick: the line from option 2, the people list from option 5, the choices from option 1;
    spec figma-visibility/final-01..15 and NOTES.md). The names always come from the server (present_seers), which works them out
@@ -59,7 +59,7 @@ export function SeeLine({ it, v, f, onSave, className, births }) {
   const setters = (CT()?.see?.setters() || []).filter(u => u !== me()).map(nameOf)
   if (!seeOn()) return null
   return <>
-    <button type="button" className={cn('flex min-h-14 w-full items-center gap-3 rounded-xl border border-line bg-bg px-3 py-2 text-left', className)} onClick={() => setOpen(true)} aria-label={'Who can see it: ' + sub}>
+    <button type="button" className={cn('seel flex min-h-14 w-full items-center gap-3 rounded-xl border border-line bg-bg px-3 py-2 text-left', className)} onClick={() => setOpen(true)} aria-label={'Who can see it: ' + sub}>
       <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-ink">Who can see it</span><span className={cn('block truncate text-[13px]', warn ? 'text-cran' : 'text-mute')}>{sub}</span></span>
       {sr && <Faces ids={sr.filter(r => r.sees).map(r => r.user_id)} />}<ChevronRight size={18} /></button>
     {nob.length > 0 && <div className="cdbd mt-2 rounded-xl bg-[#faeac7] p-3 text-[14px] text-ink"><p className="font-semibold">{and(nob.map(nameOf))} {nob.length > 1 ? 'have' : 'has'} no full birthday saved</p>
@@ -80,7 +80,8 @@ export function SeeSheet({ it, v: v0, f, onClose, onSave }) {
   const mine = !it || it.mine !== false, adder = it?.cb && !mine ? nameOf(it.cb) : '', kid = kidOf(me()), forM = useFor(f), forIds = forM.map(x => x.id)
   const [c, setC] = useState(choiceOf(v0)), [sel, setSel] = useState(c === 'pick' ? v0.st : v0.hx), [ad, setAd] = useState(v0.ad), [step, setStep] = useState(''), [more, setMore] = useState([])
   const [pick, setPick] = useState(null) /* a list being picked: 'except' or 'pick'; Done sets c and sel */
-  const v = mine ? toVal(c, sel, ad) : { ...v0, hx: [...new Set([...v0.hx, ...more])], ad: v0.ad || ad }
+  const adLock = !mine && v0.ad && it?.adb !== me(), v = mine ? toVal(c, sel, ad) : { ...v0, hx: [...new Set([...v0.hx, ...more])], ad: adLock ? true : ad }
+  if (v.ad && !v0.ad) v.adb = me() /* whoever turns 18+ on may turn it off again */; else if (!v.ad) delete v.adb
   const sr = useSeers(it?.id, v, f), everyone = useSeers(it?.id, toVal('all', [], false), f)
   const others = (sr || []).filter(r => r.user_id !== me() && !forIds.includes(r.user_id))
   const can = others.filter(r => r.sees).map(r => r.user_id), cant = others.filter(r => !r.sees)
@@ -96,8 +97,8 @@ export function SeeSheet({ it, v: v0, f, onClose, onSave }) {
     {cant.length > 0 && <p className="mt-1 flex gap-2 text-cran"><Hidden size={16} /><span>Can't see it: {cant.map(r => nameOf(r.user_id) + why(r)).join(', ')}</span></p>}
     <p className="mt-1 text-mute">{forM.length ? and(forM.map(x => x.name)) + ' never ' + (forM.length > 1 ? 'see' : 'sees') + ' presents for ' + and(forM.map(x => x.name)) + '. ' : ''}Nobody gets a sign that something is hidden.</p></div>
   const adRow = <div className="mt-3 border-t border-line pt-3"><div className="flex items-center gap-3"><span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">18 and over only</span><span className="block text-[13px] text-mute">Goes by the birthdays saved in the app</span></span>
-    <button type="button" role="switch" aria-checked={mine ? ad : v0.ad || ad} aria-label="18 and over only" disabled={!mine && v0.ad} onClick={() => setAd(!ad)} className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60', (mine ? ad : v0.ad || ad) ? 'bg-pine' : 'bg-[#cfc8c4]')}><span className={cn('absolute left-0 top-0.5 size-6 rounded-full bg-white shadow transition-transform', (mine ? ad : v0.ad || ad) ? 'translate-x-[22px]' : 'translate-x-0.5')} /></button></div>
-    {!mine && v0.ad && <p className="mt-1 text-[13px] text-mute">Only {adder || 'the person who added it'} can turn this off.</p>}
+    <button type="button" role="switch" aria-checked={mine ? ad : adLock || ad} aria-label="18 and over only" disabled={adLock} onClick={() => setAd(!ad)} className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60', (mine ? ad : adLock || ad) ? 'bg-pine' : 'bg-[#cfc8c4]')}><span className={cn('absolute left-0 top-0.5 size-6 rounded-full bg-white shadow transition-transform', (mine ? ad : adLock || ad) ? 'translate-x-[22px]' : 'translate-x-0.5')} /></button></div>
+    {adLock && <p className="mt-1 text-[13px] text-mute">Only {adder || 'the person who added it'} can turn this off.</p>}
     {v.ad && nob.length > 0 && <div className="mt-3 rounded-xl bg-[#faeac7] p-3 text-[14px] text-ink"><p className="font-semibold">{and(nob.map(nameOf))} {nob.length > 1 ? 'have' : 'has'} no full birthday saved</p>
       {cb ? <><p>They can't see it until you add one.</p><Button variant="ghost" className="mt-2 border-line bg-bg" onClick={() => setStep('bd')}><Cake size={18} />Add {nob.length} birthday{nob.length > 1 ? 's' : ''}</Button></>
         : <p>They can't see it until one is added.{setters.length ? ' Ask ' + and(setters) + ' to add them.' : ''}</p>}</div>}</div>
@@ -129,7 +130,7 @@ function PickPeople({ kind, it, sel: s0, forM, onBack, onDone }) {
       className={cn('flex min-h-16 w-full items-center gap-3 rounded-xl border px-3 text-left disabled:cursor-default', lock ? 'border-line bg-card opacity-80' : on ? (show ? 'border-pine bg-[#dfece3]' : 'border-cran bg-[#f7e1e1]') : 'border-line bg-bg')}>
       <Faces ids={[u]} max={1} /><span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-ink">{nameOf(u)}</span>
         <span className={cn('block text-[13px]', lock ? 'text-mute' : see ? 'text-pine' : 'text-cran')}>{lock || (show && kid && on ? 'A kid. Will see this one.' : see ? 'Will see it' : "Won't see it")}</span></span>
-      {lock ? <Lock size={18} /> : <span className={cn('grid size-6 place-items-center rounded-md border-2', on ? 'border-pine bg-pine text-white' : 'border-mute/60')}>{on && <Check size={14} />}</span>}</button></li>
+      {lock ? <Lock size={18} /> : <span className={cn('grid size-6 place-items-center rounded-md border-2', on ? 'border-pine bg-pine text-white' : 'border-mute/60')}>{on && <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>}</button></li>
   }
   const head = show ? 'Show it to who?' : 'Hide it from who?', sub = kind === 'more' ? 'Pick one person or several.' : show ? "Pick one person or several. Anyone who joins the list later won't see it." : 'Pick one person or several. Anyone who joins the list later will see it.'
   const sorted = [...ids].sort((a, b) => (a === it?.cb ? -1 : b === it?.cb ? 1 : 0))
@@ -188,12 +189,12 @@ export function useAdult(text, skip) {
 }
 export const asked = (it, w) => !!w && String(it?.n18 || '').toLowerCase() === w.toLowerCase()
 export function AdultAsk({ word, onYes, onNo, className }) {
-  return <div className={cn('rounded-xl bg-[#faeac7] p-3 text-ink', className)} role="group" aria-label="Is this for adults only?">
+  return <div className={cn('adask rounded-xl bg-[#faeac7] p-3 text-ink', className)} role="group" aria-label="Is this for adults only?">
     <p className="text-[15px] font-semibold">Is this for adults only?</p>
     <p className="text-[13px]">Asking because the name says "{word}". If yes, only people 18 and over see it.</p>
     <div className="mt-2 flex items-center gap-2"><button type="button" className="min-h-11 rounded-full border border-line bg-bg px-4 text-[15px] font-semibold text-pine" onClick={onYes}>Yes, 18+</button>
       <button type="button" className="min-h-11 rounded-full border border-line bg-bg px-4 text-[15px] font-semibold text-pine" onClick={onNo}>No</button>
-      <span className="ml-auto text-[12px] text-mute">Only you see this</span></div></div>
+      <span className="ml-auto whitespace-nowrap text-[12px] text-mute">Only you see this</span></div></div>
 }
 /* the present's own page: the box, then Yes sets 18+ (any people choices stay), No is kept */
 export function AdultOnPage({ it, save, className }) {
