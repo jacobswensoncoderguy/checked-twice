@@ -28,11 +28,13 @@ jobs:
         run: |
           npm ci
           npx vite build
+          npx vite build --mode board
       - name: Collect the site files
         run: |
           mkdir _site
-          cp price.html shop.html link.html privacy.html shopview.js ct.js ct.css supabase.js sw.js manifest.webmanifest _site/
+          cp board.webmanifest price.html shop.html link.html privacy.html shopview.js ct.js ct.css supabase.js sw.js manifest.webmanifest _site/
           cp web/dist/index.html _site/index.html
+          cp web/dist-board/board.html _site/board.html
           cp -r icons _site/
           sh scripts/mp.sh _site
           touch _site/.nojekyll

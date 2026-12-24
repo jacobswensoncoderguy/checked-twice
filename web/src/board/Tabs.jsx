@@ -1,0 +1,111 @@
+import { useMemo, useState } from 'react'
+import { TILES, compose } from './grid.js'
+import { SETS, BORDERS } from './sets.js'
+import { clock, dayName, dayOf, store } from './api.js'
+
+const Tiles = ({ s }) => <span className="mini" aria-hidden="true">{[...(s || '    ')].map((c, i) => <i key={i} className={c === ' ' ? 'none' : 't-' + c} />)}</span>
+const Row = ({ title, note, time, on, dim, active }) => (
+  <li><button className="row" data-dim={dim || undefined} aria-pressed={active} onClick={on}>{time && <time>{time}</time>}<b>{title}</b>{note && <span>{note}</span>}</button></li>
+)
+const made = (title, text, edge) => { const c = compose(text, edge); return { title: title.slice(0, 60), f: c.f, n: c.n, overF: c.overF, overN: c.overN } }
+
+export function Write({ text, setText, edge, setEdge, load }) {
+  const change = (t, e) => {
+    setText(t); setEdge(e)
+    const s = t.trim()
+    load(s ? { ...made(s.replace(/\s+/g, ' '), s, e), typed: true } : null)
+  }
+  return <>
+    <h1>Say something.</h1>
+    <textarea aria-label="Your message" rows="3" value={text} placeholder="Taco night at 6" onChange={e => change(e.target.value, edge)} />
+    <h2 id="bd">Border</h2>
+    <div className="scroll" role="group" aria-labelledby="bd">
+      {BORDERS.map(([n, v]) => <button key={n} className="edge" aria-pressed={edge === v} onClick={() => change(text, v)}><Tiles s={v && v.repeat(4).slice(0, 4)} />{n}</button>)}
+    </div>
+  </>
+}
+
+export function Draw({ color, setColor, onFill, onClear, onUndo }) {
+  return <>
+    <h1>Paint with tiles.</h1>
+    <p>Pick a color, then tap or drag across the board above.</p>
+    <div className="colors" role="group" aria-label="Tile color">
+      {[...Object.entries(TILES), [' ', 'Eraser']].map(([c, n]) => <button key={n} aria-label={n} title={n} className={c === ' ' ? 'erase' : 't-' + c} aria-pressed={color === c} onClick={() => setColor(c)} />)}
+    </div>
+    <div className="trio"><button className="line" onClick={onUndo}>Undo</button><button className="line" onClick={onFill}>Fill</button><button className="line" onClick={onClear}>Clear</button></div>
+  </>
+}
+
+const KINDS = [['now', 'Any time'], ['feature', 'Moments'], ['trivia', 'Trivia'], ['joke', 'Jokes'], ['challenge', 'Challenges'], ['hunt', 'Scavenger hunt'], ['picture', 'Pictures'], ['mystery', 'Puzzle'], ['spoiler', 'Spoiler, no peeking']]
+const pick = m => (m.kind === 'spoiler' ? { ...m, secret: true } : m)
+
+export function Library({ lib, st, load, draft, live }) {
+  const soon = (st?.day || []).some(x => Math.abs(new Date(x.at) - Date.now()) < 3 * 864e5)
+  const names = useMemo(() => { const a = SETS.map(s => s.name); return lib.length ? (soon ? ['Christmas Day', ...a] : [...a, 'Christmas Day']) : a }, [lib, soon])
+  const [chosen, setChosen] = useState(null)
+  const name = chosen || names[0], set = SETS.find(s => s.name === name)
+  const row = m => <Row key={m.id || m.title} title={m.title} active={draft?.title === m.title} note={!draft && live.label === m.title ? 'On the board' : ''} on={() => load(pick(m))} />
+  return <>
+    <h1>Library.</h1>
+    <div className="scroll" role="group" aria-label="Sets">{names.map(n => <button key={n} className={n === name ? 'ink' : 'line'} aria-pressed={n === name} onClick={() => setChosen(n)}>{n}</button>)}</div>
+    {set ? <ul>{set.items.map(row)}</ul> : KINDS.map(([k, label]) => {
+      const items = lib.filter(m => m.kind === k)
+      return items.length > 0 && <section key={k}><h2>{label}</h2>{k === 'hunt' && <p>Hide a note or treat at each stop first.</p>}<ul>{items.map(row)}</ul></section>
+    })}
+  </>
+}
+
+const ASKS = ['Who goes first?', 'Who gets the next gift?', 'Who picks the movie?', 'Who does the dishes?', 'Who says the prayer?']
+const REPLIES = ['Yes', 'No', 'Ask again later', 'Absolutely', 'Not a chance', 'Ask your mother', 'Flip a coin', 'It looks good']
+const any = a => a[Math.floor(Math.random() * a.length)]
+
+export function Play({ load, rows }) {
+  const [names, setNames] = useState(store('vb-names') || ''), [ask, setAsk] = useState(ASKS[0]), [done, setDone] = useState([])
+  const [what, setWhat] = useState(store('vb-what') || ''), [when, setWhen] = useState(store('vb-when') || '')
+  const people = names.split(',').map(s => s.trim()).filter(Boolean), left = people.filter(n => !done.includes(n))
+  const spin = () => {
+    const pool = left.length ? left : people, n = any(pool)
+    setDone(left.length ? [...done, n] : [n])
+    const c = compose(ask + '\n' + n, 'r')
+    /* the small board has three rows, so a long question gives way to the name */
+    const s = compose(ask, '').n.split('|')
+    load({ title: 'Next: ' + n, f: c.f, n: s.length > 2 ? compose('Next up\n' + n, 'r').n : compose(ask + '\n' + n, '').n })
+  }
+  const days = when ? Math.round((Date.parse(when) - Date.parse(dayOf(Date.now()))) / 864e5) : NaN
+  const count = () => load(made('Countdown: ' + what, days === 0 ? `${what}\nis today` : `${days} ${days === 1 ? 'day' : 'days'} until\n${what}`, 'royg'))
+  return <>
+    <h1>Who’s next?</h1>
+    <label>Names, separated by commas<input value={names} placeholder="Sam, Alex, Grandma" onChange={e => { setNames(e.target.value); store('vb-names', e.target.value) }} /></label>
+    <label>The question<select value={ask} onChange={e => setAsk(e.target.value)}>{ASKS.map(a => <option key={a}>{a}</option>)}</select></label>
+    <div className="duo"><button className="ink" disabled={!people.length} onClick={spin}>Pick someone</button><button className="line" disabled={!done.length} onClick={() => setDone([])}>Start over</button></div>
+    {done.length > 0 && <p>{left.length ? 'Still to go: ' + left.join(', ') + '.' : 'Everyone has had a turn.'}</p>}
+    <h2>Quick games</h2>
+    <ul>
+      <Row title="Flip a coin" note="Heads or tails" on={() => load(made('Coin flip', any(['Heads', 'Tails']), 'y'))} />
+      <Row title="Roll two dice" note="2 to 12" on={() => { const a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6); load(made('Dice', `${a} + ${b} = ${a + b}`, 'kw')) }} />
+      <Row title="Ask the board" note="Yes, no, maybe" on={() => load(made('Ask the board', any(REPLIES), 'v'))} />
+    </ul>
+    <h2>Countdown</h2>
+    <label>Counting down to<input value={what} maxLength={rows === 6 ? 40 : 28} placeholder="Family trip" onChange={e => { setWhat(e.target.value); store('vb-what', e.target.value) }} /></label>
+    <label>Date<input type="date" value={when} onChange={e => { setWhen(e.target.value); store('vb-when', e.target.value) }} /></label>
+    <button className="ink full" disabled={!what.trim() || !(days >= 0)} onClick={count}>{days >= 0 ? `Show ${days} ${days === 1 ? 'day' : 'days'}` : 'Show the countdown'}</button>
+  </>
+}
+
+const SAID = { sent: 'Shown', missed: 'Missed', skipped: 'Skipped', waiting: '' }
+export function Schedule({ st, lib, act, busy, load, rows }) {
+  const by = useMemo(() => Object.fromEntries(lib.map(m => [m.id, m])), [lib])
+  const day = (st?.day || []).filter(x => by[x.id] && by[x.id].kind !== 'answer'), ahead = day.filter(x => x.s === 'waiting')
+  const next = ahead[0], first = day[0]
+  return <>
+    <h1>{first && dayOf(first.at) !== dayOf(Date.now()) ? dayName(first.at).split(',')[0] + '.' : 'Today.'}</h1>
+    {ahead.length ? <>
+      <div className="duo even"><p>{st.running ? 'The lineup is on. It runs by itself.' : 'The lineup is off. Nothing will be sent.'}</p><button className={st.running ? 'line' : 'ink'} disabled={busy} onClick={() => act('run', { on: !st.running })}>{st.running ? 'Pause' : 'Turn on'}</button></div>
+      <p>{dayName(first.at)}, Boise time. Anything you send yourself holds the lineup for four minutes. Trivia answers and punchlines follow on their own.</p>
+    </> : <p>Nothing is scheduled.</p>}
+    {day.length > 0 && <ul>{day.map(x => { const m = by[x.id]; return <Row key={x.at} time={clock(x.at)} title={m.title} dim={x.s !== 'waiting'} note={x === next && st.running ? 'Next' : m.kind === 'spoiler' ? 'No peeking' : SAID[x.s]} on={() => load(pick(m))} /> })}</ul>}
+    <h2 id="md">Board model</h2>
+    <div className="duo even" role="group" aria-labelledby="md">{[[6, 'Flagship'], [3, 'Note']].map(([r, n]) => <button key={n} className={st?.rows && rows === r ? 'ink' : 'line'} aria-pressed={!!st?.rows && rows === r} disabled={busy} onClick={() => act('size', { rows: r })}>{n}</button>)}</div>
+    {!st?.rows && <p>This sets itself the first time a message goes out.</p>}
+  </>
+}
