@@ -18,5 +18,6 @@ export default defineConfig(({ mode }) => ({
   define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16)) },
   plugins: [react(), tailwind(), viteSingleFile(), { name: 'ct', transformIndexHtml: h => { const on = mode === 'site' || mode === 'production'; return h.replace('<!--ct-->', on ? SITE : mode === 'artifact' ? GL : '').replace('<!--cts-->', on ? SITE_JS : '').replace('<!--ctsp-->', on ? SPLASH : '') } }],
   resolve: { alias: { famcat: process.env.FAMCAT || new URL('./src/fam-sample.json', import.meta.url).pathname } },
-  build: { outDir: mode === 'artifact' ? 'dist-artifact' : mode === 'family' ? 'dist-family' : 'dist', emptyOutDir: true }
+  /* the board build is board.html, the remote for the family's display board */
+  build: { outDir: mode === 'artifact' ? 'dist-artifact' : mode === 'family' ? 'dist-family' : mode === 'board' ? 'dist-board' : 'dist', emptyOutDir: true, ...(mode === 'board' ? { rolldownOptions: { input: 'board.html' } } : {}) }
 }))
