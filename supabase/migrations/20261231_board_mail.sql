@@ -1,14 +1,17 @@
--- Emails on the board. A short email shows by itself; a long one gets a "new email" notice, then pages through when played from the app.
+-- Emails on the board. A new one puts up a "read it?" notice. Nothing plays until someone starts it, from the app or from the
+-- reading page (board.html#read=<key>, the QR card). That page can only play these emails; its key is vestaboard.read_link, and a new key retires old cards.
 -- Only mail from an address in vestaboard.mail_from is accepted. Addresses and email text live only in the database: this repo is public.
 -- Undo: select cron.unschedule('vestaboard-reader') where exists (select 1 from cron.job where jobname='vestaboard-reader');
---   run private.board from 20261230_vestaboard.sql again; drop function vestaboard.mail_add, vestaboard.mail_do, vestaboard.mail_state,
---   vestaboard.mail_step, vestaboard.mail_pages, vestaboard.mail_wrap, vestaboard.mail_clean; drop table vestaboard.reader, vestaboard.mail, vestaboard.mail_from;
+--   run private.board from 20261230_vestaboard.sql again; drop function public.board_read, vestaboard.mail_add, vestaboard.mail_do, vestaboard.mail_state,
+--   vestaboard.mail_step, vestaboard.mail_pages, vestaboard.mail_wrap, vestaboard.mail_clean; drop table vestaboard.reader, vestaboard.mail, vestaboard.mail_from, vestaboard.read_link;
 create table vestaboard.mail_from(address text primary key check(address=lower(address)), name text not null);
 -- pages is [{t: board text, s: true where a new part of the email starts}]
 create table vestaboard.mail(id text primary key, name text not null, subject text not null, at timestamptz not null, body text not null, pages jsonb not null);
 create table vestaboard.reader(one boolean primary key default true check(one), mail text references vestaboard.mail on delete set null,
   page int not null default 0, playing boolean not null default false, since bigint not null default 0);
 insert into vestaboard.reader default values;
+create table vestaboard.read_link(one boolean primary key default true check(one), key text not null default encode(extensions.gen_random_bytes(16),'hex'));
+insert into vestaboard.read_link default values;
 
 -- The board has capitals, digits, some punctuation and color tiles (lowercase letters). Hearts and suns become tiles; other emoji are dropped,
 -- and one that stood in for a full stop leaves a full stop behind.
@@ -120,14 +123,16 @@ create function vestaboard.mail_state() returns jsonb language sql stable as $$
   select jsonb_build_object(
     'list', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', name || ': ' || subject, 'at', at, 'pages', jsonb_array_length(pages)) order by at desc), '[]')
              from (select * from vestaboard.mail order by at desc limit 20) x),
-    'now', (select jsonb_build_object('id', m.id, 'title', m.name || ': ' || m.subject, 'page', r.page, 'pages', jsonb_array_length(m.pages), 'playing', r.playing)
+    'now', (select jsonb_build_object('id', m.id, 'title', m.name || ': ' || m.subject, 'page', r.page, 'pages', jsonb_array_length(m.pages), 'playing', r.playing,
+              'text', m.pages->greatest(r.page - 1, 0)->>'t')
             from vestaboard.reader r join vestaboard.mail m on m.id = r.mail
-            where r.playing or (r.page < jsonb_array_length(m.pages) and (select max(o.created_at) from vestaboard.outbox o where o.source = 'mail') > now() - interval '30 minutes')));
+            where r.playing or (r.page < jsonb_array_length(m.pages) and (select max(o.created_at) from vestaboard.outbox o where o.source = 'mail') > now() - interval '30 minutes')),
+    'trouble', (select case when o.status = 'failed' and o.source = 'mail' then o.detail end from vestaboard.outbox o order by o.id desc limit 1));
 $$;
 
 -- Takes in one email. p_show false files it without touching the board. Returns what happened.
 create function vestaboard.mail_add(p_id text, p_sender text, p_subject text, p_at timestamptz, p_body text, p_show boolean default true) returns text language plpgsql as $$
-declare who text; pg jsonb; subj text;
+declare who text; pg jsonb;
 begin
   select name into who from vestaboard.mail_from where address = lower(btrim(p_sender));
   if who is null then return 'refused: sender is not on the list'; end if;
@@ -136,13 +141,11 @@ begin
   insert into vestaboard.mail values (p_id, who, p_subject, p_at, p_body, pg) on conflict do nothing;
   if not found then return 'already here'; end if;
   if not p_show then return 'filed'; end if;
-  if jsonb_array_length(pg) <= 3 then
-    perform vestaboard.mail_do('mail_play', jsonb_build_object('id', p_id));
-    return 'playing';
-  end if;
-  subj := (vestaboard.mail_wrap(vestaboard.mail_clean(p_subject)))[1];
-  update vestaboard.config set hold_until = now() + interval '4 minutes';
-  perform vestaboard.push(left(who || ': new email', 60), 'mail', concat_ws('|', repeat('y', 22), 'NEW EMAIL FROM', left(upper(who), 22), '', coalesce(subj, ''), repeat('y', 22)), '');
+  update vestaboard.config set hold_until = greatest(hold_until, now() + interval '4 minutes');
+  update vestaboard.reader set playing = false;
+  perform vestaboard.push(left(who || ': new email', 60), 'mail', concat_ws('|', repeat('y', 22), 'NEW EMAIL FROM',
+    left(upper(who), 16) || case when (p_at at time zone 'America/Boise')::date = (now() at time zone 'America/Boise')::date then ' TODAY' else '' end,
+    'READ IT?', 'SCAN THE CARD', repeat('y', 22)), '');
   return 'announced';
 end $$;
 
@@ -159,6 +162,16 @@ begin
   if p_do in ('mail_play','mail_pause','mail_resume','mail_back','mail_skip') then perform vestaboard.mail_do(p_do, coalesce(p,'{}')); end if;
   return vestaboard.api(p_do, encode(convert_to(coalesce(p,'{}')::text,'UTF8'),'base64')) || jsonb_build_object('mail', vestaboard.mail_state());
 end $$;
+
+-- The reading page. Anyone holding the key can play, pause and move through the emails, and nothing else.
+create function public.board_read(p_key text, p_do text default 'state', p_id text default null) returns jsonb language plpgsql security definer set search_path='' as $$
+begin
+  if not exists (select 1 from vestaboard.read_link where key = p_key) then raise exception 'not allowed' using errcode = '42501'; end if;
+  if p_do in ('mail_play','mail_pause','mail_resume','mail_back','mail_skip') then perform vestaboard.mail_do(p_do, jsonb_build_object('id', p_id)); end if;
+  return vestaboard.mail_state();
+end $$;
+revoke all on function public.board_read(text,text,text) from public;
+grant execute on function public.board_read(text,text,text) to anon, authenticated;
 
 revoke all on all tables in schema vestaboard from public, anon, authenticated;
 revoke all on all functions in schema vestaboard from public, anon, authenticated;

@@ -74,3 +74,12 @@ nav button[aria-current]{color:var(--charcoal)}
 .signin h1{margin:28px 0 14px}
 .signin form{display:grid;gap:14px}
 .signin form p{color:var(--on-soft);font-size:15px}
+
+.signin.reader{display:flex;flex-direction:column;gap:14px}
+.signin.reader h1{margin:14px 0 0}
+.reader p{color:var(--on-soft)}
+.reader .light{min-height:64px;font-size:20px}
+.reader .trio button{min-height:64px;display:grid;justify-items:center;gap:4px;padding:10px 4px;font-size:13px}
+.reader ul{border-color:var(--line-dark)}
+.reader .row{border-color:var(--line-dark)}
+.reader .row span{color:var(--on-soft)}
