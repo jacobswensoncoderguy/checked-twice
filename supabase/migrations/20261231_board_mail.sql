@@ -14,12 +14,14 @@ insert into vestaboard.reader default values;
 create table vestaboard.read_link(one boolean primary key default true check(one), key text not null default encode(extensions.gen_random_bytes(16),'hex'));
 insert into vestaboard.read_link default values;
 
--- The board has capitals, digits, some punctuation and color tiles (lowercase letters). Hearts and suns become tiles; other emoji are dropped,
+-- The board has capitals, digits, some punctuation and color tiles (lowercase letters). Hearts become the
+-- board's own heart, suns and squares become tiles, a degree sign becomes DEG; other emoji are dropped,
 -- and one that stood in for a full stop leaves a full stop behind.
 create function vestaboard.mail_clean(t text) returns text language sql immutable as $$
   select regexp_replace(regexp_replace(translate(
-    upper(regexp_replace(normalize(translate(regexp_replace(t, '([[:alnum:])])[\u200d\u2190-\u2bff\ufe0f\U0001F000-\U0001FAFF]+ +(?=[A-Z])', '\1. ', 'g'), '’‘“”–—•*' || chr(160), '''''""--- '), nfkd), '[\u0300-\u036f]', '', 'g')),
-    '❤♥💖💕🟥🧡🟧💛☀🟨💚🟩💙🟦💜🟪⬜🤍', 'rrrrrooyyyggbbvvww'), '[^A-Zroygbvw0-9 \n!@#$()+&=;:''"%,./?-]', '', 'g'), '[ \t]+', ' ', 'g');
+    upper(regexp_replace(normalize(translate(regexp_replace(regexp_replace(regexp_replace(translate(t, '❤💖💕💗💓💞💘💝🧡💛💚💙💜🤍🖤🤎🩷🩵', '♥♥♥♥♥♥♥♥♥♥♥♥♥♥♥♥♥♥'),
+      '° ?(?=[CFcf]\M)', '', 'g'), ' ?°', ' DEG', 'g'), '([[:alnum:])])[\u200d\u2190-\u2664\u2666-\u2bff\ufe0f\U0001F000-\U0001FAFF]+ +(?=[A-Z])', '\1. ', 'g'), '’‘“”–—•*' || chr(160), '''''""--- '), nfkd), '[\u0300-\u036f]', '', 'g')),
+    '🟥🟧☀🟨🟩🟦🟪⬜', 'royygbvw'), '[^♥A-Zroygbvw0-9 \n!@#$()+&=;:''"%,./?-]', '', 'g'), '[ \t]+', ' ', 'g');
 $$;
 
 create function vestaboard.mail_wrap(t text) returns text[] language plpgsql immutable as $$
@@ -60,7 +62,7 @@ begin
     foreach ln in array string_to_array(vestaboard.mail_clean(para), E'\n') loop
       first := true;
       foreach s in array regexp_split_to_array(btrim(ln), '(?<=[.!?]) +') loop
-        if s !~ '[A-Zroygbvw0-9]' then continue; end if;
+        if s !~ '[♥A-Zroygbvw0-9]' then continue; end if;
         add := case when cur = '' then s when first then cur || E'\n' || s else cur || ' ' || s end;
         first := false;
         if cardinality(vestaboard.mail_wrap(add)) > 6 then
