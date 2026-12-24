@@ -12,6 +12,9 @@ begin
   -- Anything else on the board stays up for four minutes, and the day's lineup wins while it is running.
   if coalesce(c.hold_until > now(), false)
      or exists (select 1 from vestaboard.outbox where source is distinct from 'jokes' and status <> 'failed' and created_at > now() - interval '4 minutes')
+     -- A new email notice stays for an hour, or until something newer replaces it.
+     or exists (select 1 from (select * from vestaboard.outbox where status <> 'failed' order by id desc limit 1) o
+                where o.source = 'mail' and o.label like '%: new email' and o.created_at > now() - interval '1 hour')
      or (c.running and exists (select 1 from vestaboard.schedule where at <= now() + interval '3 minutes')
                    and exists (select 1 from vestaboard.schedule where at >= now() - interval '3 minutes')) then
     update vestaboard.config set joke_id = null, joke_at = null;
