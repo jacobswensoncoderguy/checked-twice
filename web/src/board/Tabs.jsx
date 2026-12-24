@@ -39,16 +39,20 @@ export function Draw({ color, setColor, onFill, onClear, onUndo }) {
 const KINDS = [['now', 'Any time'], ['feature', 'Moments'], ['trivia', 'Trivia'], ['joke', 'Jokes'], ['challenge', 'Challenges'], ['hunt', 'Scavenger hunt'], ['picture', 'Pictures'], ['mystery', 'Puzzle'], ['spoiler', 'Spoiler, no peeking']]
 const pick = m => (m.kind === 'spoiler' ? { ...m, secret: true } : m)
 
-export function Library({ lib, st, load, draft, live }) {
+export function Library({ lib, st, load, draft, live, act, busy }) {
   const soon = (st?.day || []).some(x => Math.abs(new Date(x.at) - Date.now()) < 3 * 864e5)
-  const names = useMemo(() => { const a = SETS.map(s => s.name); return lib.length ? (soon ? ['Christmas Day', ...a] : [...a, 'Christmas Day']) : a }, [lib, soon])
+  const mails = st?.mail?.list || [], hasMail = mails.length > 0
+  const names = useMemo(() => { const a = SETS.map(s => s.name); if (hasMail) a.unshift('Mail'); return lib.length ? (soon ? ['Christmas Day', ...a] : [...a, 'Christmas Day']) : a }, [lib, soon, hasMail])
   const [chosen, setChosen] = useState(null)
   const name = chosen || names[0], set = SETS.find(s => s.name === name)
   const row = m => <Row key={m.id || m.title} title={m.title} active={draft?.title === m.title} note={!draft && live.label === m.title ? 'On the board' : ''} on={() => load(pick(m))} />
   return <>
     <h1>Library.</h1>
     <div className="scroll" role="group" aria-label="Sets">{names.map(n => <button key={n} className={n === name ? 'ink' : 'line'} aria-pressed={n === name} onClick={() => setChosen(n)}>{n}</button>)}</div>
-    {set ? <ul>{set.items.map(row)}</ul> : KINDS.map(([k, label]) => {
+    {name === 'Mail' ? <>
+      <p>Tap an email and the board pages through it, about 20 seconds a page. Pause and skip are under the board.</p>
+      <ul>{mails.map(m => <Row key={m.id} title={m.title} active={st.mail.now?.id === m.id} note={`${dayName(m.at).split(', ')[1]}, ${Math.max(1, Math.round(m.pages / 3))} min`} on={() => { if (!busy) { load(null); act('mail_play', { id: m.id }) } }} />)}</ul>
+    </> : set ? <ul>{set.items.map(row)}</ul> : KINDS.map(([k, label]) => {
       const items = lib.filter(m => m.kind === k)
       return items.length > 0 && <section key={k}><h2>{label}</h2>{k === 'hunt' && <p>Hide a note or treat at each stop first.</p>}<ul>{items.map(row)}</ul></section>
     })}

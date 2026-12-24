@@ -25,6 +25,8 @@ header span,.bar p{font-size:13px;line-height:1.4;color:var(--on-soft)}
 .bar{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:10px}
 .bar p{flex:1}
 
+.icon{flex:none;width:44px;padding:0;display:grid;place-items:center}
+
 .board{display:grid;gap:2px 1px;padding:10px 8px;background:var(--charcoal);border:1px solid #2e2f2f;border-radius:6px;container-type:inline-size;user-select:none;-webkit-user-select:none}
 .board.canvas{touch-action:none;cursor:crosshair}
 .board i{aspect-ratio:.69;background:linear-gradient(#2a2b2d 50%,#1f2021 50%);border-radius:1.5px;overflow:hidden;position:relative;perspective:60px}
