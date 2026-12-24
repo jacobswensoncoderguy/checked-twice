@@ -5,7 +5,7 @@
    adds the present back. */
 import { ask } from './ask'
 import { mutate, getS, shared, dropUndo } from './store'
-import { purgeFiles, phOf } from './services'
+import { purgeFiles } from './services'
 import { vf, PM } from './model'
 import { Trash2 } from './icons'
 
