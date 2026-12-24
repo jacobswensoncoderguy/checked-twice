@@ -1,0 +1,147 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Board</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#7d1224">
+<meta name="apple-mobile-web-app-title" content="Board">
+<link rel="manifest" href="board.webmanifest"><link rel="apple-touch-icon" href="icons/board-180.png"><link rel="icon" href="icons/board-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#7d1224;--deep:#5e0b19;--ink:#fff;--soft:#ffd9d6;--pop:#fff;--on:#7d1224}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:32px}h2{font-size:27px;margin-bottom:12px}
+section{padding:26px max(16px,calc(50vw - 460px))}
+section.d{background:var(--deep)}
+#board{background:#17171a;border-radius:6px;padding:clamp(8px,2vw,18px);display:grid;gap:clamp(1px,.35vw,4px);margin:16px 0 12px;box-shadow:0 12px 0 #430610}
+#board i{aspect-ratio:.74;background:#26262b;color:#f7f5ee;border-radius:2px;display:grid;place-items:center;font:500 clamp(9px,2.7vw,26px)/1 "Barlow Condensed",sans-serif;font-style:normal;position:relative}
+#board.n i{font-size:clamp(14px,4vw,38px)}
+#board i::after{content:"";position:absolute;inset:50% 0 auto;height:1px;background:#0b0b0d73}
+.r{background:#d8322c!important}.o{background:#ee7b22!important}.y{background:#f5c02c!important}.g{background:#22955a!important}.b{background:#2368b8!important}.v{background:#7a439b!important}.w{background:#f7f5ee!important}.k{background:#0c0c0e!important}
+button,input,textarea,select{font:inherit;font-size:16px;border-radius:6px;min-height:44px}
+button{border:0;background:var(--pop);color:var(--on);font-weight:600;padding:8px 16px;cursor:pointer}
+button.q{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px var(--soft)}
+button.q[aria-pressed=true]{background:#fff;color:var(--on)}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #f5c02c;outline-offset:2px}
+input,textarea,select{width:100%;border:0;background:#fff;color:#2a0a10;padding:10px 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#say{min-height:1.5em;margin:0;color:var(--soft)}
+label{display:block;font-weight:500;margin:12px 0 5px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #ffffff2e}
+li.past{opacity:.55}li small{display:block;color:var(--soft);font-size:14px}
+li b{font-weight:600}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){#board i.f{animation:f .28s}}@keyframes f{from{transform:rotateX(80deg)}}
+</style></head><body>
+<section id="in" hidden><h1>Board</h1><p>Sign in with your Checked Twice email and password.</p>
+<form id="f"><label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
+<label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+<div class="row"><button id="si">Sign in</button></div></form><p id="inerr" role="alert"></p></section>
+<div id="app" hidden><section><h1>Christmas board</h1>
+<div id="board" role="img" aria-label="The board"></div>
+<p id="say" role="status">Connecting to your board…</p>
+<div class="row"><button id="run" disabled>Start the day's lineup</button>
+<button class="q" id="s6">Flagship</button><button class="q" id="s3">Note</button></div></section>
+<section class="d"><h2>Say something</h2>
+<label for="txt">Your message</label><textarea id="txt" rows="3" placeholder="Welcome, Grandma!"></textarea>
+<label for="edge">Border</label><select id="edge"><option value="">None</option><option value="rg">Red and green</option><option value="y">Gold</option><option value="b">Blue</option><option value="rw">Candy cane</option></select>
+<div class="row"><button id="go">Send to the board</button><button class="q" id="pre">Preview</button></div></section>
+<section><h2>Who opens next?</h2>
+<label for="names">Everyone here, separated by commas</label><input id="names" placeholder="Grandma, Sam, Alex">
+<div class="row"><button id="spin">Pick someone</button><button class="q" id="reset">Start over</button></div><p id="left"></p></section>
+<section class="d"><h2>Send right now</h2><div class="row" id="now"></div></section>
+<section><h2>Scavenger hunt</h2><p>Hide a note or treat at each stop first: fridge, dryer, shoes by the door, bookshelf, tree.</p><div class="row" id="hunt"></div></section>
+<section class="d"><h2>The day's lineup</h2><p>Times are Boise time. Tapping Send pauses the schedule for four minutes. Trivia answers and punchlines come up by themselves.</p><ul id="day"></ul></section></div>
+<script src="supabase.js"></script>
+<script>{
+// The messages, the schedule and the access key live in the database. public.board() answers only the app admin.
+const sb=window.__sb||supabase.createClient('https://jqnjkipqkijndesrhnxe.supabase.co','sb_publishable_okQLpELx9FL4XGLVeP31PA_g--76o6H',{auth:{persistSession:true,autoRefreshToken:true,flowType:'pkce'}});
+const $=i=>document.getElementById(i);let LIB=[],byId={},st=null,size=6,busy=false,opened=[],shownKey='';
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
+const say=t=>$('say').textContent=t;
+function draw(text){
+  const R=size,C=size===6?22:15,B=$('board'),L=text.split('|').slice(0,R),top=Math.floor((R-L.length)/2);
+  B.className=size===6?'':'n';B.style.gridTemplateColumns=`repeat(${C},minmax(0,1fr))`;B.replaceChildren();
+  for(let r=0;r<R;r++){const s=(L[r-top]||'').slice(0,C),off=Math.floor((C-s.length)/2);
+    for(let c=0;c<C;c++){const ch=s[c-off]||' ',e=document.createElement('i');
+      if(/[roygbvwk]/.test(ch))e.className=ch;else e.textContent=ch;if(ch!==' ')e.className+=' f';B.append(e)}}
+  B.setAttribute('aria-label','Board shows: '+text.replace(/[a-z]/g,'').replace(/\|/g,' '));
+}
+const pick=m=>size===6?m.f:m.n;
+function wrap(t,rows,cols){
+  const out=[];
+  for(const para of t.toUpperCase().replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[^A-Z0-9 !@#$()\-+&=;:'"%,.\/?\n]/g,'').split('\n')){
+    let l='';for(let w of para.split(/ +/)){while(w.length>cols){if(l){out.push(l);l=''}out.push(w.slice(0,cols));w=w.slice(cols)}
+      if((l+' '+w).trim().length>cols){out.push(l);l=w}else l=(l+' '+w).trim()}out.push(l)}
+  while(out.length&&!out[out.length-1])out.pop();
+  return{lines:out.slice(0,rows),over:out.length>rows};
+}
+function compose(t,edge){
+  const mk=(rows,cols)=>{const bar=edge?edge.repeat(cols).slice(0,cols):'';
+    let w=wrap(t,rows,cols);if(!edge)return{t:w.lines.join('|'),over:w.over};
+    if(w.lines.length<=rows-2)return{t:[bar,...Array(Math.floor((rows-2-w.lines.length)/2)).fill(''),...w.lines,...Array(Math.ceil((rows-2-w.lines.length)/2)).fill(''),bar].join('|'),over:false};
+    if(w.lines.length===rows-1)return{t:[...w.lines,bar].join('|'),over:false};
+    return{t:w.lines.join('|'),over:w.over}};
+  return{f:mk(6,22),n:mk(3,15)};
+}
+async function api(action,p={}){const {data,error}=await sb.rpc('board',{p_do:action,p});if(error)throw error;return data}
+const why=e=>e?.code==='42501'?'This page is only for the app owner.':/fetch|network|load failed/i.test(e?.message||'')?'No connection. Check your signal and try again.':e?.message||'Something went wrong. Try again.';
+const clock=d=>new Date(d).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Boise'});
+function show(s){
+  st=s;if(s.rows)size=s.rows>=6?6:3;
+  $('run').disabled=false;$('run').textContent=s.running?'Pause the lineup':"Start the day's lineup";
+  const L=s.last,B=L&&(L.status==='pending'||L.status==='sending')?L:s.shown,k=B?B.f+size:'';
+  if(B&&k!==shownKey){shownKey=k;draw(size===6?B.f:B.n)}
+  const next=(s.day||[]).find(x=>x.s==='waiting'&&new Date(x.at)>Date.now());
+  if(L&&L.status==='failed')say(`"${L.label}" did not go through. ${L.detail}`);
+  else if(L&&(L.status==='pending'||L.status==='sending'))say(`Sending "${L.label}"…`);
+  else say((s.shown?`On the board since ${clock(s.shown.at)}. `:'')+(s.running?(next?`Next is at ${clock(next.at)}.`:'The lineup is finished.'):'The lineup is paused.'));
+  marks();list();
+}
+function marks(){$('s6').setAttribute('aria-pressed',size===6);$('s3').setAttribute('aria-pressed',size===3)}
+async function act(a,p,label){
+  if(busy)return;busy=true;if(label)say(`Sending "${label}"…`);
+  try{show(await api(a,p));setTimeout(poll,5000);setTimeout(poll,22000)}catch(e){say(why(e))}finally{busy=false}
+}
+async function poll(){if(busy||document.hidden||$('app').hidden)return;try{show(await api('state'))}catch(e){say(why(e))}}
+const btn=(t,f,c)=>{const b=document.createElement('button');b.textContent=t;if(c)b.className=c;b.addEventListener('click',f);return b};
+const sendMsg=m=>{draw(pick(m));shownKey='';act('send',{id:m.id},m.title)};
+function list(){
+  const src=st?.day||[];
+  $('day').replaceChildren(...src.filter(x=>byId[x.id]&&byId[x.id].kind!=='answer').map(x=>{const m=byId[x.id],li=document.createElement('li');
+    const t=document.createElement('span'),d=document.createElement('span'),b=document.createElement('b'),k=document.createElement('small');
+    t.textContent=clock(x.at);b.textContent=m.title;k.textContent={feature:'Moment',trivia:'Trivia',challenge:'Challenge',joke:'Joke',picture:'Tile picture',mystery:'Puzzle',spoiler:'Spoiler, no peeking'}[m.kind]+({sent:', shown',missed:', missed',skipped:', skipped'}[x.s]||'');
+    d.append(b,k);if(x.s!=='waiting')li.className='past';li.append(t,d,btn('Send',()=>sendMsg(m),'q'));return li}));
+}
+function customText(){const t=$('txt').value.trim();if(!t){say('Type a message first.');return null}
+  const c=compose(t,$('edge').value),x=size===6?c.f:c.n;draw(x.t);shownKey='';if(x.over){say('That is too long for the board. Trim it a little.');return null}return c}
+$('pre').addEventListener('click',()=>{if(customText())say('Preview only. Nothing sent yet.')});
+$('go').addEventListener('click',()=>{const c=customText();if(c){const l=$('txt').value.trim(),t=l.length>40?l.slice(0,39)+'…':l;act('text',{label:t,f:c.f.t,n:c.n.t},t)}});
+const people=()=>$('names').value.split(',').map(s=>s.trim()).filter(Boolean);
+const leftNow=()=>{const l=people().filter(n=>!opened.includes(n));$('left').textContent=people().length?(opened.length?'Still to go: '+(l.join(', ')||'nobody'):''):''};
+$('names').value=store('vb-names')||'';$('names').addEventListener('input',()=>{store('vb-names',$('names').value);leftNow()});
+$('spin').addEventListener('click',()=>{if(busy)return;let p=people();if(!p.length)return say('Add some names first.');
+  let l=p.filter(n=>!opened.includes(n));if(!l.length){opened=[];l=p}
+  const n=l[Math.floor(Math.random()*l.length)];opened.push(n);leftNow();
+  const N=wrap(n,1,15).lines[0]||'?',f='rgrgrgrgrgrgrgrgrgrgrg||NEXT GIFT GOES TO|'+N+'||rgrgrgrgrgrgrgrgrgrgrg',q='NEXT GIFT:|'+N+'|rgrgrgrgrgrgrgr';
+  draw(size===6?f:q);shownKey='';act('text',{label:'Next gift: '+n,f,n:q},'Next gift: '+n)});
+$('reset').addEventListener('click',()=>{opened=[];leftNow()});
+$('run').addEventListener('click',()=>act('run',{on:!st?.running}));
+for(const[i,r]of[['s6',6],['s3',3]])$(i).addEventListener('click',()=>{size=r;shownKey='';draw(st?.shown?(r===6?st.shown.f:st.shown.n):pick(byId.f08));marks();act('size',{rows:r})});
+async function open(){
+  $('in').hidden=true;$('app').hidden=false;
+  try{LIB=await api('lib');byId=Object.fromEntries(LIB.map(m=>[m.id,m]))}
+  catch(e){$('app').hidden=true;$('in').hidden=false;$('inerr').textContent=why(e);return}
+  $('now').replaceChildren();$('hunt').replaceChildren();
+  for(const m of LIB){if(m.kind==='now')$('now').append(btn(m.title,()=>sendMsg(m)));if(m.kind==='hunt')$('hunt').append(btn(m.title,()=>sendMsg(m)))}
+  draw(pick(byId.f08));marks();leftNow();poll();
+}
+$('f').addEventListener('submit',async e=>{e.preventDefault();$('si').disabled=true;$('inerr').textContent='';
+  const {error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});$('si').disabled=false;
+  if(error)$('inerr').textContent=/invalid/i.test(error.message)?'That email and password do not match.':error.message;else{$('pw').value='';open()}});
+setInterval(poll,30000);document.addEventListener('visibilitychange',poll);
+sb.auth.getSession().then(({data})=>{if(data.session)open();else $('in').hidden=false});
+}</script></body></html>

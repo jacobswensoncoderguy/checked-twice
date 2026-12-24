@@ -64,7 +64,7 @@ export function MoreSheet({ open, onClose, name, CT, S, ro, clean, how, secs, my
     <div className="rdgrp-m"><R I={House} l="Add to Home Screen" d={{ 'data-a2hs': '' }} /><R I={Flag} l="Take the tour" on={() => window.ctTour?.now()} />
       <button type="button" className="rdmi" aria-expanded={hw} onClick={() => setHw(!hw)}><span className="rdmic"><CircleHelp /></span><span>How this page works</span><ChevronDown /></button>
       {hw && <ul className="rdhow">{how.map(h => <li key={h}>{h}</li>)}</ul>}
-      <R I={MessageSquarePlus} l="Feedback" on={() => window.ctFb?.()} />{CT?.admin?.() && <R I={BarChart3} l="Usage" d={{ 'data-ct': 'act' }} />}</div>
+      <R I={MessageSquarePlus} l="Feedback" on={() => window.ctFb?.()} />{CT?.admin?.() && <><R I={BarChart3} l="Usage" d={{ 'data-ct': 'act' }} /><R I={Lists} l="Vestaboard" on={() => { location.href = 'board.html' }} /></>}</div>
     {!ro && <button type="button" className="rdover" onClick={() => { onClose(); startOver(S) }}><span className="rdovt"><Undo2 />Clear my presents from this list</span><small>People and settings stay. You can put them back from Removed.</small></button>}
   </Sheet>
   <Sheet open={rv} onClose={() => setRv(false)} label="Review my list" title={<span />} cls="rdrv"><ReviewBox S={S} secs={secs} myP={myP} openSec={s => { setRv(false); openSec(s) }} /></Sheet></>
