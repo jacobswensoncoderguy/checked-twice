@@ -61,6 +61,11 @@ textarea{resize:vertical;display:block}
 .full{width:100%}
 section{display:grid;gap:10px}
 ul{list-style:none;border-bottom:1px solid var(--line)}
+.feeds li{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.feeds div{flex:1;display:grid}
+.feeds b{font-weight:500}
+.feeds span{font-size:13px;color:var(--soft)}
+.feeds button{padding:10px 14px}
 .row{display:flex;align-items:baseline;gap:12px;width:100%;padding:13px 0;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;white-space:normal}
 .row b{flex:1;font-weight:500}
 .row span,.row time{font-size:13px;font-weight:400;color:var(--soft);white-space:nowrap}

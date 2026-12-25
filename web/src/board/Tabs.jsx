@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { TILES, HEART, compose } from './grid.js'
 import { SETS, BORDERS } from './sets.js'
+import { Feeds } from './Feeds.jsx'
 import { clock, dayName, dayOf, store } from './api.js'
 
 const Tiles = ({ s }) => <span className="mini" aria-hidden="true">{[...(s || '    ')].map((c, i) => <i key={i} className={c === ' ' ? 'none' : 't-' + c} />)}</span>
@@ -121,6 +122,7 @@ export function Schedule({ st, lib, act, busy, load, rows }) {
       <h2>Jokes</h2>
       <div className="duo even"><p>{st.jokes ? 'A new joke every three minutes, until you turn it off.' : 'A new joke every three minutes.'}</p><button className={st.jokes ? 'line' : 'ink'} disabled={busy} onClick={() => act('jokes', { on: !st.jokes })}>{st.jokes ? 'Stop jokes' : 'Start jokes'}</button></div>
     </>}
+    <Feeds load={load} running={!!st?.running && ahead.length > 0} />
     {day.length > 0 && <h2>Lineup</h2>}
     {day.length > 0 && <ul>{day.map(x => { const m = by[x.id]; return <Row key={x.at} time={clock(x.at)} title={m.title} dim={x.s !== 'waiting'} note={x === next && st.running ? 'Next' : m.kind === 'spoiler' ? 'No peeking' : SAID[x.s]} on={() => load(pick(m))} /> })}</ul>}
     <h2 id="md">Board model</h2>
