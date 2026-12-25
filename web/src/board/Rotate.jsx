@@ -17,6 +17,17 @@ const named = code => designOf(code)?.title || BORDERS.find(b => b[1] === code)?
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
 const at = t => (new Date(t) - Date.now() < 90000 ? 'in about a minute' : 'at about ' + clock(t))
 const PLAIN = { name: 'Plain', items: BORDERS.filter(b => b[1]).map(([title, code]) => ({ code, title, art: toGrid([code.repeat(22).slice(0, 22), '', '', '', '', code.repeat(22).slice(0, 22)].join('|'), 6) })) }
+/* The board plays its borders in the order they were sent, so shuffled ones are sent mixed. byDate() changes which set leads, so order is judged within each set. */
+const mix = list => {
+  const a = [...list]
+  do for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } while (a.length > 2 && !mixed(a))
+  return a
+}
+const mixed = list => list.length > 2 && !tidy(list)
+const tidy = list => {
+  const sets = [PLAIN, ...byDate()], of = c => sets.findIndex(g => g.items.some(x => x.code === c)), at = c => sets[of(c)]?.items.findIndex(x => x.code === c)
+  return list.every((c, i) => i === 0 || (of(c) === of(list[i - 1]) ? at(c) > at(list[i - 1]) : !list.slice(0, i).some(x => of(x) === of(c))))
+}
 const bare = art => art.map(r => r.map(c => (c === '.' ? ' ' : c)))
 
 /* Borders and pictures that change by themselves. Hidden until the database can do it. */
@@ -36,9 +47,9 @@ export function Rotate({ lib, draft, rows }) {
     try { const s = forServer(BORDERS); setD(await call(p.do === 'start' && s.arts !== d.arts ? { ...p, ...s } : p)); setOpen(false) } catch (e) { setMsg(why(e)) }
     setBusy(false)
   }
-  const again = () => go({ do: 'start', borders: d.borders, pics: d.pics, border_every: d.border_every, pic_every: d.pic_every, hours: d.hours })
+  const again = () => go({ do: 'start', borders: mixed(d.borders) ? mix(d.borders) : d.borders, pics: d.pics, border_every: d.border_every, pic_every: d.pic_every, hours: d.hours })
   const has = d.borders.length + d.pics.length > 0
-  const what = [d.borders.length && many(d.borders.length, 'border') + ' ' + every(d.border_every).toLowerCase(), d.pics.length && many(d.pics.length, 'picture') + ' ' + every(d.pic_every).toLowerCase()].filter(Boolean).join(' and ')
+  const what = [d.borders.length && many(d.borders.length, 'border') + (mixed(d.borders) ? ' shuffled, ' : ' ') + every(d.border_every).toLowerCase(), d.pics.length && many(d.pics.length, 'picture') + ' ' + every(d.pic_every).toLowerCase()].filter(Boolean).join(' and ')
   return <>
     <h2 id="ro">Rotation</h2>
     {open ? <Setup {...{ d, lib, draft, busy, msg }} onClose={() => { setOpen(false); setMsg('') }} onStart={go} /> : d.on ? <section className="plan" aria-labelledby="ro">
@@ -69,17 +80,20 @@ function Setup({ d, lib, draft, busy, msg, onClose, onStart }) {
   }, [lib, draft, d.pics])
   const [pics, setPics] = useState(d.pics.map(x => x.f))
   const [bm, setBm] = useState(d.border_every), [pm, setPm] = useState(d.pic_every), [hours, setHours] = useState(has ? d.hours || 0 : 4)
+  const [shuffle, setShuffle] = useState(() => mixed(d.borders))
   const flip = (list, x) => (list.includes(x) ? list.filter(y => y !== x) : [...list, x])
   const set = groups.find(g => g.name === name), codes = set.items.map(x => x.code), full = codes.every(c => on.includes(c))
   const count = g => g.items.filter(x => on.includes(x.code)).length
-  /* they play in the order they are listed, set by set */
-  const start = () => onStart({ do: 'start', borders: groups.flatMap(g => g.items.map(x => x.code)).filter(c => on.includes(c)), pics: pool.filter(x => pics.includes(x.f)), border_every: bm, pic_every: pm, hours: hours || null })
+  /* they play in the order they are listed, set by set, unless shuffled */
+  const listed = groups.flatMap(g => g.items.map(x => x.code)).filter(c => on.includes(c))
+  const start = () => onStart({ do: 'start', borders: shuffle ? mix(listed) : listed, pics: pool.filter(x => pics.includes(x.f)), border_every: bm, pic_every: pm, hours: hours || null })
   return <section className="plan" aria-label="Set up a rotation">
     <h3>Borders <span>{on.length} picked</span></h3>
     <div className="scroll" role="group" aria-label="Occasion">{groups.map(g => <button key={g.name} className={g.name === name ? 'ink' : 'line'} aria-pressed={g.name === name} onClick={() => setName(g.name)}>{g.name}{count(g) > 0 && ` · ${count(g)}`}</button>)}</div>
     <div className="duo even"><button className="line" onClick={() => setOn(full ? on.filter(c => !codes.includes(c)) : [...on, ...codes.filter(c => !on.includes(c))])}>{full ? 'Clear' : 'Pick all'} {name === 'Everyday' || name === 'Plain' ? name.toLowerCase() : name}</button>{on.length > 0 && <button className="line" onClick={() => setOn([])}>Clear all borders</button>}</div>
     <div className="designs picks" role="group" aria-label={name + ' borders'}>{set.items.map((x, i) => <button key={x.code} className="design" aria-pressed={on.includes(x.code)} onClick={() => setOn(flip(on, x.code))}><Mini grid={bare(x.art)} /><span>{i + 1}. {x.title}</span></button>)}</div>
     {on.length > 0 && <label>Change the border<select value={bm} onChange={e => setBm(+e.target.value)}>{[1, 2, 5, 10, 15, 30, 60].map(m => <option key={m} value={m}>{every(m)}</option>)}</select></label>}
+    {on.length > 2 && <label className="tick"><input type="checkbox" checked={shuffle} onChange={e => setShuffle(e.target.checked)} /><span>Shuffle<small>Your borders play in random order, each one once before any repeats.</small></span></label>}
     <h3>Pictures <span>{pics.length} picked</span></h3>
     <p>Each one fills the board for two minutes, then your message comes back.</p>
     <div className="designs picks tall" role="group" aria-label="Pictures">{pool.map(x => <button key={x.f} className="design" aria-pressed={pics.includes(x.f)} onClick={() => setPics(flip(pics, x.f))}><Mini grid={toGrid(x.f, 6)} /><span>{x.title}</span></button>)}</div>

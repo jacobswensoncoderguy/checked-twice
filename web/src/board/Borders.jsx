@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Shuffle } from 'lucide-react'
 import { compose, toGrid, borderGrid, isTile } from './grid.js'
 import { byDate, groupOf } from './designs.js'
 import { BORDERS } from './sets.js'
@@ -24,10 +25,13 @@ export function Borders({ edge, onPick, text, base, rows }) {
     if (text) { const c = compose(text, d.code); if (!c.overF) g = toGrid(c.f, 6) } else g = borderGrid(base, d.code)
     return { ...d, fits: !!g, grid: g || d.art.map(r => r.map(c => (c === '.' ? ' ' : c))) }
   }) : []), [set, text, base])
+  /* a surprise from the set that is open, never the one already up and never one the words don't fit */
+  const pool = (set ? cards.filter(d => d.fits).map(d => d.code) : BORDERS.map(b => b[1])).filter(c => c && c !== edge)
   return <>
     {rows === 6 && <div className="scroll" role="group" aria-label="Occasion">
       {[groups[0].name, 'Plain', ...groups.slice(1).map(g => g.name)].map(n => <button key={n} className={n === name ? 'ink' : 'line'} aria-pressed={n === name} onClick={() => setName(n)}>{n}</button>)}
     </div>}
+    <button className="line full with" disabled={!pool.length} onClick={() => onPick(pool[Math.floor(Math.random() * pool.length)])}><Shuffle size={18} aria-hidden="true" />Shuffle</button>
     {set ? <>
       <div className="designs" role="group" aria-label={name + ' borders'}>
         {cards.map(d => <button key={d.code} className="design" aria-pressed={edge === d.code} onClick={() => onPick(edge === d.code ? '' : d.code)}>

@@ -142,3 +142,4 @@ nav button[aria-current]{color:var(--charcoal)}
 .content .warn{color:#a3271f;font-weight:500}
 .pausebar.warn p{color:#ffb4a8}
 .pausebar.warn .linedark{flex:none;padding:8px 14px}
+.with{display:flex;align-items:center;justify-content:center;gap:8px}
