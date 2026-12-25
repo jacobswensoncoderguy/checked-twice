@@ -2,6 +2,8 @@
 import { compose } from './grid.js'
 const say = edge => ([title, text = title]) => { const c = compose(text, edge); return { title, f: c.f, n: c.n } }
 const art = (title, f, n) => ({ title, f, n })
+/* drawn for the large board only; the small one shows a greeting */
+const card = (title, f) => art(title, f, 'rgrgrgrgrgrgrgr|MERRY CHRISTMAS|rgrgrgrgrgrgrgr')
 
 export const SETS = [
   { name: 'Dinner table', items: [
@@ -25,6 +27,18 @@ export const SETS = [
     art('Flower garden', ' rrr  yyy  vvv  ooo   | ryr  yoy  vyv  oyo   | rrr  yyy  vvv  ooo   |  g    g    g    g    |  g    g    g    g    |gggggggggggggggggggggg', ' r   y   v   o |ryr yoy vyv oyo|ggggggggggggggg'),
     art('Checkerboard', Array.from({ length: 6 }, (_, i) => (i % 2 ? 'kw' : 'wk').repeat(11)).join('|'), Array.from({ length: 3 }, (_, i) => (i % 2 ? 'kw' : 'wk').repeat(8).slice(0, 15)).join('|')),
     art('Night sky', '   w          y     w |        w       yy    |  w             yy  w |      w     w     y   |bbbbbbbbbbbbbbbbbbbbbb|bbbbbbbbbbbbbbbbbbbbbb', ' w    w   yy  w|   w    w  yy  |bbbbbbbbbbbbbbb')
+  ] },
+  { name: 'Christmas pictures', items: [
+    card('Santa hat', '          rrrr        |        rrrrrrrr      |       rrrrrrrrrrr    |      rrrrrrrrr  ww   |    wwwwwwwwwwwww     |    wwwwwwwwwwwww     '),
+    card('Santa', '       rrrrrrrr       |      wwwwwwwwww      |      wookookoow      |      wwwwrrwwww      |       wwwwwwww       |        wwwwww        '),
+    card('Reindeer', '     o o      o o     |      ooo    ooo      |       oooooooo       |       ookookoo       |        oorroo        |         orro         '),
+    card('Two stockings', ' wwwwww     wwwwww    |  rrrr       gggg     |  rrrr       gggg     |  rrrrrr     gggggg   |  rrrrrrrr   gggggggg |   rrrrrr     gggggg  '),
+    card('Three ornaments', '   yy     yy     yy   |  rrrr   gggg   rrrr  | rrrrrr gggggg rrrrrr | wwwwww wwwwww wwwwww | rrrrrr gggggg rrrrrr |  rrrr   gggg   rrrr  '),
+    card('Gingerbread man', '        oooooo        |        okooko        |      oooooooooo      |        oorroo        |        oooooo        |       ooo  ooo       '),
+    card('Christmas bell', '       rrr  rrr       |         rrrr         |         yyyy         |        yyyyyy        |       yyyyyyyy       |          oo          '),
+    card('Cabin in the snow', '                 y    |     wwwwww      g    |   wwwwwwwwww   ggg   |    rryyrrrr   ggggg  |    rryyroor   ggggg  |wwwwwwwwwwwwwwwwwwwwww'),
+    card('Big wreath', '        gggggg        |      ggrg  ggrg      |      gg      gg      |      rg      gr      |      ggrr  rrgg      |        ggrrgg        '),
+    card('Joy', '   rrrr  gggg  rr  rr |    rr  gg  gg rr  rr |    rr  gg  gg  rrrr  |    rr  gg  gg   rr   | rr rr  gg  gg   rr   |  rrr    gggg    rr   ')
   ] }
 ]
 export const BORDERS = [['None', ''], ['Blue', 'b'], ['Gold', 'y'], ['White and gold', 'wy'], ['Check', 'kw'], ['Red', 'r'], ['Green', 'g'], ['Violet', 'v'], ['Red and green', 'rg']]

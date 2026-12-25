@@ -55,7 +55,7 @@ export function Rotate({ lib, draft, rows }) {
     {open ? <Setup {...{ d, lib, draft, busy, msg }} onClose={() => { setOpen(false); setMsg('') }} onStart={go} /> : d.on ? <section className="plan" aria-labelledby="ro">
       <p className="lead">{what[0].toUpperCase() + what.slice(1)}, {d.until ? `until ${dayOf(d.until) === dayOf(Date.now()) ? '' : 'tomorrow at '}${clock(d.until)}` : 'until you stop it'}.</p>
       <p>{d.wait || (d.showing ? `Showing ${d.showing}. Your message comes back in a minute or two.` : d.borders.length === 0 ? '' : d.plain ? 'What is up now is a picture or has its own colors, so borders wait for the next message.' : d.none ? 'None of your borders has room for this message. They pick up again with the next one.' : `${d.now ? `${named(d.now)} is up. ` : ''}${d.next && d.next !== d.now ? `${named(d.next)} is next, ${at(d.next_at)}.` : ''}`)}</p>
-      {!d.wait && !d.showing && d.pic && <p>{d.lineup ? 'Pictures wait while the lineup is running.' : `Next picture: ${d.pic}, ${at(d.pic_at)}.`}</p>}
+      {!d.wait && !d.showing && d.pic && <p>{d.lineup ? `Next picture: ${d.pic}, at the next gap in the lineup.` : `Next picture: ${d.pic}, ${at(d.pic_at)}.`}</p>}
       {msg && <p role="alert">{msg}</p>}
       <div className="duo"><button className="ink" disabled={busy} onClick={() => go({ do: 'stop' })}>Stop</button><button className="line" onClick={() => setOpen(true)}>Change</button></div>
     </section> : <>
@@ -75,7 +75,7 @@ function Setup({ d, lib, draft, busy, msg, onClose, onStart }) {
   /* pictures are kept whole, so one made on Draw can be picked too */
   const pool = useMemo(() => {
     const own = draft && !draft.secret && !draft.around ? [{ title: draft.title, f: draft.f }] : []
-    const all = [...own, ...d.pics, ...SETS.find(s => s.name === 'Pictures').items, ...lib.filter(m => m.kind === 'picture')].map(x => ({ title: x.title, f: x.f }))
+    const all = [...own, ...d.pics, ...SETS.filter(s => /pictures$/i.test(s.name)).flatMap(s => s.items), ...lib.filter(m => m.kind === 'picture')].map(x => ({ title: x.title, f: x.f }))
     return all.filter((x, i) => x.f.trim() && all.findIndex(y => y.f === x.f) === i)
   }, [lib, draft, d.pics])
   const [pics, setPics] = useState(d.pics.map(x => x.f))
