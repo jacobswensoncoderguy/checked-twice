@@ -3,12 +3,13 @@ import { PenLine, Paintbrush, LayoutGrid, Dices, CalendarClock, SkipBack, SkipFo
 import Board from './Board.jsx'
 import { Live } from './Live.jsx'
 import { Write, Draw, Library, Play, Schedule } from './Tabs.jsx'
-import { sb, api, why, clock } from './api.js'
+import { sb, api, why, clock, store } from './api.js'
 import { toGrid, fromGrid } from './grid.js'
 
 const TABS = [['Write', PenLine], ['Draw', Paintbrush], ['Library', LayoutGrid], ['Play', Dices], ['Schedule', CalendarClock]]
 const HELLO = { f: 'wywywywywywywywywywywy||HELLO|||wywywywywywywywywywywy', n: 'wywywywywywywyw|HELLO|wywywywywywywyw' }
 const EMPTY = { f: '', n: '' }
+const GAME = /^(Next: .+|Coin flip|Dice|Ask the board)$/
 
 export default function App() {
   const [phase, setPhase] = useState('wait')
@@ -111,6 +112,22 @@ function Remote({ lib }) {
     const late = start && new Date(start) - Date.now() > 12e4 && until > new Date(start) - 6e4
     return late ? act('pause', { lineup: true }) : act(a, p)
   }
+  /* A game result stays up until something replaces it, and a rotation keeps bringing it back. This takes it down.
+     The label is remembered, because a rotating picture can be covering the game. */
+  useEffect(() => { if (last?.label && last.source !== 'rotate') store('vb-last', JSON.stringify({ label: last.label, id: last.id, at: last.created_at })) }, [last?.id])
+  const under = (() => { if (last?.source !== 'rotate') return last; try { return JSON.parse(store('vb-last')) } catch { return null } })()
+  const newer = under && (st?.day || []).some(x => x.s === 'sent' && new Date(x.at) > new Date(under.at || under.created_at))
+  const game = ours && !mail && (GAME.test(last?.label) || (under && !newer && GAME.test(under.label)))
+  const blank = !liveGrid.some(r => r.some(x => x !== ' ' && x !== 'b'))
+  const clear = async () => {
+    const day = st.running ? (st.day || []).filter(x => x.s === 'sent' && Date.now() - new Date(x.at) < 36e5) : []
+    /* a finished game gives way to the lineup's last moment or picture; a question would come back without its answer */
+    const back = game && day.map(x => lib.find(m => m.id === x.id)).filter(m => m && (m.kind === 'feature' || m.kind === 'picture')).pop()
+    const none = n => Array(n).fill(' '.repeat(n === 6 ? 22 : 15)).join('|')
+    if (!await act(back ? 'send' : 'text', back ? { id: back.id } : { label: 'Cleared', f: none(6), n: none(3) })) return
+    /* anything sent by hand holds the lineup for four minutes; a mute that ends at once lifts that hold */
+    if (st.running && next && !st.paused && new Date(next.at) - Date.now() < 27e4 && await act('pause', { minutes: 10 })) await act('resume')
+  }
   const answer = !draft && live.label && lib.find(m => m.kind === 'answer' && [' (answer)', ' (punchline)'].some(x => m.title === live.label + x))
 
   const title = !st ? 'Connecting…' : !ours ? 'Sent from another app' : sent.at ? `${sent.label}, since ${clock(sent.at)}` : 'Nothing sent yet'
@@ -132,7 +149,7 @@ function Remote({ lib }) {
       <section className={making ? 'pane making' : 'pane'}>
         <div className="wide">
           <Live grid={liveGrid} title={title} small={!!making} paused={st?.paused} canPause={st?.paused !== undefined} canExtend={!!st?.extend} canForever={!!st?.forever} canLineup={!!st?.quiet} next={st?.running ? next : null} start={start} act={mute} busy={busy} />
-          {(line || answer || (mail && !draft)) && <div className="bar">
+          {(line || answer || (st && !draft && !blank) || (mail && !draft)) && <div className="bar">
             <p role="status" className={msg || (!moving && last?.status === 'failed') ? 'alert' : ''}>{line}</p>
             {!draft && mail && <>
               <button className="linedark icon" aria-label="Previous page" disabled={busy || mail.page < 2} onClick={() => act('mail_back')}><SkipBack size={18} aria-hidden="true" /></button>
@@ -140,6 +157,7 @@ function Remote({ lib }) {
               <button className="linedark icon" aria-label="Skip to the next part" disabled={busy || mail.page >= mail.pages} onClick={() => act('mail_skip')}><SkipForward size={18} aria-hidden="true" /></button>
             </>}
             {!mail && answer && <button className="linedark" onClick={() => load(answer)}>Load the answer</button>}
+            {!draft && !mail && st && !blank && <button className={game ? 'light' : 'linedark'} disabled={busy || moving} onClick={clear}>{game ? 'End game' : 'Clear'}</button>}
           </div>}
           {making && <section className="draft" aria-label="Draft">
             <header>
