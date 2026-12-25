@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { TILES, HEART, compose } from './grid.js'
+import { TILES, HEART, compose, toGrid, fromGrid, borderGrid } from './grid.js'
 import { SETS, BORDERS } from './sets.js'
 import { Feeds } from './Feeds.jsx'
 import { clock, dayName, dayOf, store } from './api.js'
@@ -10,11 +10,23 @@ const Row = ({ title, note, time, on, dim, active }) => (
 )
 const made = (title, text, edge) => { const c = compose(text, edge); return { title: title.slice(0, 60), f: c.f, n: c.n, overF: c.overF, overN: c.overN } }
 
-export function Write({ text, setText, edge, setEdge, load }) {
+export function Write({ text, setText, edge, setEdge, load, draft, live, liveGrid, rows, side }) {
+  const [full, setFull] = useState(false)
   const change = (t, e) => {
-    setText(t); setEdge(e)
+    setText(t); setEdge(e); setFull(false)
     const s = t.trim()
     load(s ? { ...made(s.replace(/\s+/g, ' '), s, e), typed: true } : null)
+  }
+  /* with nothing typed, a border goes around the draft that is open, or else around what is on the board */
+  const border = e => {
+    if (text.trim()) return change(text, e)
+    setEdge(e); setFull(false)
+    const from = draft?.around ? draft.around.from : draft, base = draft?.around ? draft.around.grid : draft ? toGrid(draft[side], rows) : liveGrid
+    if (!e) return load(from)
+    const g = borderGrid(base, e)
+    if (!g) { setFull(true); return load(from) }
+    const t = fromGrid(g), blank = t.replace(/[^|]/g, ' ')
+    load({ title: from ? from.title : live.label || 'Message', secret: from?.secret, f: side === 'f' ? t : blank, n: side === 'n' ? t : blank, around: { from, grid: base } })
   }
   const box = useRef(null)
   const heart = () => {
@@ -28,8 +40,9 @@ export function Write({ text, setText, edge, setEdge, load }) {
     <button className="line fit" onClick={heart}>Add a heart {HEART + '\uFE0E'}</button>
     <h2 id="bd">Border</h2>
     <div className="scroll" role="group" aria-labelledby="bd">
-      {BORDERS.map(([n, v]) => <button key={n} className="edge" aria-pressed={edge === v} onClick={() => change(text, v)}><Tiles s={v && v.repeat(4).slice(0, 4)} />{n}</button>)}
+      {BORDERS.map(([n, v]) => <button key={n} className="edge" aria-pressed={edge === v} onClick={() => border(v)}><Tiles s={v && v.repeat(4).slice(0, 4)} />{n}</button>)}
     </div>
+    {full && <p role="alert">This message fills the board, so there is no room for a border.</p>}
   </>
 }
 

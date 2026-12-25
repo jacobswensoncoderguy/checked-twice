@@ -118,12 +118,12 @@ function Remote({ lib }) {
   })
   const mark = () => { undo.current = [...undo.current.slice(-40), draft] }
 
-  const shared = { lib, st, rows, side, draft, load, act, busy, live }
+  const shared = { lib, st, rows, side, draft, load, act, busy, live, liveGrid }
   return (
     <div className="app">
       <section className={making ? 'pane making' : 'pane'}>
         <div className="wide">
-          <Live grid={liveGrid} title={title} small={!!making} paused={st?.paused} canPause={st?.paused !== undefined} act={act} busy={busy} />
+          <Live grid={liveGrid} title={title} small={!!making} paused={st?.paused} canPause={st?.paused !== undefined} canExtend={!!st?.extend} act={act} busy={busy} />
           {(line || answer || (mail && !draft)) && <div className="bar">
             <p role="status" className={msg || (!moving && last?.status === 'failed') ? 'alert' : ''}>{line}</p>
             {!draft && mail && <>

@@ -42,3 +42,21 @@ export function compose(t, edge = '') {
   const f = layoutFor(t, edge, 6), n = layoutFor(t, edge, 3)
   return { f: f.t, n: n.t, overF: f.over, overN: n.over }
 }
+
+/* A border around something already laid out: the live board or a draft. Returns the bordered grid, or null when there is no room.
+   Words are never cut. Blank lines go first, then the words are wrapped again, and five lines get one bar along the bottom. */
+export function borderGrid(grid, edge) {
+  const rows = grid.length, cols = grid[0].length
+  const bare = grid.map((r, i) => ((i === 0 || i === rows - 1) && r.every(isTile) ? '' : r.join(''))) /* an old border comes off first */
+  while (bare.length && !bare[0].trim()) bare.shift()
+  while (bare.length && !bare[bare.length - 1].trim()) bare.pop()
+  const full = bare.filter(l => l.trim()), art = full.some(l => /[a-z]/.test(l))
+  const again = art ? full : bare.join('|').split(/\|\s*\|/).flatMap(p => wrap(p.replace(/\|/g, ' ').trim(), 99, cols).lines).filter(Boolean)
+  const lines = [bare, full, again].find(x => x.length <= rows - 2) || [bare, full, again].find(x => x.length === rows - 1)
+  if (!lines) return null
+  const bar = [...edge.repeat(cols).slice(0, cols)]
+  const body = lines.map(l => { if (l.length === cols) return [...l]; const left = Math.floor((cols - l.length) / 2); return [...(' '.repeat(left) + l).padEnd(cols)] })
+  if (lines.length === rows - 1) return [...body, bar]
+  const gap = rows - 2 - lines.length, up = Math.floor(gap / 2), blank = () => Array(cols).fill(' ')
+  return [bar, ...Array.from({ length: up }, blank), ...body, ...Array.from({ length: gap - up }, blank), bar]
+}
