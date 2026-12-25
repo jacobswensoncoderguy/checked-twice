@@ -54,8 +54,8 @@ export function Rotate({ lib, draft, rows }) {
     <h2 id="ro">Rotation</h2>
     {open ? <Setup {...{ d, lib, draft, busy, msg }} onClose={() => { setOpen(false); setMsg('') }} onStart={go} /> : d.on ? <section className="plan" aria-labelledby="ro">
       <p className="lead">{what[0].toUpperCase() + what.slice(1)}, {d.until ? `until ${dayOf(d.until) === dayOf(Date.now()) ? '' : 'tomorrow at '}${clock(d.until)}` : 'until you stop it'}.</p>
-      <p>{d.wait || (d.showing ? `Showing ${d.showing}. Your message comes back in a minute or two.` : d.borders.length === 0 ? '' : d.plain ? 'What is up now is a picture or has its own colors, so borders wait for the next message.' : d.none ? 'None of your borders has room for this message. They pick up again with the next one.' : `${d.now ? `${named(d.now)} is up. ` : ''}${d.next && d.next !== d.now ? `${named(d.next)} is next, ${at(d.next_at)}.` : ''}`)}</p>
-      {!d.wait && !d.showing && d.pic && <p>{d.lineup ? `Next picture: ${d.pic}, at the next gap in the lineup.` : `Next picture: ${d.pic}, ${at(d.pic_at)}.`}</p>}
+      <p>{d.wait || (d.fresh ? `${d.showing ? `${d.showing} is up. ` : ''}${d.borders.length ? `The next message brings ${named(d.after)}.` : 'The next message replaces it.'}` : d.showing ? `Showing ${d.showing}. Your message comes back in a minute or two.` : d.borders.length === 0 ? '' : d.plain ? 'What is up now is a picture or has its own colors, so borders wait for the next message.' : d.none ? 'None of your borders has room for this message. They pick up again with the next one.' : `${d.now ? `${named(d.now)} is up. ` : ''}${d.next && d.next !== d.now ? `${named(d.next)} is next, ${at(d.next_at)}.` : ''}`)}</p>
+      {!d.wait && !d.showing && d.pic && <p>{d.lineup ? `Next picture: ${d.pic}, in a gap in the lineup.` : `Next picture: ${d.pic}, ${at(d.pic_at)}.`}</p>}
       {msg && <p role="alert">{msg}</p>}
       <div className="duo"><button className="ink" disabled={busy} onClick={() => go({ do: 'stop' })}>Stop</button><button className="line" onClick={() => setOpen(true)}>Change</button></div>
     </section> : <>
@@ -95,11 +95,11 @@ function Setup({ d, lib, draft, busy, msg, onClose, onStart }) {
     {on.length > 0 && <label>Change the border<select value={bm} onChange={e => setBm(+e.target.value)}>{[1, 2, 5, 10, 15, 30, 60].map(m => <option key={m} value={m}>{every(m)}</option>)}</select></label>}
     {on.length > 2 && <label className="tick"><input type="checkbox" checked={shuffle} onChange={e => setShuffle(e.target.checked)} /><span>Shuffle<small>Your borders play in random order, each one once before any repeats.</small></span></label>}
     <h3>Pictures <span>{pics.length} picked</span></h3>
-    <p>Each one fills the board for two minutes, then your message comes back.</p>
+    <p>Each one stays up until the next message. With no lineup or feeds running, your message comes back after two minutes.</p>
     <div className="designs picks tall" role="group" aria-label="Pictures">{pool.map(x => <button key={x.f} className="design" aria-pressed={pics.includes(x.f)} onClick={() => setPics(flip(pics, x.f))}><Mini grid={toGrid(x.f, 6)} /><span>{x.title}</span></button>)}</div>
     {pics.length > 0 && <label>Show a picture<select value={pm} onChange={e => setPm(+e.target.value)}>{[5, 10, 15, 30, 60, 120].map(m => <option key={m} value={m}>{every(m)}</option>)}</select></label>}
     <label>Keep going for<select value={hours} onChange={e => setHours(+e.target.value)}>{HOURS.map(([h, n]) => <option key={h} value={h}>{n}</option>)}</select></label>
-    <p>Your messages, reminders, the lineup and the feeds always go first. It rests in quiet hours and while the board is muted.</p>
+    <p>{d.fresh === undefined ? '' : 'While the lineup or feeds run, every message arrives with a new border, and feeds speed up to match the fastest pace here. '}Your messages, reminders, the lineup and the feeds always go first. It rests in quiet hours and while the board is muted.</p>
     {msg && <p role="alert">{msg}</p>}
     <div className="duo"><button className="ink" disabled={busy || on.length + pics.length === 0} onClick={start}>{d.on ? 'Save and restart' : 'Start rotating'}</button><button className="line" onClick={onClose}>Cancel</button></div>
   </section>

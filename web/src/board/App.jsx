@@ -3,7 +3,7 @@ import { PenLine, Paintbrush, LayoutGrid, Dices, CalendarClock, SkipBack, SkipFo
 import Board from './Board.jsx'
 import { Live } from './Live.jsx'
 import { Write, Draw, Library, Play, Schedule } from './Tabs.jsx'
-import { sb, api, why, clock, store } from './api.js'
+import { sb, api, why, clock } from './api.js'
 import { toGrid, fromGrid } from './grid.js'
 
 const TABS = [['Write', PenLine], ['Draw', Paintbrush], ['Library', LayoutGrid], ['Play', Dices], ['Schedule', CalendarClock]]
@@ -112,12 +112,8 @@ function Remote({ lib }) {
     const late = start && new Date(start) - Date.now() > 12e4 && until > new Date(start) - 6e4
     return late ? act('pause', { lineup: true }) : act(a, p)
   }
-  /* A game result stays up until something replaces it, and a rotation keeps bringing it back. This takes it down.
-     The label is remembered, because a rotating picture can be covering the game. */
-  useEffect(() => { if (last?.label && last.source !== 'rotate') store('vb-last', JSON.stringify({ label: last.label, id: last.id, at: last.created_at })) }, [last?.id])
-  const under = (() => { if (last?.source !== 'rotate') return last; try { return JSON.parse(store('vb-last')) } catch { return null } })()
-  const newer = under && (st?.day || []).some(x => x.s === 'sent' && new Date(x.at) > new Date(under.at || under.created_at))
-  const game = ours && !mail && (GAME.test(last?.label) || (under && !newer && GAME.test(under.label)))
+  /* a game result stays up until something replaces it, so it can be taken down */
+  const game = ours && !mail && GAME.test(last?.label)
   const blank = !liveGrid.some(r => r.some(x => x !== ' ' && x !== 'b'))
   const clear = async () => {
     const day = st.running ? (st.day || []).filter(x => x.s === 'sent' && Date.now() - new Date(x.at) < 36e5) : []
