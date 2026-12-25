@@ -20,7 +20,7 @@ export default function Board({ grid, onPaint, onStroke }) {
     <div ref={ref} {...on} role="img" aria-label={words ? 'Board: ' + words : 'Board: a tile picture or blank'}
       className={'board' + (grid.length === 3 ? ' note' : '') + (onPaint ? ' canvas' : '')} style={{ gridTemplateColumns: `repeat(${grid[0].length}, minmax(0, 1fr))` }}>
       {grid.map((row, r) => row.map((ch, c) => (
-        <i key={r + '-' + c}><b key={ch} className={isTile(ch) ? 't-' + ch : ''} style={onPaint ? undefined : { animationDelay: (c + r * 2) * 9 + 'ms' }}>{isTile(ch) ? '' : ch}</b></i>
+        <i key={r + '-' + c}><b key={ch} className={isTile(ch) ? 't-' + ch : ''} style={onPaint ? undefined : { animationDelay: (c + r * 2) * 9 + 'ms' }}>{isTile(ch) ? '' : ch === '♥' ? '♥\uFE0E' : ch}</b></i>
       )))}
     </div>
   )

@@ -6,7 +6,7 @@ import { sb, api, why, clock } from './api.js'
 import { toGrid } from './grid.js'
 
 const TABS = [['Write', PenLine], ['Draw', Paintbrush], ['Library', LayoutGrid], ['Play', Dices], ['Schedule', CalendarClock]]
-const HELLO = { f: 'roygbvroygbvroygbvroyg||HELLO|||roygbvroygbvroygbvroyg', n: 'roygbvroygbvroy|HELLO|roygbvroygbvroy' }
+const HELLO = { f: 'wywywywywywywywywywywy||HELLO|||wywywywywywywywywywywy', n: 'wywywywywywywyw|HELLO|wywywywywywywyw' }
 const EMPTY = { f: '', n: '' }
 
 export default function App() {
@@ -92,7 +92,7 @@ function Remote({ lib }) {
   const grid = useMemo(() => toGrid(source[side], rows), [source, side, rows])
   const over = draft && (rows === 6 ? draft.overF : draft.overN)
   const next = (st?.day || []).find(x => x.s === 'waiting' && new Date(x.at) > Date.now())
-  const answer = !draft && live.label && lib.find(m => m.title === live.label + ' (answer)')
+  const answer = !draft && live.label && lib.find(m => m.kind === 'answer' && [' (answer)', ' (punchline)'].some(x => m.title === live.label + x))
 
   const status = !st ? 'Connecting…' : moving ? 'Sending…' : st.running && next ? `Next at ${clock(next.at)}` : st.shown ? `On since ${clock(st.shown.at)}` : 'Nothing sent yet'
   const line = msg || (over ? 'Too long for the board. Trim it a little.' : draft ? 'Draft, not sent yet.'

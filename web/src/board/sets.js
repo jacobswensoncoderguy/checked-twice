@@ -15,8 +15,8 @@ export const SETS = [
   ].map(say('b')) },
   { name: 'Cheers', items: [
     ['Happy birthday'], ['Congratulations'], ['Good luck today'], ['We are proud of you'], ['Game day'], ['You did it'], ['Good morning', 'Good morning, sunshine'], ['Welcome, friends'],
-    ['Happy anniversary'], ['Movie night'], ['Last day of school'], ['Get well soon']
-  ].map(say('royg')) },
+    ['Happy anniversary'], ['Movie night'], ['Last day of school'], ['Get well soon'], ['We love you', '♥ We love you ♥'], ['Happy Valentine\'s Day', 'Happy Valentine\'s Day ♥']
+  ].map(say('wy')) },
   { name: 'Pictures', items: [
     art('Sunset', 'vvvvvvvvvvvvvvvvvvvvvv|rrrrrrrrrrrrrrrrrrrrrr|oooooooooyyyyooooooooo|ooooooooyyyyyyoooooooo|bbbbbbbbbbbbbbbbbbbbbb|bbbbbbbbbbbbbbbbbbbbbb', 'rrrrrrrrrrrrrrr|oooooyyyyyooooo|bbbbbbbbbbbbbbb'),
     art('Mountains', 'bbbbbbbbbbbbbbbbbyybbb|bbbbbwbbbbbbbbbbbyybbb|bbbbwwwbbbbbwbbbbbbbbb|bbbvvvvvbbbwwwbbbbbbbb|bbvvvvvvvbvvvvvbbbbbbb|gggggggggggggggggggggg', 'bbbwbbbbbbbbyyb|bbwwwbbbwbbbbbb|gvvvvvgvvvggggg'),
@@ -27,4 +27,4 @@ export const SETS = [
     art('Night sky', '   w          y     w |        w       yy    |  w             yy  w |      w     w     y   |bbbbbbbbbbbbbbbbbbbbbb|bbbbbbbbbbbbbbbbbbbbbb', ' w    w   yy  w|   w    w  yy  |bbbbbbbbbbbbbbb')
   ] }
 ]
-export const BORDERS = [['None', ''], ['Blue', 'b'], ['Gold', 'y'], ['Rainbow', 'royg'], ['Check', 'kw'], ['Red', 'r'], ['Green', 'g'], ['Violet', 'v'], ['Red and green', 'rg']]
+export const BORDERS = [['None', ''], ['Blue', 'b'], ['Gold', 'y'], ['White and gold', 'wy'], ['Check', 'kw'], ['Red', 'r'], ['Green', 'g'], ['Violet', 'v'], ['Red and green', 'rg']]
