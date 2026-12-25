@@ -115,8 +115,8 @@ export function Schedule({ st, lib, act, busy, load, rows }) {
   return <>
     <h1>{first && dayOf(first.at) !== dayOf(Date.now()) ? dayName(first.at).split(',')[0] + '.' : 'Today.'}</h1>
     {ahead.length ? <>
-      <div className="duo even"><p>{st.running ? 'The lineup is on. It runs by itself.' : 'The lineup is off. Nothing will be sent.'}</p><button className={st.running ? 'line' : 'ink'} disabled={busy} onClick={() => act('run', { on: !st.running })}>{st.running ? 'Pause' : 'Turn on'}</button></div>
-      <p>{dayName(first.at)}, Boise time. Anything you send yourself holds the lineup for four minutes. Trivia answers and punchlines follow on their own.</p>
+      <div className="duo even"><p>{st.running ? 'The lineup is on. It runs by itself.' : 'The lineup is off. Nothing will be sent.'}</p><button className={st.running ? 'line' : 'ink'} disabled={busy} onClick={() => act('run', { on: !st.running })}>{st.running ? 'Turn off' : 'Turn on'}</button></div>
+      <p>{dayName(first.at)}, Boise time. Anything you send yourself holds the lineup for four minutes. A pause skips whatever was due during it. Trivia answers and punchlines follow on their own.</p>
     </> : <p>Nothing is scheduled.</p>}
     {st?.jokes !== undefined && <>
       <h2>Jokes</h2>
