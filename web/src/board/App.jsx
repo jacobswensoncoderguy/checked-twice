@@ -112,6 +112,12 @@ function Remote({ lib }) {
     const late = start && new Date(start) - Date.now() > 12e4 && until > new Date(start) - 6e4
     return late ? act('pause', { lineup: true }) : act(a, p)
   }
+  /* Straight to the board, as often as wanted, without costing the lineup its next message:
+     anything sent by hand holds the lineup for four minutes, and a mute that ends at once lifts that hold. */
+  const sendNow = async m => {
+    if (!await act(m.id ? 'send' : 'text', m.id ? { id: m.id } : { label: m.label, f: m.f, n: m.n })) return
+    if (st.running && next && !st.paused && new Date(next.at) - Date.now() < 27e4 && await act('pause', { minutes: 10 })) await act('resume')
+  }
   /* a game result stays up until something replaces it, so it can be taken down */
   const game = ours && !mail && GAME.test(last?.label)
   const blank = !liveGrid.some(r => r.some(x => x !== ' ' && x !== 'b'))
@@ -120,9 +126,7 @@ function Remote({ lib }) {
     /* a finished game gives way to the lineup's last moment or picture; a question would come back without its answer */
     const back = game && day.map(x => lib.find(m => m.id === x.id)).filter(m => m && (m.kind === 'feature' || m.kind === 'picture')).pop()
     const none = n => Array(n).fill(' '.repeat(n === 6 ? 22 : 15)).join('|')
-    if (!await act(back ? 'send' : 'text', back ? { id: back.id } : { label: 'Cleared', f: none(6), n: none(3) })) return
-    /* anything sent by hand holds the lineup for four minutes; a mute that ends at once lifts that hold */
-    if (st.running && next && !st.paused && new Date(next.at) - Date.now() < 27e4 && await act('pause', { minutes: 10 })) await act('resume')
+    await sendNow(back ? { id: back.id } : { label: 'Cleared', f: none(6), n: none(3) })
   }
   const answer = !draft && live.label && lib.find(m => m.kind === 'answer' && [' (answer)', ' (punchline)'].some(x => m.title === live.label + x))
 
@@ -139,7 +143,7 @@ function Remote({ lib }) {
   })
   const mark = () => { undo.current = [...undo.current.slice(-40), draft] }
 
-  const shared = { lib, st, rows, side, draft, load, act, busy, live, liveGrid }
+  const shared = { lib, st, rows, side, draft, load, act, busy, live, liveGrid, sendNow, sending: busy || !!moving }
   return (
     <div className="app">
       <section className={making ? 'pane making' : 'pane'}>

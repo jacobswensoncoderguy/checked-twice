@@ -105,6 +105,12 @@ ul{list-style:none;border-bottom:1px solid var(--line)}
 .tick{grid-template-columns:auto 1fr;align-items:start;gap:12px}
 .tick input{width:24px;min-height:24px;margin:0;padding:0}
 .tick small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+.feeds.own li{flex-wrap:wrap}
+.feeds.own div{flex:1 0 100%}
+.slots li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}
+.slots .row{flex:1;border:0}
+.slots .row span{display:block}
+.slots .line{padding:10px 12px}
 .row{display:flex;align-items:baseline;gap:12px;width:100%;padding:13px 0;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;white-space:normal}
 .row b{flex:1;font-weight:500}
 .row span,.row time{font-size:13px;font-weight:400;color:var(--soft);white-space:nowrap}

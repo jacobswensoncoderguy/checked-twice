@@ -24,7 +24,7 @@ const state = p => {
 }
 
 /* Messages the owner sets for later, once or on repeat. Hidden until the database has them. */
-export function Plans({ lib, draft, rows, side }) {
+export function Plans({ lib, draft, rows, side, sendNow, sending }) {
   const [d, setD] = useState(null), [form, setForm] = useState(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
   useEffect(() => {
     const look = () => { if (!document.hidden) call({}).then(setD).catch(() => {}) }
@@ -41,13 +41,25 @@ export function Plans({ lib, draft, rows, side }) {
     return ok
   }
   const open = f => { setMsg(''); setForm(f) }
+  /* the plan keeps its own time; the weather goes up with the newest forecast */
+  const now = async p => {
+    if (p.kind !== 'weather') return sendNow({ label: p.label, f: p.f, n: p.n })
+    setBusy(true); setMsg('')
+    try {
+      const x = await call({})
+      setD(x)
+      if (x.weather?.f) await sendNow({ label: p.label, f: x.weather.f, n: x.weather.n }); else setMsg('The forecast is on its way. Try again in a minute.')
+    } catch (e) { setMsg(why(e)) }
+    setBusy(false)
+  }
   return <>
     <h2 id="pl">Your messages</h2>
     {form ? <Form key={form.id || 'new'} {...{ form, lib, draft, rows, side, busy, msg, weather: d.weather }} onClose={() => open(null)} onSave={async p => { if (await save(p)) setForm(null) }} /> : <>
       <p>{d.plans.length ? 'These go up by themselves, even when the feeds are off. A mute holds them for up to two hours.' : 'Write something now and have it go up later, once or on repeat.'}</p>
-      {d.plans.length > 0 && <ul aria-labelledby="pl" className="feeds">
+      {d.plans.length > 0 && <ul aria-labelledby="pl" className="feeds own">
         {d.plans.map(p => <li key={p.id}>
           <div><b>{p.label}</b><span>{rule(p)}</span>{p.pickup && <span>A day later in holiday weeks</span>}{state(p) && <span>{state(p)}</span>}</div>
+          <button className="line" aria-label={'Send now: ' + p.label} disabled={busy || sending} onClick={() => now(p)}>Send now</button>
           <button className="line" aria-label={'Edit ' + p.label} disabled={busy} onClick={() => open(p)}>Edit</button>
           {(p.is_on || p.next_at) && <button className={p.is_on ? 'line' : 'ink'} disabled={busy} aria-label={(p.is_on ? 'Turn off ' : 'Turn on ') + p.label} onClick={() => save({ do: 'on', id: p.id, on: !p.is_on })}>{p.is_on ? 'Turn off' : 'Turn on'}</button>}
         </li>)}

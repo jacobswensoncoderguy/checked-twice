@@ -123,7 +123,16 @@ export function Play({ load, rows }) {
 }
 
 const SAID = { sent: 'Shown', missed: 'Missed', skipped: 'Skipped', waiting: '' }
-export function Schedule({ st, lib, act, busy, load, rows, side, draft }) {
+/* one lineup message: the title opens it as a draft, the button puts it up as many times as it is tapped */
+function Slot({ time, m, note, dim, load, sendNow, sending }) {
+  const [sure, setSure] = useState(false)
+  const go = () => { if (m.kind === 'spoiler' && !sure) return setSure(true); setSure(false); sendNow({ id: m.id }) }
+  return <li>
+    <button className="row" data-dim={dim || undefined} onClick={load}><time>{time}</time><b>{m.title}{note && <span>{note}</span>}</b></button>
+    <button className="line" disabled={sending} aria-label={(sure ? 'Reveal it to everyone: ' : 'Send now: ') + m.title} onClick={go}>{sure ? 'Reveal it?' : 'Send now'}</button>
+  </li>
+}
+export function Schedule({ st, lib, act, busy, load, rows, side, draft, sendNow, sending }) {
   const by = useMemo(() => Object.fromEntries(lib.map(m => [m.id, m])), [lib])
   const day = (st?.day || []).filter(x => by[x.id] && by[x.id].kind !== 'answer'), ahead = day.filter(x => x.s === 'waiting')
   const next = ahead[0], first = day[0]
@@ -144,10 +153,10 @@ export function Schedule({ st, lib, act, busy, load, rows, side, draft }) {
     </>}
     {st?.quiet && <Quiet {...{ quiet: st.quiet, waiting: st.running ? ahead : [], last: st.last, act, busy }} />}
     <Rotate {...{ lib, draft, rows }} />
-    <Plans {...{ lib, draft, rows, side }} />
+    <Plans {...{ lib, draft, rows, side, sendNow, sending }} />
     <Feeds load={load} running={!!st?.running && ahead.length > 0} />
-    {day.length > 0 && <h2>Lineup</h2>}
-    {day.length > 0 && <ul>{day.map(x => { const m = by[x.id]; return <Row key={x.at} time={clock(x.at)} title={m.title} dim={x.s !== 'waiting'} note={x === next && st.running ? 'Next' : m.kind === 'spoiler' ? 'No peeking' : SAID[x.s]} on={() => load(pick(m))} /> })}</ul>}
+    {day.length > 0 && <><h2>Lineup</h2><p>Send now puts one up right away, as many times as you like. The lineup keeps its own times.</p></>}
+    {day.length > 0 && <ul className="slots">{day.map(x => { const m = by[x.id]; return <Slot key={x.at} {...{ m, sendNow, sending }} time={clock(x.at)} dim={x.s !== 'waiting'} note={x === next && st.running ? 'Next' : m.kind === 'spoiler' ? 'No peeking' : SAID[x.s]} load={() => load(pick(m))} /> })}</ul>}
     <h2 id="md">Board model</h2>
     <div className="duo even" role="group" aria-labelledby="md">{[[6, 'Flagship'], [3, 'Note']].map(([r, n]) => <button key={n} className={st?.rows && rows === r ? 'ink' : 'line'} aria-pressed={!!st?.rows && rows === r} disabled={busy} onClick={() => act('size', { rows: r })}>{n}</button>)}</div>
     {!st?.rows && <p>This sets itself the first time a message goes out.</p>}
