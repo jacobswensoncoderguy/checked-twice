@@ -37,13 +37,17 @@ header span,.bar p{font-size:13px;line-height:1.4;color:var(--on-soft)}
 .live.small .board{grid-row:1/3;grid-column:1;padding:4px 3px;gap:1px}
 .live.small header{display:grid;gap:2px;margin:0;grid-column:2}
 .live.small .pausebar{margin:0;grid-column:2}
-.live.small .pausebar br{display:none}
 .live.small .pausebar p{color:var(--on-soft)}
 .live.small .pausebar button{min-height:36px;padding:4px 12px}
-.draft{margin-top:12px;padding:10px;border:1.5px dashed var(--cream);border-radius:10px}
-.draft header{margin-bottom:8px}
-.draft header strong{color:var(--charcoal);background:var(--cream);border-radius:4px;padding:1px 8px}
-.draft .bar button:last-child{flex:1}
+/* with the keyboard up there is no room for both boards, so the small one scrolls away and the draft stays */
+.live.small{height:80px}
+.pane.making{top:-92px}
+.draft{margin-top:12px;padding:8px 10px 10px;border:1.5px dashed var(--cream);border-radius:10px}
+.draft header{align-items:center;gap:8px;margin-bottom:8px;min-height:44px}
+.draft header p{flex:1;display:grid;justify-items:start;gap:2px}
+.draft header strong{color:var(--charcoal);background:var(--cream);border-radius:4px;padding:0 8px;font-size:14px}
+.draft header span{font-size:12px}
+.draft header button{padding:8px 14px}
 
 .icon{flex:none;width:44px;padding:0;display:grid;place-items:center}
 

@@ -121,7 +121,7 @@ function Remote({ lib }) {
   const shared = { lib, st, rows, side, draft, load, act, busy, live }
   return (
     <div className="app">
-      <section className="pane">
+      <section className={making ? 'pane making' : 'pane'}>
         <div className="wide">
           <Live grid={liveGrid} title={title} small={!!making} paused={st?.paused} canPause={st?.paused !== undefined} act={act} busy={busy} />
           {(line || answer || (mail && !draft)) && <div className="bar">
@@ -134,9 +134,11 @@ function Remote({ lib }) {
             {!mail && answer && <button className="linedark" onClick={() => load(answer)}>Load the answer</button>}
           </div>}
           {making && <section className="draft" aria-label="Draft">
-            <header><strong>Draft</strong><span className={over ? 'alert' : ''}>{over ? 'Too long for the board. Trim it a little.' : draft ? 'Not on the board yet' : 'Draw here. Nothing is sent yet.'}</span></header>
+            <header>
+              <p role="status"><strong>Draft</strong><span className={over ? 'alert' : ''}>{over ? 'Too long. Trim it a little.' : 'Not on the board yet'}</span></p>
+              {draft && <><button className="linedark" onClick={discard}>Discard</button><button className="light" disabled={busy || over} onClick={send}>Send</button></>}
+            </header>
             <Board grid={grid} onPaint={tab === 'Draw' ? paint : null} onStroke={mark} />
-            {draft && <div className="bar"><button className="linedark" onClick={discard}>Discard</button><button className="light" disabled={busy || over} onClick={send}>Send to the board</button></div>}
           </section>}
         </div>
       </section>

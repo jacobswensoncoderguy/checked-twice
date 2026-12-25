@@ -14,7 +14,7 @@ export function Live({ grid, title, small, paused, canPause, act, busy }) {
     return () => clearInterval(t)
   }, [paused])
   const left = paused ? Math.ceil((new Date(paused) - now) / 60000) : 0
-  const until = left > 0 && <p role="status">Paused until {clock(paused)}<br />{left} min left</p>
+  const until = left > 0 && <p role="status">{small ? `Paused, ${left} min left` : <>Paused until {clock(paused)}<br />{left} min left</>}</p>
   const resume = left > 0 && <button className="light" disabled={busy} onClick={() => act('resume')}>Resume</button>
   return (
     <section className={'live' + (small ? ' small' : '')} aria-label="On the board now">
