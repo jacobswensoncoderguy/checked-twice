@@ -123,7 +123,7 @@ function Remote({ lib }) {
     <div className="app">
       <section className={making ? 'pane making' : 'pane'}>
         <div className="wide">
-          <Live grid={liveGrid} title={title} small={!!making} paused={st?.paused} canPause={st?.paused !== undefined} canExtend={!!st?.extend} act={act} busy={busy} />
+          <Live grid={liveGrid} title={title} small={!!making} paused={st?.paused} canPause={st?.paused !== undefined} canExtend={!!st?.extend} canForever={!!st?.forever} lineup={!!(st?.running && next)} act={act} busy={busy} />
           {(line || answer || (mail && !draft)) && <div className="bar">
             <p role="status" className={msg || (!moving && last?.status === 'failed') ? 'alert' : ''}>{line}</p>
             {!draft && mail && <>
