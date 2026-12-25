@@ -127,10 +127,15 @@ export function Schedule({ st, lib, act, busy, load, rows, side, draft }) {
   const by = useMemo(() => Object.fromEntries(lib.map(m => [m.id, m])), [lib])
   const day = (st?.day || []).filter(x => by[x.id] && by[x.id].kind !== 'answer'), ahead = day.filter(x => x.s === 'waiting')
   const next = ahead[0], first = day[0]
+  /* turning the lineup on under a mute that would swallow its start ends that mute a minute before */
+  const turn = async () => {
+    const on = !st.running, at = next && new Date(next.at)
+    if (await act('run', { on }) && on && st.quiet && st.paused && next === first && at - Date.now() > 12e4 && (st.paused === 'infinity' || new Date(st.paused) >= at)) act('pause', { lineup: true })
+  }
   return <>
     <h1>{first && dayOf(first.at) !== dayOf(Date.now()) ? dayName(first.at).split(',')[0] + '.' : 'Today.'}</h1>
     {ahead.length ? <>
-      <div className="duo even"><p>{st.running ? 'The lineup is on. It runs by itself.' : 'The lineup is off. Nothing will be sent.'}</p><button className={st.running ? 'line' : 'ink'} disabled={busy} onClick={() => act('run', { on: !st.running })}>{st.running ? 'Turn off' : 'Turn on'}</button></div>
+      <div className="duo even"><p>{st.running ? 'The lineup is on. It runs by itself.' : 'The lineup is off. Nothing will be sent.'}</p><button className={st.running ? 'line' : 'ink'} disabled={busy} onClick={turn}>{st.running ? 'Turn off' : 'Turn on'}</button></div>
       <p>{dayName(first.at)}, Boise time. Anything you send yourself holds the lineup for four minutes. A mute skips whatever was due during it. Trivia answers and punchlines follow on their own.</p>
     </> : <p>No lineup is waiting.</p>}
     {st?.jokes !== undefined && <>

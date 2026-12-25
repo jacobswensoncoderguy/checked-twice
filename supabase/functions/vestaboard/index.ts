@@ -44,11 +44,13 @@ Deno.serve(async (req) => {
     // Vestaboard may drop messages sent less than 15 seconds apart.
     const [last] = await sql`select extract(epoch from now()-max(sent_at))::float as s from vestaboard.outbox where status='sent'`;
     if (last?.s != null && last.s < 16) await wait((16 - last.s) * 1000);
-    // forced goes through the mute and quiet hours set in Vestaboard's own app, when the owner asked for that.
     const characters = layout(rows >= 6 ? row.f : row.n, rows, cols);
+    let forced = false;
     for (let i = 0; ; i++) {
-      const r = await fetch(API, { method: "POST", headers, body: JSON.stringify(cfg.force ? { characters, forced: true } : { characters }) });
+      const r = await fetch(API, { method: "POST", headers, body: JSON.stringify(forced ? { characters, forced } : { characters }) });
       if (r.ok) return await done("sent", "");
+      // Only after a refusal: forced goes through the mute and quiet hours set in Vestaboard's own app, when the owner asked for that.
+      if (r.status === 423 && cfg.force && !forced) { forced = true; i = -1; await wait(2000); continue; }
       const why = r.status === 423 ? "It is muted or in quiet hours in Vestaboard's own app." : `Vestaboard answered ${r.status}: ${(await r.text()).slice(0, 200)}`;
       if (i === 1 || (r.status !== 429 && r.status < 500)) return await done("failed", why);
       await wait(16000);

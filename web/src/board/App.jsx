@@ -103,6 +103,14 @@ function Remote({ lib }) {
   const grid = useMemo(() => (draft ? toGrid(draft.secret ? 'NO PEEKING' : draft[side], rows) : liveGrid), [draft, liveGrid, side, rows])
   const over = draft && (rows === 6 ? draft.overF : draft.overN)
   const next = (st?.day || []).find(x => x.s === 'waiting' && new Date(x.at) > Date.now())
+  /* the lineup is about to start when its next message has none in the two hours before it */
+  const start = st?.running && st.quiet && next && !st.day.some(x => new Date(next.at) - new Date(x.at) > 0 && new Date(next.at) - new Date(x.at) < 72e5) ? next.at : null
+  /* A mute never outlasts the start of a lineup: it ends a minute before, so nobody has to remember. A mute tapped in the last two minutes is meant, and stays. */
+  const mute = async (a, p) => {
+    const until = a === 'resume' ? 0 : p.forever ? Infinity : (a === 'extend' ? +new Date(st.paused) : Date.now()) + p.minutes * 6e4
+    const late = start && new Date(start) - Date.now() > 12e4 && until > new Date(start) - 6e4
+    return late ? act('pause', { lineup: true }) : act(a, p)
+  }
   const answer = !draft && live.label && lib.find(m => m.kind === 'answer' && [' (answer)', ' (punchline)'].some(x => m.title === live.label + x))
 
   const title = !st ? 'Connecting…' : !ours ? 'Sent from another app' : sent.at ? `${sent.label}, since ${clock(sent.at)}` : 'Nothing sent yet'
@@ -123,7 +131,7 @@ function Remote({ lib }) {
     <div className="app">
       <section className={making ? 'pane making' : 'pane'}>
         <div className="wide">
-          <Live grid={liveGrid} title={title} small={!!making} paused={st?.paused} canPause={st?.paused !== undefined} canExtend={!!st?.extend} canForever={!!st?.forever} canLineup={!!st?.quiet} next={st?.running ? next : null} act={act} busy={busy} />
+          <Live grid={liveGrid} title={title} small={!!making} paused={st?.paused} canPause={st?.paused !== undefined} canExtend={!!st?.extend} canForever={!!st?.forever} canLineup={!!st?.quiet} next={st?.running ? next : null} start={start} act={mute} busy={busy} />
           {(line || answer || (mail && !draft)) && <div className="bar">
             <p role="status" className={msg || (!moving && last?.status === 'failed') ? 'alert' : ''}>{line}</p>
             {!draft && mail && <>

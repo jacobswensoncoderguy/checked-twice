@@ -6,7 +6,7 @@ const MINUTES = [10, 30, 60, 90, 120]
 const span = m => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`)
 
 /* What is on the real board. It shrinks to a strip while a draft is open below it. */
-export function Live({ grid, title, small, paused, canPause, canExtend, canForever, canLineup, next, act, busy }) {
+export function Live({ grid, title, small, paused, canPause, canExtend, canForever, canLineup, next, start, act, busy }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (!paused || paused === 'infinity') return
@@ -17,7 +17,8 @@ export function Live({ grid, title, small, paused, canPause, canExtend, canForev
   const forever = paused === 'infinity', left = forever ? Infinity : paused ? Math.ceil((new Date(paused) - now) / 60000) : 0
   /* a mute that runs into the lineup skips whatever comes due, so it says so */
   const hits = left > 0 && next && (forever || new Date(paused) > new Date(next.at))
-  const until = left > 0 && <p role="status">{small ? `Muted${forever ? '' : `, ${span(left)}`}${hits ? ', lineup too' : ''}` : forever ? 'Muted until you unmute' : <>Muted until {clock(paused)}<br />{span(left)} left</>}</p>
+  const ends = left > 0 && !forever && start && new Date(start) - new Date(paused) <= 60000 && new Date(start) > new Date(paused)
+  const until = left > 0 && <p role="status">{small ? `Muted${forever ? '' : `, ${span(left)}`}${hits ? ', lineup too' : ''}` : forever ? 'Muted until you unmute' : <>Muted until {clock(paused)}<br />{ends ? 'Then the lineup starts' : `${span(left)} left`}</>}</p>
   const resume = left > 0 && <button className="light" disabled={busy} onClick={() => act('resume')}>Unmute</button>
   return (
     <section className={'live' + (small ? ' small' : '')} aria-label="On the board now">
@@ -25,7 +26,7 @@ export function Live({ grid, title, small, paused, canPause, canExtend, canForev
       <Board grid={grid} />
       {left > 0 && <div className="pausebar">{until}{resume}</div>}
       {hits && !small && <div className="pausebar warn"><p>The lineup starts at {clock(next.at)}. It is muted too.</p>{canLineup && <button className="linedark" disabled={busy} onClick={() => act('pause', { lineup: true })}>Unmute at {clock(new Date(next.at) - 60000)}</button>}</div>}
-      {canPause && !small && !forever && (left <= 0 || canExtend) && <div className="pausebar" role="group" aria-label={left > 0 ? 'Add time to the mute, in minutes' : 'Mute the board, in minutes'}>
+      {canPause && !small && !forever && !ends && (left <= 0 || canExtend) && <div className="pausebar" role="group" aria-label={left > 0 ? 'Add time to the mute, in minutes' : 'Mute the board, in minutes'}>
           <span aria-hidden="true">{left > 0 ? 'Add' : 'Mute'}</span>
           {MINUTES.map(m => <button key={m} className="linedark" disabled={busy} aria-label={left > 0 ? `Add ${m} minutes` : `Mute for ${m} minutes`} onClick={() => act(left > 0 ? 'extend' : 'pause', { minutes: m })}>{left > 0 ? `+${m}` : m}</button>)}
           <span aria-hidden="true">min</span>
