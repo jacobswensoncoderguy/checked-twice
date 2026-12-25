@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { TILES, compose } from './grid.js'
+import { useMemo, useRef, useState } from 'react'
+import { TILES, HEART, compose } from './grid.js'
 import { SETS, BORDERS } from './sets.js'
 import { clock, dayName, dayOf, store } from './api.js'
 
@@ -15,9 +15,16 @@ export function Write({ text, setText, edge, setEdge, load }) {
     const s = t.trim()
     load(s ? { ...made(s.replace(/\s+/g, ' '), s, e), typed: true } : null)
   }
+  const box = useRef(null)
+  const heart = () => {
+    const b = box.current, i = b.selectionStart, t = text.slice(0, i) + HEART + text.slice(b.selectionEnd)
+    change(t, edge)
+    requestAnimationFrame(() => { b.focus(); b.setSelectionRange(i + 1, i + 1) })
+  }
   return <>
     <h1>Say something.</h1>
-    <textarea aria-label="Your message" rows="3" value={text} placeholder="Taco night at 6" onChange={e => change(e.target.value, edge)} />
+    <textarea ref={box} aria-label="Your message" rows="3" value={text} placeholder="Taco night at 6" onChange={e => change(e.target.value, edge)} />
+    <button className="line fit" onClick={heart}>Add a heart {HEART + '\uFE0E'}</button>
     <h2 id="bd">Border</h2>
     <div className="scroll" role="group" aria-labelledby="bd">
       {BORDERS.map(([n, v]) => <button key={n} className="edge" aria-pressed={edge === v} onClick={() => change(text, v)}><Tiles s={v && v.repeat(4).slice(0, 4)} />{n}</button>)}
@@ -30,7 +37,7 @@ export function Draw({ color, setColor, onFill, onClear, onUndo }) {
     <h1>Paint with tiles.</h1>
     <p>Pick a color, then tap or drag across the board above.</p>
     <div className="colors" role="group" aria-label="Tile color">
-      {[...Object.entries(TILES), [' ', 'Eraser']].map(([c, n]) => <button key={n} aria-label={n} title={n} className={c === ' ' ? 'erase' : 't-' + c} aria-pressed={color === c} onClick={() => setColor(c)} />)}
+      {[...Object.entries(TILES), [HEART, 'Heart'], [' ', 'Eraser']].map(([c, n]) => <button key={n} aria-label={n} title={n} className={c === ' ' ? 'erase' : c === HEART ? 'heart' : 't-' + c} aria-pressed={color === c} onClick={() => setColor(c)}>{c === HEART && HEART + '\uFE0E'}</button>)}
     </div>
     <div className="trio"><button className="line" onClick={onUndo}>Undo</button><button className="line" onClick={onFill}>Fill</button><button className="line" onClick={onClear}>Clear</button></div>
   </>
@@ -79,7 +86,7 @@ export function Play({ load, rows }) {
     load({ title: 'Next: ' + n, f: c.f, n: s.length > 2 ? compose('Next up\n' + n, 'r').n : compose(ask + '\n' + n, '').n })
   }
   const days = when ? Math.round((Date.parse(when) - Date.parse(dayOf(Date.now()))) / 864e5) : NaN
-  const count = () => load(made('Countdown: ' + what, days === 0 ? `${what}\nis today` : `${days} ${days === 1 ? 'day' : 'days'} until\n${what}`, 'royg'))
+  const count = () => load(made('Countdown: ' + what, days === 0 ? `${what}\nis today` : `${days} ${days === 1 ? 'day' : 'days'} until\n${what}`, 'wy'))
   return <>
     <h1>Who’s next?</h1>
     <label>Names, separated by commas<input value={names} placeholder="Sam, Alex, Grandma" onChange={e => { setNames(e.target.value); store('vb-names', e.target.value) }} /></label>
@@ -110,6 +117,11 @@ export function Schedule({ st, lib, act, busy, load, rows }) {
       <div className="duo even"><p>{st.running ? 'The lineup is on. It runs by itself.' : 'The lineup is off. Nothing will be sent.'}</p><button className={st.running ? 'line' : 'ink'} disabled={busy} onClick={() => act('run', { on: !st.running })}>{st.running ? 'Pause' : 'Turn on'}</button></div>
       <p>{dayName(first.at)}, Boise time. Anything you send yourself holds the lineup for four minutes. Trivia answers and punchlines follow on their own.</p>
     </> : <p>Nothing is scheduled.</p>}
+    {st?.jokes !== undefined && <>
+      <h2>Jokes</h2>
+      <div className="duo even"><p>{st.jokes ? 'A new joke every three minutes, until you turn it off.' : 'A new joke every three minutes.'}</p><button className={st.jokes ? 'line' : 'ink'} disabled={busy} onClick={() => act('jokes', { on: !st.jokes })}>{st.jokes ? 'Stop jokes' : 'Start jokes'}</button></div>
+    </>}
+    {day.length > 0 && <h2>Lineup</h2>}
     {day.length > 0 && <ul>{day.map(x => { const m = by[x.id]; return <Row key={x.at} time={clock(x.at)} title={m.title} dim={x.s !== 'waiting'} note={x === next && st.running ? 'Next' : m.kind === 'spoiler' ? 'No peeking' : SAID[x.s]} on={() => load(pick(m))} /> })}</ul>}
     <h2 id="md">Board model</h2>
     <div className="duo even" role="group" aria-labelledby="md">{[[6, 'Flagship'], [3, 'Note']].map(([r, n]) => <button key={n} className={st?.rows && rows === r ? 'ink' : 'line'} aria-pressed={!!st?.rows && rows === r} disabled={busy} onClick={() => act('size', { rows: r })}>{n}</button>)}</div>
