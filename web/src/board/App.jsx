@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PenLine, Paintbrush, LayoutGrid, Dices, CalendarClock, SkipBack, SkipForward, Pause, Play as PlayIcon } from 'lucide-react'
 import Board from './Board.jsx'
+import { Live } from './Live.jsx'
 import { Write, Draw, Library, Play, Schedule } from './Tabs.jsx'
 import { sb, api, why, clock } from './api.js'
-import { toGrid } from './grid.js'
+import { toGrid, fromGrid } from './grid.js'
 
 const TABS = [['Write', PenLine], ['Draw', Paintbrush], ['Library', LayoutGrid], ['Play', Dices], ['Schedule', CalendarClock]]
 const HELLO = { f: 'wywywywywywywywywywywy||HELLO|||wywywywywywywywywywywy', n: 'wywywywywywywyw|HELLO|wywywywywywywyw' }
@@ -61,17 +62,21 @@ function Remote({ lib }) {
   const side = rows === 6 ? 'f' : 'n'
 
   const mail = st?.mail?.now, reading = !!mail?.playing
+  const last = st?.last, moving = last && (last.status === 'pending' || last.status === 'sending')
 
   const poll = useCallback(async () => {
     if (working.current || document.hidden) return
     try { const s = await api('state'); if (!working.current) { setSt(s); setMsg('') } } catch (e) { setMsg(why(e)) }
   }, [])
   useEffect(() => {
-    poll()
-    const t = setInterval(poll, reading ? 8000 : 30000), held = timers.current
-    document.addEventListener('visibilitychange', poll)
-    return () => { clearInterval(t); held.forEach(clearTimeout); document.removeEventListener('visibilitychange', poll) }
-  }, [poll, reading])
+    /* opening the app makes the server ask the board what it shows; the second look picks up the answer */
+    let again
+    const look = () => { clearTimeout(again); poll(); again = setTimeout(poll, 4000) }
+    look()
+    const t = setInterval(poll, moving ? 3000 : reading ? 8000 : 25000), held = timers.current
+    document.addEventListener('visibilitychange', look)
+    return () => { clearInterval(t); clearTimeout(again); held.forEach(clearTimeout); document.removeEventListener('visibilitychange', look) }
+  }, [poll, reading, moving])
 
   const act = async (a, p) => {
     if (working.current) return false
@@ -88,21 +93,25 @@ function Remote({ lib }) {
     if (await act(d.id ? 'send' : 'text', d.id ? { id: d.id } : { label: d.title, f: d.f, n: d.n })) { undo.current = []; setDraft(x => (x === d ? null : x)); if (d.typed) setText('') }
   }
 
-  const last = st?.last, moving = last && (last.status === 'pending' || last.status === 'sending')
-  const live = moving ? last : st?.shown || EMPTY
-  const source = draft ? (draft.secret ? { f: 'NO PEEKING', n: 'NO PEEKING' } : draft) : live
-  const grid = useMemo(() => toGrid(source[side], rows), [source, side, rows])
+  /* the board's own answer wins over our last message, because the Vestaboard app can change it too */
+  const sent = st?.shown || EMPTY, seen = st?.live && (!sent.at || new Date(st.live.at) - new Date(sent.at) > 3000) ? st.live : null
+  const sentGrid = useMemo(() => toGrid(sent[side], rows), [sent, side, rows])
+  const liveGrid = useMemo(() => (seen ? toGrid(seen.f, rows) : sentGrid), [seen, sentGrid, rows])
+  const ours = !seen || fromGrid(liveGrid) === fromGrid(sentGrid)
+  const live = ours ? sent : { f: seen.f, n: seen.f }
+  const drawing = tab === 'Draw' && !draft, making = draft || drawing
+  const grid = useMemo(() => (draft ? toGrid(draft.secret ? 'NO PEEKING' : draft[side], rows) : liveGrid), [draft, liveGrid, side, rows])
   const over = draft && (rows === 6 ? draft.overF : draft.overN)
   const next = (st?.day || []).find(x => x.s === 'waiting' && new Date(x.at) > Date.now())
   const answer = !draft && live.label && lib.find(m => m.kind === 'answer' && [' (answer)', ' (punchline)'].some(x => m.title === live.label + x))
 
-  const status = !st ? 'Connecting…' : reading ? 'Reading an email' : moving ? 'Sending…' : st.running && next ? `Next at ${clock(next.at)}` : st.shown ? `On since ${clock(st.shown.at)}` : 'Nothing sent yet'
-  const line = msg || (over ? 'Too long for the board. Trim it a little.' : draft ? 'Draft, not sent yet.'
-    : mail && last?.status !== 'failed' ? `Page ${mail.page} of ${mail.pages}` : last?.status === 'failed' ? `“${last.label}” did not go through. ${last.detail}` : moving ? `Sending “${last.label}”.` : st?.shown ? 'This is on your board now.' : 'Write, draw or pick something to start.')
+  const title = !st ? 'Connecting…' : !ours ? 'Sent from another app' : sent.at ? `${sent.label}, since ${clock(sent.at)}` : 'Nothing sent yet'
+  const line = msg || (moving ? `Sending “${last.label}” to the board…` : last?.status === 'failed' ? `“${last.label}” did not go through. ${last.detail}`
+    : mail ? `${reading ? 'Reading an email. ' : ''}Page ${mail.page} of ${mail.pages}` : st?.running && next && !st.paused ? `Lineup is on. Next at ${clock(next.at)}.` : '')
 
   /* painting works on whatever is showing, so a drawing can start from words */
   const paint = (r, c, ch = color) => setDraft(d => {
-    const g = toGrid((d && !d.secret ? d : live)[side], rows)
+    const g = (d && !d.secret ? toGrid(d[side], rows) : liveGrid.map(x => [...x]))
     if (r == null) g.forEach(x => x.fill(ch)); else g[r][c] = ch
     const t = g.map(x => x.join('')).join('|'), blank = t.replace(/[^|]/g, ' ')
     return { title: 'Drawing', f: side === 'f' ? t : blank, n: side === 'n' ? t : blank }
@@ -114,18 +123,21 @@ function Remote({ lib }) {
     <div className="app">
       <section className="pane">
         <div className="wide">
-          <header><strong>Board</strong><span>{status}</span></header>
-          <Board grid={grid} onPaint={tab === 'Draw' ? paint : null} onStroke={mark} />
-          <div className="bar">
-            <p role="status" className={msg || over || (!draft && last?.status === 'failed') ? 'alert' : ''}>{line}</p>
-            {draft && <><button className="linedark" onClick={discard}>Discard</button><button className="light" disabled={busy || over} onClick={send}>Send</button></>}
+          <Live grid={liveGrid} title={title} small={!!making} paused={st?.paused} canPause={st?.paused !== undefined} act={act} busy={busy} />
+          {(line || answer || (mail && !draft)) && <div className="bar">
+            <p role="status" className={msg || (!moving && last?.status === 'failed') ? 'alert' : ''}>{line}</p>
             {!draft && mail && <>
               <button className="linedark icon" aria-label="Previous page" disabled={busy || mail.page < 2} onClick={() => act('mail_back')}><SkipBack size={18} aria-hidden="true" /></button>
-              <button className="light icon" aria-label={reading ? 'Pause' : 'Keep reading'} disabled={busy || (!reading && mail.page >= mail.pages)} onClick={() => act(reading ? 'mail_pause' : 'mail_resume')}>{reading ? <Pause size={18} aria-hidden="true" /> : <PlayIcon size={18} aria-hidden="true" />}</button>
+              <button className="light icon" aria-label={reading ? 'Stop reading' : 'Keep reading'} disabled={busy || (!reading && mail.page >= mail.pages)} onClick={() => act(reading ? 'mail_pause' : 'mail_resume')}>{reading ? <Pause size={18} aria-hidden="true" /> : <PlayIcon size={18} aria-hidden="true" />}</button>
               <button className="linedark icon" aria-label="Skip to the next part" disabled={busy || mail.page >= mail.pages} onClick={() => act('mail_skip')}><SkipForward size={18} aria-hidden="true" /></button>
             </>}
             {!mail && answer && <button className="linedark" onClick={() => load(answer)}>Load the answer</button>}
-          </div>
+          </div>}
+          {making && <section className="draft" aria-label="Draft">
+            <header><strong>Draft</strong><span className={over ? 'alert' : ''}>{over ? 'Too long for the board. Trim it a little.' : draft ? 'Not on the board yet' : 'Draw here. Nothing is sent yet.'}</span></header>
+            <Board grid={grid} onPaint={tab === 'Draw' ? paint : null} onStroke={mark} />
+            {draft && <div className="bar"><button className="linedark" onClick={discard}>Discard</button><button className="light" disabled={busy || over} onClick={send}>Send to the board</button></div>}
+          </section>}
         </div>
       </section>
       <main className="wide content">
