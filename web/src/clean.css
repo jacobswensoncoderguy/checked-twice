@@ -198,7 +198,7 @@ html.vc #shopGo{display:none}
 .rdhero{position:relative;display:flex;width:100%;min-height:172px;margin:16px 0 6px;padding:22px 20px;border:0;border-radius:26px;background:var(--red);color:#fff;text-align:left;overflow:hidden;box-shadow:0 8px 24px rgb(163 24 31/.25);font:inherit;cursor:pointer}
 div.rdhero{cursor:default}
 .rdhl{position:relative;z-index:1;display:flex;flex-direction:column;gap:6px;flex:1;min-width:0;max-width:62%}
-.rdhl>b{font:800 40px/1 Archivo,Inter,system-ui,sans-serif;letter-spacing:-.01em}
+.rdhl>b{font:800 40px/1 Archivo,Inter,system-ui,sans-serif;letter-spacing:-.01em}.rdhl>b.rdlt{font-size:min(40px,7.2vw);white-space:nowrap}
 .rdhl>span{font-size:15px;font-weight:600;color:rgb(255 255 255/.88)}
 .rdbar{display:block;height:10px;margin:8px 0 6px;border-radius:5px;background:rgb(255 255 255/.25);overflow:hidden}
 .rdbar i{display:block;height:100%;border-radius:5px;background:var(--gold2);transition:width .6s}

@@ -25,7 +25,7 @@ export function Sheet({ open, onClose, label, title, children, cls }) {
 export function Hero({ t, mt, price, onSum }) {
   const left = t.will - t.got, pct = t.will ? Math.round(t.got / t.will * 100) : 0, B = mt ? 'button' : 'div'
   return <B type={mt ? 'button' : undefined} className="rdhero" onClick={mt ? onSum : undefined} aria-label={mt ? `${left} left to buy, ${t.got} of ${t.will} bought. Open the totals` : undefined}>
-    <i className="rdsnow" aria-hidden="true" /><span className="rdhl"><b>{left ? left + ' left to buy' : t.will ? 'All bought' : 'No presents yet'}</b><span>{t.got} of {t.will} bought</span>
+    <i className="rdsnow" aria-hidden="true" /><span className="rdhl"><b className={left ? 'rdlt' : undefined}>{left ? left + ' left to buy' : t.will ? 'All bought' : 'No presents yet'}</b><span>{t.got} of {t.will} bought</span>
       <span className="rdbar" role="progressbar" aria-label="Bought" aria-valuemin={0} aria-valuemax={t.will} aria-valuenow={t.got}><i style={{ width: pct + '%' }} /></span>
       {mt && price && <span className="rdsp">{money(t.spent)} spent<ChevronRight /></span>}</span>
     <span className={cn('rdgift', pct === 100 && 'full')} style={{ '--f': pct }} aria-hidden="true"><HeroGift /></span></B>

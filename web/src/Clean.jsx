@@ -28,7 +28,11 @@ let H = 0, skip = 0, popping = false
 const set = p => { C = { ...C, ...p }; const d = depth(C)
   if (d > H) { for (; H < d; H++) history.pushState({ ctl: H + 1 }, '') } else if (d < H && !popping) { skip++; history.go(d - H); H = d }
   subs.forEach(f => f()) }
-addEventListener('popstate', () => { if (skip) { skip--; return } popping = true
+addEventListener('popstate', () => { if (skip) { skip--; return }
+  /* Back on Bought it's picture step does what its X does: keeps it bought, no picture (reviewer, Dec 24). The browser has
+     already taken the step off, so the panel closes when the save ends without going back again. */
+  if (C.buy?.step === 2 && buyBack) { H--; buyBack(); return }
+  popping = true
   if (C.buy) { buyRes?.(false); buyRes = null; set({ buy: null }) } else if (C.add) set({ add: null }); else if (C.sr) set({ sr: false }); else if (C.cur) set({ cur: null, one: false }); else if (C.fil) set({ fil: '' })
   H = depth(C); popping = false })
 /* Shop on a person's page searches only that person's presents (Jake, Dec 14); on All, everyone's. */
@@ -61,7 +65,7 @@ const every = xs => xs.filter(x => !x.got).concat(xs.filter(x => x.got))
 /* Buying and putting back, the same confirm and records as the cards in Detailed. */
 /* Marking a present bought (Jake, Dec 11): a short interview, each step skippable. 1 Confirm the price and store, 2 Add a picture (left out when the present already has one).
    Nothing is saved until the last step, and X leaves it unbought. Resolves true once it's saved. */
-let buyRes = null
+let buyRes = null, buyBack = null
 export const buyIt = (it, k, pre) => new Promise(res => { buyRes?.(false); buyRes = res; set({ buy: { id: it.id, k, pre: pre || null, step: 1 } }) })
 const endBuy = v => { const r = buyRes; buyRes = null; set({ buy: null }); r?.(v) }
 /* Will buy or Won't buy (restored Dec 12): a present you've decided against stays on the list, dimmed under Not buying, and counts in no total. */
@@ -282,13 +286,14 @@ export function BuyFlow({ S }) {
   useEffect(() => { const vv = window.visualViewport, el = q.current; if (!vv || !el) return
     const fit = () => { const kb = innerHeight - vv.height > 80; el.style.top = kb ? vv.offsetTop + 'px' : ''; el.style.height = kb ? vv.height + 'px' : ''; el.style.bottom = kb ? 'auto' : ''; if (kb) el.firstChild && (el.firstChild.scrollTop = 0) }
     fit(); vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit) } }, [!!b])
-  if (!b || !it) return null
+  buyBack = null; if (!b || !it) return null
   const pre = b.pre, price0 = pre?.price ?? it.found?.price ?? it.price, store0 = pre ? pre.store : it.found?.store || it.store
   const has = !!phOf(it) // it already has a picture (Jake, Dec 16): no step 2, Confirm saves
   const save = async (file, p = b) => { setBusy(true); justBought(it.id, b.k)
     const ok = mutate(s => { const x = s.items[it.id]; if (!x) return; if (https(pre?.url)) { x.url = pre.url; x.store = String(pre.store || '').slice(0, 80) } x.got[b.k] = { price: p.price !== undefined ? p.price : price0 ?? null, store: p.store ?? store0 ?? '', what: '', at: Date.now(), rc: false } }, 'Moved to ' + doneName())
     if (ok && file) { const was = phOf(it)?.[1]; await addPhoto(it.id, file, true); const now = getS().items[it.id]; if (now && phOf(now)?.[1] !== was) toast('Moved to ' + doneName() + ', with its photo', true) }
     setBusy(false); endBuy(!!ok) }
+  buyBack = b.step === 2 && !busy ? () => save(null) : null
   const step1 = ev => { ev.preventDefault(); const f = ev.target, price = num(f.elements.price.value.trim()); if (Number.isNaN(price)) return badField(f, 'price', setE, 'Type the price as a number, like 24.99.')
     const nb = { ...b, price, store: f.elements.store.value.trim().slice(0, 80) }; if (has) save(null, nb); else set({ buy: { ...nb, step: 2 } }) }
   const pick = ev => { const fl = ev.target.files?.[0]; ev.target.value = ''; if (fl) save(fl) }
