@@ -7,7 +7,7 @@ const Tiles = ({ s }) => <span className="mini" aria-hidden="true">{[...(s || ' 
 const FILL = { r: '#d0332f', o: '#e8762c', y: '#f5d02f', g: '#3d8b3d', b: '#2f5fb3', v: '#7c3f98', w: '#f5f5f7', k: '#000' }
 
 /* one small board, drawn as a single picture so that twenty of them stay quick */
-const Mini = ({ grid }) => <svg viewBox="-6 -6 188 104" aria-hidden="true">
+export const Mini = ({ grid }) => <svg viewBox="-6 -6 188 104" aria-hidden="true">
   {grid.map((r, y) => r.map((ch, x) => <g key={x + '-' + y}>
     <rect x={x * 8} y={y * 15.5} width="7" height="14" rx=".8" fill={isTile(ch) ? FILL[ch] : '#242526'} />
     {ch !== ' ' && !isTile(ch) && <text x={x * 8 + 3.5} y={y * 15.5 + 10.4} fontSize="9.5" fontWeight="600" textAnchor="middle" fill="#f4ecdc">{ch === '♥' ? '♥\uFE0E' : ch}</text>}

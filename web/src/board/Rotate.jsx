@@ -1,0 +1,92 @@
+import { useEffect, useMemo, useState } from 'react'
+import { toGrid } from './grid.js'
+import { byDate, designOf, forServer } from './designs.js'
+import { SETS, BORDERS } from './sets.js'
+import { Mini } from './Borders.jsx'
+import { sb, why, clock, dayOf } from './api.js'
+
+const call = async p => {
+  const { data, error } = await sb.rpc('board_rotate', { p })
+  if (error) throw error
+  return data
+}
+const EVERY = { 1: 'minute', 60: 'hour', 120: '2 hours' }
+const every = m => 'Every ' + (EVERY[m] || m + ' minutes')
+const HOURS = [[1, '1 hour'], [2, '2 hours'], [4, '4 hours'], [8, '8 hours'], [24, '24 hours'], [0, 'Until I stop it']]
+const named = code => designOf(code)?.title || BORDERS.find(b => b[1] === code)?.[0] || ''
+const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
+const at = t => (new Date(t) - Date.now() < 90000 ? 'in about a minute' : 'at about ' + clock(t))
+const PLAIN = { name: 'Plain', items: BORDERS.filter(b => b[1]).map(([title, code]) => ({ code, title, art: toGrid([code.repeat(22).slice(0, 22), '', '', '', '', code.repeat(22).slice(0, 22)].join('|'), 6) })) }
+const bare = art => art.map(r => r.map(c => (c === '.' ? ' ' : c)))
+
+/* Borders and pictures that change by themselves. Hidden until the database can do it. */
+export function Rotate({ lib, draft, rows }) {
+  const [d, setD] = useState(null), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
+  useEffect(() => {
+    const look = () => { if (!document.hidden) call({}).then(setD).catch(() => {}) }
+    look()
+    const t = setInterval(look, 30000)
+    document.addEventListener('visibilitychange', look)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', look) }
+  }, [])
+  if (!d || rows !== 6) return null
+  const go = async p => {
+    setBusy(true); setMsg('')
+    /* the drawings go along when the server does not have this version of them */
+    try { const s = forServer(BORDERS); setD(await call(p.do === 'start' && s.arts !== d.arts ? { ...p, ...s } : p)); setOpen(false) } catch (e) { setMsg(why(e)) }
+    setBusy(false)
+  }
+  const again = () => go({ do: 'start', borders: d.borders, pics: d.pics, border_every: d.border_every, pic_every: d.pic_every, hours: d.hours })
+  const has = d.borders.length + d.pics.length > 0
+  const what = [d.borders.length && many(d.borders.length, 'border') + ' ' + every(d.border_every).toLowerCase(), d.pics.length && many(d.pics.length, 'picture') + ' ' + every(d.pic_every).toLowerCase()].filter(Boolean).join(' and ')
+  return <>
+    <h2 id="ro">Rotation</h2>
+    {open ? <Setup {...{ d, lib, draft, busy, msg }} onClose={() => { setOpen(false); setMsg('') }} onStart={go} /> : d.on ? <section className="plan" aria-labelledby="ro">
+      <p className="lead">{what[0].toUpperCase() + what.slice(1)}, {d.until ? `until ${dayOf(d.until) === dayOf(Date.now()) ? '' : 'tomorrow at '}${clock(d.until)}` : 'until you stop it'}.</p>
+      <p>{d.wait || (d.showing ? `Showing ${d.showing}. Your message comes back in a minute or two.` : d.borders.length === 0 ? '' : d.plain ? 'What is up now is a picture or has its own colors, so borders wait for the next message.' : d.none ? 'None of your borders has room for this message. They pick up again with the next one.' : `${d.now ? `${named(d.now)} is up. ` : ''}${d.next && d.next !== d.now ? `${named(d.next)} is next, ${at(d.next_at)}.` : ''}`)}</p>
+      {!d.wait && !d.showing && d.pic && <p>{d.lineup ? 'Pictures wait while the lineup is running.' : `Next picture: ${d.pic}, ${at(d.pic_at)}.`}</p>}
+      {msg && <p role="alert">{msg}</p>}
+      <div className="duo"><button className="ink" disabled={busy} onClick={() => go({ do: 'stop' })}>Stop</button><button className="line" onClick={() => setOpen(true)}>Change</button></div>
+    </section> : <>
+      <p>{has ? `Off. Your picks: ${what}.` : 'Borders and pictures that change by themselves, around whatever message is up.'}</p>
+      {msg && <p role="alert">{msg}</p>}
+      {has ? <div className="duo"><button className="ink" disabled={busy} onClick={again}>Start again</button><button className="line" onClick={() => setOpen(true)}>Change picks</button></div>
+        : <button className="ink full" onClick={() => setOpen(true)}>Set up a rotation</button>}
+    </>}
+  </>
+}
+
+function Setup({ d, lib, draft, busy, msg, onClose, onStart }) {
+  const groups = useMemo(() => { const g = byDate(); return [g[0], PLAIN, ...g.slice(1)] }, [])
+  const has = d.borders.length + d.pics.length > 0
+  const [on, setOn] = useState(() => (has ? d.borders.filter(named) : groups[0].items.map(x => x.code)))
+  const [name, setName] = useState(groups[0].name)
+  /* pictures are kept whole, so one made on Draw can be picked too */
+  const pool = useMemo(() => {
+    const own = draft && !draft.secret && !draft.around ? [{ title: draft.title, f: draft.f }] : []
+    const all = [...own, ...d.pics, ...SETS.find(s => s.name === 'Pictures').items, ...lib.filter(m => m.kind === 'picture')].map(x => ({ title: x.title, f: x.f }))
+    return all.filter((x, i) => x.f.trim() && all.findIndex(y => y.f === x.f) === i)
+  }, [lib, draft, d.pics])
+  const [pics, setPics] = useState(d.pics.map(x => x.f))
+  const [bm, setBm] = useState(d.border_every), [pm, setPm] = useState(d.pic_every), [hours, setHours] = useState(has ? d.hours || 0 : 4)
+  const flip = (list, x) => (list.includes(x) ? list.filter(y => y !== x) : [...list, x])
+  const set = groups.find(g => g.name === name), codes = set.items.map(x => x.code), full = codes.every(c => on.includes(c))
+  const count = g => g.items.filter(x => on.includes(x.code)).length
+  /* they play in the order they are listed, set by set */
+  const start = () => onStart({ do: 'start', borders: groups.flatMap(g => g.items.map(x => x.code)).filter(c => on.includes(c)), pics: pool.filter(x => pics.includes(x.f)), border_every: bm, pic_every: pm, hours: hours || null })
+  return <section className="plan" aria-label="Set up a rotation">
+    <h3>Borders <span>{on.length} picked</span></h3>
+    <div className="scroll" role="group" aria-label="Occasion">{groups.map(g => <button key={g.name} className={g.name === name ? 'ink' : 'line'} aria-pressed={g.name === name} onClick={() => setName(g.name)}>{g.name}{count(g) > 0 && ` · ${count(g)}`}</button>)}</div>
+    <div className="duo even"><button className="line" onClick={() => setOn(full ? on.filter(c => !codes.includes(c)) : [...on, ...codes.filter(c => !on.includes(c))])}>{full ? 'Clear' : 'Pick all'} {name === 'Everyday' || name === 'Plain' ? name.toLowerCase() : name}</button>{on.length > 0 && <button className="line" onClick={() => setOn([])}>Clear all borders</button>}</div>
+    <div className="designs picks" role="group" aria-label={name + ' borders'}>{set.items.map((x, i) => <button key={x.code} className="design" aria-pressed={on.includes(x.code)} onClick={() => setOn(flip(on, x.code))}><Mini grid={bare(x.art)} /><span>{i + 1}. {x.title}</span></button>)}</div>
+    {on.length > 0 && <label>Change the border<select value={bm} onChange={e => setBm(+e.target.value)}>{[1, 2, 5, 10, 15, 30, 60].map(m => <option key={m} value={m}>{every(m)}</option>)}</select></label>}
+    <h3>Pictures <span>{pics.length} picked</span></h3>
+    <p>Each one fills the board for two minutes, then your message comes back.</p>
+    <div className="designs picks tall" role="group" aria-label="Pictures">{pool.map(x => <button key={x.f} className="design" aria-pressed={pics.includes(x.f)} onClick={() => setPics(flip(pics, x.f))}><Mini grid={toGrid(x.f, 6)} /><span>{x.title}</span></button>)}</div>
+    {pics.length > 0 && <label>Show a picture<select value={pm} onChange={e => setPm(+e.target.value)}>{[5, 10, 15, 30, 60, 120].map(m => <option key={m} value={m}>{every(m)}</option>)}</select></label>}
+    <label>Keep going for<select value={hours} onChange={e => setHours(+e.target.value)}>{HOURS.map(([h, n]) => <option key={h} value={h}>{n}</option>)}</select></label>
+    <p>Your messages, reminders, the lineup and the feeds always go first. It rests from 10 PM to 7 AM and during a pause.</p>
+    {msg && <p role="alert">{msg}</p>}
+    <div className="duo"><button className="ink" disabled={busy || on.length + pics.length === 0} onClick={start}>{d.on ? 'Save and restart' : 'Start rotating'}</button><button className="line" onClick={onClose}>Cancel</button></div>
+  </section>
+}

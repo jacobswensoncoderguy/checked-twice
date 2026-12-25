@@ -287,7 +287,7 @@ export function byDate(now = new Date()) {
   return [...dated.slice(0, 1), ...rest, ...dated.slice(1)]
 }
 
-/* every open rectangle, biggest first; among equals the one nearest the middle */
+/* the open rectangles no other one contains, biggest first; among equals the one nearest the middle */
 const rooms = d => {
   if (d.rooms) return d.rooms
   const out = []
@@ -302,7 +302,8 @@ const rooms = d => {
     }
   }
   const off = m => Math.abs(m.l + m.r - C + 1) + Math.abs(m.a + m.b - R + 1), size = m => (m.b - m.a + 1) * (m.r - m.l + 1)
-  return (d.rooms = out.sort((p, q) => size(q) - size(p) || off(p) - off(q)))
+  const whole = out.filter(m => !out.some(q => q !== m && q.a <= m.a && q.b >= m.b && q.l <= m.l && q.r >= m.r))
+  return (d.rooms = whole.sort((p, q) => size(q) - size(p) || off(p) - off(q)))
 }
 
 /* Puts words into a design. ask(width, height) returns the lines for a space, or null when a word is too long for it.
@@ -323,6 +324,19 @@ export function dress(d, ask, roomy) {
 /* takes a design back off a board that is wearing one, leaving the words */
 export function undress(grid) {
   if (grid.length !== R) return null
-  const d = Object.values(ALL).find(x => x.art.every((q, r) => q.every((ch, c) => ch === '.' || ch === grid[r][c])))
+  const size = x => x.art.flat().filter(ch => ch !== '.').length
+  const d = Object.values(ALL).filter(x => x.art.every((q, r) => q.every((ch, c) => ch === '.' || ch === grid[r][c]))).sort((a, b) => size(b) - size(a))[0]
   return d ? grid.map((q, r) => q.map((ch, c) => (d.art[r][c] === '.' ? ch : ' '))) : null
+}
+
+/* Everything the server needs to change borders by itself: each drawing and where words may go. The version changes when a drawing does. */
+export function forServer(bars) {
+  const plain = bars.filter(([, v]) => v).map(([title, v]) => {
+    const bar = [...v.repeat(C).slice(0, C)], open = Array(C).fill('.')
+    return { code: v, title, art: [bar, open, open, open, open, bar], rooms: [{ a: 1, b: 4, l: 0, r: C - 1 }] }
+  })
+  const designs = [...plain, ...Object.values(ALL)].map(d => ({ code: d.code, title: d.title, art: d.art.map(r => r.join('')).join('|'), rooms: rooms(d).map(m => [m.a, m.b, m.l, m.r]) }))
+  let h = 7
+  for (const ch of JSON.stringify(designs)) h = (h * 31 + ch.codePointAt(0)) >>> 0
+  return { arts: h.toString(36), designs }
 }

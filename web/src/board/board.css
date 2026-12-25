@@ -129,3 +129,11 @@ nav button[aria-current]{color:var(--charcoal)}
 .reader ul{border-color:var(--line-dark)}
 .reader .row{border-color:var(--line-dark)}
 .reader .row span{color:var(--on-soft)}
+
+.plan h3{display:flex;justify-content:space-between;align-items:baseline;margin:0;font-weight:500;font-size:17px}
+.plan h3 span{font-size:13px;font-weight:400;color:var(--soft)}
+.plan .lead{color:var(--charcoal)}
+.plan .scroll{margin:0 -14px;padding:2px 14px}
+.picks{grid-auto-rows:max-content;max-height:340px;overflow-y:auto;margin:0 -6px;padding:4px 6px;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.picks .design{position:relative}
+.picks .design[aria-pressed=true]::after{content:"✓";position:absolute;top:6px;right:6px;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--cream);color:var(--charcoal);font-size:14px;font-weight:600}

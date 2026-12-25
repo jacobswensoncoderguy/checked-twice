@@ -75,9 +75,9 @@ export function borderGrid(grid, edge) {
   const again = art ? full : bare.join('|').split(/\|\s*\|/).flatMap(p => wrap(p.replace(/\|/g, ' ').trim(), 99, cols).lines).filter(Boolean)
   if (d) {
     if (rows !== 6 || art || !full.length) return full.length ? null : d.art.map(r => r.map(c => (c === '.' ? ' ' : c)))
-    /* the lines as they are when they fit the space, or else the same words in new lines */
-    const own = [bare.map(l => l.trim()), full.map(l => l.trim())], anew = lay(bare.join('|').split(/\|\s*\|/).map(p => p.replace(/[|\s]+/g, ' ').trim()).join('\n'))
-    const fit = (w, h) => own.find(x => x.length <= h && x.every(l => l.length <= w)) || anew(w)
+    /* the lines as they are when they fit the space, or else the same words in new lines; choices and columns keep their lines */
+    const own = [bare.map(l => l.trim()), full.map(l => l.trim())], fixed = full.some(l => /\S  +\S/.test(l) || /^[A-F1-9][).:] /.test(l.trim())), anew = lay(bare.join('|').split(/\|\s*\|/).map(p => p.replace(/[|\s]+/g, ' ').trim()).join('\n'))
+    const fit = (w, h) => own.find(x => x.length <= h && x.every(l => l.length <= w)) || (fixed ? null : anew(w))
     return dress(d, fit, true) || dress(d, fit)
   }
   const lines = [bare, full, again].find(x => x.length <= rows - 2) || [bare, full, again].find(x => x.length === rows - 1)

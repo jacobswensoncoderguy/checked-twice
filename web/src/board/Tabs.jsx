@@ -4,6 +4,7 @@ import { SETS } from './sets.js'
 import { Borders } from './Borders.jsx'
 import { Feeds } from './Feeds.jsx'
 import { Plans } from './Plans.jsx'
+import { Rotate } from './Rotate.jsx'
 import { clock, dayName, dayOf, store } from './api.js'
 
 const Row = ({ title, note, time, on, dim, active }) => (
@@ -135,6 +136,7 @@ export function Schedule({ st, lib, act, busy, load, rows, side, draft }) {
       <h2>Jokes</h2>
       <div className="duo even"><p>{st.jokes ? 'A new joke every three minutes, until you turn it off.' : 'A new joke every three minutes.'}</p><button className={st.jokes ? 'line' : 'ink'} disabled={busy} onClick={() => act('jokes', { on: !st.jokes })}>{st.jokes ? 'Stop jokes' : 'Start jokes'}</button></div>
     </>}
+    <Rotate {...{ lib, draft, rows }} />
     <Plans {...{ lib, draft, rows, side }} />
     <Feeds load={load} running={!!st?.running && ahead.length > 0} />
     {day.length > 0 && <h2>Lineup</h2>}
