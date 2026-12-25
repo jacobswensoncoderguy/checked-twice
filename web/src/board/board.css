@@ -137,3 +137,8 @@ nav button[aria-current]{color:var(--charcoal)}
 .picks{grid-auto-rows:max-content;max-height:340px;overflow-y:auto;margin:0 -6px;padding:4px 6px;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 .picks .design{position:relative}
 .picks .design[aria-pressed=true]::after{content:"✓";position:absolute;top:6px;right:6px;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--cream);color:var(--charcoal);font-size:14px;font-weight:600}
+.quiet li{gap:8px}
+.quiet input{flex:1;-webkit-appearance:none;appearance:none}
+.content .warn{color:#a3271f;font-weight:500}
+.pausebar.warn p{color:#ffb4a8}
+.pausebar.warn .linedark{flex:none;padding:8px 14px}

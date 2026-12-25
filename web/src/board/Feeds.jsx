@@ -36,7 +36,7 @@ export function Feeds({ load, running }) {
   return <>
     <h2 id="fd">Feeds</h2>
     <p>{!on ? 'These take turns on the board by themselves. Preview loads one as a draft.'
-      : running ? 'Feeds wait while the lineup is on.' : 'Feeds wait 10 minutes after anything you send, and rest from 10 PM to 7 AM.'}</p>
+      : running ? 'Feeds wait while the lineup is on.' : 'Feeds wait 10 minutes after anything you send, and rest in quiet hours.'}</p>
     {full.length > 1 && <button className="line" onClick={mix}>Preview a mix</button>}
     <ul aria-labelledby="fd" className="feeds">
       {d.feeds.map(s => <li key={s.id}>

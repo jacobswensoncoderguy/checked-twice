@@ -107,7 +107,7 @@ function Remote({ lib }) {
 
   const title = !st ? 'Connecting…' : !ours ? 'Sent from another app' : sent.at ? `${sent.label}, since ${clock(sent.at)}` : 'Nothing sent yet'
   const line = msg || (moving ? `Sending “${last.label}” to the board…` : last?.status === 'failed' ? `“${last.label}” did not go through. ${last.detail}`
-    : mail ? `${reading ? 'Reading an email. ' : ''}Page ${mail.page} of ${mail.pages}` : st?.running && next && !st.paused ? `Lineup is on. Next at ${clock(next.at)}.` : '')
+    : mail ? `${reading ? 'Reading an email. ' : ''}Page ${mail.page} of ${mail.pages}` : st?.running && next && !st.paused ? `Lineup is on. Next at ${clock(next.at)}.` : st?.quiet?.until && !st.paused ? `Quiet hours until ${clock(st.quiet.until)}.` : '')
 
   /* painting works on whatever is showing, so a drawing can start from words */
   const paint = (r, c, ch = color) => setDraft(d => {
@@ -123,7 +123,7 @@ function Remote({ lib }) {
     <div className="app">
       <section className={making ? 'pane making' : 'pane'}>
         <div className="wide">
-          <Live grid={liveGrid} title={title} small={!!making} paused={st?.paused} canPause={st?.paused !== undefined} canExtend={!!st?.extend} canForever={!!st?.forever} lineup={!!(st?.running && next)} act={act} busy={busy} />
+          <Live grid={liveGrid} title={title} small={!!making} paused={st?.paused} canPause={st?.paused !== undefined} canExtend={!!st?.extend} canForever={!!st?.forever} canLineup={!!st?.quiet} next={st?.running ? next : null} act={act} busy={busy} />
           {(line || answer || (mail && !draft)) && <div className="bar">
             <p role="status" className={msg || (!moving && last?.status === 'failed') ? 'alert' : ''}>{line}</p>
             {!draft && mail && <>

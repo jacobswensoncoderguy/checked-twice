@@ -85,7 +85,7 @@ function Setup({ d, lib, draft, busy, msg, onClose, onStart }) {
     <div className="designs picks tall" role="group" aria-label="Pictures">{pool.map(x => <button key={x.f} className="design" aria-pressed={pics.includes(x.f)} onClick={() => setPics(flip(pics, x.f))}><Mini grid={toGrid(x.f, 6)} /><span>{x.title}</span></button>)}</div>
     {pics.length > 0 && <label>Show a picture<select value={pm} onChange={e => setPm(+e.target.value)}>{[5, 10, 15, 30, 60, 120].map(m => <option key={m} value={m}>{every(m)}</option>)}</select></label>}
     <label>Keep going for<select value={hours} onChange={e => setHours(+e.target.value)}>{HOURS.map(([h, n]) => <option key={h} value={h}>{n}</option>)}</select></label>
-    <p>Your messages, reminders, the lineup and the feeds always go first. It rests from 10 PM to 7 AM and during a pause.</p>
+    <p>Your messages, reminders, the lineup and the feeds always go first. It rests in quiet hours and while the board is muted.</p>
     {msg && <p role="alert">{msg}</p>}
     <div className="duo"><button className="ink" disabled={busy || on.length + pics.length === 0} onClick={start}>{d.on ? 'Save and restart' : 'Start rotating'}</button><button className="line" onClick={onClose}>Cancel</button></div>
   </section>

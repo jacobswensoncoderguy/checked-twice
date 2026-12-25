@@ -2,8 +2,8 @@
 -- It runs in the database, so the owner's phone can be closed. The app draws the borders and sends them here; this file holds none.
 -- It never touches the lineup, the feeds or the pause. push() puts the current border on automatic messages, and if anything
 -- goes wrong there the message goes out exactly as it was. Safe to run twice.
--- Remove with: select cron.unschedule('vestaboard-rotation'); drop function public.board_rotate(jsonb), private.board_rotate(jsonb);
---   put push() and feed_tick() back from 20270106 and 20270107; drop the rot_ functions; drop table vestaboard.rotation, vestaboard.designs;
+-- Needs 20270109_board_quiet.sql. Remove with: select cron.unschedule('vestaboard-rotation'); drop function public.board_rotate(jsonb), private.board_rotate(jsonb);
+--   put push() back from 20270106 and feed_tick() from 20270107 with the changes in 20270109; drop the rot_ functions; drop table vestaboard.rotation, vestaboard.designs;
 create table if not exists vestaboard.designs(code text primary key, title text not null,
   art text not null,            -- six rows of 22, "." where words may go
   pat text not null,            -- the same as a LIKE pattern, to recognize a board that wears it
@@ -105,15 +105,15 @@ begin
 end $$;
 
 -- Why the rotation is waiting, in words for the app. Null when it may act.
-create or replace function vestaboard.rot_wait(p_hour int default extract(hour from now() at time zone 'America/Boise')) returns text language plpgsql stable set search_path='' as $$
+create or replace function vestaboard.rot_wait(p_quiet timestamptz default vestaboard.quiet_until()) returns text language plpgsql stable set search_path='' as $$
 declare c vestaboard.config; last vestaboard.outbox; o vestaboard.outbox;
 begin
   select * into c from vestaboard.config;
   select * into last from vestaboard.outbox order by id desc limit 1;
   select * into o from vestaboard.outbox where source is distinct from 'rotate' order by id desc limit 1;
   return case
-    when c.pause_until > now() then 'Waiting: the board is paused.'
-    when p_hour >= 22 or p_hour < 7 then 'Resting until 7 AM.'
+    when c.pause_until > now() then 'Waiting: the board is muted.'
+    when p_quiet is not null then 'Quiet hours until ' || to_char(p_quiet at time zone 'America/Boise', 'FMHH12:MI AM') || '.'
     when c.rows <> 6 then 'Designs are made for the large board.'
     when last.status in ('pending','sending') and last.created_at > now() - interval '5 minutes' then 'Waiting: a message is on its way.'
     when last.status = 'failed' and last.created_at > now() - interval '10 minutes' then 'Waiting: the last message did not go through.'
@@ -139,7 +139,7 @@ begin
       and vestaboard.rot_grid(c.live->>'f') is distinct from vestaboard.rot_grid(last.f) then label := 'Message'; f := c.live->>'f'; end if;
 end $$;
 
-create or replace function vestaboard.rot_tick(p_hour int default extract(hour from now() at time zone 'America/Boise')) returns void language plpgsql set search_path='' as $$
+create or replace function vestaboard.rot_tick() returns void language plpgsql set search_path='' as $$
 declare r vestaboard.rotation; b record; w text[]; k record; p jsonb; n int; shown text; is_over boolean; was bigint; box bigint;
 begin
   select * into r from vestaboard.rotation;
@@ -153,7 +153,7 @@ begin
   end if;
   if (select created_at from vestaboard.outbox order by id desc limit 1) > now() - interval '50 seconds' then return; end if;
   -- a picture that is up still comes down when quiet hours start
-  if vestaboard.rot_wait(case when r.pic_until is null then p_hour else 12 end) is not null then return; end if;
+  if vestaboard.rot_wait(case when r.pic_until is null then vestaboard.quiet_until() end) is not null then return; end if;
   select * into b from vestaboard.rot_base(); w := vestaboard.rot_words(b.f);
   if b.label is distinct from (select label from vestaboard.outbox where id = b.box) or r.base_box is distinct from b.box then
     update vestaboard.rotation set base_box = b.box, base_label = b.label, base_f = b.f where one;
@@ -178,7 +178,7 @@ begin
   -- A picture goes up for two minutes, then the message comes back. The lineup has its own pictures, so ours wait for it.
   if n > 0 and coalesce(r.pic_at <= now() - make_interval(mins => r.pic_every, secs => -20), true)
       and not ((select running from vestaboard.config) and exists (select 1 from vestaboard.schedule where status = 'waiting' and at < now() + interval '60 minutes'))
-      and extract(minute from now()) < (case when p_hour = 21 then 57 else 60 end) then
+      and vestaboard.quiet_until(now() + interval '3 minutes') is null then
     p := r.pics->(r.pic % n);
     perform vestaboard.push(p->>'title', 'rotate', p->>'f', ' ');
     select max(id) into box from vestaboard.outbox;

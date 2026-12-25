@@ -5,6 +5,7 @@ import { Borders } from './Borders.jsx'
 import { Feeds } from './Feeds.jsx'
 import { Plans } from './Plans.jsx'
 import { Rotate } from './Rotate.jsx'
+import { Quiet } from './Quiet.jsx'
 import { clock, dayName, dayOf, store } from './api.js'
 
 const Row = ({ title, note, time, on, dim, active }) => (
@@ -130,12 +131,13 @@ export function Schedule({ st, lib, act, busy, load, rows, side, draft }) {
     <h1>{first && dayOf(first.at) !== dayOf(Date.now()) ? dayName(first.at).split(',')[0] + '.' : 'Today.'}</h1>
     {ahead.length ? <>
       <div className="duo even"><p>{st.running ? 'The lineup is on. It runs by itself.' : 'The lineup is off. Nothing will be sent.'}</p><button className={st.running ? 'line' : 'ink'} disabled={busy} onClick={() => act('run', { on: !st.running })}>{st.running ? 'Turn off' : 'Turn on'}</button></div>
-      <p>{dayName(first.at)}, Boise time. Anything you send yourself holds the lineup for four minutes. A pause skips whatever was due during it. Trivia answers and punchlines follow on their own.</p>
+      <p>{dayName(first.at)}, Boise time. Anything you send yourself holds the lineup for four minutes. A mute skips whatever was due during it. Trivia answers and punchlines follow on their own.</p>
     </> : <p>No lineup is waiting.</p>}
     {st?.jokes !== undefined && <>
       <h2>Jokes</h2>
       <div className="duo even"><p>{st.jokes ? 'A new joke every three minutes, until you turn it off.' : 'A new joke every three minutes.'}</p><button className={st.jokes ? 'line' : 'ink'} disabled={busy} onClick={() => act('jokes', { on: !st.jokes })}>{st.jokes ? 'Stop jokes' : 'Start jokes'}</button></div>
     </>}
+    {st?.quiet && <Quiet {...{ quiet: st.quiet, waiting: st.running ? ahead : [], last: st.last, act, busy }} />}
     <Rotate {...{ lib, draft, rows }} />
     <Plans {...{ lib, draft, rows, side }} />
     <Feeds load={load} running={!!st?.running && ahead.length > 0} />

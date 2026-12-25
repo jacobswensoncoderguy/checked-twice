@@ -20,7 +20,7 @@ const state = p => {
   if (p.failed) return `It did not go through. ${p.failed}`
   if (p.missed) return `Missed ${date(p.last_at)}. ${p.missed}`
   if (!p.is_on) return p.next_at || !p.last_at ? 'Off' : `Shown ${date(p.last_at)} at ${clock(p.last_at)}`
-  return new Date(p.next_at) <= Date.now() ? 'Due now. Waiting for a pause or another message to finish' : p.repeat === 'once' ? '' : `Next: ${date(p.next_at, { weekday: 'short' })}`
+  return new Date(p.next_at) <= Date.now() ? 'Due now. Waiting for a mute, quiet hours or another message to finish' : p.repeat === 'once' ? '' : `Next: ${date(p.next_at, { weekday: 'short' })}`
 }
 
 /* Messages the owner sets for later, once or on repeat. Hidden until the database has them. */
@@ -44,7 +44,7 @@ export function Plans({ lib, draft, rows, side }) {
   return <>
     <h2 id="pl">Your messages</h2>
     {form ? <Form key={form.id || 'new'} {...{ form, lib, draft, rows, side, busy, msg, weather: d.weather }} onClose={() => open(null)} onSave={async p => { if (await save(p)) setForm(null) }} /> : <>
-      <p>{d.plans.length ? 'These go up by themselves, even when the feeds are off. A pause holds them for up to two hours.' : 'Write something now and have it go up later, once or on repeat.'}</p>
+      <p>{d.plans.length ? 'These go up by themselves, even when the feeds are off. A mute holds them for up to two hours.' : 'Write something now and have it go up later, once or on repeat.'}</p>
       {d.plans.length > 0 && <ul aria-labelledby="pl" className="feeds">
         {d.plans.map(p => <li key={p.id}>
           <div><b>{p.label}</b><span>{rule(p)}</span>{p.pickup && <span>A day later in holiday weeks</span>}{state(p) && <span>{state(p)}</span>}</div>
