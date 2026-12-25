@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { TILES, HEART, compose, toGrid, fromGrid, borderGrid } from './grid.js'
 import { SETS, BORDERS } from './sets.js'
 import { Feeds } from './Feeds.jsx'
+import { Plans } from './Plans.jsx'
 import { clock, dayName, dayOf, store } from './api.js'
 
 const Tiles = ({ s }) => <span className="mini" aria-hidden="true">{[...(s || '    ')].map((c, i) => <i key={i} className={c === ' ' ? 'none' : 't-' + c} />)}</span>
@@ -121,7 +122,7 @@ export function Play({ load, rows }) {
 }
 
 const SAID = { sent: 'Shown', missed: 'Missed', skipped: 'Skipped', waiting: '' }
-export function Schedule({ st, lib, act, busy, load, rows }) {
+export function Schedule({ st, lib, act, busy, load, rows, side, draft }) {
   const by = useMemo(() => Object.fromEntries(lib.map(m => [m.id, m])), [lib])
   const day = (st?.day || []).filter(x => by[x.id] && by[x.id].kind !== 'answer'), ahead = day.filter(x => x.s === 'waiting')
   const next = ahead[0], first = day[0]
@@ -130,11 +131,12 @@ export function Schedule({ st, lib, act, busy, load, rows }) {
     {ahead.length ? <>
       <div className="duo even"><p>{st.running ? 'The lineup is on. It runs by itself.' : 'The lineup is off. Nothing will be sent.'}</p><button className={st.running ? 'line' : 'ink'} disabled={busy} onClick={() => act('run', { on: !st.running })}>{st.running ? 'Turn off' : 'Turn on'}</button></div>
       <p>{dayName(first.at)}, Boise time. Anything you send yourself holds the lineup for four minutes. A pause skips whatever was due during it. Trivia answers and punchlines follow on their own.</p>
-    </> : <p>Nothing is scheduled.</p>}
+    </> : <p>No lineup is waiting.</p>}
     {st?.jokes !== undefined && <>
       <h2>Jokes</h2>
       <div className="duo even"><p>{st.jokes ? 'A new joke every three minutes, until you turn it off.' : 'A new joke every three minutes.'}</p><button className={st.jokes ? 'line' : 'ink'} disabled={busy} onClick={() => act('jokes', { on: !st.jokes })}>{st.jokes ? 'Stop jokes' : 'Start jokes'}</button></div>
     </>}
+    <Plans {...{ lib, draft, rows, side }} />
     <Feeds load={load} running={!!st?.running && ahead.length > 0} />
     {day.length > 0 && <h2>Lineup</h2>}
     {day.length > 0 && <ul>{day.map(x => { const m = by[x.id]; return <Row key={x.at} time={clock(x.at)} title={m.title} dim={x.s !== 'waiting'} note={x === next && st.running ? 'Next' : m.kind === 'spoiler' ? 'No peeking' : SAID[x.s]} on={() => load(pick(m))} /> })}</ul>}

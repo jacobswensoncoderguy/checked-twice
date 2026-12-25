@@ -91,6 +91,14 @@ ul{list-style:none;border-bottom:1px solid var(--line)}
 .feeds b{font-weight:500}
 .feeds span{font-size:13px;color:var(--soft)}
 .feeds button{padding:10px 14px}
+.plan{padding:14px;border:1px solid var(--line);border-radius:10px;background:#fff;gap:14px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.week button{padding:0}
+.when{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.when input{-webkit-appearance:none;appearance:none}
+.tick{grid-template-columns:auto 1fr;align-items:start;gap:12px}
+.tick input{width:24px;min-height:24px;margin:0;padding:0}
+.tick small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
 .row{display:flex;align-items:baseline;gap:12px;width:100%;padding:13px 0;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;white-space:normal}
 .row b{flex:1;font-weight:500}
 .row span,.row time{font-size:13px;font-weight:400;color:var(--soft);white-space:nowrap}
