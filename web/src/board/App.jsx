@@ -9,6 +9,7 @@ import { toGrid, fromGrid } from './grid.js'
 const TABS = [['Write', PenLine], ['Draw', Paintbrush], ['Library', LayoutGrid], ['Play', Dices], ['Schedule', CalendarClock]]
 const HELLO = { f: 'wywywywywywywywywywywy||HELLO|||wywywywywywywywywywywy', n: 'wywywywywywywyw|HELLO|wywywywywywywyw' }
 const EMPTY = { f: '', n: '' }
+const dark = n => Array(n).fill('k'.repeat(n === 6 ? 22 : 15)).join('|')
 const GAME = /^(Next: .+|Coin flip|Dice|Ask the board)$/
 
 export default function App() {
@@ -83,6 +84,8 @@ function Remote({ lib }) {
     if (working.current) return false
     working.current = true; setBusy(true); setMsg('')
     let ok = false
+    /* Vestaboard refuses a message with nothing in it, so an empty board is sent as black tiles */
+    if (a === 'text' && !p.f?.replace(/[| ]/g, '')) p = { ...p, f: dark(6), n: p.n?.replace(/[| ]/g, '') ? p.n : dark(3) }
     try { setSt(await api(a, p)); ok = true; timers.current.push(setTimeout(poll, 4000), setTimeout(poll, 20000)) } catch (e) { setMsg(why(e)) }
     working.current = false; setBusy(false)
     return ok
@@ -120,13 +123,12 @@ function Remote({ lib }) {
   }
   /* a game result stays up until something replaces it, so it can be taken down */
   const game = ours && !mail && GAME.test(last?.label)
-  const blank = !liveGrid.some(r => r.some(x => x !== ' ' && x !== 'b'))
+  const blank = !liveGrid.some(r => r.some(x => x !== ' ' && x !== 'k'))
   const clear = async () => {
     const day = st.running ? (st.day || []).filter(x => x.s === 'sent' && Date.now() - new Date(x.at) < 36e5) : []
     /* a finished game gives way to the lineup's last moment or picture; a question would come back without its answer */
     const back = game && day.map(x => lib.find(m => m.id === x.id)).filter(m => m && (m.kind === 'feature' || m.kind === 'picture')).pop()
-    const none = n => Array(n).fill(' '.repeat(n === 6 ? 22 : 15)).join('|')
-    await sendNow(back ? { id: back.id } : { label: 'Cleared', f: none(6), n: none(3) })
+    await sendNow(back ? { id: back.id } : { label: 'Cleared', f: '', n: '' })
   }
   const answer = !draft && live.label && lib.find(m => m.kind === 'answer' && [' (answer)', ' (punchline)'].some(x => m.title === live.label + x))
 
