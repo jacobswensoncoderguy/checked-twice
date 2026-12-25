@@ -1,3 +1,5 @@
+import { designOf, dress, undress } from './designs.js'
+
 /* A board message is text with "|" between lines. Lowercase r o y g b v w k are color tiles. The engine centers it. */
 export const TILES = { r: 'Red', o: 'Orange', y: 'Yellow', g: 'Green', b: 'Blue', v: 'Violet', w: 'White', k: 'Black' }
 export const HEART = '♥' /* the board's one symbol flap */
@@ -39,19 +41,45 @@ export function layoutFor(t, edge, rows) {
   return { t: [bar, ...Array(up).fill(''), ...w.lines, ...Array(gap - up).fill(''), bar].join('|'), over: false }
 }
 export function compose(t, edge = '') {
+  const d = designOf(edge)
+  if (d) { /* designs are drawn for the large board; the small one gets the plain words */
+    const g = dress(d, lay(t), true) || dress(d, lay(t)), n = layoutFor(t, '', 3)
+    return { f: g ? fromGrid(g) : layoutFor(t, '', 6).t, n: n.t, overF: !g, overN: n.over, design: d.title }
+  }
   const f = layoutFor(t, edge, 6), n = layoutFor(t, edge, 3)
   return { f: f.t, n: n.t, overF: f.over, overN: n.over }
+}
+
+/* words in even lines for a design, or null when a word is wider than the space */
+const lay = t => width => {
+  if (t.toUpperCase().split(/\s+/).some(w => w.length > width)) return null
+  let best = wrap(t, 99, width).lines
+  for (let w = width - 1; w > 5; w--) {
+    if (t.split(/\s+/).some(x => x.length > w)) break
+    const l = wrap(t, 99, w).lines
+    if (l.length > best.length) break
+    best = l
+  }
+  return best
 }
 
 /* A border around something already laid out: the live board or a draft. Returns the bordered grid, or null when there is no room.
    Words are never cut. Blank lines go first, then the words are wrapped again, and five lines get one bar along the bottom. */
 export function borderGrid(grid, edge) {
-  const rows = grid.length, cols = grid[0].length
+  const rows = grid.length, cols = grid[0].length, d = designOf(edge)
+  grid = undress(grid) || grid
   const bare = grid.map((r, i) => ((i === 0 || i === rows - 1) && r.every(isTile) ? '' : r.join(''))) /* an old border comes off first */
   while (bare.length && !bare[0].trim()) bare.shift()
   while (bare.length && !bare[bare.length - 1].trim()) bare.pop()
   const full = bare.filter(l => l.trim()), art = full.some(l => /[a-z]/.test(l))
   const again = art ? full : bare.join('|').split(/\|\s*\|/).flatMap(p => wrap(p.replace(/\|/g, ' ').trim(), 99, cols).lines).filter(Boolean)
+  if (d) {
+    if (rows !== 6 || art || !full.length) return full.length ? null : d.art.map(r => r.map(c => (c === '.' ? ' ' : c)))
+    /* the lines as they are when they fit the space, or else the same words in new lines */
+    const own = [bare.map(l => l.trim()), full.map(l => l.trim())], anew = lay(bare.join('|').split(/\|\s*\|/).map(p => p.replace(/[|\s]+/g, ' ').trim()).join('\n'))
+    const fit = (w, h) => own.find(x => x.length <= h && x.every(l => l.length <= w)) || anew(w)
+    return dress(d, fit, true) || dress(d, fit)
+  }
   const lines = [bare, full, again].find(x => x.length <= rows - 2) || [bare, full, again].find(x => x.length === rows - 1)
   if (!lines) return null
   const bar = [...edge.repeat(cols).slice(0, cols)]

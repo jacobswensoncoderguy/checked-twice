@@ -1,15 +1,15 @@
 import { useMemo, useRef, useState } from 'react'
-import { TILES, HEART, compose, toGrid, fromGrid, borderGrid } from './grid.js'
-import { SETS, BORDERS } from './sets.js'
+import { HEART, TILES, compose, toGrid, fromGrid, borderGrid } from './grid.js'
+import { SETS } from './sets.js'
+import { Borders } from './Borders.jsx'
 import { Feeds } from './Feeds.jsx'
 import { Plans } from './Plans.jsx'
 import { clock, dayName, dayOf, store } from './api.js'
 
-const Tiles = ({ s }) => <span className="mini" aria-hidden="true">{[...(s || '    ')].map((c, i) => <i key={i} className={c === ' ' ? 'none' : 't-' + c} />)}</span>
 const Row = ({ title, note, time, on, dim, active }) => (
   <li><button className="row" data-dim={dim || undefined} aria-pressed={active} onClick={on}>{time && <time>{time}</time>}<b>{title}</b>{note && <span>{note}</span>}</button></li>
 )
-const made = (title, text, edge) => { const c = compose(text, edge); return { title: title.slice(0, 60), f: c.f, n: c.n, overF: c.overF, overN: c.overN } }
+const made = (title, text, edge) => { const c = compose(text, edge); return { title: title.slice(0, 60), f: c.f, n: c.n, overF: c.overF, overN: c.overN, design: c.design } }
 
 export function Write({ text, setText, edge, setEdge, load, draft, live, liveGrid, rows, side }) {
   const [full, setFull] = useState(false)
@@ -18,11 +18,12 @@ export function Write({ text, setText, edge, setEdge, load, draft, live, liveGri
     const s = t.trim()
     load(s ? { ...made(s.replace(/\s+/g, ' '), s, e), typed: true } : null)
   }
+  const base = useMemo(() => (draft?.around ? draft.around.grid : draft && !draft.typed ? toGrid(draft[side], rows) : liveGrid), [draft, side, rows, liveGrid])
   /* with nothing typed, a border goes around the draft that is open, or else around what is on the board */
   const border = e => {
     if (text.trim()) return change(text, e)
     setEdge(e); setFull(false)
-    const from = draft?.around ? draft.around.from : draft, base = draft?.around ? draft.around.grid : draft ? toGrid(draft[side], rows) : liveGrid
+    const from = draft?.around ? draft.around.from : draft
     if (!e) return load(from)
     const g = borderGrid(base, e)
     if (!g) { setFull(true); return load(from) }
@@ -40,10 +41,8 @@ export function Write({ text, setText, edge, setEdge, load, draft, live, liveGri
     <textarea ref={box} aria-label="Your message" rows="3" value={text} placeholder="Taco night at 6" onChange={e => change(e.target.value, edge)} />
     <button className="line fit" onClick={heart}>Add a heart {HEART + '\uFE0E'}</button>
     <h2 id="bd">Border</h2>
-    <div className="scroll" role="group" aria-labelledby="bd">
-      {BORDERS.map(([n, v]) => <button key={n} className="edge" aria-pressed={edge === v} onClick={() => border(v)}><Tiles s={v && v.repeat(4).slice(0, 4)} />{n}</button>)}
-    </div>
-    {full && <p role="alert">This message fills the board, so there is no room for a border.</p>}
+    {full && <p role="alert">There is no room for that border around this message.</p>}
+    <Borders edge={edge} onPick={border} text={text.trim()} base={base} rows={rows} />
   </>
 }
 

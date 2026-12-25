@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Board from './Board.jsx'
 import { compose, toGrid } from './grid.js'
 import { SETS, BORDERS } from './sets.js'
+import { byDate } from './designs.js'
 import { sb, why, clock, dayOf } from './api.js'
 
 const call = async p => {
@@ -70,7 +71,7 @@ function Form({ form, lib, draft, rows, side, weather, busy, msg, onClose, onSav
     if (from === 'weather') return { label: 'Weather', f: weather?.f || '', n: weather?.n || '' }
     if (from === 'keep') return form
     if (from === 'draft') return draft && !draft.secret ? { label: draft.title, f: draft.f, n: draft.n } : null
-    if (from === 'type') { const s = txt.trim(); if (!s) return null; const c = compose(s, edge); return { label: s.replace(/\s+/g, ' ').slice(0, 60), f: c.f, n: c.n, over: rows === 6 ? c.overF : c.overN } }
+    if (from === 'type') { const s = txt.trim(); if (!s) return null; const c = compose(s, edge); return { label: s.replace(/\s+/g, ' ').slice(0, 60), f: c.f, n: c.n, design: c.design, over: rows === 6 ? c.overF : c.overN } }
     const [i, j] = from.split('.'), m = saved[i][1][j]
     return { label: m.title, f: m.f, n: m.n }
   }
@@ -90,11 +91,11 @@ function Form({ form, lib, draft, rows, side, weather, busy, msg, onClose, onSav
     </select></label>
     {from === 'type' && <>
       <label>Message<textarea rows="2" value={txt} maxLength={300} placeholder="Taco night at 6" onChange={e => setTxt(e.target.value)} /></label>
-      <label>Border<select value={edge} onChange={e => setEdge(e.target.value)}>{BORDERS.map(([n, v]) => <option key={n} value={v}>{n}</option>)}</select></label>
+      <label>Border<select value={edge} onChange={e => setEdge(e.target.value)}>{BORDERS.map(([n, v]) => <option key={n} value={v}>{n}</option>)}{rows === 6 && byDate().map(g => <optgroup key={g.name} label={g.name}>{g.items.map(d => <option key={d.code} value={d.code}>{d.title}</option>)}</optgroup>)}</select></label>
     </>}
     {m && !empty && <Board grid={toGrid(m[side], rows)} />}
     {from === 'weather' && <p>{empty ? 'The forecast is on its way. You can schedule it now.' : 'This is the latest forecast. The board gets a new one each time.'} It comes from the National Weather Service.</p>}
-    {m?.over && <p role="alert">Too long for the board. Trim it a little.</p>}
+    {m?.over && <p role="alert">{m.design ? 'Too long for this design. Trim it or pick another border.' : 'Too long for the board. Trim it a little.'}</p>}
     <label>How often<select value={repeat} onChange={e => setRepeat(e.target.value)}>{REPEATS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
     {repeat === 'week' && <>
       <div className="week" role="group" aria-label="Days">{DAYS.map((n, i) => <button key={n} className={on.includes(i) ? 'ink' : 'line'} aria-label={n} aria-pressed={on.includes(i)} onClick={() => setOn(on.includes(i) ? on.filter(x => x !== i) : [...on, i].sort())}>{n.slice(0, 2)}</button>)}</div>

@@ -135,7 +135,7 @@ function Remote({ lib }) {
           </div>}
           {making && <section className="draft" aria-label="Draft">
             <header>
-              <p role="status"><strong>Draft</strong><span className={over ? 'alert' : ''}>{over ? 'Too long. Trim it a little.' : 'Not on the board yet'}</span></p>
+              <p role="status"><strong>Draft</strong><span className={over ? 'alert' : ''}>{over ? draft.design ? 'Too long for this design' : 'Too long. Trim it a little.' : 'Not on the board yet'}</span></p>
               {draft && <><button className="linedark" onClick={discard}>Discard</button><button className="light" disabled={busy || over} onClick={send}>Send</button></>}
             </header>
             <Board grid={grid} onPaint={tab === 'Draw' ? paint : null} onStroke={mark} />
