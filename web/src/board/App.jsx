@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { PenLine, Paintbrush, LayoutGrid, Dices, CalendarClock } from 'lucide-react'
+import { PenLine, Paintbrush, LayoutGrid, Dices, CalendarClock, SkipBack, SkipForward, Pause, Play as PlayIcon } from 'lucide-react'
 import Board from './Board.jsx'
 import { Write, Draw, Library, Play, Schedule } from './Tabs.jsx'
 import { sb, api, why, clock } from './api.js'
@@ -60,16 +60,18 @@ function Remote({ lib }) {
   const rows = st?.rows ? (st.rows >= 6 ? 6 : 3) : 6
   const side = rows === 6 ? 'f' : 'n'
 
+  const mail = st?.mail?.now, reading = !!mail?.playing
+
   const poll = useCallback(async () => {
     if (working.current || document.hidden) return
     try { const s = await api('state'); if (!working.current) { setSt(s); setMsg('') } } catch (e) { setMsg(why(e)) }
   }, [])
   useEffect(() => {
     poll()
-    const t = setInterval(poll, 30000), held = timers.current
+    const t = setInterval(poll, reading ? 8000 : 30000), held = timers.current
     document.addEventListener('visibilitychange', poll)
     return () => { clearInterval(t); held.forEach(clearTimeout); document.removeEventListener('visibilitychange', poll) }
-  }, [poll])
+  }, [poll, reading])
 
   const act = async (a, p) => {
     if (working.current) return false
@@ -94,9 +96,9 @@ function Remote({ lib }) {
   const next = (st?.day || []).find(x => x.s === 'waiting' && new Date(x.at) > Date.now())
   const answer = !draft && live.label && lib.find(m => m.kind === 'answer' && [' (answer)', ' (punchline)'].some(x => m.title === live.label + x))
 
-  const status = !st ? 'Connecting…' : moving ? 'Sending…' : st.running && next ? `Next at ${clock(next.at)}` : st.shown ? `On since ${clock(st.shown.at)}` : 'Nothing sent yet'
+  const status = !st ? 'Connecting…' : reading ? 'Reading an email' : moving ? 'Sending…' : st.running && next ? `Next at ${clock(next.at)}` : st.shown ? `On since ${clock(st.shown.at)}` : 'Nothing sent yet'
   const line = msg || (over ? 'Too long for the board. Trim it a little.' : draft ? 'Draft, not sent yet.'
-    : last?.status === 'failed' ? `“${last.label}” did not go through. ${last.detail}` : moving ? `Sending “${last.label}”.` : st?.shown ? 'This is on your board now.' : 'Write, draw or pick something to start.')
+    : mail && last?.status !== 'failed' ? `Page ${mail.page} of ${mail.pages}` : last?.status === 'failed' ? `“${last.label}” did not go through. ${last.detail}` : moving ? `Sending “${last.label}”.` : st?.shown ? 'This is on your board now.' : 'Write, draw or pick something to start.')
 
   /* painting works on whatever is showing, so a drawing can start from words */
   const paint = (r, c, ch = color) => setDraft(d => {
@@ -117,7 +119,12 @@ function Remote({ lib }) {
           <div className="bar">
             <p role="status" className={msg || over || (!draft && last?.status === 'failed') ? 'alert' : ''}>{line}</p>
             {draft && <><button className="linedark" onClick={discard}>Discard</button><button className="light" disabled={busy || over} onClick={send}>Send</button></>}
-            {answer && <button className="linedark" onClick={() => load(answer)}>Load the answer</button>}
+            {!draft && mail && <>
+              <button className="linedark icon" aria-label="Previous page" disabled={busy || mail.page < 2} onClick={() => act('mail_back')}><SkipBack size={18} aria-hidden="true" /></button>
+              <button className="light icon" aria-label={reading ? 'Pause' : 'Keep reading'} disabled={busy || (!reading && mail.page >= mail.pages)} onClick={() => act(reading ? 'mail_pause' : 'mail_resume')}>{reading ? <Pause size={18} aria-hidden="true" /> : <PlayIcon size={18} aria-hidden="true" />}</button>
+              <button className="linedark icon" aria-label="Skip to the next part" disabled={busy || mail.page >= mail.pages} onClick={() => act('mail_skip')}><SkipForward size={18} aria-hidden="true" /></button>
+            </>}
+            {!mail && answer && <button className="linedark" onClick={() => load(answer)}>Load the answer</button>}
           </div>
         </div>
       </section>

@@ -25,6 +25,8 @@ header span,.bar p{font-size:13px;line-height:1.4;color:var(--on-soft)}
 .bar{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:10px}
 .bar p{flex:1}
 
+.icon{flex:none;width:44px;padding:0;display:grid;place-items:center}
+
 .board{display:grid;gap:2px 1px;padding:10px 8px;background:var(--charcoal);border:1px solid #2e2f2f;border-radius:6px;container-type:inline-size;user-select:none;-webkit-user-select:none}
 .board.canvas{touch-action:none;cursor:crosshair}
 .board i{aspect-ratio:.69;background:linear-gradient(#2a2b2d 50%,#1f2021 50%);border-radius:1.5px;overflow:hidden;position:relative;perspective:60px}
@@ -59,6 +61,11 @@ textarea{resize:vertical;display:block}
 .full{width:100%}
 section{display:grid;gap:10px}
 ul{list-style:none;border-bottom:1px solid var(--line)}
+.feeds li{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.feeds div{flex:1;display:grid}
+.feeds b{font-weight:500}
+.feeds span{font-size:13px;color:var(--soft)}
+.feeds button{padding:10px 14px}
 .row{display:flex;align-items:baseline;gap:12px;width:100%;padding:13px 0;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;white-space:normal}
 .row b{flex:1;font-weight:500}
 .row span,.row time{font-size:13px;font-weight:400;color:var(--soft);white-space:nowrap}
@@ -74,3 +81,12 @@ nav button[aria-current]{color:var(--charcoal)}
 .signin h1{margin:28px 0 14px}
 .signin form{display:grid;gap:14px}
 .signin form p{color:var(--on-soft);font-size:15px}
+
+.signin.reader{display:flex;flex-direction:column;gap:14px}
+.signin.reader h1{margin:14px 0 0}
+.reader p{color:var(--on-soft)}
+.reader .light{min-height:64px;font-size:20px}
+.reader .trio button{min-height:64px;display:grid;justify-items:center;gap:4px;padding:10px 4px;font-size:13px}
+.reader ul{border-color:var(--line-dark)}
+.reader .row{border-color:var(--line-dark)}
+.reader .row span{color:var(--on-soft)}

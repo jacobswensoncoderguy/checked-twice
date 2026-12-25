@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { TILES, HEART, compose } from './grid.js'
 import { SETS, BORDERS } from './sets.js'
+import { Feeds } from './Feeds.jsx'
 import { clock, dayName, dayOf, store } from './api.js'
 
 const Tiles = ({ s }) => <span className="mini" aria-hidden="true">{[...(s || '    ')].map((c, i) => <i key={i} className={c === ' ' ? 'none' : 't-' + c} />)}</span>
@@ -46,16 +47,23 @@ export function Draw({ color, setColor, onFill, onClear, onUndo }) {
 const KINDS = [['now', 'Any time'], ['feature', 'Moments'], ['trivia', 'Trivia'], ['joke', 'Jokes'], ['challenge', 'Challenges'], ['hunt', 'Scavenger hunt'], ['picture', 'Pictures'], ['mystery', 'Puzzle'], ['spoiler', 'Spoiler, no peeking']]
 const pick = m => (m.kind === 'spoiler' ? { ...m, secret: true } : m)
 
-export function Library({ lib, st, load, draft, live }) {
+export function Library({ lib, st, load, draft, live, act, busy }) {
   const soon = (st?.day || []).some(x => Math.abs(new Date(x.at) - Date.now()) < 3 * 864e5)
-  const names = useMemo(() => { const a = SETS.map(s => s.name); return lib.length ? (soon ? ['Christmas Day', ...a] : [...a, 'Christmas Day']) : a }, [lib, soon])
+  const mails = st?.mail?.list || [], hasMail = mails.length > 0
+  const names = useMemo(() => { const a = SETS.map(s => s.name); if (hasMail) a.unshift('Mail'); return lib.length ? (soon ? ['Christmas Day', ...a] : [...a, 'Christmas Day']) : a }, [lib, soon, hasMail])
   const [chosen, setChosen] = useState(null)
   const name = chosen || names[0], set = SETS.find(s => s.name === name)
   const row = m => <Row key={m.id || m.title} title={m.title} active={draft?.title === m.title} note={!draft && live.label === m.title ? 'On the board' : ''} on={() => load(pick(m))} />
   return <>
     <h1>Library.</h1>
     <div className="scroll" role="group" aria-label="Sets">{names.map(n => <button key={n} className={n === name ? 'ink' : 'line'} aria-pressed={n === name} onClick={() => setChosen(n)}>{n}</button>)}</div>
-    {set ? <ul>{set.items.map(row)}</ul> : KINDS.map(([k, label]) => {
+    {name === 'Mail' ? <>
+      <p>Tap an email and the board pages through it. Pause and skip are under the board.</p>
+      <ul>{mails.map(m => <Row key={m.id} title={m.title} active={st.mail.now?.id === m.id} note={`${dayName(m.at).split(', ')[1]}, ${Math.max(1, Math.round(m.pages * st.mail.secs / 60))} min`} on={() => { if (!busy) { load(null); act('mail_play', { id: m.id }) } }} />)}</ul>
+      <h2 id="sp">Time per page</h2>
+      <div className="trio" role="group" aria-labelledby="sp">{[[20, '20 seconds'], [30, '30 seconds'], [60, '1 minute']].map(([s, n]) => <button key={s} className={st.mail.secs === s ? 'ink' : 'line'} aria-pressed={st.mail.secs === s} disabled={busy} onClick={() => act('mail_speed', { secs: s })}>{n}</button>)}</div>
+      <p>Vestaboard’s help page describes one change a minute under its warranty.</p>
+    </> : set ? <ul>{set.items.map(row)}</ul> : KINDS.map(([k, label]) => {
       const items = lib.filter(m => m.kind === k)
       return items.length > 0 && <section key={k}><h2>{label}</h2>{k === 'hunt' && <p>Hide a note or treat at each stop first.</p>}<ul>{items.map(row)}</ul></section>
     })}
@@ -114,6 +122,7 @@ export function Schedule({ st, lib, act, busy, load, rows }) {
       <h2>Jokes</h2>
       <div className="duo even"><p>{st.jokes ? 'A new joke every three minutes, until you turn it off.' : 'A new joke every three minutes.'}</p><button className={st.jokes ? 'line' : 'ink'} disabled={busy} onClick={() => act('jokes', { on: !st.jokes })}>{st.jokes ? 'Stop jokes' : 'Start jokes'}</button></div>
     </>}
+    <Feeds load={load} running={!!st?.running && ahead.length > 0} />
     {day.length > 0 && <h2>Lineup</h2>}
     {day.length > 0 && <ul>{day.map(x => { const m = by[x.id]; return <Row key={x.at} time={clock(x.at)} title={m.title} dim={x.s !== 'waiting'} note={x === next && st.running ? 'Next' : m.kind === 'spoiler' ? 'No peeking' : SAID[x.s]} on={() => load(pick(m))} /> })}</ul>}
     <h2 id="md">Board model</h2>
