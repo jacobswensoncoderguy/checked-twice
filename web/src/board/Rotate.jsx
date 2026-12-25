@@ -3,7 +3,7 @@ import { toGrid } from './grid.js'
 import { byDate, designOf, forServer } from './designs.js'
 import { SETS, BORDERS } from './sets.js'
 import { Mini } from './Borders.jsx'
-import { sb, why, clock, dayOf } from './api.js'
+import { sb, why, clock, dayOf, store } from './api.js'
 
 const call = async p => {
   const { data, error } = await sb.rpc('board_rotate', { p })
@@ -31,7 +31,7 @@ const tidy = list => {
 const bare = art => art.map(r => r.map(c => (c === '.' ? ' ' : c)))
 
 /* Borders and pictures that change by themselves. Hidden until the database can do it. */
-export function Rotate({ lib, draft, rows }) {
+export function Rotate({ lib, draft, rows, running }) {
   const [d, setD] = useState(null), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
   useEffect(() => {
     const look = () => { if (!document.hidden) call({}).then(setD).catch(() => {}) }
@@ -48,16 +48,26 @@ export function Rotate({ lib, draft, rows }) {
     setBusy(false)
   }
   const again = () => go({ do: 'start', borders: mixed(d.borders) ? mix(d.borders) : d.borders, pics: d.pics, border_every: d.border_every, pic_every: d.pic_every, hours: d.hours })
+  /* Lineup only: borders still arrive with each message, and the pictures between messages are put aside until they are wanted again. */
+  const kept = (() => { try { return JSON.parse(store('vb-pics')) || [] } catch { return [] } })()
+  const only = running && d.on && d.borders.length > 0 && d.pics.length > 0, back = d.on && d.pics.length === 0 && kept.length > 0
+  const swap = () => {
+    if (only) store('vb-pics', JSON.stringify(d.pics))
+    go({ do: 'start', borders: d.borders, pics: only ? [] : kept, border_every: d.border_every, pic_every: d.pic_every, hours: d.hours })
+  }
   const has = d.borders.length + d.pics.length > 0
-  const what = [d.borders.length && many(d.borders.length, 'border') + (mixed(d.borders) ? ' shuffled, ' : ' ') + every(d.border_every).toLowerCase(), d.pics.length && many(d.pics.length, 'picture') + ' ' + every(d.pic_every).toLowerCase()].filter(Boolean).join(' and ')
+  const what = [d.borders.length && many(d.borders.length, 'border') + (mixed(d.borders) ? ' shuffled, ' : ' ') + (back && running ? 'taking turns, one per message' : every(d.border_every).toLowerCase()), d.pics.length && many(d.pics.length, 'picture') + ' ' + every(d.pic_every).toLowerCase()].filter(Boolean).join(' and ')
   return <>
     <h2 id="ro">Rotation</h2>
     {open ? <Setup {...{ d, lib, draft, busy, msg }} onClose={() => { setOpen(false); setMsg('') }} onStart={go} /> : d.on ? <section className="plan" aria-labelledby="ro">
       <p className="lead">{what[0].toUpperCase() + what.slice(1)}, {d.until ? `until ${dayOf(d.until) === dayOf(Date.now()) ? '' : 'tomorrow at '}${clock(d.until)}` : 'until you stop it'}.</p>
       <p>{d.wait || (d.fresh ? `${d.showing ? `${d.showing} is up. ` : ''}${d.borders.length ? `The next message brings ${named(d.after)}.` : 'The next message replaces it.'}` : d.showing ? `Showing ${d.showing}. Your message comes back in a minute or two.` : d.borders.length === 0 ? '' : d.plain ? 'What is up now is a picture or has its own colors, so borders wait for the next message.' : d.none ? 'None of your borders has room for this message. They pick up again with the next one.' : `${d.now ? `${named(d.now)} is up. ` : ''}${d.next && d.next !== d.now ? `${named(d.next)} is next, ${at(d.next_at)}.` : ''}`)}</p>
       {!d.wait && !d.showing && d.pic && <p>{d.lineup ? `Next picture: ${d.pic}, in a gap in the lineup.` : `Next picture: ${d.pic}, ${at(d.pic_at)}.`}</p>}
+      {only && <p>Lineup only keeps a border on each message and holds the pictures in between.</p>}
+      {back && running && <p>Following the lineup only. Nothing changes between its messages.</p>}
       {msg && <p role="alert">{msg}</p>}
-      <div className="duo"><button className="ink" disabled={busy} onClick={() => go({ do: 'stop' })}>Stop</button><button className="line" onClick={() => setOpen(true)}>Change</button></div>
+      {(only || back) && <button className="ink full" disabled={busy} onClick={swap}>{only ? 'Lineup only' : 'Bring pictures back'}</button>}
+      <div className="duo"><button className={only || back ? 'line' : 'ink'} disabled={busy} onClick={() => go({ do: 'stop' })}>Stop</button><button className="line" onClick={() => setOpen(true)}>Change</button></div>
     </section> : <>
       <p>{has ? `Off. Your picks: ${what}.` : 'Borders and pictures that change by themselves, around whatever message is up.'}</p>
       {msg && <p role="alert">{msg}</p>}

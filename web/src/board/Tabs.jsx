@@ -152,7 +152,7 @@ export function Schedule({ st, lib, act, busy, load, rows, side, draft, sendNow,
       <div className="duo even"><p>{st.jokes ? 'A new joke every three minutes, until you turn it off.' : 'A new joke every three minutes.'}</p><button className={st.jokes ? 'line' : 'ink'} disabled={busy} onClick={() => act('jokes', { on: !st.jokes })}>{st.jokes ? 'Stop jokes' : 'Start jokes'}</button></div>
     </>}
     {st?.quiet && <Quiet {...{ quiet: st.quiet, waiting: st.running ? ahead : [], last: st.last, act, busy }} />}
-    <Rotate {...{ lib, draft, rows }} />
+    <Rotate {...{ lib, draft, rows }} running={!!st?.running && ahead.length > 0} />
     <Plans {...{ lib, draft, rows, side, sendNow, sending }} />
     <Feeds load={load} running={!!st?.running && ahead.length > 0} />
     {day.length > 0 && <><h2>Lineup</h2><p>Send now puts one up right away, as many times as you like. The lineup keeps its own times.</p></>}
