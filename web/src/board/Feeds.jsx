@@ -29,7 +29,7 @@ export function Feeds({ load, running }) {
   }
   const preview = s => show(s.id, s.next.flatMap(x => shotsOf(s, x)))
   /* the mix takes one from each feed in turn, the way the board does with all of them on */
-  const full = d.feeds.filter(s => s.next?.length)
+  const full = d.feeds.filter(s => s.next?.length && s.id !== 'chime')
   const mix = () => show('mix', Array.from({ length: Math.max(...full.map(s => s.next.length)) }, (_, k) => k)
     .flatMap(k => full.flatMap(s => shotsOf(s, s.next[k % s.next.length]))))
   const on = d.feeds.some(s => s.on)
