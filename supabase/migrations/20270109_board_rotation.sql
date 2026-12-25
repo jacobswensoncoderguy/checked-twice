@@ -69,8 +69,10 @@ begin
   if d.code is null or p_words is null then return null; end if;
   f := array(select u.x from unnest(p_words) with ordinality u(x, i) where u.x <> '' order by i);
   select max(length(q)) into wide from unnest(p_words) q; select max(length(q)) into fwide from unnest(f) q;
-  -- choices, columns and spaced-out letters stay on their own lines
-  fixed := exists (select 1 from unnest(f) q where q ~ '  ' or q ~ '^[A-F1-9][).:] ');
+  -- choices, columns, puzzles and lines that were broken on purpose (the next word would have fit) stay as they are
+  fixed := exists (select 1 from unnest(f) q where q ~ '  |--|^[A-F1-9][).:] ')
+    or exists (select 1 from regexp_split_to_table(array_to_string(p_words, '|'), '\|\|+') q, lateral (select string_to_array(q, '|') l, (select max(length(y)) from string_to_table(q, '|') y) most) z,
+      generate_series(2, cardinality(z.l)) j where length(z.l[j - 1]) + 1 + length(split_part(z.l[j], ' ', 1)) <= z.most);
   para := array(select regexp_replace(btrim(q), '\s+', ' ', 'g') from string_to_table(array_to_string(array(select case when u.x = '' then chr(10) else u.x end from unnest(p_words) with ordinality u(x, i) order by i), ' '), chr(10)) q where btrim(q) <> '');
   for roomy in reverse 1..0 loop
     for m in select e from jsonb_array_elements(d.rooms) with ordinality r(e, o) order by o loop

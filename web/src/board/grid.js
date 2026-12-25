@@ -75,8 +75,11 @@ export function borderGrid(grid, edge) {
   const again = art ? full : bare.join('|').split(/\|\s*\|/).flatMap(p => wrap(p.replace(/\|/g, ' ').trim(), 99, cols).lines).filter(Boolean)
   if (d) {
     if (rows !== 6 || art || !full.length) return full.length ? null : d.art.map(r => r.map(c => (c === '.' ? ' ' : c)))
-    /* the lines as they are when they fit the space, or else the same words in new lines; choices and columns keep their lines */
-    const own = [bare.map(l => l.trim()), full.map(l => l.trim())], fixed = full.some(l => /\S  +\S/.test(l) || /^[A-F1-9][).:] /.test(l.trim())), anew = lay(bare.join('|').split(/\|\s*\|/).map(p => p.replace(/[|\s]+/g, ' ').trim()).join('\n'))
+    /* the lines as they are when they fit the space, or else the same words in new lines; choices, columns, puzzles and
+       lines that were broken on purpose (the next word would have fit) stay as they are */
+    const own = [bare.map(l => l.trim()), full.map(l => l.trim())]
+    const fixed = own[1].some(l => /  |--|^[A-F1-9][).:] /.test(l)) || own[0].join('|').split(/\|\|+/).some(p => { const a = p.split('|'), w = Math.max(...a.map(l => l.length)); return a.some((l, i) => i && a[i - 1].length + 1 + l.split(' ')[0].length <= w) })
+    const anew = lay(bare.join('|').split(/\|\s*\|/).map(p => p.replace(/[|\s]+/g, ' ').trim()).join('\n'))
     const fit = (w, h) => own.find(x => x.length <= h && x.every(l => l.length <= w)) || (fixed ? null : anew(w))
     return dress(d, fit, true) || dress(d, fit)
   }
