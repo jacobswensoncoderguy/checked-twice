@@ -159,7 +159,7 @@ revoke all on function private.board_feeds(jsonb), public.board_feeds(jsonb) fro
 grant execute on function private.board_feeds(jsonb), public.board_feeds(jsonb) to authenticated;
 revoke all on vestaboard.feeds, vestaboard.feed_items, vestaboard.feed_reqs, vestaboard.feed_cfg from public, anon, authenticated;
 revoke all on all functions in schema vestaboard from public, anon, authenticated;
-select cron.schedule('vestaboard-feeds','* * * * *','select vestaboard.feed_tick()');
+select cron.schedule('vestaboard-feeds','* * * * *','select pg_sleep(5); select vestaboard.feed_tick()'); -- a few seconds after vestaboard-tick, so a reminder that just went up is seen
 
 insert into vestaboard.feed_items(feed,head,body,credit) select * from (values
 ('sayings','ABSURDITY','A statement or belief manifestly inconsistent with one''s own opinion.','AMBROSE BIERCE'),
