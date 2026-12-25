@@ -8,6 +8,7 @@ import { ask, showPic, closeAsk, Pic } from './ask'
 import { Swipe } from './swipe'
 import { EveryoneFields, everyoneOf } from './everyone'
 import { moveIt } from './Move'
+import { MergeBtn } from './Merge'
 import { DeleteBtn } from './delgood'
 import { pickPhotos, openPaste, openAdd } from './Add'
 import { buyIt, By, Prog, willIt } from './Clean'
@@ -286,7 +287,7 @@ export function Card({ it, k, S, pm, sec }) {
     {/* Details is the edit form plus one row of actions; brand, store and notes show once, in their fields (Jake, Dec 11) */}
     <Opener k={'more|' + it.id + '|' + k} label="Details" className="-mr-[34px]">{done => <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap text-[12px] font-semibold"><PhotoCtl it={it} add />{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink text-pine underline">Open link</a>}
-        {!ai.on && <a className="vlink text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}<MoveB it={it} k={k} />
+        {!ai.on && <a className="vlink text-pine underline" target="_blank" rel="noopener" href={'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent([it.brand, it.name, it.color].filter(Boolean).join(' '))}>Compare prices</a>}<MoveB it={it} k={k} /><MergeBtn it={it} className="font-semibold text-pine underline" />
         {!wont && <button type="button" className="font-semibold text-ink underline" onClick={() => willIt(it, false)}>Still considering</button>}</div>
       <EditForm it={it} done={done} /></div>}</Opener>
     <TrashB it={it} k={k} pm={pm} nm={it.name} />
@@ -304,7 +305,7 @@ export function Mini({ it, k, S, pm }) {
         {g.what && g.what !== it.name && <p className="text-mute">listed as {it.name}</p>}
         <div className="flex flex-wrap items-center gap-3">{https(it.url) && <a href={it.url} target="_blank" rel="noopener" className="vlink font-semibold text-pine underline">link</a>}
           {g.rc && <button type="button" className="inline-flex items-center gap-1 font-semibold text-pine underline" onClick={() => showPic('Receipt', getRc(it.id, k), 'Receipt photo', "Only the person who saved this receipt photo can open it.")}><Receipt size={15} />Receipt</button>}</div>
-        <PhotoCtl it={it} /><MoveB it={it} k={k} /><button type="button" className="font-semibold text-pine underline" onClick={() => editIt(it, k)}>Edit present</button>
+        <PhotoCtl it={it} /><MoveB it={it} k={k} /><MergeBtn it={it} className="font-semibold text-pine underline" /><button type="button" className="font-semibold text-pine underline" onClick={() => editIt(it, k)}>Edit present</button>
         <Field label="Who it's for" className="col-span-full"><ForPick it={it} k={k} S={S} pm={pm} /></Field>
         <BuyForm it={it} k={k} g={g} done={done} /></div>}</Opener></div>
     <TrashB it={it} k={k} pm={pm} nm={nm} />

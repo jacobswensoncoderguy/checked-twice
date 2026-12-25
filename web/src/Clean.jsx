@@ -9,6 +9,7 @@ import { Dialog, Button, cn } from './components/ui'
 import { ask } from './ask'
 import { mutate, undoLast, toast, getS, useApp } from './store'
 import { moveIt } from './Move'
+import { MergeBtn } from './Merge'
 import { deleteForGood, DeleteBtn } from './delgood'
 import { usePhoto, phOf, canPhoto, addPhoto, dropPhoto, useAI } from './services'
 import { pickPhotos, openAdd } from './Add'
@@ -223,6 +224,8 @@ export function Deck() {
   /* after Delete for good: the next present, or back to the list after the last one (Jake, Dec 23) */
   const after = ALL.slice(i + 1).find(y => y.it.id !== x.it.id)
   const deleted = () => { setMsg(null); if (after) set({ cur: after.k }); else set({ cur: null }) }
+  /* after a merge: back to the list, at the present that was kept */
+  const merged = id => { set({ cur: null, one: false, sr: false }); setTimeout(() => cleanJump(id + '|_', true), 120) }
   const nx = c.one ? null : ALL.slice(i + 1).find(y => !y.got && !y.wish && !y.wont)
   /* Skip did nothing on the last present (testers, Dec 24): it shows only when there's one to go to */
   const more = !!nx || (!c.one && i < ALL.length - 1)
@@ -245,7 +248,8 @@ export function Deck() {
       <div className="cdph" onPointerDown={e => { sx.current = e.clientX }} onPointerUp={e => { if (sx.current == null) return; const dx = e.clientX - sx.current; sx.current = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1) }}>{src ? <img alt="" src={src} /> : <span className="cdnp"><Draw it={x.it} /></span>}{x.got && <Wrap see={!!src} />}</div>
       <div className="cdrow">{x.up && <label className="cdadd"><Camera /><span>{phOf(x.it) ? 'Change photo' : x.got ? 'Add a photo of what you bought' : 'Add a photo'}</span><input type="file" accept="image/*" aria-label={'Photo: ' + x.name} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addPhoto(x.it.id, f) }} /></label>}
       {x.up && phOf(x.it) && <button type="button" className="cdrm cdrmx" onClick={() => gone() || dropPhoto(x.it.id)}>Remove photo</button>}
-      {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => moveIt(x.it, x.key, deleted)}>{x.got ? 'Move' : 'Move or save for later'}</button>}</div>
+      {(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => moveIt(x.it, x.key, deleted)}>{x.got ? 'Move' : 'Move or save for later'}</button>}
+      {(x.buy || x.unbuy) && <MergeBtn it={x.it} className="cdrm" onDone={merged} />}</div>
       <div className="cdnm"><h2>{x.name}</h2>{(x.buy || x.unbuy) && <button type="button" className="cdrm" onClick={() => gone() || editIt(x.it, x.key, !!x.got, deleted)}>Edit</button>}</div>{x.price && <div className="cdp vprice">{x.price}</div>}{ln}
       {x.buy && !x.got && !x.wont && <div className="cdbp"><BestLine it={x.it} k={x.key} /></div>}
       {(x.buy || x.unbuy) && <AdultOnPage className="cdq" it={x.it} save={(v, m) => gone() || mutate(s => { const y = s.items[x.it.id]; if (y) Object.assign(y, v) }, m)} />}

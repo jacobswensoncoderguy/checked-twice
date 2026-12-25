@@ -121,6 +121,19 @@ export function copyRc(id, a, b) {
     const s = P0 ? await P0.collection('rc').doc(id + '.' + a).get() : null, d = P0 ? (s.exists ? s.data().img : '') : local.get(RK(id, a)); if (typeof d !== 'string' || !PHRE.test(d)) return
     const P = cloud(id); if (P) await P.collection('rc').doc(id + '.' + b).set({ img: d, at: Date.now(), own: false }); else local.set(RK(id, b), d) } catch (e) { oopsToast(e, 'move the receipt') } }
 }
+/* Merging two presents (Dec 24): the photo or receipt picked is copied onto the one that's kept. copyPhoto returns its new stamp and what
+   Undo has to put back, or throws with nothing changed; copyReceipt is false when this person can't open the receipt (someone else saved it). */
+export async function copyPhoto(from, to) {
+  const d = await getPh(from), P = cloud(to); if (!d) throw Object.assign(new Error('no photo'), { code: 'image_rejected' })
+  const d0 = await getPh(to).catch(() => ''), v = Date.now()
+  if (P) await P.collection('ph').doc(to).set({ img: d, at: v }); else local.set(PK(to), d)
+  PHC.set(to + ':' + v, d); return { v, back: () => putPh(to, d0) }
+}
+export async function copyReceipt(from, to) {
+  const d = await getRc(from, '_'), P = cloud(to); if (!d) return false
+  if (P) await P.collection('rc').doc(to + '._').set({ img: d, at: Date.now(), own: false }); else local.set(RK(to, '_'), d)
+  return true
+}
 /* Delete forever takes the receipts and photos too, unless the list is shared (others may still need them). */
 export async function purgeFiles(ids) {
   const S = getS(), list = ids.map(id => S.items[id]).filter(Boolean)
