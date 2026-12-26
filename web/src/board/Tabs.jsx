@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { HEART, TILES, compose, toGrid, fromGrid, borderGrid } from './grid.js'
 import { SETS } from './sets.js'
 import { Borders } from './Borders.jsx'
-import { Feeds } from './Feeds.jsx'
+import { Feeds, Pace } from './Feeds.jsx'
 import { Plans } from './Plans.jsx'
 import { Rotate } from './Rotate.jsx'
 import { Quiet } from './Quiet.jsx'
@@ -147,6 +147,7 @@ export function Schedule({ st, lib, act, busy, load, rows, side, draft, sendNow,
       <div className="duo even"><p>{st.running ? 'The lineup is on. It runs by itself.' : 'The lineup is off. Nothing will be sent.'}</p><button className={st.running ? 'line' : 'ink'} disabled={busy} onClick={turn}>{st.running ? 'Turn off' : 'Turn on'}</button></div>
       <p>{dayName(first.at)}, Boise time. Anything you send yourself holds the lineup for four minutes. A mute skips whatever was due during it. Trivia answers and punchlines follow on their own.</p>
     </> : <p>No lineup is waiting.</p>}
+    <Pace running={!!st?.running && ahead.length > 0} />
     {st?.jokes !== undefined && <>
       <h2>Jokes</h2>
       <div className="duo even"><p>{st.jokes ? 'A new joke every three minutes, until you turn it off.' : 'A new joke every three minutes.'}</p><button className={st.jokes ? 'line' : 'ink'} disabled={busy} onClick={() => act('jokes', { on: !st.jokes })}>{st.jokes ? 'Stop jokes' : 'Start jokes'}</button></div>

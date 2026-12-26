@@ -1,11 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 import { sb, why } from './api.js'
 
-const PACE = [5, 10, 20, 30, 60]
+const PACE = [15, 30, 45, 60, 75, 90, 105, 120]
+const span = m => (m < 60 ? `${m} minutes` : `${m >= 120 ? '2 hours' : m === 60 ? 'hour' : `hour and ${m - 60} minutes`}`)
 const call = async p => {
   const { data, error } = await sb.rpc('board_feeds', { p })
   if (error) throw error
   return data
+}
+
+/* How often the feeds put up something new. A pace set before these steps stays listed until another one is picked. */
+export function Pace({ running }) {
+  const [d, setD] = useState(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
+  useEffect(() => { call({}).then(setD).catch(() => {}) }, [])
+  if (!d) return null
+  const save = async every => {
+    setBusy(true); setMsg('')
+    try { setD(await call({ every })) } catch (e) { setMsg(why(e)) }
+    setBusy(false)
+  }
+  const list = PACE.includes(d.every) ? PACE : [d.every, ...PACE].sort((a, b) => a - b)
+  return <>
+    <h2 id="pc">Message frequency</h2>
+    <label>Put up a new message<select value={d.every} disabled={busy} onChange={e => save(+e.target.value)}>{list.map(m => <option key={m} value={m}>Every {span(m)}</option>)}</select></label>
+    <p>{running ? 'The lineup keeps its own times. This takes over when it ends. ' : ''}A trivia answer still follows its question after 3 minutes, and the hourly chime still comes on the hour. A border rotation set to a faster pace speeds messages up to match.</p>
+    {msg && <p role="alert">{msg}</p>}
+  </>
 }
 
 /* Sayings, news, facts and trivia that go up by themselves. Hidden until the database has them. */
@@ -45,7 +65,6 @@ export function Feeds({ load, running }) {
         <button className={s.on ? 'line' : 'ink'} disabled={busy} aria-label={(s.on ? 'Turn off ' : 'Turn on ') + s.name} onClick={() => save({ id: s.id, on: !s.on })}>{s.on ? 'Turn off' : 'Turn on'}</button>
       </li>)}
     </ul>
-    <label>How often<select value={d.every} disabled={busy} onChange={e => save({ every: +e.target.value })}>{PACE.map(m => <option key={m} value={m}>{m === 60 ? 'Every hour' : `Every ${m} minutes`}</option>)}</select></label>
     {msg && <p role="alert">{msg}</p>}
   </>
 }
