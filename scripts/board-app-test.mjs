@@ -1,0 +1,36 @@
+// node scripts/board-app-test.mjs : builds the Board app and clicks through it in headless Chrome at iPhone size.
+// Its answers come from the database code on a local copy (scripts/board-test.sh). It has no way to reach the real board.
+// SHOT=file.png saves a picture of the tab named in TAB (Write, Draw, Library, Play or Schedule).
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const root = new URL('..', import.meta.url).pathname, tmp = mkdtempSync(join(tmpdir(), 'board-')), run = (c, a, o = {}) => execFileSync(c, a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...o });
+const chrome = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
+try {
+  run('sh', ['scripts/board-test.sh'], { env: { ...process.env, APP: join(tmp, 'state.json') } });
+  if (!existsSync(join(root, 'web/node_modules'))) run('npm', ['ci', '--silent'], { cwd: join(root, 'web') });
+  run('npx', ['vite', 'build', '--mode', 'board'], { cwd: join(root, 'web') });
+  const state = readFileSync(join(tmp, 'state.json'), 'utf8').trim().replace(/</g, '\\u003c');
+  /* runs inside the page, before the app */
+  const fake = `const S=${state}, out=[], calls=[]; const say=(ok,w)=>out.push((ok?'PASS ':'FAIL ')+w);
+addEventListener('error',e=>say(false,'error: '+e.message)); addEventListener('unhandledrejection',e=>say(false,'error: '+e.reason));
+window.__sb={auth:{getSession:async()=>({data:{session:{}}})},rpc:async(n,a)=>{calls.push([n,a]);return{data:n==='board'?(a.p_do==='lib'?S.lib:S.board):S[n],error:null}}};`;
+  const steps = `const wait=ms=>new Promise(r=>setTimeout(r,ms)), $=s=>[...document.querySelectorAll(s)], btn=t=>$('button').find(b=>b.textContent.trim()===t);
+addEventListener('load',async()=>{ try{ await wait(300); say(!!$('nav button').length,'the app opens for the owner');
+ for(const [t,h] of [['Draw','Paint with tiles.'],['Library','Library.'],['Play',''],['Schedule',''],['Write','Say something.']]){ $('nav button').find(b=>b.textContent===t).click(); await wait(150); say($('h1').some(x=>x.textContent&&(!h||x.textContent===h)),t+' opens'); say(document.documentElement.scrollWidth<=innerWidth,t+' fits the width of the phone'); }
+ const box=$('textarea')[0]; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,'Taco night at 6'); box.dispatchEvent(new Event('input',{bubbles:true})); await wait(100);
+ say(!!btn('Send'),'typing makes a draft'); btn('Send')?.click(); await wait(200);
+ const sent=calls.find(c=>c[0]==='board'&&c[1].p_do==='text'); say(/TACO NIGHT AT 6/.test(sent?.[1].p.f),'Send sends what was typed');
+ $('nav button').find(b=>b.textContent===${JSON.stringify(process.env.TAB || 'Write')}).click(); await wait(100);
+ }catch(e){say(false,'stopped: '+e.message)} parent.postMessage(out.join('\\n'),'*'); });`;
+  const page = readFileSync(join(root, 'web/dist-board/board.html'), 'utf8').replace('<script src="supabase.js"></script>', '').replace(/<link[^>]*fonts\.g[^>]*>/g, '').replace('<head>', () => `<head><script>${fake}${steps}</script>`);
+  writeFileSync(join(tmp, 'board.html'), page);
+  /* Chrome won't make a window this narrow, so the app sits in a frame the size of an iPhone */
+  writeFileSync(join(tmp, 'phone.html'), `<body style="margin:0"><iframe src="board.html" style="border:0;width:390px;height:844px"></iframe><script>addEventListener('message',e=>{const p=document.createElement('pre');p.id='result';p.hidden=true;p.textContent=e.data;document.body.append(p)})</script>`);
+  const args = ['--headless=new', '--no-sandbox', '--disable-gpu', '--host-resolver-rules=MAP * ~NOTFOUND', '--user-data-dir=' + join(tmp, 'c'), '--window-size=500,900', '--virtual-time-budget=6000'];
+  const dom = run(chrome, [...args, '--dump-dom', 'file://' + join(tmp, 'phone.html')]);
+  if (process.env.SHOT) run(chrome, [...args, '--screenshot=' + process.env.SHOT, 'file://' + join(tmp, 'phone.html')]);
+  const r = dom.match(/<pre id="result"[^>]*>([^<]*)</)?.[1] || 'FAIL the app never finished loading';
+  console.log(r); process.exitCode = /FAIL/.test(r) ? 1 : 0;
+} catch (e) { console.log('FAIL', e.stderr || e.message); process.exitCode = 1; } finally { rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); }

@@ -7,3 +7,10 @@ A shared Christmas gift checklist for a household. Sign in with your email and a
 - **Claude:** the `ai` edge function (source in `supabase/functions/ai/`) reads photos or pasted lists and names the exact item for Find best price. It builds its own prompts, checks the signed-in user, and caps calls per person and per day. It needs the `ANTHROPIC_API_KEY` secret set in Supabase. No key or secret is stored in this repo; the Supabase publishable key in `ct.js` is meant to be public.
 
 Deploys run from `.github/workflows/pages.yml` on every push to `main`.
+
+## Testing the Board app
+
+- `sh scripts/board-test.sh` runs every board migration on a throwaway local Postgres and checks what the board must always do. Add a new SQL file to the command to test it on top, run twice. Needs Postgres installed.
+- `node scripts/board-app-test.mjs` builds the Board app and clicks through it in headless Chrome, using answers from that same database copy.
+
+Neither can reach the real board or the live database. Add a check to `scripts/board/checks.sql` with each new board feature. `scripts/board/prints.sql` gives the same lines on the copy and the live database when the live code is the tested code.
