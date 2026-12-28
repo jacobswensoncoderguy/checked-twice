@@ -87,6 +87,11 @@ insert into vestaboard.feed_items(feed, body, answer) values ('trivia','HOW MANY
 select ok(exists (select 1 from vestaboard.feed_cfg where answer_id is not null and answer_at <= now() + interval '3 minutes'), 'a trivia answer is due within 3 minutes');
 update vestaboard.feed_cfg set answer_at=now() - interval '1 second' where one; select vestaboard.feed_tick();
 select ok((box()).label = 'Trivia (answer)', 'the trivia answer follows its question');
+select ok((box()).f like '%HAS THE BOARD?||SIX', 'the trivia question stays up with its answer');
+select ok(vestaboard.feed_draw(i) is null and vestaboard.feed_draw(i, true) is null, 'trivia with no room for its answer is never asked')
+  from (select (jsonb_populate_record(null::vestaboard.feed_items, jsonb_build_object('feed','trivia','answer','MIRROR','body',repeat('TWENTY TWO TILES A ROW ',5)||'FULL?'))).*) i;
+select ok(vestaboard.feed_draw(i, true) like '%END?|MIRROR' and cardinality(string_to_array(vestaboard.feed_draw(i, true),'|')) = 6, 'a five line question keeps every word above its answer')
+  from (select (jsonb_populate_record(null::vestaboard.feed_items, jsonb_build_object('feed','trivia','answer','MIRROR','body',repeat('TWENTY TWO TILES A ROW ',4)||'END?'))).*) i;
 select ok(vestaboard.news_ok('Koalas flourish in Brisbane park again') and not vestaboard.news_ok('Major tsunami is inevitable, scientists warn'), 'news is good news only');
 
 -- scheduled messages
@@ -145,7 +150,7 @@ select fresh(); update vestaboard.feeds set is_on=true where id='trivia'; insert
 select voice('{"do":"next","id":"trivia"}') r \gset
 select ok(:'r' like '%answer follows%' and exists (select 1 from vestaboard.feed_cfg where asked_box = (box()).id), 'voice: trivia goes up with its answer due');
 update vestaboard.feed_cfg set answer_at=now() - interval '1 second' where one; select vestaboard.feed_tick();
-select ok((box()).label = 'Trivia (answer)', 'voice: the trivia answer follows');
+select ok((box()).label = 'Trivia (answer)' and (box()).f like '%IN A ROW?||TWENTY TWO', 'voice: the trivia answer follows, under its question');
 update vestaboard.outbox set status='sent', f='gggg|HELLO THERE|r..r♥' where true;
 select ok(voice('{"do":"read"}') = 'It says: hello there', 'voice: reads the board without the colors');
 select fresh(); insert into vestaboard.weather(url, place) select 'https://example.com', 'Boise' where not exists (select 1 from vestaboard.weather); update vestaboard.weather set at=null, asked_at=null, req=null where one;
