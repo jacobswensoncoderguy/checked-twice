@@ -116,6 +116,49 @@ update vestaboard.feeds set is_on=true where id='sayings';
 select vestaboard.push('Words', 'feed', 'HELLO', '');
 select ok((box()).f like repeat('g',22) || '%HELLO%' || repeat('r',22), 'an automatic message wears the border that is on');
 
+-- spoken commands
+create function voice(p jsonb) returns text language sql as $$ select vestaboard.voice(p) $$;
+select fresh();
+select voice('{"do":"pause","minutes":90}') r \gset
+select ok(:'r' like 'Paused until %' and (select pause_until = hold_until and pause_until between now() + interval '89 minutes' and now() + interval '91 minutes' from vestaboard.config), 'voice: pause for 90 minutes');
+select vestaboard.push('Auto', 'feed', 'NEWS', '');
+select ok((box()).id is null, 'voice: nothing automatic goes up during the pause');
+select ok(voice('{"do":"status"}') like 'The board is paused until %M%', 'voice: status says when the pause ends');
+select voice('{"do":"extend","minutes":25}') r \gset
+select ok(:'r' like 'Now paused until %' and (select pause_until > now() + interval '114 minutes' from vestaboard.config), 'voice: add time');
+select ok(voice('{"do":"next","id":"trivia"}') like '%Say resume first.' and (box()).id is null, 'voice: no trivia in a pause, because its answer could not follow');
+select voice('{"do":"resume"}') r \gset
+select ok(:'r' = 'The board is back on.' and (select pause_until is null from vestaboard.config), 'voice: resume');
+select ok(voice('{"do":"resume"}') = 'The board isn''t paused.' and voice('{"do":"extend","minutes":5}') like 'The board isn''t paused%', 'voice: resume and add time when not paused change nothing');
+select ok(voice('{"do":"pause"}') = 'Paused until you say resume.' and voice('{"do":"extend","minutes":5}') like 'It''s already%', 'voice: pause with no end');
+select ok(voice('{"do":"pause","minutes":5000}') like 'I can pause for up to a day%', 'voice: a pause that is too long is refused');
+select voice(jsonb_build_object('do', 'pause', 'until', jsonb_build_array(to_char(now() at time zone 'America/Boise' + interval '2 hours', 'HH24:MI'), to_char(now() at time zone 'America/Boise' + interval '14 hours', 'HH24:MI'))));
+select ok(pause_until between now() + interval '118 minutes' and now() + interval '121 minutes', 'voice: until a clock time means the next one') from vestaboard.config;
+select fresh(); update vestaboard.config set running=true where one; insert into vestaboard.schedule values (now() + interval '1 hour', 'tf');
+select voice('{"do":"pause","minutes":90}') r \gset
+select ok(:'r' like '%when the lineup starts.' and (select pause_until = (select min(at) - interval '1 minute' from vestaboard.schedule) from vestaboard.config), 'voice: a pause ends before the lineup starts');
+select fresh(); select voice('{"do":"feed","id":"news","on":true}');
+select ok((select is_on from vestaboard.feeds where id='news') and voice('{"do":"feed","id":"news","on":false}') = 'News is off.', 'voice: a feed goes on');
+select ok(not (select is_on from vestaboard.feeds where id='news'), 'voice: and off');
+select ok(voice('{"do":"next","id":"sayings"}') = 'It''s going on the board.' and (box()).source = 'feed', 'voice: show a saying now');
+select fresh(); update vestaboard.feeds set is_on=true where id='trivia'; insert into vestaboard.feed_items(feed, body, answer) values ('trivia','HOW MANY TILES IN A ROW?','TWENTY TWO');
+select voice('{"do":"next","id":"trivia"}') r \gset
+select ok(:'r' like '%answer follows%' and exists (select 1 from vestaboard.feed_cfg where asked_box = (box()).id), 'voice: trivia goes up with its answer due');
+update vestaboard.feed_cfg set answer_at=now() - interval '1 second' where one; select vestaboard.feed_tick();
+select ok((box()).label = 'Trivia (answer)', 'voice: the trivia answer follows');
+update vestaboard.outbox set status='sent', f='gggg|HELLO THERE|r..r♥' where true;
+select ok(voice('{"do":"read"}') = 'It says: hello there', 'voice: reads the board without the colors');
+select fresh(); insert into vestaboard.weather(url, place) select 'https://example.com', 'Boise' where not exists (select 1 from vestaboard.weather); update vestaboard.weather set at=null, asked_at=null, req=null where one;
+select ok(voice('{"do":"weather"}') is null and (box()).id is null, 'voice: the weather waits for a forecast');
+insert into net._http_response(id, status_code, content) select req, 200, jsonb_build_object('properties', jsonb_build_object('periods', jsonb_build_array(
+  jsonb_build_object('isDaytime', true, 'startTime', now() - interval '1 hour', 'endTime', now() + interval '5 hours', 'temperature', 41, 'shortForecast', 'Partly Sunny', 'probabilityOfPrecipitation', jsonb_build_object('value', 10)))))::text from vestaboard.weather;
+select ok(voice('{"do":"weather"}') like '%high 41, partly sunny.' and (box()).label = 'Weather', 'voice: the weather goes up once it arrives');
+select fresh(); select ok(voice('{"do":"borders","on":false}') = 'The borders are off.' and voice('{"do":"pace","minutes":7}') like 'I can change it%' and voice('{"do":"help"}') like 'Say pause%', 'voice: borders, pace and help');
+select fresh();
+select ok(voice('{"do":"email"}') = 'Playing the latest email.', 'voice: play the latest email');
+select ok((box()).f like '%HELLO THERE%' and voice('{"do":"email_stop"}') = 'Stopped.', 'voice: the email is on the board, then stops');
+select ok(not has_function_privilege('authenticated', 'vestaboard.voice(jsonb)', 'execute'), 'voice: the app and the public cannot call it directly');
+
 \o
 select case when ok then 'PASS ' else 'FAIL ' end || what from t order by n;
 select 'All ' || count(*) || ' checks passed.' from t having bool_and(ok);
