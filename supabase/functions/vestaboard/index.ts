@@ -21,7 +21,15 @@ const hint = () => {
 Deno.serve(async (req) => {
   const [cfg] = await sql`select * from vestaboard.config`;
   if (!cfg || req.headers.get("x-board-key") !== cfg.key) return new Response("no", { status: 401 });
-  const { id } = await req.json();
+  const { id, transition } = await req.json();
+  // How the flaps move: {"transition":"read"}, or {"transition":{"transition":"classic","transitionSpeed":"fast"}} to change it. No message goes up.
+  if (transition) {
+    const token = findToken();
+    if (!token) return new Response("no key", { status: 500 });
+    const headers = { "X-Vestaboard-Token": token, "Content-Type": "application/json" };
+    const r = await fetch(API + "transition", transition === "read" ? { headers } : { method: "PUT", headers, body: JSON.stringify(transition) });
+    return new Response(await r.text(), { status: r.status });
+  }
   const [row] = await sql`update vestaboard.outbox set status='sending' where id=${id} and status='pending' returning *`;
   if (!row) return new Response("nothing to do");
   const done = async (status: string, detail: string) => {

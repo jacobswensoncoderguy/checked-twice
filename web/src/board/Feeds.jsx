@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { sb, why } from './api.js'
 
-const PACE = [15, 30, 45, 60, 75, 90, 105, 120]
+const PACE = [15, 20, 30, 45, 60, 75, 90, 105, 120]
 const span = m => (m < 60 ? `${m} minutes` : `${m >= 120 ? '2 hours' : m === 60 ? 'hour' : `hour and ${m - 60} minutes`}`)
 const call = async p => {
   const { data, error } = await sb.rpc('board_feeds', { p })
@@ -23,7 +23,7 @@ export function Pace({ running }) {
   return <>
     <h2 id="pc">Message frequency</h2>
     <label>Put up a new message<select value={d.every} disabled={busy} onChange={e => save(+e.target.value)}>{list.map(m => <option key={m} value={m}>Every {span(m)}</option>)}</select></label>
-    <p>{running ? 'The lineup keeps its own times. This takes over when it ends. ' : ''}A trivia answer still follows its question after 3 minutes, and the hourly chime still comes on the hour. A border rotation set to a faster pace speeds messages up to match.</p>
+    <p>{running ? 'The lineup keeps its own times. This takes over when it ends. ' : ''}A trivia answer still follows its question after 3 minutes, and the hourly chime takes the turn on the hour. A border rotation set to a faster pace speeds messages up to match.</p>
     {msg && <p role="alert">{msg}</p>}
   </>
 }
@@ -56,7 +56,7 @@ export function Feeds({ load, running }) {
   return <>
     <h2 id="fd">Feeds</h2>
     <p>{!on ? 'These take turns on the board by themselves. Preview loads one as a draft.'
-      : running ? 'Feeds wait while the lineup is on.' : 'Feeds wait 10 minutes after anything you send, and rest in quiet hours.'}</p>
+      : running ? 'Feeds wait while the lineup is on.' : 'Feeds wait up to 20 minutes after anything you send, and rest in quiet hours.'}</p>
     {full.length > 1 && <button className="line" onClick={mix}>Preview a mix</button>}
     <ul aria-labelledby="fd" className="feeds">
       {d.feeds.map(s => <li key={s.id}>

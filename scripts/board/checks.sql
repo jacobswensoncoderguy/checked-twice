@@ -82,6 +82,12 @@ select fresh(); update vestaboard.feeds set is_on=true where id='sayings'; selec
 select ok((box()).source = 'feed' and (box()).f <> '', 'a feed that is on puts something up');
 select vestaboard.feed_tick();
 select ok((select count(*) from vestaboard.outbox) = 1, 'feeds keep to their pace');
+select fresh(); update vestaboard.feeds set is_on=true where id='sayings'; update vestaboard.feed_cfg set every=20 where one;
+insert into vestaboard.outbox(label, source, f, n, status, created_at) values ('Hourly chime','feed','X','X','sent', now() - interval '15 minutes'); select vestaboard.feed_tick();
+select ok((box()).label = 'Hourly chime', 'the chime and messages sent by hand count as a turn');
+update vestaboard.outbox set created_at = now() - interval '20 minutes' where true;
+insert into vestaboard.outbox(label, source, f, n, status, created_at) values ('Trivia (answer)','feed','X','X','sent', now() - interval '17 minutes'); select vestaboard.feed_tick();
+select ok((box()).label = 'Sayings', 'a trivia answer does not count as a turn');
 select fresh(); update vestaboard.feeds set is_on=true where id='trivia';
 insert into vestaboard.feed_items(feed, body, answer) values ('trivia','HOW MANY ROWS HAS THE BOARD?','SIX'); select vestaboard.feed_tick();
 select ok(exists (select 1 from vestaboard.feed_cfg where answer_id is not null and answer_at <= now() + interval '3 minutes'), 'a trivia answer is due within 3 minutes');
@@ -158,7 +164,7 @@ select ok(voice('{"do":"weather"}') is null and (box()).id is null, 'voice: the 
 insert into net._http_response(id, status_code, content) select req, 200, jsonb_build_object('properties', jsonb_build_object('periods', jsonb_build_array(
   jsonb_build_object('isDaytime', true, 'startTime', now() - interval '1 hour', 'endTime', now() + interval '5 hours', 'temperature', 41, 'shortForecast', 'Partly Sunny', 'probabilityOfPrecipitation', jsonb_build_object('value', 10)))))::text from vestaboard.weather;
 select ok(voice('{"do":"weather"}') like '%high 41, partly sunny.' and (box()).label = 'Weather', 'voice: the weather goes up once it arrives');
-select fresh(); select ok(voice('{"do":"borders","on":false}') = 'The borders are off.' and voice('{"do":"pace","minutes":7}') like 'I can change it%' and voice('{"do":"help"}') like 'Say pause%', 'voice: borders, pace and help');
+select fresh(); select ok(voice('{"do":"borders","on":false}') = 'The borders are off.' and voice('{"do":"pace","minutes":7}') like 'I can change it%' and voice('{"do":"pace","minutes":20}') = 'A new message every 20 minutes.' and voice('{"do":"help"}') like 'Say pause%', 'voice: borders, pace and help');
 select fresh();
 select ok(voice('{"do":"email"}') = 'Playing the latest email.', 'voice: play the latest email');
 select ok((box()).f like '%HELLO THERE%' and voice('{"do":"email_stop"}') = 'Stopped.', 'voice: the email is on the board, then stops');
