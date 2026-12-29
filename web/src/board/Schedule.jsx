@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarClock, ChevronRight, Frame, ListOrdered, Moon, Newspaper, Ruler, Timer } from 'lucide-react'
+import { CalendarClock, ChevronRight, Frame, ListOrdered, Moon, Newspaper, Ruler, Sunrise, Timer } from 'lucide-react'
 import { Feeds, PACE, span } from './Feeds.jsx'
 import { Plans } from './Plans.jsx'
 import { Rotate } from './Rotate.jsx'
@@ -61,10 +61,10 @@ export function Schedule(p) {
 const ask = async (name, p = {}) => { const { data, error } = await sb.rpc(name, { p }); if (error) throw error; return data }
 
 function Hub({ st, act, busy, rows, go, running, next }) {
-  const [plans, setPlans] = useKept('plans', null), [feeds, setFeeds] = useKept('feeds', null), [rot, setRot] = useKept('rot', null)
+  const [plans, setPlans] = useKept('plans', null), [feeds, setFeeds] = useKept('feeds', null), [rot, setRot] = useKept('rot', null), [sun, setSun] = useKept('sun', null)
   const [saving, setSaving] = useState(false), [msg, setMsg] = useState('')
   useEffect(() => {
-    const look = () => { if (!document.hidden) [['board_plans', setPlans], ['board_feeds', setFeeds], ['board_rotate', setRot]].forEach(([n, set]) => ask(n).then(set).catch(() => {})) }
+    const look = () => { if (!document.hidden) [['board_plans', setPlans], ['board_feeds', setFeeds], ['board_rotate', setRot], ['board_sun', setSun]].forEach(([n, set]) => ask(n).then(set).catch(() => {})) }
     look()
     const t = setInterval(look, 60000)
     return () => clearInterval(t)
@@ -72,6 +72,11 @@ function Hub({ st, act, busy, rows, go, running, next }) {
   const pace = async every => {
     setSaving(true); setMsg('')
     try { setFeeds(await ask('board_feeds', { every })) } catch (e) { setMsg(why(e)) }
+    setSaving(false)
+  }
+  const follow = async () => {
+    setSaving(true); setMsg('')
+    try { setSun(await ask('board_sun', { on: !sun.on })) } catch (e) { setMsg(why(e)) }
     setSaving(false)
   }
   const on = (plans?.plans || []).filter(p => p.is_on), soon = on.filter(p => p.next_at).sort((a, b) => new Date(a.next_at) - new Date(b.next_at))[0]
@@ -92,6 +97,8 @@ function Hub({ st, act, busy, rows, go, running, next }) {
       {feeds && <Go icon={Newspaper} title="Feeds" on={live.length} note={live.length > 2 ? `${live.length} on` : live.map(f => f.name).join(', ') || 'Off'} onClick={() => go('feeds')} />}
       {feeds && <Choose icon={Timer} title="New message"><select aria-label="Put up a new message" value={feeds.every} disabled={saving} onChange={e => pace(+e.target.value)}>{list.map(m => <option key={m} value={m}>Every {span(m)}</option>)}</select></Choose>}
       {rot && rows === 6 && <Go icon={Frame} title="Borders and pictures" on={rot.on} note={!rot.on ? 'Off' : rot.wait ? 'Waiting' : rot.pics.length && rot.borders.length ? 'On' : rot.pics.length ? many(rot.pics.length, 'picture') : many(rot.borders.length, 'border')} onClick={() => go('rotate')} />}
+      {/* hidden until the database can do it */}
+      {sun && rows === 6 && <li><div className="go"><Sunrise size={20} strokeWidth={1.75} aria-hidden="true" /><b>Mountain view</b><span className={sun.on ? 'on' : ''}>{sun.on && sun.next ? `Next ${sun.next.id}, ${clock(sun.next.at)}` : 'Off'}</span><Switch on={sun.on} label="Mountain view that follows the sun" disabled={saving} onClick={follow} /></div></li>}
     </ul>
     <h2 className="cap">Rules</h2>
     <ul className="group">

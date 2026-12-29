@@ -181,6 +181,31 @@ update vestaboard.song set restore_at = now() + interval '1 minute' where one; s
 update vestaboard.song set restore_at = now() - interval '1 second' where one; select vestaboard.song_tick(); select ok((select restore_at is null from vestaboard.song), 'song: a run that was cut off gets the usual flips back');
 select ok(not has_function_privilege('authenticated', 'vestaboard.song_tick()', 'execute'), 'song: the app cannot call it directly');
 
+-- the mountain that follows the sun. The expected times come from another program (Python's astral).
+select ok(bool_and(greatest(abs(extract(epoch from t.sunrise - a)), abs(extract(epoch from t.noon - b)), abs(extract(epoch from t.sunset - c)), abs(extract(epoch from t.dark - e))) < 180), 'sun: sunrise, noon, sunset and dark are right to 3 minutes all year')
+from (values (date '2026-12-30','2026-12-30 15:18:18+00'::timestamptz,'2026-12-30 19:47:04+00'::timestamptz,'2026-12-31 00:16:44+00'::timestamptz,'2026-12-31 01:26:05+00'::timestamptz), (date '2027-03-20','2027-03-20 13:48:20+00'::timestamptz,'2027-03-20 19:52:27+00'::timestamptz,'2027-03-21 01:56:50+00'::timestamptz,'2027-03-21 02:59:27+00'::timestamptz), (date '2027-06-21','2027-06-21 12:03:45+00'::timestamptz,'2027-06-21 19:46:28+00'::timestamptz,'2027-06-22 03:29:32+00'::timestamptz,'2027-06-22 04:53:10+00'::timestamptz), (date '2027-09-01','2027-09-01 13:08:43+00'::timestamptz,'2027-09-01 19:45:03+00'::timestamptz,'2027-09-02 02:20:05+00'::timestamptz,'2027-09-02 03:25:16+00'::timestamptz), (date '2027-11-05','2027-11-05 14:25:53+00'::timestamptz,'2027-11-05 19:28:19+00'::timestamptz,'2027-11-06 00:30:16+00'::timestamptz,'2027-11-06 01:34:53+00'::timestamptz), (date '2028-02-29','2028-02-29 14:22:03+00'::timestamptz,'2028-02-29 19:57:18+00'::timestamptz,'2028-03-01 01:32:55+00'::timestamptz,'2028-03-01 02:35:19+00'::timestamptz)) x(d, a, b, c, e), lateral vestaboard.sun_times(x.d) t;
+select ok(bool_and(closes - opens >= interval '1 hour' and f ~ '^([a-z .+]{22}[|]){5}[a-z .+]{22}$'), 'sun: every view has an hour to go up and fills the board') from vestaboard.sun_views(date '2027-01-15');
+select fresh(); update vestaboard.sun set is_on=false, shown=null where one;
+select sunrise + interval '10 minutes' as dawn, date_trunc('hour', noon) + interval '25 minutes' as noon, sunset + interval '10 minutes' as dusk from vestaboard.sun_times(date '2027-01-15') \gset
+select vestaboard.sun_tick(:'dawn'); select ok((box()).id is null, 'sun: nothing goes up while it is off');
+update vestaboard.sun set is_on=true where one; update vestaboard.config set quiet='[{"from":"22:00","to":"11:00"}]' where one;
+select vestaboard.sun_tick(:'dawn'); select ok((box()).id is null, 'sun: quiet hours win');
+update vestaboard.config set quiet='[]', pause_until='infinity' where one; select vestaboard.sun_tick(:'dawn'); select ok((box()).id is null, 'sun: a mute wins');
+update vestaboard.config set pause_until=null, hold_until=:'dawn'::timestamptz + interval '3 minutes' where one; select vestaboard.sun_tick(:'dawn'); select ok((box()).id is null, 'sun: a song or a message sent by hand keeps the board');
+update vestaboard.config set hold_until=null where one; insert into vestaboard.outbox(label,source,f,n,status,created_at) values ('X','feed','X','X','sent',:'dawn'::timestamptz - interval '10 minutes');
+select vestaboard.sun_tick(:'dawn'); select ok((box()).label = 'X', 'sun: it waits 20 minutes after the last message');
+delete from vestaboard.outbox where true; update vestaboard.rotation set is_on=true, borders='{b}', pics='[]' where one;
+select vestaboard.sun_tick(:'dawn'); select ok((box()).label = 'Mountain at dawn' and (box()).f = (select f from vestaboard.sun_views(date '2027-01-15') where id='dawn'), 'sun: dawn goes up after sunrise, with no border');
+update vestaboard.outbox set status='sent', created_at=now() - interval '30 minutes' where true; update vestaboard.rotation set border_at=null, cur=0 where one; select vestaboard.rot_tick(); select ok((box()).source = 'sun', 'sun: a rotating border leaves the view alone');
+delete from vestaboard.outbox where true; update vestaboard.rotation set is_on=false where one; select vestaboard.sun_tick(:'dawn'); select ok((box()).id is null, 'sun: a view goes up once a day');
+update vestaboard.outbox set created_at='2027-01-01' where true; update vestaboard.feeds set is_on=true where id='chime';
+select vestaboard.sun_tick(date_trunc('hour', :'noon'::timestamptz) + interval '45 minutes'); select ok((box()).id is null, 'sun: the 20 minutes before a chime belong to the chime');
+select vestaboard.sun_tick(:'noon'); select ok((box()).label = 'Mountain at noon', 'sun: noon goes up when the sun is highest');
+delete from vestaboard.outbox where true; update vestaboard.feeds set is_on=false where true; select vestaboard.sun_tick(:'dusk'); select ok((box()).label = 'Mountain at dusk', 'sun: dusk goes up at sunset');
+set role authenticated; select set_config('test.uid', '00000000-0000-0000-0000-000000000002', false); select fails('select public.board_sun()', 'sun: someone else''s account is refused');
+select set_config('test.uid', '00000000-0000-0000-0000-000000000001', false); select ok((public.board_sun('{"on":false}')->>'on') = 'false' and public.board_sun()->'next' ? 'at', 'sun: the owner can switch it, and sees what is next'); reset role;
+select fresh();
+
 \o
 select case when ok then 'PASS ' else 'FAIL ' end || what from t order by n;
 select 'All ' || count(*) || ' checks passed.' from t having bool_and(ok);
