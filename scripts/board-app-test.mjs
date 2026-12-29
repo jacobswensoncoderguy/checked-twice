@@ -15,13 +15,15 @@ try {
   /* runs inside the page, before the app */
   const fake = `const S=${state}, out=[], calls=[]; const say=(ok,w)=>out.push((ok?'PASS ':'FAIL ')+w);
 addEventListener('error',e=>say(false,'error: '+e.message)); addEventListener('unhandledrejection',e=>say(false,'error: '+e.reason));
-window.__sb={auth:{getSession:async()=>({data:{session:{}}})},rpc:async(n,a)=>{calls.push([n,a]);return{data:n==='board'?(a.p_do==='lib'?S.lib:S.board):S[n],error:null}}};`;
+window.__sb={auth:{getSession:async()=>({data:{session:{}}})},rpc:async(n,a)=>{calls.push([n,a]);return{data:n==='board'?(a.p_do==='lib'?S.lib:S.board):S[n],error:null}},functions:{invoke:async(n,o)=>{calls.push([n,o.body]);return{data:o.body.do==='begin'?{till:'t',ago:9}:{ok:true,forced:false},error:null}}}};`;
   const steps = `const wait=ms=>new Promise(r=>setTimeout(r,ms)), $=s=>[...document.querySelectorAll(s)], btn=t=>$('button').find(b=>b.textContent.trim()===t);
 addEventListener('load',async()=>{ try{ await wait(300); say(!!$('nav button').length,'the app opens for the owner');
  for(const [t,h] of [['Draw','Paint with tiles.'],['Library','Library.'],['Play',''],['Schedule',''],['Write','Say something.']]){ $('nav button').find(b=>b.textContent===t).click(); await wait(150); say($('h1').some(x=>x.textContent&&(!h||x.textContent===h)),t+' opens'); say(document.documentElement.scrollWidth<=innerWidth,t+' fits the width of the phone'); }
  const box=$('textarea')[0]; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,'Taco night at 6'); box.dispatchEvent(new Event('input',{bubbles:true})); await wait(100);
  say(!!btn('Send'),'typing makes a draft'); btn('Send')?.click(); await wait(200);
  const sent=calls.find(c=>c[0]==='board'&&c[1].p_do==='text'); say(/TACO NIGHT AT 6/.test(sent?.[1].p.f),'Send sends what was typed');
+ $('nav button').find(b=>b.textContent==='Play').click(); await wait(100); btn('My own song').click(); await wait(50); btn('Get ready').click(); await wait(300);
+ const did=()=>calls.filter(c=>c[0]==='song').map(c=>c[1].do).join(); say(did()==='begin'&&!!btn('Cancel')&&/Ready in 5/.test(document.body.textContent),'the song waits for the tiles to rest'); btn('Cancel').click(); await wait(100); say(did()==='begin,end'&&!!btn('Get ready'),'cancel lets the other messages go on');
  $('nav button').find(b=>b.textContent===${JSON.stringify(process.env.TAB || 'Write')}).click(); await wait(100);
  }catch(e){say(false,'stopped: '+e.message)} parent.postMessage(out.join('\\n'),'*'); });`;
   const page = readFileSync(join(root, 'web/dist-board/board.html'), 'utf8').replace('<script src="supabase.js"></script>', '').replace(/<link[^>]*fonts\.g[^>]*>/g, '').replace('<head>', () => `<head><script>${fake}${steps}</script>`);

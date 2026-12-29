@@ -6,6 +6,7 @@ import { Feeds, Pace } from './Feeds.jsx'
 import { Plans } from './Plans.jsx'
 import { Rotate } from './Rotate.jsx'
 import { Quiet } from './Quiet.jsx'
+import { Song } from './Song.jsx'
 import { clock, dayName, dayOf, store } from './api.js'
 
 const Row = ({ title, note, time, on, dim, active }) => (
@@ -115,6 +116,7 @@ export function Play({ load, rows }) {
       <Row title="Roll two dice" note="2 to 12" on={() => { const a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6); load(made('Dice', `${a} + ${b} = ${a + b}`, 'kw')) }} />
       <Row title="Ask the board" note="Yes, no, maybe" on={() => load(made('Ask the board', any(REPLIES), 'v'))} />
     </ul>
+    <Song rows={rows} />
     <h2>Countdown</h2>
     <label>Counting down to<input value={what} maxLength={rows === 6 ? 40 : 28} placeholder="Family trip" onChange={e => { setWhat(e.target.value); store('vb-what', e.target.value) }} /></label>
     <label>Date<input type="date" value={when} onChange={e => { setWhen(e.target.value); store('vb-when', e.target.value) }} /></label>

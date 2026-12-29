@@ -170,6 +170,11 @@ select ok(voice('{"do":"email"}') = 'Playing the latest email.', 'voice: play th
 select ok((box()).f like '%HELLO THERE%' and voice('{"do":"email_stop"}') = 'Stopped.', 'voice: the email is on the board, then stops');
 select ok(not has_function_privilege('authenticated', 'vestaboard.voice(jsonb)', 'execute'), 'voice: the app and the public cannot call it directly');
 
+select vestaboard.song_tick(); select ok((select restore_at is null from vestaboard.song), 'song: nothing to put back');
+update vestaboard.song set restore_at = now() + interval '1 minute' where one; select vestaboard.song_tick(); select ok((select restore_at is not null from vestaboard.song), 'song: a run in progress keeps its setting');
+update vestaboard.song set restore_at = now() - interval '1 second' where one; select vestaboard.song_tick(); select ok((select restore_at is null from vestaboard.song), 'song: a run that was cut off gets the usual flips back');
+select ok(not has_function_privilege('authenticated', 'vestaboard.song_tick()', 'execute'), 'song: the app cannot call it directly');
+
 \o
 select case when ok then 'PASS ' else 'FAIL ' end || what from t order by n;
 select 'All ' || count(*) || ' checks passed.' from t having bool_and(ok);
