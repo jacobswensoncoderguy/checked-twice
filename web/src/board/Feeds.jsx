@@ -11,7 +11,7 @@ const call = async p => {
 }
 
 /* Sayings, news, facts and trivia that go up by themselves. Hidden until the database has them. */
-export function Feeds({ load, running }) {
+export function Feeds({ load, running, go }) {
   const [d, setD] = useState(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
   const seen = useRef({})
   useEffect(() => { call({}).then(setD).catch(() => {}) }, [])
@@ -39,13 +39,14 @@ export function Feeds({ load, running }) {
     <ul aria-label="Feeds" className="feeds">
       {d.feeds.map(s => <li key={s.id}>
         <div><b>{s.name}</b><span>{s.error ? 'No answer from the source. Trying again soon.' : s.note}</span></div>
-        <button className="line" disabled={!s.next?.length} aria-label={'Preview ' + s.name} onClick={() => preview(s)}>Preview</button>
+        {s.id === 'art' ? <button className="line" onClick={() => go('mix')}>Choose</button>
+          : <button className="line" disabled={!s.next?.length} aria-label={'Preview ' + s.name} onClick={() => preview(s)}>Preview</button>}
         <Switch on={s.on} label={s.name} disabled={busy} onClick={() => save({ id: s.id, on: !s.on })} />
       </li>)}
     </ul>
     {full.length > 1 && <button className="line" onClick={mix}>Preview a mix</button>}
     <p>{!on ? 'The ones you turn on take turns by themselves. Preview loads one as a draft.'
-      : running ? 'Feeds wait while the lineup is on.' : 'Feeds wait up to 20 minutes after anything you send, and rest in quiet hours.'} The hourly chime takes the turn on the hour. A faster border rotation speeds messages up to match.</p>
+      : running ? 'Feeds wait while the lineup is on.' : 'Feeds wait up to 20 minutes after anything you send, and rest in quiet hours.'} {d.feeds.some(s => s.id === 'art' && s.on) && 'Every other turn is a picture. '}The hourly chime takes the turn on the hour. A faster border rotation speeds messages up to match.</p>
     {msg && <p role="alert">{msg}</p>}
   </>
 }

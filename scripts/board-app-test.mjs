@@ -3,6 +3,7 @@
 // SHOT=file.png saves a picture of the tab named in TAB (Create, Library, Play or Schedule).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { TURNS } from '../web/src/board/sets.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const root = new URL('..', import.meta.url).pathname, tmp = mkdtempSync(join(tmpdir(), 'board-')), run = (c, a, o = {}) => execFileSync(c, a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...o });
@@ -12,6 +13,8 @@ try {
   if (!existsSync(join(root, 'web/node_modules'))) run('npm', ['ci', '--silent'], { cwd: join(root, 'web') });
   run('npx', ['vite', 'build', '--mode', 'board'], { cwd: join(root, 'web') });
   const state = readFileSync(join(tmp, 'state.json'), 'utf8').trim().replace(/</g, '\\u003c');
+  const same = JSON.parse(readFileSync(join(tmp, 'state.json'), 'utf8')).board_art, key = x => x.shelf + '/' + x.title;
+  console.log((JSON.stringify(same.map(key)) === JSON.stringify(TURNS.map(key)) ? 'PASS' : 'FAIL') + ' the database and the Library hold the same pictures');
   /* runs inside the page, before the app */
   const fake = `const S=${state}, out=[], calls=[]; const say=(ok,w)=>out.push((ok?'PASS ':'FAIL ')+w);
 addEventListener('error',e=>say(false,'error: '+e.message)); addEventListener('unhandledrejection',e=>say(false,'error: '+e.reason));
@@ -24,6 +27,7 @@ addEventListener('load',async()=>{ try{ await wait(300); say(!!$('nav button').l
  for(const [t,sel,pages] of [['Schedule','.go',['Your messages','Lineup','Feeds','Borders and pictures','Quiet hours']],['Play','.game',['Pick someone','Countdown','Flip to a song']]]){ await nav(t); for(const x of pages){ $(sel).find(b=>b.querySelector('b').textContent===x).click(); await wait(100); say(title()===x&&$('main')[0].textContent.length>x.length+10,x+' opens'); fits(x); $('[aria-label^="Back to"]')[0].click(); await wait(150); say(title()===t,x+' goes back to '+t); } }
  await nav('Schedule'); say(document.documentElement.scrollHeight<=innerHeight,'Schedule fits on one screen'); say($('select[aria-label="Put up a new message"]').length===1&&$('select[aria-label="Board model"]').length===1,'the message pace and board model are on the list');
  $('.go').find(b=>b.querySelector('b').textContent==='Feeds').click(); await wait(100); $('.switch[aria-label=Facts]')[0].click(); await wait(100); say(calls.some(c=>c[0]==='board_feeds'&&c[1].p.id==='facts'&&c[1].p.on===true),'a switch turns a feed on');
+ btn('Choose').click(); await wait(100); say(title()==='Pictures in the mix'&&$('.design').length===8,'the pictures in the mix open'); fits('Pictures in the mix'); btn('Arcade \u00b7 9').click(); await wait(100); $('.design').find(b=>b.textContent==='Big air').click(); await wait(100); say(calls.some(c=>c[0]==='board_art'&&c[1].p.title==='Big air'&&c[1].p.on===false),'one picture can be left out'); $('[aria-label="Back to Feeds"]')[0].click(); await wait(150); say(title()==='Feeds','and back goes to Feeds');
  btn('Mute').click(); await wait(50); $('[aria-label="Mute for 30 minutes"]')[0].click(); await wait(100); say(calls.some(c=>c[0]==='board'&&c[1].p_do==='pause'&&c[1].p.minutes===30),'Mute asks for how long and sends it');
  await nav('Library'); await seg('Pictures'); btn('Story').click(); await wait(100); $('.design').find(b=>/^Dominoes/.test(b.textContent)).click(); await wait(100); say(/Board 1 of 2/.test(document.body.textContent),'a story shows its boards in the draft'); btn('Send').click(); await wait(200); const st=calls.find(c=>c[0]==='board_story'&&c[1].p.frames); say(st&&st[1].p.title==='Dominoes'&&st[1].p.frames.length===2&&st[1].p.frames[1].sweep===true&&st[1].p.frames.every(x=>/^([^|]{22}[|]){5}[^|]{22}$/.test(x.f)),'Send plays the whole story');
  await nav('Create');

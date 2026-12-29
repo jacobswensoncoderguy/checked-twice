@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarClock, ChevronRight, Frame, ListOrdered, Moon, Newspaper, Ruler, Sunrise, Timer } from 'lucide-react'
 import { Feeds, PACE, span } from './Feeds.jsx'
+import { Mix } from './Mix.jsx'
 import { Plans } from './Plans.jsx'
 import { Rotate } from './Rotate.jsx'
 import { Quiet } from './Quiet.jsx'
@@ -11,7 +12,7 @@ const SAID = { sent: 'Shown', missed: 'Missed', skipped: 'Skipped', waiting: '' 
 const pick = m => (m.kind === 'spoiler' ? { ...m, secret: true } : m)
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
 const hour = t => { const [h, m] = t.split(':'); return `${h % 12 || 12}${m === '00' ? '' : ':' + m} ${h < 12 ? 'AM' : 'PM'}` }
-const TITLES = { plans: 'Your messages', lineup: 'Lineup', feeds: 'Feeds', rotate: 'Borders and pictures', quiet: 'Quiet hours' }
+const TITLES = { plans: 'Your messages', lineup: 'Lineup', feeds: 'Feeds', rotate: 'Borders and pictures', quiet: 'Quiet hours', mix: 'Pictures in the mix' }
 
 const Go = ({ icon: Icon, title, note, on, onClick }) => <li><button className="go" onClick={onClick}>
   <Icon size={20} strokeWidth={1.75} aria-hidden="true" /><b>{title}</b><span className={on ? 'on' : ''}>{note}</span><ChevronRight size={18} aria-hidden="true" />
@@ -40,12 +41,13 @@ export function Schedule(p) {
     if (await act('run', { on }) && on && st.quiet && st.paused && next === first && at - Date.now() > 12e4 && (st.paused === 'infinity' || new Date(st.paused) >= at)) act('pause', { lineup: true })
   }
   if (!TITLES[page]) return <Hub {...{ st, act, busy, rows, go, running, next }} />
-  return <Page title={TITLES[page]} back={back} from="Schedule">
+  return <Page title={TITLES[page]} back={back} from={page === 'mix' ? 'Feeds' : 'Schedule'}>
     {page === 'plans' && <Plans {...p} />}
     {page === 'feeds' && <>
-      <Feeds load={load} running={running} />
+      <Feeds load={load} running={running} go={go} />
       {st?.jokes !== undefined && <ul className="feeds"><li><div><b>Jokes</b><span>A new joke every three minutes</span></div><Switch on={st.jokes} label="Jokes" disabled={busy} onClick={() => act('jokes', { on: !st.jokes })} /></li></ul>}
     </>}
+    {page === 'mix' && <Mix />}
     {page === 'rotate' && <Rotate {...p} running={running} />}
     {page === 'quiet' && st?.quiet && <Quiet {...{ quiet: st.quiet, waiting: st.running ? ahead : [], last: st.last, act, busy }} />}
     {page === 'lineup' && <>

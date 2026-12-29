@@ -11,7 +11,7 @@ create function fresh() returns void language sql as $$
   delete from vestaboard.outbox where true; delete from vestaboard.schedule where true; delete from vestaboard.plans where true; delete from net.sent where true;
   update vestaboard.config set running=false, hold_until=null, pause_until=null, later=null, quiet='[]', quiet_all=false, rows=6, cols=22 where one;
   update vestaboard.feeds set is_on=false, last_at=null where true; update vestaboard.feed_cfg set every=10, answer_id=null, answer_at=null, asked_box=null where one;
-  update vestaboard.rotation set is_on=false where one; $$;
+  update vestaboard.rotation set is_on=false where one; update vestaboard.story set playing=false where one; $$;
 grant execute on all functions in schema public to authenticated;
 revoke execute on function fresh() from public, authenticated;
 
@@ -229,6 +229,44 @@ select later(5); select ok((select restore_at < now() + interval '31 seconds' fr
 update vestaboard.song set restore_at=null where one;
 insert into vestaboard.schedule values (now() + interval '4 minutes', 'tf'); update vestaboard.config set running=true where one; select fails(format('select story(%L)', :'two'), 'story: it does not start just before the lineup');
 select ok(not has_function_privilege('authenticated', 'vestaboard.story_step()', 'execute'), 'story: the app cannot step it directly');
+select fresh();
+
+-- pictures that take turns with the feeds
+create function turn(kind text) returns void language sql as $$ update vestaboard.art set is_on = shelf = kind, round = 0, shown_at = null where true; select vestaboard.feed_tick() $$;
+create function ago(mins numeric) returns void language sql as $$ update vestaboard.outbox set status='sent', created_at=created_at - mins * interval '1 minute', sent_at=coalesce(sent_at, now()) - mins * interval '1 minute' where true;
+  update vestaboard.feeds set last_at=last_at - mins * interval '1 minute' where last_at is not null $$;
+select ok(count(distinct shelf || title) = 49 and bool_and(e->>'f' ~ '^([^|]{22}[|]){5}[^|]{22}$'), 'art: every board is whole') from vestaboard.art, jsonb_array_elements(frames) e;
+select ok(bool_and(jsonb_array_length(frames) = any(case shelf when 'Tile art' then '{1}'::int[] when 'Puzzle' then '{2}' else '{2,3,4}' end)), 'art: pictures have one board and puzzles an answer') from vestaboard.art;
+select fresh(); update vestaboard.feed_cfg set every=20 where one; update vestaboard.feeds set is_on=true where id='art'; select turn('Tile art');
+select ok((box()).source='art' and (box()).label in (select title from vestaboard.art where shelf='Tile art'), 'art: a picture takes a turn');
+select ago(19); select vestaboard.feed_tick(); select ok(count(*)=1, 'art: nothing new for 20 minutes') from vestaboard.outbox;
+do $$ begin for i in 1..7 loop perform ago(20); perform vestaboard.feed_tick(); end loop; end $$;
+select ok(count(*)=8 and count(distinct label)=8, 'art: every one shows once before any repeats') from vestaboard.outbox;
+select ago(20); select vestaboard.feed_tick(); select ok(count(*)=9 and count(distinct label)=8, 'art: then the next round starts') from vestaboard.outbox;
+select fresh(); update vestaboard.feed_cfg set every=20 where one; update vestaboard.feed_items set shown_at=null where true; update vestaboard.feeds set is_on=true where id in ('art','odd','facts'); select turn('Tile art');
+do $$ begin for i in 1..5 loop perform ago(20); perform vestaboard.feed_tick(); end loop; end $$;
+select ok(string_agg(case when source='art' then 'a' else 'f' end, '' order by id) in ('afafaf','fafafa') and count(distinct label) filter (where source='feed')=2, 'art: pictures and feeds take turns') from vestaboard.outbox;
+select fresh(); update vestaboard.feed_cfg set every=20 where one; update vestaboard.feeds set is_on=true where id='art'; select turn('Arcade');
+select ok((box()).label ~ ' 1 of [2-8]$' and (box()).source='art' and (select hold_until is null from vestaboard.config), 'art: a story starts, and holds nothing back');
+select later(50); select ok(count(*)=1, 'art: a story board stays a minute') from vestaboard.outbox; select later(61); select later(61);
+select ok(count(*)=3 and bool_and(source='art'), 'art: the boards follow a minute apart') from vestaboard.outbox; select later(61); select ok(not playing, 'art: and the story ends') from vestaboard.story;
+update vestaboard.art set is_on=true where shelf='Tile art'; update vestaboard.outbox set created_at=now() - interval '18 minutes' where true; update vestaboard.feeds set last_at=now() - interval '20 minutes' where id='art'; update vestaboard.outbox set created_at=now() - interval '20 minutes' where label ~ ' 1 of ';
+select vestaboard.feed_tick(); select ok((box()).label in (select title from vestaboard.art where shelf='Tile art'), 'art: a story is one turn, and no story follows a story');
+select fresh(); update vestaboard.feeds set is_on=true where id='art'; select turn('Story'); select vestaboard.push('Reminder','calendar','HI','HI'); select later(61); select ok((box()).label='Reminder' and not (select playing from vestaboard.story), 'art: a reminder ends a story');
+select fresh(); update vestaboard.feeds set is_on=true where id='art'; update vestaboard.config set quiet=jsonb_build_array(jsonb_build_object('from', to_char(now() at time zone 'America/Boise' + interval '3 minutes','HH24:MI'), 'to', to_char(now() at time zone 'America/Boise' + interval '4 hours','HH24:MI'))) where one;
+select turn('Story'); select ok((box()).id is null, 'art: no story starts just before quiet hours'); select turn('Puzzle'); select ok((box()).id is null, 'art: nor a puzzle'); select turn('Tile art'); select ok((box()).source='art', 'art: a picture still fits');
+select fresh(); update vestaboard.feeds set is_on=true where id='art'; update vestaboard.config set pause_until='infinity', hold_until='infinity' where one; select turn('Tile art'); select ok((box()).id is null, 'art: a mute wins');
+select fresh(); update vestaboard.feed_cfg set every=20 where one; update vestaboard.feeds set is_on=true where id='art'; update vestaboard.rotation set is_on=true, until=null, border_every=30, cur=0 where one; select turn('Puzzle');
+select ok((box()).label in (select title from vestaboard.art where shelf='Puzzle') and (box()).f = (select frames->0->>'f' from vestaboard.art where title=(box()).label), 'art: a puzzle goes up without a border'); update vestaboard.rotation set is_on=false where one;
+select later(900); select ok(count(*)=1, 'art: a puzzle gets its time') from vestaboard.outbox; select later(1021); select ok((box()).label ~ '\(answer\)$' and count(*)=2, 'art: then the answer') from vestaboard.outbox;
+update vestaboard.outbox set created_at=now() - interval '3 minutes' where true; update vestaboard.outbox set created_at=now() - interval '20 minutes' where label !~ 'answer'; update vestaboard.feeds set last_at=now() - interval '20 minutes' where id='art'; select vestaboard.story_step(); select later(181);
+select vestaboard.feed_tick(); select ok(count(*)=3, 'art: and the next turn starts on time') from vestaboard.outbox;
+select fresh(); update vestaboard.feeds set is_on=true where id='art'; update vestaboard.art set is_on=title='Dominoes', round=0, shown_at=null where true; select vestaboard.feed_tick(); select later(40); select ok((select swept from vestaboard.story), 'art: the dominoes still sweep');
+update vestaboard.song set restore_at=now() + interval '14 minutes' where one; select vestaboard.push('Song','remote','X','X'); select vestaboard.story_step(); select ok(restore_at > now() + interval '13 minutes', 'art: a song that starts keeps its own flip style') from vestaboard.song; update vestaboard.song set restore_at=null where one;
+select fresh(); update vestaboard.feeds set is_on=true where id='art'; update vestaboard.art set is_on=false where true; select vestaboard.feed_tick(); select ok((box()).id is null and (select last_at is null from vestaboard.feeds where id='art'), 'art: with all of them off it takes no turn'); update vestaboard.art set is_on=true, round=0, shown_at=null where true;
+set role authenticated; select set_config('test.uid', '00000000-0000-0000-0000-000000000002', false); select fails('select public.board_art()', 'art: someone else''s account is refused');
+select set_config('test.uid', '00000000-0000-0000-0000-000000000001', false); select public.board_art('{"shelf":"Arcade","title":"Big air","on":false}'); reset role;
+select ok(count(*)=1 and min(title)='Big air', 'art: one picture can be switched off') from vestaboard.art where not is_on; update vestaboard.art set is_on=true where true;
 select fresh();
 
 \o

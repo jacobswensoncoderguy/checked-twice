@@ -147,6 +147,53 @@ export const SETS = [
       '                      |          ww          |          ry          |ggggggoooooooooogggggg|gggggg          gggggg|ggggggbbbbbbbbbbgggggg'
     ])
   ] },
+  { name: 'Arcade pictures', items: [
+    story('Invasion', [
+      '  g g    g g    g g   | ggggg  ggggg  ggggg  | gkgkg  gkgkg  gkgkg  | g g g  g g g  g g g  |      w               |     www              ',
+      '  g g   r y r   g g   | ggggg   yry   ggggg  | gkgkg  yr ry  gkgkg  | g g g  r y r  g g g  |          w           |         www          ',
+      '       v      v       |      vvvvvvvvvv      |     vvkkvvvvkkvv     |    v  vv    vv  v    |           w          |          www         '
+    ]),
+    story('Big air', [
+      '    ww                |   rrr            oo  |   rrbbb        oooo  |  bbbbb       oooooo  | ww    ww   oooooooo  |oooooooooooooooooooooo',
+      '               ww ww  |     ooo      rrr ww  |   ooooo     rrrbbb   | ooooooo   wwbbbb     |oooooooo   ww         |oooooooo              ',
+      '         ww      wkwk |        rrr      kwkw |  - -   rrbbb    w    |       bbbbb     w    | - -  ww    ww   w    |oooooooooooooooooooooo'
+    ]),
+    story('One more coin', [
+      '                      |        o?o           |  rrrr         gggggg |   ww           gggg  |  bbbb          gggg  |oooooooooooooooooooooo',
+      '         yyy          |         yyy          |       oo?oo          |        rrrr          |         ww           |        bbbb          ',
+      '        wgggg  o o o  |        wggg   ooooo  |        wrrrr  ooooo  |        w ww   ookoo  |        wbbbb  ookoo  |oooooooooooooooooooooo'
+    ]),
+    story('Tables turned', [
+      ' rrr   ooo   yyy      |rwrwr owowo yykyy     |rrrrr ooooo yyy   . w |rrrrr ooooo yyyyy     |r r r o o o  yyy      |                      ',
+      ' bbb   bbb      yyy   |bwbwb bwbwb    yykyy  |bbbbb bbbbb    yyy    |bbbbb bbbbb    yyyyy  |b b b b b b     yyy   |                      ',
+      ' bbb     yyy          |bwbwb   yykyy         |bbbbb     yyy  . . . .|bbbbb   yyyyy         |b b b    yyy          |                      '
+    ]),
+    story('The long one', [
+      '             w        |             w        |             w        |oobbbbggggvvv rrrrooyy|oyyrrbgggvvvb oorrbbyy|yyrrbbvvooobb ooggggrr',
+      '                      |                      |                      |oobbbbggggvvvwrrrrooyy|oyyrrbgggvvvbwoorrbbyy|yyrrbbvvooobbwooggggrr',
+      '                      |                      |       3 LINES        |                      |                      |oo      gg         yy '
+    ]),
+    story('Missed it', [
+      '       2  I  2        |w         I           |w    w    I          w|w         I          w|          I          w|          I           ',
+      '       2  I  2       w|          I          w|w         I          w|w         I           |w         I      w    |          I           ',
+      '       3  I  2       w|          I          w|w         I  MISS    w|w         I           |w         I           |          I           '
+    ]),
+    story('Why did the frog', [
+      ' rrr     yyy     rrr  |rrrrrr  yyyyyy  rrrrrr| w  w    w  w    w  w |                      |          w w         |         ggggg        ',
+      '                      |  yyy           rrr   | yyyyyy   w w  rrrrrr |  w  w   ggggg  w  w  |                      |                      ',
+      'bbbbbbbbbbwbwbbbbbbbbb|bbbbbbbbbgggggbbbbbbbb|                      | rrr     yyy     rrr  |rrrrrr  yyyyyy  rrrrrr| w  w    w  w    w  w '
+    ]),
+    story('Barrel jump', [
+      ' ooooo                |ookokoo  yy           |oowwwoo  yy     rr    |rrrrrrrrrrrrHH  ww    |            HH  bb    |rrrrrrrrrrrrrrrrrrrrrr',
+      ' ooooo                |ookokoo        rr     |oowwwoo        ww     |rrrrrrrrrrrrHH bb     |            HH yy     |rrrrrrrrrrrrrrrrrrrrrr',
+      '  rr ♥ yy             |  ww   ww             |  bb   vv             |rrrrrrrrrrrrHH        |            HH        |rrrrrrrrrrrrrrrrrrrrrr'
+    ]),
+    story('Still hungry', [
+      '                      |                      |   ggggw      r       |                      |                      |                      ',
+      '                      |   ggggggggggg        |   g         g        |   g         g        |   g         w    r   |                      ',
+      'g ggg ggg ggg ggg ggg |g g g g g g g g g g w |g g g g g g g g g g   |g g g g g g g g g g   |g g g g g g g g g g   |ggg ggg ggg ggg ggg  r'
+    ])
+  ] },
   { name: 'Puzzle pictures', items: [
     draw('Family night', 'WHOMERRTDZSJLNDDMNBTFG|KSLFBCVWHEYJVXIJGTRSFR|TNJABLZMMBJHRQNZFCGTJV|LOBQUNMARDDDJZNKBQPOPQ|VWGZWGGZGRHGMKEQKJHRYJ|MUSICRHWPIZZAQRDTCFYFC'),
     draw('Family night answer', ' HOME     S   D       | SL      E    I    S  | N A    M     N    T  | O  U  A      N    O  | W   GG       E    R  |MUSIC H PIZZA R    Y  '),
@@ -196,3 +243,9 @@ export const pictureSets = lib => [
 ].filter(s => s.items.length)
 /* a story can't stand for itself as one picture, so the rotation and the schedule leave it out */
 export const still = m => !m.frames
+
+/* what takes turns with the feeds by itself; the mountain is left out, because it follows the sun */
+export const TURNS = ['Tile art', 'Story', 'Arcade', 'Puzzle'].flatMap(shelf => {
+  const items = SETS.find(s => s.name === shelf + ' pictures').items
+  return items.filter(x => !/^Mountain at |( answer)$/.test(x.title)).map(x => ({ shelf, title: x.title, frames: x.frames || [x, ...items.filter(y => y.title === x.title + ' answer')].map(y => (y.sweep ? { f: y.f, sweep: true } : { f: y.f })) }))
+})
