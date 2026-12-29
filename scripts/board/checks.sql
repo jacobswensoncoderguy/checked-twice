@@ -99,6 +99,12 @@ select ok(vestaboard.feed_draw(i) is null and vestaboard.feed_draw(i, true) is n
 select ok(vestaboard.feed_draw(i, true) like '%END?|MIRROR' and cardinality(string_to_array(vestaboard.feed_draw(i, true),'|')) = 6, 'a five line question keeps every word above its answer')
   from (select (jsonb_populate_record(null::vestaboard.feed_items, jsonb_build_object('feed','trivia','answer','MIRROR','body',repeat('TWENTY TWO TILES A ROW ',4)||'END?'))).*) i;
 select ok(vestaboard.news_ok('Koalas flourish in Brisbane park again') and not vestaboard.news_ok('Major tsunami is inevitable, scientists warn'), 'news is good news only');
+select ok(vestaboard.odd_ok('A judge was slapped by a goose and stole its hat') and not vestaboard.odd_ok('A man was murdered and stolen from his coffin') and not vestaboard.odd_ok('The bridge opened in 1931'), 'strange stories are odd, never cruel or dull');
+select vestaboard.odd_take(E'* ... that \'\'\'[[Ann Example|Ann]]\'\'\'{{`s}} [[parrot]] \'\'(pictured)\'\' was once \'\'stolen\'\' twice?\n* ... that \'\'\'[[A dull bridge]]\'\'\' opened?\n* ... that {{odd|markup}} was stolen?');
+select ok((select count(*) = 1 and bool_and(body = 'Ann''s parrot was once stolen twice.') from vestaboard.feed_items where feed='odd' and (src in ('Ann Example','A dull bridge') or body ~ 'markup')), 'a new strange story is taken from the column, cleaned up');
+select ok(count(*) = 0, 'every strange story fits the board') from vestaboard.feed_items i where feed='odd' and vestaboard.feed_draw(i) is null;
+select fresh(); update vestaboard.feeds set is_on=true where id='odd'; select vestaboard.feed_tick();
+select ok((box()).label = 'Strange but true' and (box()).f <> '', 'strange stories go up');
 
 -- scheduled messages
 select fresh();
