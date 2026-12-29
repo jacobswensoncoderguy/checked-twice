@@ -158,11 +158,6 @@ export const SETS = [
       '               ww ww  |     ooo      rrr ww  |   ooooo     rrrbbb   | ooooooo   wwbbbb     |oooooooo   ww         |oooooooo              ',
       '         ww      wkwk |        rrr      kwkw |  - -   rrbbb    w    |       bbbbb     w    | - -  ww    ww   w    |oooooooooooooooooooooo'
     ]),
-    story('One more coin', [
-      '                      |        o?o           |  rrrr         gggggg |   ww           gggg  |  bbbb          gggg  |oooooooooooooooooooooo',
-      '         yyy          |         yyy          |       oo?oo          |        rrrr          |         ww           |        bbbb          ',
-      '        wgggg  o o o  |        wggg   ooooo  |        wrrrr  ooooo  |        w ww   ookoo  |        wbbbb  ookoo  |oooooooooooooooooooooo'
-    ]),
     story('Tables turned', [
       ' rrr   ooo   yyy      |rwrwr owowo yykyy     |rrrrr ooooo yyy   . w |rrrrr ooooo yyyyy     |r r r o o o  yyy      |                      ',
       ' bbb   bbb      yyy   |bwbwb bwbwb    yykyy  |bbbbb bbbbb    yyy    |bbbbb bbbbb    yyyyy  |b b b b b b     yyy   |                      ',

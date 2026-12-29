@@ -235,7 +235,7 @@ select fresh();
 create function turn(kind text) returns void language sql as $$ update vestaboard.art set is_on = shelf = kind, round = 0, shown_at = null where true; select vestaboard.feed_tick() $$;
 create function ago(mins numeric) returns void language sql as $$ update vestaboard.outbox set status='sent', created_at=created_at - mins * interval '1 minute', sent_at=coalesce(sent_at, now()) - mins * interval '1 minute' where true;
   update vestaboard.feeds set last_at=last_at - mins * interval '1 minute' where last_at is not null $$;
-select ok(count(distinct shelf || title) = 49 and bool_and(e->>'f' ~ '^([^|]{22}[|]){5}[^|]{22}$'), 'art: every board is whole') from vestaboard.art, jsonb_array_elements(frames) e;
+select ok(count(distinct shelf || title) = 48 and bool_and(e->>'f' ~ '^([^|]{22}[|]){5}[^|]{22}$'), 'art: every board is whole') from vestaboard.art, jsonb_array_elements(frames) e;
 select ok(bool_and(jsonb_array_length(frames) = any(case shelf when 'Tile art' then '{1}'::int[] when 'Puzzle' then '{2}' else '{2,3,4}' end)), 'art: pictures have one board and puzzles an answer') from vestaboard.art;
 select fresh(); update vestaboard.feed_cfg set every=20 where one; update vestaboard.feeds set is_on=true where id='art'; select turn('Tile art');
 select ok((box()).source='art' and (box()).label in (select title from vestaboard.art where shelf='Tile art'), 'art: a picture takes a turn');
