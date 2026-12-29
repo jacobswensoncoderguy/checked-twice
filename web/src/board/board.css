@@ -88,7 +88,7 @@ textarea{resize:vertical;display:block}
 .duo{grid-template-columns:1fr auto;align-items:center}
 .duo.even[role=group]{grid-template-columns:1fr 1fr}
 .heart{background:var(--flap);color:var(--cream);font-size:22px}
-.fit{justify-self:start;align-self:flex-start}
+
 .full{width:100%}
 section{display:grid;gap:10px}
 ul{list-style:none;border-bottom:1px solid var(--line)}
@@ -105,8 +105,7 @@ ul{list-style:none;border-bottom:1px solid var(--line)}
 .tick{grid-template-columns:auto 1fr;align-items:start;gap:12px}
 .tick input{width:24px;min-height:24px;margin:0;padding:0}
 .tick small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
-.feeds.own li{flex-wrap:wrap}
-.feeds.own div{flex:1 0 100%}
+
 .slots li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}
 .slots .row{flex:1;border:0}
 .slots .row span{display:block}
@@ -149,3 +148,63 @@ nav button[aria-current]{color:var(--charcoal)}
 .pausebar.warn p{color:#ffb4a8}
 .pausebar.warn .linedark{flex:none;padding:8px 14px}
 .with{display:flex;align-items:center;justify-content:center;gap:8px}
+
+/* sections: a choice at the top, then what it holds, in one screen where it can */
+.content{gap:12px;padding-top:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px;border-radius:10px;background:#e4e5e7}
+.seg button{min-height:40px;padding:6px 8px;color:var(--soft)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--charcoal);box-shadow:0 1px 3px #0000002e}
+.say{position:relative}
+.say textarea{padding-right:56px;resize:none}
+.say .heart{position:absolute;right:6px;top:6px;padding:0;font-size:20px}
+.pickbar{display:flex;align-items:center;justify-content:space-between}
+.pickbar h2{margin:0}
+.pickbar .with{padding:8px 14px}
+.content .strip{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-template-columns:none;grid-auto-columns:148px;gap:12px 10px;max-height:none;overflow:auto hidden;margin:0 -20px;padding:4px 20px 6px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.plan .strip{margin:0 -14px;padding:4px 14px 6px}
+@media(hover:hover){.content .strip,.scroll{scrollbar-width:thin}.strip::-webkit-scrollbar,.scroll::-webkit-scrollbar{display:block;height:8px}}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:0}
+.card{width:100%;height:100%;min-height:52px;padding:9px 12px;border-color:var(--line);background:#fff;font-size:14px;line-height:1.3;text-align:left;white-space:normal}
+.card[aria-pressed=true]{border-color:var(--charcoal);box-shadow:inset 0 0 0 1px var(--charcoal)}
+.card small{display:block;font-size:12px;font-weight:400;color:var(--soft)}
+details{border-bottom:1px solid var(--line);padding-bottom:4px}
+details[open]{padding-bottom:12px}
+summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:500;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary span{font-size:13px;font-weight:400;color:var(--soft)}
+summary span::after{content:"";display:inline-block;width:7px;height:7px;margin:0 4px 3px 10px;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+details[open] summary span::after{transform:rotate(225deg);margin-bottom:-1px}
+.games{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.game{display:grid;justify-items:start;align-content:start;gap:2px;min-height:104px;padding:14px;border-color:var(--line);border-radius:12px;background:#fff;text-align:left;white-space:normal}
+.game svg{margin-bottom:8px}
+.game b{font-weight:500}
+.game span{font-size:13px;font-weight:400;line-height:1.3;color:var(--soft);overflow-wrap:anywhere}
+.page{align-items:center;justify-content:flex-start;margin:0}
+.page h1{font-size:24px}
+.cap{margin:2px 0 -7px;font-size:13px;letter-spacing:0;color:var(--soft)}
+.group{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.group li+li{border-top:1px solid var(--line)}
+.go{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:4px 12px;border:0;border-radius:0;text-align:left;font-size:15px}
+.go>svg{flex:none;color:var(--soft)}
+.go b{flex:1 0 auto;font-weight:500}
+.go span{font-size:13px;font-weight:400;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.go .on{color:#2c6b2c}
+.go select{width:auto;min-height:44px;padding:8px 0;border:0;background:none;font-size:16px;color:var(--soft);text-align:right;text-align-last:right}
+.go.plain{padding:0}
+.switch{flex:none;width:52px;min-height:44px;padding:0;display:grid;place-items:center}
+.content .feeds .switch{padding:0}
+.switch i{width:48px;height:28px;border-radius:14px;background:#8b8d90;position:relative;transition:background .15s}
+.switch i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch[aria-checked=true] i{background:#2f7a2f}
+.switch[aria-checked=true] i::after{transform:translateX(20px)}
+.content .feeds .open{flex:1;display:grid;gap:1px;padding:0;border:0;text-align:left;white-space:normal}
+.feeds.own li{flex-wrap:nowrap}
+.bar .linedark,.bar .light{padding:8px 14px}
+.bar .icon{padding:0}
+.app{min-height:100dvh;background:var(--paper)}
+.pane:not(.making) .live.small{height:auto;min-height:58px;row-gap:0}
+.pane:not(.making) .live.small+.bar{margin-top:6px}
+.content{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.group:empty{display:none}

@@ -17,9 +17,8 @@ export function Quiet({ quiet, waiting, last, act, busy }) {
   const held = q.all ? waiting.filter(x => q.blocks.some(b => within(hm(x.at), b))) : []
   const refused = last?.status === 'failed' && /muted or in quiet hours/.test(last.detail) && !quiet.force
   return <>
-    <h2 id="qh">Quiet hours</h2>
     <p>{q.blocks.length ? 'Feeds, borders, pictures, reminders and email notices stay off the board during these times, every day.' : 'None set. Add times of day when nothing should go up by itself.'}</p>
-    {q.blocks.length > 0 && <ul aria-labelledby="qh" className="feeds quiet">
+    {q.blocks.length > 0 && <ul aria-label="Quiet hours" className="feeds quiet">
       {q.blocks.map((b, i) => <li key={i}>
         <input type="time" aria-label={`Quiet time ${i + 1} starts`} value={b.from} onChange={e => set(i, { from: e.target.value })} />
         <span>to</span>

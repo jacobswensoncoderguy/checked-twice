@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toGrid } from './grid.js'
 import { byDate, designOf, forServer } from './designs.js'
-import { SETS, BORDERS } from './sets.js'
+import { BORDERS, pictureSets } from './sets.js'
 import { Mini } from './Borders.jsx'
+import { Chips, Seg } from './ui.jsx'
 import { sb, why, clock, dayOf, store } from './api.js'
 
 const call = async p => {
@@ -58,8 +59,7 @@ export function Rotate({ lib, draft, rows, running }) {
   const has = d.borders.length + d.pics.length > 0
   const what = [d.borders.length && many(d.borders.length, 'border') + (mixed(d.borders) ? ' shuffled, ' : ' ') + (back && running ? 'taking turns, one per message' : every(d.border_every).toLowerCase()), d.pics.length && many(d.pics.length, 'picture') + ' ' + every(d.pic_every).toLowerCase()].filter(Boolean).join(' and ')
   return <>
-    <h2 id="ro">Rotation</h2>
-    {open ? <Setup {...{ d, lib, draft, busy, msg }} onClose={() => { setOpen(false); setMsg('') }} onStart={go} /> : d.on ? <section className="plan" aria-labelledby="ro">
+    {open ? <Setup {...{ d, lib, draft, busy, msg }} onClose={() => { setOpen(false); setMsg('') }} onStart={go} /> : d.on ? <section className="plan" aria-label="Rotation">
       <p className="lead">{what[0].toUpperCase() + what.slice(1)}, {d.until ? `until ${dayOf(d.until) === dayOf(Date.now()) ? '' : 'tomorrow at '}${clock(d.until)}` : 'until you stop it'}.</p>
       <p>{d.wait || (d.fresh ? `${d.showing ? `${d.showing} is up. ` : ''}${d.borders.length ? `The next message brings ${named(d.after)}.` : 'The next message replaces it.'}` : d.showing ? `Showing ${d.showing}. Your message comes back in a minute or two.` : d.borders.length === 0 ? '' : d.plain ? 'What is up now is a picture or has its own colors, so borders wait for the next message.' : d.none ? 'None of your borders has room for this message. They pick up again with the next one.' : `${d.now ? `${named(d.now)} is up. ` : ''}${d.next && d.next !== d.now ? `${named(d.next)} is next, ${at(d.next_at)}.` : ''}`)}</p>
       {!d.wait && !d.showing && d.pic && <p>{d.lineup ? `Next picture: ${d.pic}, in a gap in the lineup.` : `Next picture: ${d.pic}, ${at(d.pic_at)}.`}</p>}
@@ -83,11 +83,12 @@ function Setup({ d, lib, draft, busy, msg, onClose, onStart }) {
   const [on, setOn] = useState(() => (has ? d.borders.filter(named) : groups[0].items.map(x => x.code)))
   const [name, setName] = useState(groups[0].name)
   /* pictures are kept whole, so one made on Draw can be picked too */
-  const pool = useMemo(() => {
-    const own = draft && !draft.secret && !draft.around ? [{ title: draft.title, f: draft.f }] : []
-    const all = [...own, ...d.pics, ...SETS.filter(s => /pictures$/i.test(s.name)).flatMap(s => s.items), ...lib.filter(m => m.kind === 'picture')].map(x => ({ title: x.title, f: x.f }))
-    return all.filter((x, i) => x.f.trim() && all.findIndex(y => y.f === x.f) === i)
+  const albums = useMemo(() => {
+    const own = draft && !draft.secret && !draft.around ? [{ title: draft.title, f: draft.f }] : [], sets = pictureSets(lib), seen = new Set()
+    const other = [...own, ...d.pics].filter(x => !sets.some(s => s.items.some(y => y.f === x.f)))
+    return [{ name: 'Yours', items: other }, ...sets].map(s => ({ name: s.name, items: s.items.filter(x => x.f.trim() && !seen.has(x.f) && seen.add(x.f)).map(x => ({ title: x.title, f: x.f })) })).filter(s => s.items.length)
   }, [lib, draft, d.pics])
+  const pool = albums.flatMap(a => a.items), [step, setStep] = useState('b'), [shelf, setShelf] = useState(albums[0].name), album = albums.find(a => a.name === shelf) || albums[0]
   const [pics, setPics] = useState(d.pics.map(x => x.f))
   const [bm, setBm] = useState(d.border_every), [pm, setPm] = useState(d.pic_every), [hours, setHours] = useState(has ? d.hours || 0 : 4)
   const [shuffle, setShuffle] = useState(() => mixed(d.borders))
@@ -98,18 +99,24 @@ function Setup({ d, lib, draft, busy, msg, onClose, onStart }) {
   const listed = groups.flatMap(g => g.items.map(x => x.code)).filter(c => on.includes(c))
   const start = () => onStart({ do: 'start', borders: shuffle ? mix(listed) : listed, pics: pool.filter(x => pics.includes(x.f)), border_every: bm, pic_every: pm, hours: hours || null })
   return <section className="plan" aria-label="Set up a rotation">
-    <h3>Borders <span>{on.length} picked</span></h3>
-    <div className="scroll" role="group" aria-label="Occasion">{groups.map(g => <button key={g.name} className={g.name === name ? 'ink' : 'line'} aria-pressed={g.name === name} onClick={() => setName(g.name)}>{g.name}{count(g) > 0 && ` · ${count(g)}`}</button>)}</div>
-    <div className="duo even"><button className="line" onClick={() => setOn(full ? on.filter(c => !codes.includes(c)) : [...on, ...codes.filter(c => !on.includes(c))])}>{full ? 'Clear' : 'Pick all'} {name === 'Everyday' || name === 'Plain' ? name.toLowerCase() : name}</button>{on.length > 0 && <button className="line" onClick={() => setOn([])}>Clear all borders</button>}</div>
-    <div className="designs picks" role="group" aria-label={name + ' borders'}>{set.items.map((x, i) => <button key={x.code} className="design" aria-pressed={on.includes(x.code)} onClick={() => setOn(flip(on, x.code))}><Mini grid={bare(x.art)} /><span>{i + 1}. {x.title}</span></button>)}</div>
-    {on.length > 0 && <label>Change the border<select value={bm} onChange={e => setBm(+e.target.value)}>{[1, 2, 5, 10, 15, 30, 60].map(m => <option key={m} value={m}>{every(m)}</option>)}</select></label>}
-    {on.length > 2 && <label className="tick"><input type="checkbox" checked={shuffle} onChange={e => setShuffle(e.target.checked)} /><span>Shuffle<small>Your borders play in random order, each one once before any repeats.</small></span></label>}
-    <h3>Pictures <span>{pics.length} picked</span></h3>
-    <p>Each one stays up until the next message. With no lineup or feeds running, your message comes back after two minutes.</p>
-    <div className="designs picks tall" role="group" aria-label="Pictures">{pool.map(x => <button key={x.f} className="design" aria-pressed={pics.includes(x.f)} onClick={() => setPics(flip(pics, x.f))}><Mini grid={toGrid(x.f, 6)} /><span>{x.title}</span></button>)}</div>
-    {pics.length > 0 && <label>Show a picture<select value={pm} onChange={e => setPm(+e.target.value)}>{[5, 10, 15, 30, 60, 120].map(m => <option key={m} value={m}>{every(m)}</option>)}</select></label>}
-    <label>Keep going for<select value={hours} onChange={e => setHours(+e.target.value)}>{HOURS.map(([h, n]) => <option key={h} value={h}>{n}</option>)}</select></label>
-    <p>{d.fresh === undefined ? '' : 'While the lineup or feeds run, every message arrives with a new border, and feeds speed up to match the fastest pace here. '}Your messages, reminders, the lineup and the feeds always go first. It rests in quiet hours and while the board is muted.</p>
+    <Seg label="What to set up" value={step} set={setStep} options={[['b', `Borders${on.length ? ' · ' + on.length : ''}`], ['p', `Pictures${pics.length ? ' · ' + pics.length : ''}`], ['t', 'Timing']]} />
+    {step === 'b' && <>
+      <Chips label="Occasion" value={name} set={setName} options={groups.map(g => g.name)} count={n => count(groups.find(g => g.name === n))} />
+      <div key={name} className="designs picks strip" role="group" aria-label={name + ' borders'}>{set.items.map((x, i) => <button key={x.code} className="design" aria-pressed={on.includes(x.code)} onClick={() => setOn(flip(on, x.code))}><Mini grid={bare(x.art)} /><span>{i + 1}. {x.title}</span></button>)}</div>
+      <div className="duo even"><button className="line" onClick={() => setOn(full ? on.filter(c => !codes.includes(c)) : [...on, ...codes.filter(c => !on.includes(c))])}>{full ? 'Clear' : 'Pick all'} {name === 'Everyday' || name === 'Plain' ? name.toLowerCase() : name}</button>{on.length > 0 && <button className="line" onClick={() => setOn([])}>Clear all</button>}</div>
+    </>}
+    {step === 'p' && <>
+      <Chips label="Collections" value={album.name} set={setShelf} options={albums.map(a => a.name)} count={n => albums.find(a => a.name === n).items.filter(x => pics.includes(x.f)).length} />
+      <div key={album.name} className="designs picks strip" role="group" aria-label={album.name + ' pictures'}>{album.items.map(x => <button key={x.f} className="design" aria-pressed={pics.includes(x.f)} onClick={() => setPics(flip(pics, x.f))}><Mini grid={toGrid(x.f, 6)} /><span>{x.title}</span></button>)}</div>
+      <p>Each one stays up until the next message, or two minutes when nothing else is running.</p>
+    </>}
+    {step === 't' && <>
+      {on.length > 0 && <label>Change the border<select value={bm} onChange={e => setBm(+e.target.value)}>{[1, 2, 5, 10, 15, 30, 60].map(m => <option key={m} value={m}>{every(m)}</option>)}</select></label>}
+      {on.length > 2 && <label className="tick"><input type="checkbox" checked={shuffle} onChange={e => setShuffle(e.target.checked)} /><span>Shuffle the borders<small>Each one plays once before any repeats.</small></span></label>}
+      {pics.length > 0 && <label>Show a picture<select value={pm} onChange={e => setPm(+e.target.value)}>{[5, 10, 15, 30, 60, 120].map(m => <option key={m} value={m}>{every(m)}</option>)}</select></label>}
+      <label>Keep going for<select value={hours} onChange={e => setHours(+e.target.value)}>{HOURS.map(([h, n]) => <option key={h} value={h}>{n}</option>)}</select></label>
+      <p>{d.fresh === undefined ? '' : 'While the lineup or feeds run, every message arrives with a new border, and feeds speed up to match the fastest pace here. '}Your messages, the lineup and the feeds always go first. It rests in quiet hours and while the board is muted.</p>
+    </>}
     {msg && <p role="alert">{msg}</p>}
     <div className="duo"><button className="ink" disabled={busy || on.length + pics.length === 0} onClick={start}>{d.on ? 'Save and restart' : 'Start rotating'}</button><button className="line" onClick={onClose}>Cancel</button></div>
   </section>

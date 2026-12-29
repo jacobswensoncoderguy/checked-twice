@@ -1,6 +1,6 @@
 // node scripts/board-app-test.mjs : builds the Board app and clicks through it in headless Chrome at iPhone size.
 // Its answers come from the database code on a local copy (scripts/board-test.sh). It has no way to reach the real board.
-// SHOT=file.png saves a picture of the tab named in TAB (Write, Draw, Library, Play or Schedule).
+// SHOT=file.png saves a picture of the tab named in TAB (Create, Library, Play or Schedule).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,19 +18,26 @@ addEventListener('error',e=>say(false,'error: '+e.message)); addEventListener('u
 window.__sb={auth:{getSession:async()=>({data:{session:{}}})},rpc:async(n,a)=>{calls.push([n,a]);return{data:n==='board'?(a.p_do==='lib'?S.lib:S.board):S[n],error:null}},functions:{invoke:async(n,o)=>{calls.push([n,o.body]);return{data:o.body.do==='begin'?{till:'t',ago:9}:{ok:true,forced:false},error:null}}}};`;
   const steps = `const wait=ms=>new Promise(r=>setTimeout(r,ms)), $=s=>[...document.querySelectorAll(s)], btn=t=>$('button').find(b=>b.textContent.trim()===t);
 addEventListener('load',async()=>{ try{ await wait(300); say(!!$('nav button').length,'the app opens for the owner');
- for(const [t,h] of [['Draw','Paint with tiles.'],['Library','Library.'],['Play',''],['Schedule',''],['Write','Say something.']]){ $('nav button').find(b=>b.textContent===t).click(); await wait(150); say($('h1').some(x=>x.textContent&&(!h||x.textContent===h)),t+' opens'); say(document.documentElement.scrollWidth<=innerWidth,t+' fits the width of the phone'); }
+ const nav=async t=>{$('nav button').find(b=>b.textContent===t).click(); await wait(100)}, seg=async t=>{$('.seg button').find(b=>b.textContent===t).click(); await wait(100)}, fits=w=>say(document.documentElement.scrollWidth<=innerWidth,w+' fits the width of the phone'), title=()=>$('h1')[0]?.textContent;
+ for(const [t,parts] of [['Create',['Draw','Words']],['Library',['Pictures','Messages']],['Play',[]],['Schedule',[]]]){ await nav(t); say(title()===t,t+' opens'); fits(t); for(const x of parts){ await seg(x); say($('.seg button[aria-pressed=true]')[0].textContent===x,t+' > '+x+' opens'); fits(t+' > '+x); } }
+ /* every row of Schedule and every game with its own screen opens, and the back button returns to the list */
+ for(const [t,sel,pages] of [['Schedule','.go',['Your messages','Lineup','Feeds','Borders and pictures','Quiet hours']],['Play','.game',['Pick someone','Countdown','Flip to a song']]]){ await nav(t); for(const x of pages){ $(sel).find(b=>b.querySelector('b').textContent===x).click(); await wait(100); say(title()===x&&$('main')[0].textContent.length>x.length+10,x+' opens'); fits(x); $('[aria-label^="Back to"]')[0].click(); await wait(150); say(title()===t,x+' goes back to '+t); } }
+ await nav('Schedule'); say(document.documentElement.scrollHeight<=innerHeight,'Schedule fits on one screen'); say($('select[aria-label="Put up a new message"]').length===1&&$('select[aria-label="Board model"]').length===1,'the message pace and board model are on the list');
+ $('.go').find(b=>b.querySelector('b').textContent==='Feeds').click(); await wait(100); $('.switch[aria-label=Facts]')[0].click(); await wait(100); say(calls.some(c=>c[0]==='board_feeds'&&c[1].p.id==='facts'&&c[1].p.on===true),'a switch turns a feed on');
+ btn('Mute').click(); await wait(50); $('[aria-label="Mute for 30 minutes"]')[0].click(); await wait(100); say(calls.some(c=>c[0]==='board'&&c[1].p_do==='pause'&&c[1].p.minutes===30),'Mute asks for how long and sends it');
+ await nav('Create');
  const box=$('textarea')[0]; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,'Taco night at 6'); box.dispatchEvent(new Event('input',{bubbles:true})); await wait(100);
  say(!!btn('Send'),'typing makes a draft'); btn('Send')?.click(); await wait(200);
  const sent=calls.find(c=>c[0]==='board'&&c[1].p_do==='text'); say(/TACO NIGHT AT 6/.test(sent?.[1].p.f),'Send sends what was typed');
- $('nav button').find(b=>b.textContent==='Play').click(); await wait(100); btn('My own song').click(); await wait(50); $('button').find(b=>b.className==='ink full'&&b.textContent==='Play').click(); await wait(300);
+ await nav('Play'); $('.game').find(b=>b.querySelector('b').textContent==='Flip to a song').click(); await wait(100); btn('My own song').click(); await wait(50); $('button').find(b=>b.className==='ink full'&&b.textContent==='Play').click(); await wait(300);
  const did=()=>calls.filter(c=>c[0]==='song').map(c=>c[1].do).join(); say(did()==='begin'&&!!btn('Stop')&&/5\\d seconds/.test(document.body.textContent),'the song waits for the tiles to rest'); btn('Stop').click(); await wait(100); say(did()==='begin,end'&&$('button').some(b=>b.className==='ink full'&&b.textContent==='Play'),'cancel lets the other messages go on');
- $('nav button').find(b=>b.textContent===${JSON.stringify(process.env.TAB || 'Write')}).click(); await wait(100);
+ $('nav button').find(b=>b.textContent===${JSON.stringify(process.env.TAB || 'Create')}).click(); await wait(100);
  }catch(e){say(false,'stopped: '+e.message)} parent.postMessage(out.join('\\n'),'*'); });`;
   const page = readFileSync(join(root, 'web/dist-board/board.html'), 'utf8').replace('<script src="supabase.js"></script>', '').replace(/<link[^>]*fonts\.g[^>]*>/g, '').replace('<head>', () => `<head><script>${fake}${steps}</script>`);
   writeFileSync(join(tmp, 'board.html'), page);
   /* Chrome won't make a window this narrow, so the app sits in a frame the size of an iPhone */
   writeFileSync(join(tmp, 'phone.html'), `<body style="margin:0"><iframe src="board.html" style="border:0;width:390px;height:844px"></iframe><script>addEventListener('message',e=>{const p=document.createElement('pre');p.id='result';p.hidden=true;p.textContent=e.data;document.body.append(p)})</script>`);
-  const args = ['--headless=new', '--no-sandbox', '--disable-gpu', '--host-resolver-rules=MAP * ~NOTFOUND', '--user-data-dir=' + join(tmp, 'c'), '--window-size=500,900', '--virtual-time-budget=6000'];
+  const args = ['--headless=new', '--no-sandbox', '--disable-gpu', '--host-resolver-rules=MAP * ~NOTFOUND', '--user-data-dir=' + join(tmp, 'c'), '--window-size=500,900', '--virtual-time-budget=12000'];
   const dom = run(chrome, [...args, '--dump-dom', 'file://' + join(tmp, 'phone.html')]);
   if (process.env.SHOT) run(chrome, [...args, '--screenshot=' + process.env.SHOT, 'file://' + join(tmp, 'phone.html')]);
   const r = dom.match(/<pre id="result"[^>]*>([^<]*)</)?.[1] || 'FAIL the app never finished loading';

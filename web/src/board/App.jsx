@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { PenLine, Paintbrush, LayoutGrid, Dices, CalendarClock, SkipBack, SkipForward, Pause, Play as PlayIcon } from 'lucide-react'
+import { PenLine, LayoutGrid, Dices, CalendarClock, BellOff, SkipBack, SkipForward, Pause, Play as PlayIcon } from 'lucide-react'
 import Board from './Board.jsx'
-import { Live } from './Live.jsx'
-import { Write, Draw, Library, Play, Schedule } from './Tabs.jsx'
+import { Live, Minutes, endsAt } from './Live.jsx'
+import { Write, Draw, Library, Play } from './Tabs.jsx'
+import { Schedule } from './Schedule.jsx'
+import { Seg } from './ui.jsx'
 import { sb, api, why, clock } from './api.js'
 import { toGrid, fromGrid } from './grid.js'
 
-const TABS = [['Write', PenLine], ['Draw', Paintbrush], ['Library', LayoutGrid], ['Play', Dices], ['Schedule', CalendarClock]]
+const TABS = [['Create', PenLine], ['Library', LayoutGrid], ['Play', Dices], ['Schedule', CalendarClock]]
 const HELLO = { f: 'wywywywywywywywywywywy||HELLO|||wywywywywywywywywywywy', n: 'wywywywywywywyw|HELLO|wywywywywywywyw' }
 const EMPTY = { f: '', n: '' }
 const dark = n => Array(n).fill('k'.repeat(n === 6 ? 22 : 15)).join('|')
@@ -52,7 +54,7 @@ function SignIn({ note, onIn }) {
 }
 
 function Remote({ lib }) {
-  const [tab, setTab] = useState('Write')
+  const [tab, setTab] = useState('Create'), [page, setPage] = useState(null), [mode, setMode] = useState('Words'), [muting, setMuting] = useState(false)
   const [st, setSt] = useState(null)
   const [draft, setDraft] = useState(null)
   const [msg, setMsg] = useState('')
@@ -80,6 +82,18 @@ function Remote({ lib }) {
     return () => { clearInterval(t); clearTimeout(again); held.forEach(clearTimeout); document.removeEventListener('visibilitychange', look) }
   }, [poll, reading, moving])
 
+  /* a screen inside a section is a step in the browser's history, so swiping back works too */
+  useEffect(() => {
+    history.replaceState({ tab: 'Create', page: null }, '')
+    const pop = e => { if (e.state?.tab) { setTab(e.state.tab); setPage(e.state.page) } }
+    addEventListener('popstate', pop)
+    return () => removeEventListener('popstate', pop)
+  }, [])
+  const top = () => window.scrollTo(0, 0)
+  const open = t => { history.replaceState({ tab: t, page: null }, ''); setTab(t); setPage(null); top() }
+  const go = p => { history.pushState({ tab, page: p }, ''); setPage(p); top() }
+  const back = () => history.back()
+
   const act = async (a, p) => {
     if (working.current) return false
     working.current = true; setBusy(true); setMsg('')
@@ -103,12 +117,15 @@ function Remote({ lib }) {
   const liveGrid = useMemo(() => (seen ? toGrid(seen.f, rows) : sentGrid), [seen, sentGrid, rows])
   const ours = !seen || fromGrid(liveGrid) === fromGrid(sentGrid)
   const live = ours ? sent : { f: seen.f, n: seen.f }
-  const drawing = tab === 'Draw' && !draft, making = draft || drawing
+  const painting = tab === 'Create' && mode === 'Draw', making = draft || painting
+  /* the board gives up room where it isn't what the screen is about */
+  const small = !!making || tab === 'Schedule' || !!page
   const grid = useMemo(() => (draft ? toGrid(draft.secret ? 'NO PEEKING' : draft[side], rows) : liveGrid), [draft, liveGrid, side, rows])
   const over = draft && (rows === 6 ? draft.overF : draft.overN)
   const next = (st?.day || []).find(x => x.s === 'waiting' && new Date(x.at) > Date.now())
   /* the lineup is about to start when its next message has none in the two hours before it */
   const start = st?.running && st.quiet && next && !st.day.some(x => new Date(next.at) - new Date(x.at) > 0 && new Date(next.at) - new Date(x.at) < 72e5) ? next.at : null
+  const canMute = st?.paused !== undefined && st.paused !== 'infinity' && (!st.paused || (st.extend && !endsAt(st.paused, start)))
   /* A mute never outlasts the start of a lineup: it ends a minute before, so nobody has to remember. A mute tapped in the last two minutes is meant, and stays. */
   const mute = async (a, p) => {
     const until = a === 'resume' ? 0 : p.forever ? Infinity : (a === 'extend' ? +new Date(st.paused) : Date.now()) + p.minutes * 6e4
@@ -145,13 +162,13 @@ function Remote({ lib }) {
   })
   const mark = () => { undo.current = [...undo.current.slice(-40), draft] }
 
-  const shared = { lib, st, rows, side, draft, load, act, busy, live, liveGrid, sendNow, sending: busy || !!moving }
+  const shared = { lib, st, rows, side, draft, load, act, busy, live, liveGrid, sendNow, sending: busy || !!moving, page, go, back }
   return (
     <div className="app">
       <section className={making ? 'pane making' : 'pane'}>
         <div className="wide">
-          <Live grid={liveGrid} title={title} small={!!making} paused={st?.paused} canPause={st?.paused !== undefined} canExtend={!!st?.extend} canForever={!!st?.forever} canLineup={!!st?.quiet} next={st?.running ? next : null} start={start} act={mute} busy={busy} />
-          {(line || answer || (st && !draft && !blank) || (mail && !draft)) && <div className="bar">
+          <Live grid={liveGrid} title={title} small={small} paused={st?.paused} canLineup={!!st?.quiet} next={st?.running ? next : null} start={start} act={mute} busy={busy} />
+          {(line || answer || (st && !draft)) && <div className="bar">
             <p role="status" className={msg || (!moving && last?.status === 'failed') ? 'alert' : ''}>{line}</p>
             {!draft && mail && <>
               <button className="linedark icon" aria-label="Previous page" disabled={busy || mail.page < 2} onClick={() => act('mail_back')}><SkipBack size={18} aria-hidden="true" /></button>
@@ -159,26 +176,29 @@ function Remote({ lib }) {
               <button className="linedark icon" aria-label="Skip to the next part" disabled={busy || mail.page >= mail.pages} onClick={() => act('mail_skip')}><SkipForward size={18} aria-hidden="true" /></button>
             </>}
             {!mail && answer && <button className="linedark" onClick={() => load(answer)}>Load the answer</button>}
+            {!draft && canMute && <button className={'linedark' + (mail ? ' icon' : '')} aria-expanded={muting} aria-label={mail ? 'Mute' : undefined} onClick={() => setMuting(!muting)}>{mail ? <BellOff size={18} aria-hidden="true" /> : st.paused ? 'Add time' : 'Mute'}</button>}
             {!draft && !mail && st && !blank && <button className={game ? 'light' : 'linedark'} disabled={busy || moving} onClick={clear}>{game ? 'End game' : 'Clear'}</button>}
           </div>}
+          {!draft && canMute && muting && <Minutes add={!!st.paused} canForever={!!st.forever} busy={busy} act={async (a, p) => { if (await mute(a, p)) setMuting(false) }} />}
           {making && <section className="draft" aria-label="Draft">
             <header>
               <p role="status"><strong>Draft</strong><span className={over ? 'alert' : ''}>{over ? draft.design ? 'Too long for this design' : 'Too long. Trim it a little.' : 'Not on the board yet'}</span></p>
               {draft && <><button className="linedark" onClick={discard}>Discard</button><button className="light" disabled={busy || over} onClick={send}>Send</button></>}
             </header>
-            <Board grid={grid} onPaint={tab === 'Draw' ? paint : null} onStroke={mark} />
+            <Board grid={grid} onPaint={painting ? paint : null} onStroke={mark} />
           </section>}
         </div>
       </section>
       <main className="wide content">
-        {tab === 'Write' && <Write {...shared} {...{ text, setText, edge, setEdge }} />}
-        {tab === 'Draw' && <Draw {...{ color, setColor }} onFill={() => { mark(); paint(null, null) }} onClear={() => { mark(); paint(null, null, ' ') }} onUndo={() => { if (undo.current.length) setDraft(undo.current.pop()) }} />}
+        {tab === 'Create' && <><h1 className="sr">Create</h1><Seg label="Create with" value={mode} set={setMode} options={[['Words', 'Words'], ['Draw', 'Draw']]} /></>}
+        {tab === 'Create' && !painting && <Write {...shared} {...{ text, setText, edge, setEdge }} />}
+        {painting && <Draw {...{ color, setColor }} onFill={() => { mark(); paint(null, null) }} onClear={() => { mark(); paint(null, null, ' ') }} onUndo={() => { if (undo.current.length) setDraft(undo.current.pop()) }} />}
         {tab === 'Library' && <Library {...shared} />}
         {tab === 'Play' && <Play {...shared} />}
         {tab === 'Schedule' && <Schedule {...shared} />}
       </main>
       <nav aria-label="Sections">
-        {TABS.map(([t, Icon]) => <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => { setTab(t); window.scrollTo(0, 0) }}><Icon size={22} strokeWidth={1.75} aria-hidden="true" />{t}</button>)}
+        {TABS.map(([t, Icon]) => <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => open(t)}><Icon size={22} strokeWidth={1.75} aria-hidden="true" />{t}</button>)}
       </nav>
     </div>
   )

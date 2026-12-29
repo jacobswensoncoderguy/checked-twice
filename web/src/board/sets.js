@@ -42,3 +42,10 @@ export const SETS = [
   ] }
 ]
 export const BORDERS = [['None', ''], ['Blue', 'b'], ['Gold', 'y'], ['White and gold', 'wy'], ['Check', 'kw'], ['Red', 'r'], ['Green', 'g'], ['Violet', 'v'], ['Red and green', 'rg']]
+
+/* A set whose name ends in "pictures" is a collection: it gets its own chip under Library > Pictures and in the rotation. */
+export const isPictures = s => /pictures$/i.test(s.name)
+export const pictureSets = lib => [
+  ...SETS.filter(isPictures).map(s => ({ name: s.name.replace(/ ?pictures$/i, '') || 'Everyday', items: s.items })),
+  { name: 'Christmas Day', items: lib.filter(m => m.kind === 'picture') }
+].filter(s => s.items.length)

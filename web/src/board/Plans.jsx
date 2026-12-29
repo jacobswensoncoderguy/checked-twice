@@ -3,6 +3,7 @@ import Board from './Board.jsx'
 import { compose, toGrid } from './grid.js'
 import { SETS, BORDERS } from './sets.js'
 import { byDate } from './designs.js'
+import { Switch } from './ui.jsx'
 import { sb, why, clock, dayOf } from './api.js'
 
 const call = async p => {
@@ -53,19 +54,17 @@ export function Plans({ lib, draft, rows, side, sendNow, sending }) {
     setBusy(false)
   }
   return <>
-    <h2 id="pl">Your messages</h2>
     {form ? <Form key={form.id || 'new'} {...{ form, lib, draft, rows, side, busy, msg, weather: d.weather }} onClose={() => open(null)} onSave={async p => { if (await save(p)) setForm(null) }} /> : <>
-      <p>{d.plans.length ? 'These go up by themselves, even when the feeds are off. A mute holds them for up to two hours.' : 'Write something now and have it go up later, once or on repeat.'}</p>
-      {d.plans.length > 0 && <ul aria-labelledby="pl" className="feeds own">
+      <button className="ink full" onClick={() => open({})}>Schedule a message</button>
+      {msg && <p role="alert">{msg}</p>}
+      {d.plans.length > 0 && <ul aria-label="Your messages" className="feeds own">
         {d.plans.map(p => <li key={p.id}>
-          <div><b>{p.label}</b><span>{rule(p)}</span>{p.pickup && <span>A day later in holiday weeks</span>}{state(p) && <span>{state(p)}</span>}</div>
-          <button className="line" aria-label={'Send now: ' + p.label} disabled={busy || sending} onClick={() => now(p)}>Send now</button>
-          <button className="line" aria-label={'Edit ' + p.label} disabled={busy} onClick={() => open(p)}>Edit</button>
-          {(p.is_on || p.next_at) && <button className={p.is_on ? 'line' : 'ink'} disabled={busy} aria-label={(p.is_on ? 'Turn off ' : 'Turn on ') + p.label} onClick={() => save({ do: 'on', id: p.id, on: !p.is_on })}>{p.is_on ? 'Turn off' : 'Turn on'}</button>}
+          <button className="open" aria-label={'Edit ' + p.label} disabled={busy} onClick={() => open(p)}><b>{p.label}</b><span>{rule(p)}{p.pickup && ', a day later in holiday weeks'}</span>{state(p) && <span>{state(p)}</span>}</button>
+          <button className="line" aria-label={'Send now: ' + p.label} disabled={busy || sending} onClick={() => now(p)}>Send</button>
+          {(p.is_on || p.next_at) && <Switch on={p.is_on} label={p.label} disabled={busy} onClick={() => save({ do: 'on', id: p.id, on: !p.is_on })} />}
         </li>)}
       </ul>}
-      {msg && <p role="alert">{msg}</p>}
-      <button className="ink full" onClick={() => open({})}>Schedule a message</button>
+      <p>{d.plans.length ? 'Tap one to change it. These go up even when the feeds are off. A mute holds them for up to two hours.' : 'Write something now and have it go up later, once or on repeat.'}</p>
     </>}
   </>
 }

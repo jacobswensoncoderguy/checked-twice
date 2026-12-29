@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { sb, store } from './api.js'
 import { BEAT, FLIPS, LENGTH, MAX_LEAD, base, every, hit, rateFor, state, track, wav } from './song.js'
 import { beatOf, listen, sweepOf } from './hear.js'
+import { Seg } from './ui.jsx'
 
 const call = async p => {
   const { data, error } = await sb.functions.invoke('song', { body: p })
@@ -13,7 +14,6 @@ const now = () => performance.now() / 1000
 const kept = (k, lo, hi, d) => { const n = parseFloat(store(k)); return n >= lo && n <= hi ? n : d }
 const sound = (a, pcm) => { const url = URL.createObjectURL(new Blob([wav(pcm)], { type: 'audio/wav' })); a.src = url; return url }
 const session = type => { try { if (navigator.audioSession) navigator.audioSession.type = type } catch { /* older phones choose for themselves */ } }
-const Pick = ({ label, value, set, options }) => <div className="duo even" role="group" aria-label={label}>{options.map(([v, n]) => <button key={n} className={v === value ? 'ink' : 'line'} aria-pressed={v === value} onClick={() => set(v)}>{n}</button>)}</div>
 
 /* One tap. The phone hears the board flip once, so it knows how early to send each flip and how fast the columns move. */
 export function Song({ rows }) {
@@ -125,11 +125,10 @@ export function Song({ rows }) {
   }
   if (rows !== 6) return null
   return <>
-    <h2>Flip to a song</h2>
     <audio ref={audio} preload="auto" />
     {phase === 'off' ? <>
-      <Pick label="Music" value={mine} set={setMine} options={[[true, 'Music from here'], [false, 'My own song']]} />
-      <Pick label="Flips" value={sweep} set={setSweep} options={[[true, 'Column by column'], [false, 'All at once']]} />
+      <Seg label="Music" value={mine} set={setMine} options={[[true, 'Music from here'], [false, 'My own song']]} />
+      <Seg label="Flips" value={sweep} set={setSweep} options={[[true, 'Column by column'], [false, 'All at once']]} />
       <p>{mine ? 'Plays a track made for the board on this phone.' : 'Play any song with a steady beat on any speaker. The phone listens for the beat.'} {sweep && mine ? 'The music changes speed until the columns land on the beat.' : ''} Keep the phone near the board. The microphone only measures timing. No sound is saved or sent.</p>
       <button className="ink full" onClick={start}>Play</button>
     </> : <>
