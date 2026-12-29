@@ -61,6 +61,7 @@ function Remote({ lib }) {
   const [busy, setBusy] = useState(false)
   const [text, setText] = useState(''), [edge, setEdge] = useState('b')
   const [color, setColor] = useState('b')
+  const [frame, setFrame] = useState(0)
   const undo = useRef([]), working = useRef(false), timers = useRef([])
   const rows = st?.rows ? (st.rows >= 6 ? 6 : 3) : 6
   const side = rows === 6 ? 'f' : 'n'
@@ -104,11 +105,32 @@ function Remote({ lib }) {
     working.current = false; setBusy(false)
     return ok
   }
+  /* a picture story plays through in the draft; on the board it goes a minute at a time */
+  const frames = draft?.frames
+  useEffect(() => {
+    setFrame(0)
+    if (!frames) return
+    const t = setInterval(() => setFrame(i => (i + 1) % frames.length), 2500)
+    return () => clearInterval(t)
+  }, [frames])
+  const play = async d => {
+    if (working.current) return false
+    working.current = true; setBusy(true); setMsg('')
+    let ok = false
+    try {
+      const { error } = await sb.rpc('board_story', { p: { title: d.title, frames: d.frames } })
+      if (error) throw error
+      ok = true
+    } catch (e) { setMsg(why(e)) }
+    working.current = false; setBusy(false)
+    if (ok) { await poll(); timers.current.push(setTimeout(poll, 4000), setTimeout(poll, 20000)) }
+    return ok
+  }
   const load = d => { undo.current = []; setDraft(d); setMsg('') }
   const discard = () => { load(null); setText('') }
   const send = async () => {
     const d = draft
-    if (await act(d.id ? 'send' : 'text', d.id ? { id: d.id } : { label: d.title, f: d.f, n: d.n })) { undo.current = []; setDraft(x => (x === d ? null : x)); if (d.typed) setText('') }
+    if (d.frames ? await play(d) : await act(d.id ? 'send' : 'text', d.id ? { id: d.id } : { label: d.title, f: d.f, n: d.n })) { undo.current = []; setDraft(x => (x === d ? null : x)); if (d.typed) setText('') }
   }
 
   /* the board's own answer wins over our last message, because the Vestaboard app can change it too */
@@ -120,7 +142,7 @@ function Remote({ lib }) {
   const painting = tab === 'Create' && mode === 'Draw', making = draft || painting
   /* the board gives up room where it isn't what the screen is about */
   const small = !!making || tab === 'Schedule' || !!page
-  const grid = useMemo(() => (draft ? toGrid(draft.secret ? 'NO PEEKING' : draft[side], rows) : liveGrid), [draft, liveGrid, side, rows])
+  const grid = useMemo(() => (draft ? toGrid(draft.secret ? 'NO PEEKING' : rows === 6 && draft.frames?.[frame]?.f || draft[side], rows) : liveGrid), [draft, liveGrid, side, rows, frame])
   const over = draft && (rows === 6 ? draft.overF : draft.overN)
   const next = (st?.day || []).find(x => x.s === 'waiting' && new Date(x.at) > Date.now())
   /* the lineup is about to start when its next message has none in the two hours before it */
@@ -182,7 +204,7 @@ function Remote({ lib }) {
           {!draft && canMute && muting && <Minutes add={!!st.paused} canForever={!!st.forever} busy={busy} act={async (a, p) => { if (await mute(a, p)) setMuting(false) }} />}
           {making && <section className="draft" aria-label="Draft">
             <header>
-              <p role="status"><strong>Draft</strong><span className={over ? 'alert' : ''}>{over ? draft.design ? 'Too long for this design' : 'Too long. Trim it a little.' : 'Not on the board yet'}</span></p>
+              <p role="status"><strong>Draft</strong><span className={over ? 'alert' : ''}>{over ? draft.design ? 'Too long for this design' : 'Too long. Trim it a little.' : frames ? `Board ${frame + 1} of ${frames.length}` : 'Not on the board yet'}</span></p>
               {draft && <><button className="linedark" onClick={discard}>Discard</button><button className="light" disabled={busy || over} onClick={send}>Send</button></>}
             </header>
             <Board grid={grid} onPaint={painting ? paint : null} onStroke={mark} />

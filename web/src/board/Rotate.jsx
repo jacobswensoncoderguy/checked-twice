@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toGrid } from './grid.js'
 import { byDate, designOf, forServer } from './designs.js'
-import { BORDERS, pictureSets } from './sets.js'
+import { BORDERS, pictureSets, still } from './sets.js'
 import { Mini } from './Borders.jsx'
 import { Chips, Seg } from './ui.jsx'
 import { sb, why, clock, dayOf, store } from './api.js'
@@ -84,9 +84,9 @@ function Setup({ d, lib, draft, busy, msg, onClose, onStart }) {
   const [name, setName] = useState(groups[0].name)
   /* pictures are kept whole, so one made on Draw can be picked too */
   const albums = useMemo(() => {
-    const own = draft && !draft.secret && !draft.around ? [{ title: draft.title, f: draft.f }] : [], sets = pictureSets(lib), seen = new Set()
+    const own = draft && !draft.secret && !draft.around && still(draft) ? [{ title: draft.title, f: draft.f }] : [], sets = pictureSets(lib), seen = new Set()
     const other = [...own, ...d.pics].filter(x => !sets.some(s => s.items.some(y => y.f === x.f)))
-    return [{ name: 'Yours', items: other }, ...sets].map(s => ({ name: s.name, items: s.items.filter(x => x.f.trim() && !seen.has(x.f) && seen.add(x.f)).map(x => ({ title: x.title, f: x.f })) })).filter(s => s.items.length)
+    return [{ name: 'Yours', items: other }, ...sets].map(s => ({ name: s.name, items: s.items.filter(x => still(x) && x.f.trim() && !seen.has(x.f) && seen.add(x.f)).map(x => ({ title: x.title, f: x.f })) })).filter(s => s.items.length)
   }, [lib, draft, d.pics])
   const pool = albums.flatMap(a => a.items), [step, setStep] = useState('b'), [shelf, setShelf] = useState(albums[0].name), album = albums.find(a => a.name === shelf) || albums[0]
   const [pics, setPics] = useState(d.pics.map(x => x.f))

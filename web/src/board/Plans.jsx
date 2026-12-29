@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Board from './Board.jsx'
 import { compose, toGrid } from './grid.js'
-import { SETS, BORDERS } from './sets.js'
+import { SETS, BORDERS, still } from './sets.js'
 import { byDate } from './designs.js'
 import { Switch } from './ui.jsx'
 import { sb, why, clock, dayOf } from './api.js'
@@ -77,11 +77,11 @@ function Form({ form, lib, draft, rows, side, weather, busy, msg, onClose, onSav
   const [on, setOn] = useState(form.days || []), [pickup, setPickup] = useState(!!form.pickup), [sure, setSure] = useState(false)
 
   /* saved messages are copied in, so a later change to the library never changes what is scheduled */
-  const saved = [...SETS.map(s => [s.name, s.items]), ['Saved', lib.filter(m => !['answer', 'spoiler', 'mystery'].includes(m.kind))]].filter(s => s[1].length)
+  const saved = [...SETS.map(s => [s.name, s.items.filter(still)]), ['Saved', lib.filter(m => !['answer', 'spoiler', 'mystery'].includes(m.kind))]].filter(s => s[1].length)
   const pick = () => {
     if (from === 'weather') return { label: 'Weather', f: weather?.f || '', n: weather?.n || '' }
     if (from === 'keep') return form
-    if (from === 'draft') return draft && !draft.secret ? { label: draft.title, f: draft.f, n: draft.n } : null
+    if (from === 'draft') return draft && !draft.secret && still(draft) ? { label: draft.title, f: draft.f, n: draft.n } : null
     if (from === 'type') { const s = txt.trim(); if (!s) return null; const c = compose(s, edge); return { label: s.replace(/\s+/g, ' ').slice(0, 60), f: c.f, n: c.n, design: c.design, over: rows === 6 ? c.overF : c.overN } }
     const [i, j] = from.split('.'), m = saved[i][1][j]
     return { label: m.title, f: m.f, n: m.n }
@@ -96,7 +96,7 @@ function Form({ form, lib, draft, rows, side, weather, busy, msg, onClose, onSav
     <label>What to show<select value={from} onChange={e => setFrom(e.target.value)}>
       {old && form.kind === 'text' && form.txt == null && <option value="keep">{form.label}</option>}
       <option value="type">Write my own</option>
-      {draft && !draft.secret && <option value="draft">The draft above</option>}
+      {draft && !draft.secret && still(draft) && <option value="draft">The draft above</option>}
       {weather && <option value="weather">{weather.place} weather forecast</option>}
       {saved.map(([n, items], i) => <optgroup key={n} label={n}>{items.map((x, j) => <option key={j} value={i + '.' + j}>{x.title}</option>)}</optgroup>)}
     </select></label>

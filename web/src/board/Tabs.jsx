@@ -78,7 +78,7 @@ export function Library({ lib, st, load, draft, live, act, busy }) {
     {shown === 'Pictures' && <>
       <Chips label="Collections" value={pics.name} set={setAlbum} options={albums.map(a => a.name)} />
       <div className="designs" role="group" aria-label={pics.name + ' pictures'}>{pics.items.map(m => <button key={m.id || m.title} className="design" aria-pressed={draft?.title === m.title} onClick={() => load(m)}>
-        <Mini grid={toGrid(m.f, 6)} /><span>{m.title}{!draft && live.label === m.title && <small>On the board</small>}</span>
+        <Mini grid={toGrid(m.f, 6)} /><span>{m.title}{m.frames && <small>{m.frames.length} boards</small>}{!draft && live.label === m.title && <small>On the board</small>}</span>
       </button>)}</div>
     </>}
     {shown === 'Mail' && <>

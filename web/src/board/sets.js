@@ -6,6 +6,8 @@ const art = (title, f, n) => ({ title, f, n })
 const card = (title, f) => art(title, f, 'rgrgrgrgrgrgrgr|MERRY CHRISTMAS|rgrgrgrgrgrgrgr')
 /* drawn for the large board only; the small one shows the title */
 const draw = (title, f) => art(title, f, compose(title, '').n)
+/* boards that play in order, a minute apart; the one numbered in sweep goes up column by column, left to right */
+const story = (title, boards, sweep) => ({ ...draw(title, boards[0]), frames: boards.map((f, i) => (i + 1 === sweep ? { f, sweep: true } : { f })) })
 
 export const SETS = [
   { name: 'Dinner table', items: [
@@ -36,10 +38,114 @@ export const SETS = [
     draw('Piano', 'ww  w  wwww  w  w  www|ww  w  wwww  w  w  www|ww  w  wwww  w  w  www|ww  w  wwww  w  w  www|rrrwwwrrrwwwrrrwwwwwww|rrrwwwrrrwwwrrrwwwwwww'),
     draw('Double helix', '  rr   bb    rr   bb  | r Cr bA b  rG r b Ab |rT   r   Cbr   ArC   b|bA   b   Grb   TbG   r| b Gb rT r  bC b r Tr |  bb   rr    bb   rr  '),
     draw('Great Wave', '    wwwwww            |  wwbbbbwww           | wbbbbb  w w    ww    |wbbbbb    w    wbbw   |bbbbbbb   yyy bbbbbb w|bbbbbbbwwbbbbbbbbbbwwb'),
-    draw('Composition', 'rrrrrrrkwwwwwwkwwwwwww|rrrrrrrkwwwwwwkwwwwwww|rrrrrrrkwwwwwwkkkkkkkk|kkkkkkkkkkkkkkkwwwwwww|bbbkwwwwwwwwwwkyyyyyyy|bbbkwwwwwwwwwwkyyyyyyy'),
-    draw('Safety in numbers 1', '                      |  r  rrrr             |  rrrrrkrr       y yy |  rrrrrr         yyyky|  r  rrrr        y yy |                      '),
-    draw('Safety in numbers 2', '             y yy yyy | r  rrrr  y yy  y yy  | rrrrrkrr  yy y yy yyy| rrrrrr   yyy yy  y yy| r  rrrr   y yy yyy   |            yy  y yy  '),
-    draw('Safety in numbers 3', '         yyyyyyy    yy|rr  r  yyyyyyyyyy  yyy|rrrrr yyykyyyyyyyyyyy |rrrrr    yyyyyyyyyyyy |rr  r  yyyyyyyyyy  yyy|         yyyyyyy    yy')
+    draw('Big Dipper', '    ..w.              | w..    .w.      ...w |           ..w...   . |              .     . |              w.....w |                      '),
+    draw('Whale', '   w w          bb bb |    w            bbb  |  bbbbbbbbb       bb  | bbbbbbbbbbbbb   bbb  | bkbbbbbbbbbbbbbbbbb  |  wwwwwwwwbbbbbbbb    '),
+    draw('Mountain at dawn', 'ooooooowwwoooooooooooo|oooooowwwwwooooooooooo|ooooowwvwvwwooowwwoooo|yyoovvvvvvvvvovvvvvooo|yyyvvvvvvvvvvvvvvvvvoo|gggggggggggggggggggggg'),
+    draw('Mountain at noon', 'bbbbbbbwwwbbbbbbbbyybb|bbbbbbwwwwwbbbbbbbyybb|bbbbbwwvwvwwbbbwwwbbbb|bbbbvvvvvvvvvbvvvvvbbb|bbbvvvvvvvvvvvvvvvvvbb|gggggggggggggggggggggg'),
+    draw('Mountain at dusk', 'bbbbbbbwwwbbbbbbbbbbbb|bbbbbbwwwwwbbbbbbbbbbb|bbbbbwwvwvwwbbbwwwbbbb|oooovvvvvvvvvovvvvvoyy|ooovvvvvvvvvvvvvvvvvyy|gggggggggggggggggggggg'),
+    draw('Mountain at night', ' .     www   .    ww  |    . wwwww    .  ww  | +   wwvwvww   www    |    vvvvvvvvv vvvvv   |   vvvvvvvvvvvvvvvvv  |gggggggggggggggggggggg'),
+    draw('Composition', 'rrrrrrrkwwwwwwkwwwwwww|rrrrrrrkwwwwwwkwwwwwww|rrrrrrrkwwwwwwkkkkkkkk|kkkkkkkkkkkkkkkwwwwwww|bbbkwwwwwwwwwwkyyyyyyy|bbbkwwwwwwwwwwkyyyyyyy')
+  ] },
+  { name: 'Story pictures', items: [
+    story('Safety in numbers', [
+      '                      |  r  rrrr             |  rrrrrkrr       y yy |  rrrrrr         yyyky|  r  rrrr        y yy |                      ',
+      '             y yy yyy | r  rrrr  y yy  y yy  | rrrrrkrr  yy y yy yyy| rrrrrr   yyy yy  y yy| r  rrrr   y yy yyy   |            yy  y yy  ',
+      '         yyyyyyy    yy|rr  r  yyyyyyyyyy  yyy|rrrrr yyykyyyyyyyyyyy |rrrrr    yyyyyyyyyyyy |rr  r  yyyyyyyyyy  yyy|         yyyyyyy    yy'
+    ]),
+    story('Snowball', [
+      '                      |  w                   |gggg                  |gggggggg              |gggggggggggg          |gggggggggggggggggggggg',
+      '                      |        ww            |gggg   wwww           |ggggggggww            |gggggggggggg          |gggggggggggggggggggggg',
+      '                www   |               wkwkw  |gggg            wow   |gggggggg      owwwwwo |gggggggggggg   wwwww  |gggggggggggggggggggggg'
+    ]),
+    story('Blue meets yellow', [
+      '                      |                      | bbbb            yyyy |bkbbkb          ykyyky|bbbbbb          yyyyyy|bb  bb          yy  yy',
+      '                      |                      |      bbbb  yyyy      |     bkbbkbykyyky     |     bbbbbbyyyyyy     |     bb  bbyy  yy     ',
+      '                      |                      |  bbbb          yyyy  | bkbbkb  gggg  ykyyky | bbbbbb gkggkg yyyyyy | bb  bb gg  gg yy  yy '
+    ]),
+    story('Magic trick', [
+      '                      |                    y |    vvvvvvvvvvv    w  |      rrrrrrr     w   |      vvvvvvv         |      vvvvvvv         ',
+      '       ww ww          |       ww ww        y |    vvvvvvvvvvv    w  |      rrrrrrr     w   |      vvvvvvv         |      vvvvvvv         ',
+      '    www  vvv  www     |    www  vvv  www     |    www vvvvv www     |    wwwkwwwwwkwww     |    wwwwwwowwwwww     |      wwwkwkwww       '
+    ]),
+    story('Midnight snack', [
+      '    yyyy    .         |   yyyyyy         .   |  yyyyyyyy    . w   w |  yyyyyyyy      wwwww |   yyyyyy       wkwkw |    yyyy        wwwww ',
+      '    yy      .         |   yyyy       w   . w |  yyyy        ww   ww |  yyyyy       wwwwwww |   yyyy       wkwwwkw |    yyy        wwwww  ',
+      '    yy   . w       w  |   yy      www   www  |  yy       wwwwwwwww  |  yy     . wwkwwwkww  |   yy      wwwwwwwww  |    yy      wwwwwww   '
+    ]),
+    story('Not a hill', [
+      '          r           |         rrr          |         www          |  ggg    ggg    ggg   | ggggg  ggggg  ggggg  |bbbbbbbbbbbbbbbbbbbbbb',
+      '          r           |         rrr          |         www    ggg   |  ggg    ggg    gkgg  | ggggg  ggggg  ggggg  |bbbbbbbbbbbbbbbbbbbbbb',
+      '          r    ggggg  |         rrr   ggkggg |         www   gggrr  |  ggg    ggg   ggg    | ggggg  ggggg  ggg    |bbbbbbbbbbbbbbbbbbbbbb'
+    ]),
+    story('The big one', [
+      '    w  /              |  ooooo I             |bbbbbbbbbbbbbbbbbbbbbb|        I   yy y      |        J  ykyyy      |            yy y      ',
+      '    w  /              |  ooooo I             |bbbbbbbbbbbbbbbbbbbbbb|        I   rrrrrr  rr|        J  rrkrrrrrrr |              rrrrr rr',
+      '           r   rrrr   |           rr rrrrrr  |           rrrrrrrkrr |  w        rr rrrrr   |ooooo----- r   rrrr   |bbbbbbbbbbbbbbbbbbbbbb'
+    ]),
+    story('Room for two', [
+      '/  rrr   /  /  /  /  /| rrrrrrr/  /  /  /  / |          /  /  /  /  |/   w    /  /  / w/  /|    b   /  /  /  y  / |    b     /  /  /y /  ',
+      '/  /  /  rrr   /  /  /|  /  / rrrrrrr/  /  / | /  /           /  /  |/  /  /   w    / w/  /|  /  /    b   /  y  / | /  /     b     /y /  ',
+      '/  /  /  /    rrr    /|  /  /  /  /rrrrrrr / | /  /  /  /        /  |/  /  /  /    w w    /|  /  /  /  /  b y   / | /  /  /  /   b y  /  '
+    ]),
+    story('Lights out', [
+      '          gg          |       oooooooo       |      oooooooooo      |     oooooooooooo     |      oooooooooo      |       oooooooo       ',
+      '          gg          |       okooooko       |      okkkookkko      |     oooookkooooo     |      okkokkokko      |       okkkkkko       ',
+      '                      |        y    y        |       yyy  yyy       |          yy          |       yy yy yy       |        yyyyyy        '
+    ]),
+    story('Planted', [
+      '                      |                      |                      |     w                |     b   g            |oooooooooooooooooooooo',
+      '                      |          ggg         |     w   ggggg        |     b     o          |     b     o          |oooooooooooooooooooooo',
+      '          ggggggg     |         ggggrgggg    |   w    ggrggggggrg   |   b  w     ooo       |   b  r     ooo     g |oooooooooooooooooooooo'
+    ]),
+    story('The cloud that gave', [
+      '       wwwwwww        |     wwwwwwwwwwww     |    wwwwwwwwwwwwww    |                      |           g          |oooooooooooooooooooooo',
+      '         wwwww        |       wwwwwwwww      |       / / / /        |        /  g  /       |       / / g  / /     |oooooooooooooooooooooo',
+      '          rrr         |         rryrr        |          rrr         |           g          |         ggggg        |oooooooooooooooooooooo'
+    ]),
+    story('The hat', [
+      '          rrr         |         rrrrr        |         wkwkw        |         wwoww        |        wwwwwww       |       wwwwwwwww      ',
+      '                  yyy |                 yyyyy|          rrr     yyy |         rrrrr        |         wkwkw        |       bbwwowwbb      ',
+      '          rrr     yyy |         rrrrr   yyyyy|         vvyvv    yyy |           g          |         g g          |gggggggggggggggggggggg'
+    ]),
+    story('Slow and steady', [
+      ' w w                 w| w w                 k| www                 w|  ggg                k| gggggo              w|  o o                k',
+      '              w w    w|              w w    k|              www    w|      ggg            k|     gggggo          w|      o o            k',
+      '                Z    w|            wwwZ Z   k|          wwwww      w|                 ggg k|                gggggw|                 o o k'
+    ]),
+    story('A boost', [
+      '           gggrggggrgg|           rggggggggrg|            ggrgggrgg |                oo    |   w            oo    |   b            oo    ',
+      '           gggrggggrgg|           rggggggggrg|            ggrgggrgg |                oo    |    w   w       oo    |    y   b       oo    ',
+      '           gggrggggrgg|           rggggggggrg|           wggrgggrgg |           b    oo    |           w    oo    |           y    oo    '
+    ]),
+    story('Dominoes', [
+      '                      | w  w  w  w  w   r    | w  w  w  w  w   r    | w  w  w  w  w   r    | w  w  w  w  w   r    | w  w  w  w  w   r    ',
+      '                      |                wr    |               w r    |              w  r    |             w   r    | wwwwwwwwwwww    r    '
+    ], 2),
+    story('Pass it on', [
+      '                      |  y                   |  yy                  |  ww  ww  ww  ww  ww  |  ww  ww  ww  ww  ww  |  ww  ww  ww  ww  ww  ',
+      '                      |  y   y   y           |  yy  yy  yy          |  ww  ww  ww  ww  ww  |  ww  ww  ww  ww  ww  |  ww  ww  ww  ww  ww  ',
+      'yyyyyyyyyyyyyyyyyyyyyy|yyoyyyoyyyoyyyoyyyoyyy|yyooyyooyyooyyooyyooyy|yywwyywwyywwyywwyywwyy|yywwyywwyywwyywwyywwyy|yywwyywwyywwyywwyywwyy'
+    ]),
+    story('Wings', [
+      '                      |               ggggggg|                ggggg |    gg gg gk          |   gggggggg           |oooooooooooooooooooooo',
+      'oooooooooooooooooooooo|          gg          |          gg          |          gg          |          gg          |                      ',
+      '   ooo  k  k  ooo     |   oyyoo kk ooyyo     |   oyyoookkoooyyo     |    oooookkooooo      |     oyookkooyo       |      oo kk oo        '
+    ]),
+    story('Not her egg', [
+      '                      |   r          ww      |   wwo       wwww     |   www      wwwwww    |  wwww      wwwwww    |   o o       wwww     ',
+      '                      |   r          ww      |   wwo       wwkw     |   www      wwkkww    |  wwww      wkwwkw    |   o o       wwww     ',
+      '             ggggg    |   r         ggkgg    |   wwo       gg       |   www      wggw w    |  wwww      wwwwww    |   o o       wwww     '
+    ]),
+    story('Looking back', [
+      'bbb                ww |bbggb              ww |bggggb  r             |bbggbb ywww           |bbbgb   r             |bbb                   ',
+      'bg     .           www|ggb               wwww|bg        r       wwww|        yywwww     www|          r           |    .         .       ',
+      '  bg    .             |  gb           w   .  |     .  rr     w      |        w     rwr     |  wwwwwwwwwwwwwwwwww  |wwwwwwwwwwwwwwwwwwwwww'
+    ]),
+    story('Meet in the middle', [
+      '                      |  w                w  |  r                y  |gggggg          gggggg|gggggg          gggggg|ggggggbbbbbbbbbbgggggg',
+      '                      |     w          w     |     r          y     |ggggggooo    ooogggggg|gggggg          gggggg|ggggggbbbbbbbbbbgggggg',
+      '                      |          ww          |          ry          |ggggggoooooooooogggggg|gggggg          gggggg|ggggggbbbbbbbbbbgggggg'
+    ])
   ] },
   { name: 'Puzzle pictures', items: [
     draw('Family night', 'WHOMERRTDZSJLNDDMNBTFG|KSLFBCVWHEYJVXIJGTRSFR|TNJABLZMMBJHRQNZFCGTJV|LOBQUNMARDDDJZNKBQPOPQ|VWGZWGGZGRHGMKEQKJHRYJ|MUSICRHWPIZZAQRDTCFYFC'),
@@ -88,3 +194,5 @@ export const pictureSets = lib => [
   ...SETS.filter(isPictures).map(s => ({ name: s.name.replace(/ ?pictures$/i, '') || 'Everyday', items: s.items })),
   { name: 'Christmas Day', items: lib.filter(m => m.kind === 'picture') }
 ].filter(s => s.items.length)
+/* a story can't stand for itself as one picture, so the rotation and the schedule leave it out */
+export const still = m => !m.frames

@@ -206,6 +206,31 @@ set role authenticated; select set_config('test.uid', '00000000-0000-0000-0000-0
 select set_config('test.uid', '00000000-0000-0000-0000-000000000001', false); select ok((public.board_sun('{"on":false}')->>'on') = 'false' and public.board_sun()->'next' ? 'at', 'sun: the owner can switch it, and sees what is next'); reset role;
 select fresh();
 
+-- picture stories: boards in order, a minute apart
+select fresh(); update vestaboard.song set restore_at=null where one;
+create function story(p text) returns jsonb language sql as $$ select public.board_story(p::jsonb) $$;
+create function later(secs int) returns void language sql as $$ update vestaboard.outbox set status='sent', sent_at=now() - make_interval(secs => secs) where true; select vestaboard.story_step() $$;
+select '"' || rtrim(repeat(repeat('b',22)||'|',6),'|') || '"' as a, '"' || rtrim(repeat(repeat('w',22)||'|',6),'|') || '"' as b \gset
+select format('{"title":"Dominoes","frames":[{"f":%s},{"f":%s,"sweep":true}]}', :'a', :'b') as two, format('{"title":"Hat","frames":[{"f":%s},{"f":%s},{"f":%s}]}', :'a', :'b', :'a') as three \gset
+select set_config('test.uid', '00000000-0000-0000-0000-000000000002', false); select fails(format('select story(%L)', :'three'), 'story: someone else''s account is refused');
+select set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+select fails('select story(''{"title":"X","frames":[{"f":"HI"},{"f":"HO"}]}'')', 'story: a board that is not whole is refused');
+select story(:'three'); select ok((box()).label='Hat 1 of 3' and (box()).source='remote' and exists (select 1 from cron.job where jobname='vestaboard-story'), 'story: the first board goes up at once');
+select vestaboard.story_step(); select ok((box()).label='Hat 1 of 3', 'story: it waits for a board to arrive');
+select later(50); select ok((box()).label='Hat 1 of 3', 'story: a board stays up for a minute');
+select later(61); select ok((box()).label='Hat 2 of 3' and (select hold_until > now() + interval '3 minutes' from vestaboard.config), 'story: the next board follows, and the others wait');
+select later(61); select later(1); select ok((box()).label='Hat 3 of 3' and not (select playing from vestaboard.story) and not exists (select 1 from cron.job where jobname='vestaboard-story'), 'story: it ends after the last board');
+select story(:'three'); select app('text', '{"label":"Hand","f":"HAND","n":"HAND"}'); select later(61); select ok((box()).label='Hand' and not (select playing from vestaboard.story), 'story: a message sent by hand ends it');
+select story(:'three'); update vestaboard.config set pause_until='infinity' where one; select later(61); select ok((box()).label='Hat 1 of 3', 'story: a mute ends it'); update vestaboard.config set pause_until=null where one;
+select story(:'two'); select later(20); select ok((select restore_at is null from vestaboard.song), 'story: the sweep waits for the last board to finish');
+select later(40); select ok((select body->'transition'->>'transition' = 'wave' from net.sent order by id desc limit 1) and (box()).label='Dominoes 1 of 2', 'story: the sweep is set before its board');
+select later(50); select ok((box()).label='Dominoes 1 of 2', 'story: and set once'); select later(61); select ok((box()).label='Dominoes 2 of 2', 'story: the swept board goes up');
+select later(5); select ok((select restore_at < now() + interval '31 seconds' from vestaboard.song), 'story: the usual flips come back');
+update vestaboard.song set restore_at=null where one;
+insert into vestaboard.schedule values (now() + interval '4 minutes', 'tf'); update vestaboard.config set running=true where one; select fails(format('select story(%L)', :'two'), 'story: it does not start just before the lineup');
+select ok(not has_function_privilege('authenticated', 'vestaboard.story_step()', 'execute'), 'story: the app cannot step it directly');
+select fresh();
+
 \o
 select case when ok then 'PASS ' else 'FAIL ' end || what from t order by n;
 select 'All ' || count(*) || ' checks passed.' from t having bool_and(ok);
