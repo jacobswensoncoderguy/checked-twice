@@ -22,8 +22,8 @@ addEventListener('load',async()=>{ try{ await wait(300); say(!!$('nav button').l
  const box=$('textarea')[0]; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,'Taco night at 6'); box.dispatchEvent(new Event('input',{bubbles:true})); await wait(100);
  say(!!btn('Send'),'typing makes a draft'); btn('Send')?.click(); await wait(200);
  const sent=calls.find(c=>c[0]==='board'&&c[1].p_do==='text'); say(/TACO NIGHT AT 6/.test(sent?.[1].p.f),'Send sends what was typed');
- $('nav button').find(b=>b.textContent==='Play').click(); await wait(100); btn('My own song').click(); await wait(50); btn('Get ready').click(); await wait(300);
- const did=()=>calls.filter(c=>c[0]==='song').map(c=>c[1].do).join(); say(did()==='begin'&&!!btn('Cancel')&&/Ready in 5/.test(document.body.textContent),'the song waits for the tiles to rest'); btn('Cancel').click(); await wait(100); say(did()==='begin,end'&&!!btn('Get ready'),'cancel lets the other messages go on');
+ $('nav button').find(b=>b.textContent==='Play').click(); await wait(100); btn('My own song').click(); await wait(50); $('button').find(b=>b.className==='ink full'&&b.textContent==='Play').click(); await wait(300);
+ const did=()=>calls.filter(c=>c[0]==='song').map(c=>c[1].do).join(); say(did()==='begin'&&!!btn('Stop')&&/5\\d seconds/.test(document.body.textContent),'the song waits for the tiles to rest'); btn('Stop').click(); await wait(100); say(did()==='begin,end'&&$('button').some(b=>b.className==='ink full'&&b.textContent==='Play'),'cancel lets the other messages go on');
  $('nav button').find(b=>b.textContent===${JSON.stringify(process.env.TAB || 'Write')}).click(); await wait(100);
  }catch(e){say(false,'stopped: '+e.message)} parent.postMessage(out.join('\\n'),'*'); });`;
   const page = readFileSync(join(root, 'web/dist-board/board.html'), 'utf8').replace('<script src="supabase.js"></script>', '').replace(/<link[^>]*fonts\.g[^>]*>/g, '').replace('<head>', () => `<head><script>${fake}${steps}</script>`);

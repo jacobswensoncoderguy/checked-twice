@@ -1,7 +1,7 @@
 /* Vestaboard takes one message every 15 seconds, so a flip goes out every few bars and a quarter of the tiles changes each time.
    That leaves every tile at least a minute of rest, which is what the warranty covers. */
-export const BEAT = 0.5, DROPS = 12, LENGTH = 32 * BEAT * (DROPS + 1) /* the track: 120 beats a minute, a drop every 32 beats */
-export const MIN_GAP = 15.2, MAX_LEAD = 5
+export const BEAT = 0.5, FLIPS = 12, DROPS = FLIPS - 1, LENGTH = 32 * BEAT * (DROPS + 1) /* the first flip is the silent one that gets measured; the track, 120 beats a minute, has a drop for each of the others */
+export const MIN_GAP = 15.2, MAX_LEAD = 10
 export const BASE = 66 /* green, then blue, violet, white: neighbours in Vestaboard's list, so each flip should be a short one */
 export const base = () => Array.from({ length: 6 }, () => Array(22).fill(BASE))
 export const hit = (grid, i) => grid.map((row, r) => row.map((x, c) => ((r + c) % 4 === i % 4 ? BASE + 1 + Math.floor(i / 4) : x)))
@@ -9,17 +9,6 @@ export const hit = (grid, i) => grid.map((row, r) => row.map((x, c) => ((r + c) 
 export const every = beat => 16 * Math.ceil(15.5 / (16 * beat) - 1e-9)
 /* due: send now. late: the moment is well past, skip it. All in seconds from the drop. */
 export const state = (toDrop, lead, sinceLast) => (toDrop < -0.3 ? 'late' : toDrop <= lead && sinceLast >= MIN_GAP ? 'due' : 'wait')
-/* A tap says when the flips were heard. People tap about a fifth of a second after a sound; that is an allowance, not a measurement. */
-export const fix = (lead, after) => { const late = after - 0.2; return { late, lead: Math.min(MAX_LEAD, Math.max(0, lead + late)) } }
-
-/* Tapping along: the first tap is a downbeat. Returns the beat in seconds and the moment of beat 0, or null until it is steady. */
-export function tempo(taps) {
-  const n = taps.length
-  if (n < 8) return null
-  const mid = (n - 1) / 2, avg = taps.reduce((a, b) => a + b, 0) / n
-  const beat = taps.reduce((s, t, i) => s + (i - mid) * (t - avg), 0) / (n * (n * n - 1) / 12), zero = avg - mid * beat
-  return beat >= 0.3 && beat <= 1.2 && taps.every((t, i) => Math.abs(t - zero - i * beat) < beat * 0.3) ? { beat, zero } : null
-}
 /* The sweep moves at its own pace, so the track changes speed until a column lands on every beat (or half, or second beat). */
 export function rateFor(pace) {
   if (!(pace > 0.02 && pace < 5)) return 1

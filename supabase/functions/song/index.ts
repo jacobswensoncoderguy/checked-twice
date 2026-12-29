@@ -75,6 +75,9 @@ Deno.serve(async (req) => {
 
     if (p.do === "end") {
       await release(p.till);
+      // The timings the phone worked out, numbers only, so a run can be looked at later.
+      const heard = Object.fromEntries(Object.entries(p.heard ?? {}).filter(([k, v]) => /^[a-z]{1,8}$/.test(k) && (v === null || Number.isFinite(v))).slice(0, 8));
+      if (Object.keys(heard).length) await sql`update vestaboard.song set heard = ${JSON.stringify(heard)}::text::jsonb || jsonb_build_object('at', now()) where one`;
       return say({ ok: true });
     }
     return no("Unknown request.", 400);
