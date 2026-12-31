@@ -21,7 +21,7 @@ export default function App() {
   const enter = useCallback(async () => {
     try { setLib(await api('lib') || []); setPhase('in') } catch (e) { setNote(why(e)); setPhase('out') }
   }, [])
-  useEffect(() => { sb.auth.getSession().then(({ data }) => (data.session ? enter() : setPhase('out'))) }, [enter])
+  useEffect(() => { if (sb.signedIn()) enter(); else setPhase('out') }, [enter])
   if (phase === 'wait') return <main className="signin" aria-busy="true"><header><strong>Board</strong></header></main>
   return phase === 'in' ? <Remote lib={lib} /> : <SignIn note={note} onIn={enter} />
 }
@@ -32,8 +32,8 @@ function SignIn({ note, onIn }) {
     e.preventDefault(); setBusy(true); setMsg('')
     const d = new FormData(e.currentTarget)
     try {
-      const { error } = await sb.auth.signInWithPassword({ email: d.get('email').trim(), password: d.get('password') })
-      if (error) setMsg(/invalid/i.test(error.message) ? 'That email and password do not match.' : why(error)); else await onIn()
+      const { error } = await sb.signIn(d.get('password'))
+      if (error) setMsg(why(error)); else await onIn()
     } catch (x) { setMsg(why(x)) }
     setBusy(false)
   }
@@ -43,8 +43,7 @@ function SignIn({ note, onIn }) {
       <Board grid={toGrid(HELLO.f, 6)} />
       <h1>Your board, in your pocket.</h1>
       <form onSubmit={go}>
-        <p>Use your Checked Twice email and password.</p>
-        <label>Email<input name="email" type="email" autoComplete="username" required /></label>
+        <p>Use your Board password.</p>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
         <button className="light" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <p role="alert" className="alert">{msg || note}</p>

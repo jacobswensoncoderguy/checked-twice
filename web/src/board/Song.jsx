@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { sb, store } from './api.js'
+import { sb, store, why } from './api.js'
 import { BEAT, FLIPS, LENGTH, MAX_LEAD, base, every, hit, rateFor, state, track, wav } from './song.js'
 import { beatOf, listen, sweepOf } from './hear.js'
 import { Seg } from './ui.jsx'
 
 const call = async p => {
-  const { data, error } = await sb.functions.invoke('song', { body: p })
-  if (!error) return data
-  let said; try { said = (await error.context.json()).error } catch { /* no answer to read */ }
-  throw Error(said || 'No connection. Check your signal and try again.')
+  const { data, error } = await sb.song(p)
+  if (error) throw Error(why(error))
+  return data
 }
 const now = () => performance.now() / 1000
 const kept = (k, lo, hi, d) => { const n = parseFloat(store(k)); return n >= lo && n <= hi ? n : d }
