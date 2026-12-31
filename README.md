@@ -11,6 +11,6 @@ Deploys run from `.github/workflows/pages.yml` on every push to `main`.
 ## Testing the Board app
 
 - `sh scripts/board-test.sh` runs every board migration on a throwaway local Postgres and checks what the board must always do. Add a new SQL file to the command to test it on top, run twice. Needs Postgres installed.
-- `node scripts/board-app-test.mjs` builds the Board app and clicks through it in headless Chrome, using answers from that same database copy.
+- `node scripts/board-app-test.mjs` builds the Board app and clicks through it in headless Chrome, using answers from a copy of the board's own database.
 
-Neither can reach the real board or the live database. Add a check to `scripts/board/checks.sql` with each new board feature. `scripts/board/prints.sql` gives the same lines on the copy and the live database when the live code is the tested code.
+The board has since moved to another database: change it in `board-db`, and test it with `sh board-db/test.sh`. Neither can reach the real board or the live database. Add a check to `scripts/board/checks.sql` with each new board feature. `scripts/board/prints.sql` gives the same lines on the copy and the live database when the live code is the tested code.
